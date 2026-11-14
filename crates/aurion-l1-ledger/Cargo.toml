@@ -1,0 +1,23 @@
+[package]
+name = "aurion-l1-ledger"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Fault points and the ledger digest for scripts and selfcheck (from S01).
+# aurion-cli enables it by default and aurion-app in development builds; a
+# release build never enables it.
+test-fixtures = []
+
+[dependencies]
+aurion-money = { workspace = true }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+time = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

@@ -1,12 +1,17 @@
-//! The headless gate runner: the invariant registry, the selfcheck runner
-//! and, at S00, the command-channel types of the `selfcheck` command.
-//! `aurion-app` links this library, so the app and `aurion-cli selfcheck`
-//! report the same table from the same code.
+//! The headless gate runner: the invariant registry, the binding table and
+//! the selfcheck runner, the composition root of the development ledger,
+//! the S01 ledger checks and the scripts. `aurion-app` links this library,
+//! so the app and `aurion-cli selfcheck` report the same table from the
+//! same code. The `selfcheck` types are `l4.commands` types (D-144).
 #![forbid(unsafe_code)]
 
-pub mod channel;
 pub mod cli;
+pub mod compose;
 pub mod harness;
+#[cfg(feature = "test-fixtures")]
+pub mod ledger_checks;
 pub mod paths;
 pub mod registry;
+pub mod script;
 pub mod selfcheck;
+pub mod test_data;

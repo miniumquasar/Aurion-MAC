@@ -1,0 +1,1217 @@
+//! L1 `posting`: validate and commit intents as immutable documents, lines
+//! and postings with their audit row in one transaction (D-54 steps 5 to 7),
+//! reverse them, and answer the trial balance.
+//!
+//! A posting stores a signed `amount_minor` in the book's base currency:
+//! positive is debit, negative is credit (D-39). Every commit sums to zero,
+//! so the sum of all postings of a book is zero at every moment.
+
+use std::collections::BTreeMap;
+
+use aurion_money::{Money, MoneyError};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+
+use crate::audit::{self, AuditAction, AuditEventDraft, HumanActor, UserId};
+use crate::canonical::{Canonical, ObjectBuilder};
+use crate::chart::{self, AccountId};
+use crate::connection::Unit;
+#[cfg(feature = "test-fixtures")]
+use crate::fixtures::FaultPoint;
+use crate::ids::opaque_id;
+use crate::journal::{GENERAL_JOURNAL, JournalId};
+use crate::{Date, LedgerConnection, LedgerError, UtcTimestamp};
+
+opaque_id!(
+    /// The id of a book.
+    BookId
+);
+
+opaque_id!(
+    /// The id of a posted document.
+    DocumentId
+);
+
+/// The key of one posting call, unique per book (D-44). A repeated key
+/// returns the first receipt and writes nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+pub struct IdempotencyKey(String);
+
+impl IdempotencyKey {
+    /// The key with this text; `ShapeInvalid` for empty text.
+    pub fn new(text: impl Into<String>) -> Result<Self, LedgerError> {
+        let text = text.into();
+        if text.is_empty() {
+            return Err(LedgerError::ShapeInvalid);
+        }
+        Ok(IdempotencyKey(text))
+    }
+
+    /// The key as text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for IdempotencyKey {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        IdempotencyKey::new(text)
+            .map_err(|_| serde::de::Error::custom("an idempotency key is not empty"))
+    }
+}
+
+/// The document types of D-41 that exist so far. ManualJournal is the only
+/// one at S01; each later type enters at its first slice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DocumentType {
+    /// A manual journal.
+    ManualJournal,
+}
+
+impl DocumentType {
+    /// The stored and canonical name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DocumentType::ManualJournal => "manual_journal",
+        }
+    }
+}
+
+/// The neutral date fields of a document (D-100). `date` is the accounting
+/// date; the other fields arrive in S04 and S05.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentDates {
+    /// The accounting date.
+    pub date: Date,
+}
+
+/// The current date, supplied by the L4 handler from its clock and fixed by
+/// tests. L1 reads no clock for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CurrentDate(pub Date);
+
+/// The header of an intent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IntentHeader {
+    /// The document type.
+    pub document_type: DocumentType,
+    /// The book.
+    pub book_id: BookId,
+    /// The dates.
+    pub dates: DocumentDates,
+    /// Whether the document belongs to the adjustment period.
+    pub adjustment: bool,
+    /// Whether the document is a reversal.
+    pub reversal: bool,
+    /// The document a reversal reverses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reverses_document_id: Option<DocumentId>,
+    /// The document's narrative.
+    pub narrative: String,
+}
+
+/// One line of an intent, as the user entered it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IntentLine {
+    /// The account.
+    pub account_id: AccountId,
+    /// The signed amount in minor units of the base currency.
+    #[serde(with = "minor_text")]
+    pub amount_minor: i64,
+    /// The line's narrative.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub narrative: Option<String>,
+}
+
+/// One posting of an intent: positive is debit, negative is credit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PostingLine {
+    /// The account.
+    pub account_id: AccountId,
+    /// The signed amount in minor units of the base currency.
+    #[serde(with = "minor_text")]
+    pub amount_minor: i64,
+}
+
+/// What a commit would post: header, lines and the balanced posting set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentIntent {
+    /// The header.
+    pub header: IntentHeader,
+    /// The lines.
+    pub lines: Vec<IntentLine>,
+    /// The postings.
+    pub postings: Vec<PostingLine>,
+}
+
+/// An intent that passed `validate`, with the journal it posts to. Only
+/// `validate` builds one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatedIntent {
+    pub(crate) intent: DocumentIntent,
+    pub(crate) journal_id: JournalId,
+}
+
+impl ValidatedIntent {
+    /// The validated intent.
+    pub fn intent(&self) -> &DocumentIntent {
+        &self.intent
+    }
+
+    /// The journal the document will be numbered in.
+    pub fn journal_id(&self) -> JournalId {
+        self.journal_id
+    }
+}
+
+/// Where a document came from (D-62).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    /// Authored by a human.
+    Human,
+    /// Proposed by a rule.
+    Rule,
+    /// Proposed by a model.
+    Model,
+}
+
+/// How a human decided on a document (D-62).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Decision {
+    /// The human wrote it.
+    Authored,
+    /// The human accepted a proposal as it was.
+    AcceptedUnchanged,
+    /// The human accepted a proposal after editing it.
+    AcceptedEdited,
+}
+
+/// The provenance facts stored on a posted document, immutable with it
+/// (D-62). Colour is computed from them and never stored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProvenanceFacts {
+    /// Where the document came from.
+    pub origin: Origin,
+    /// An opaque copy of a higher layer's decision id; absent for a human
+    /// origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_ref: Option<String>,
+    /// How the human decided.
+    pub decision: Decision,
+    /// The approving user.
+    pub approved_by: UserId,
+    /// When the user approved.
+    pub approved_at: UtcTimestamp,
+    /// An opaque copy of a batch id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_ref: Option<String>,
+    /// The guardrail result; present exactly when the origin is a rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guardrails_clear: Option<bool>,
+}
+
+impl ProvenanceFacts {
+    /// The facts of a document its human actor wrote: origin human,
+    /// decision authored, approved by the actor at `approved_at`.
+    pub fn authored(actor: &HumanActor, approved_at: UtcTimestamp) -> Self {
+        ProvenanceFacts {
+            origin: Origin::Human,
+            source_ref: None,
+            decision: Decision::Authored,
+            approved_by: actor.user_id(),
+            approved_at,
+            group_ref: None,
+            guardrails_clear: None,
+        }
+    }
+}
+
+/// The input of `commit`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommitRequest {
+    /// The validated intent.
+    pub intent: ValidatedIntent,
+    /// The provenance facts.
+    pub provenance: ProvenanceFacts,
+}
+
+/// What a commit returns.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CommitReceipt {
+    /// The posted document.
+    pub document_id: DocumentId,
+    /// The code of the journal it is numbered in.
+    pub journal_code: String,
+    /// Its number in that journal.
+    pub number: i64,
+    /// The sequence number of its audit row.
+    pub audit_seq: i64,
+    /// Whether this is the receipt of an earlier call with the same key.
+    pub replayed: bool,
+}
+
+/// The input of `commit_reversal`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReversalRequest {
+    /// The document to reverse.
+    pub document_id: DocumentId,
+    /// The reversal's date; the original's date when absent.
+    pub date: Option<Date>,
+    /// The provenance facts: origin human, decision authored.
+    pub provenance: ProvenanceFacts,
+}
+
+/// A range of dates, both ends included.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DateRange {
+    /// The first date.
+    pub start: Date,
+    /// The last date.
+    pub end: Date,
+}
+
+/// Which dates a statement covers. Only `Range` exists before S08.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PeriodSelector {
+    /// A range of dates.
+    Range(DateRange),
+}
+
+/// One row of a trial balance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrialBalanceRow {
+    /// The account.
+    pub account_id: AccountId,
+    /// The signed sum of the account's postings dated within the range.
+    #[serde(with = "money_form")]
+    pub balance: Money,
+}
+
+/// A trial balance: per account, the signed sum of postings dated within
+/// the selector's range, both ends included (D-177).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrialBalance {
+    /// The book.
+    pub book_id: BookId,
+    /// The dates covered.
+    pub selector: PeriodSelector,
+    /// One row per account with a posting in the range, in code order.
+    pub rows: Vec<TrialBalanceRow>,
+    /// The sum of the rows.
+    #[serde(with = "money_form")]
+    pub total: Money,
+}
+
+/// Which posted documents `list_documents` returns.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentFilter {
+    /// The book.
+    pub book_id: BookId,
+    /// Only documents of this type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document_type: Option<DocumentType>,
+    /// Only documents of the journal with this code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub journal_code: Option<String>,
+    /// Only documents dated within this range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range: Option<DateRange>,
+}
+
+/// A posted document as stored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentView {
+    /// The document's id.
+    pub document_id: DocumentId,
+    /// The code of the journal it is numbered in.
+    pub journal_code: String,
+    /// Its number in that journal.
+    pub number: i64,
+    /// What was posted.
+    pub intent: DocumentIntent,
+    /// The provenance facts.
+    pub provenance: ProvenanceFacts,
+    /// The document that reverses this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reversed_by: Option<DocumentId>,
+}
+
+/// Minor units cross serde as decimal text, never as a JSON number (D-38).
+pub(crate) mod minor_text {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(crate) fn serialize<S: Serializer>(value: &i64, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(value)
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i64, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        let digits = text.strip_prefix('-').unwrap_or(&text);
+        let canonical = !digits.is_empty()
+            && digits.bytes().all(|byte| byte.is_ascii_digit())
+            && (digits == "0" || !digits.starts_with('0'))
+            && text != "-0";
+        match text.parse::<i64>() {
+            Ok(value) if canonical => Ok(value),
+            _ => Err(serde::de::Error::custom(
+                "minor units are whole decimal text",
+            )),
+        }
+    }
+}
+
+/// `Money` crosses serde in its S00 form, `{"minor":"1234","currency":"GBP"}`.
+pub(crate) mod money_form {
+    use aurion_money::Money;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Form {
+        #[serde(with = "super::minor_text")]
+        minor: i64,
+        currency: String,
+    }
+
+    pub(crate) fn serialize<S: Serializer>(
+        value: &Money,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        value.serialize(serializer)
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Money, D::Error> {
+        let form = Form::deserialize(deserializer)?;
+        let currency = aurion_money::currency(&form.currency)
+            .map_err(|_| serde::de::Error::custom("not a compiled currency code"))?;
+        Ok(Money {
+            minor: form.minor,
+            currency,
+        })
+    }
+}
+
+impl DocumentType {
+    fn from_stored(text: &str) -> Option<DocumentType> {
+        [DocumentType::ManualJournal]
+            .into_iter()
+            .find(|document_type| document_type.as_str() == text)
+    }
+
+    /// The code of the journal that documents of this type are numbered in
+    /// (the fixed mapping of L1 `journal`).
+    fn journal_code(self) -> &'static str {
+        match self {
+            DocumentType::ManualJournal => GENERAL_JOURNAL,
+        }
+    }
+}
+
+impl Origin {
+    fn as_str(self) -> &'static str {
+        match self {
+            Origin::Human => "human",
+            Origin::Rule => "rule",
+            Origin::Model => "model",
+        }
+    }
+
+    fn from_stored(text: &str) -> Option<Origin> {
+        [Origin::Human, Origin::Rule, Origin::Model]
+            .into_iter()
+            .find(|origin| origin.as_str() == text)
+    }
+}
+
+impl Decision {
+    fn as_str(self) -> &'static str {
+        match self {
+            Decision::Authored => "authored",
+            Decision::AcceptedUnchanged => "accepted_unchanged",
+            Decision::AcceptedEdited => "accepted_edited",
+        }
+    }
+
+    fn from_stored(text: &str) -> Option<Decision> {
+        [
+            Decision::Authored,
+            Decision::AcceptedUnchanged,
+            Decision::AcceptedEdited,
+        ]
+        .into_iter()
+        .find(|decision| decision.as_str() == text)
+    }
+}
+
+/// A stored value outside its closed list or form: the file is not one
+/// this kernel wrote.
+fn corrupt(what: &str) -> LedgerError {
+    LedgerError::StorageFailed(format!("l1_document holds an unreadable {what}"))
+}
+
+/// An amount of `i64::MIN` minor units has no negation in range, so a
+/// document that carried one could never be reversed. It is refused as an
+/// overflow before it can be posted.
+pub(crate) fn check_amount(amount_minor: i64) -> Result<(), LedgerError> {
+    if amount_minor == i64::MIN {
+        return Err(LedgerError::Money(MoneyError::Overflow));
+    }
+    Ok(())
+}
+
+/// The sum of a posting set must be zero (INV-L01), and every amount of the
+/// intent must be one that a reversal can negate. The sum is taken in 128
+/// bits, so no order of the postings can overflow on the way to it.
+fn check_postings(intent: &DocumentIntent) -> Result<(), LedgerError> {
+    for line in &intent.lines {
+        check_amount(line.amount_minor)?;
+    }
+    let mut sum: i128 = 0;
+    for posting in &intent.postings {
+        check_amount(posting.amount_minor)?;
+        sum += i128::from(posting.amount_minor);
+    }
+    if sum == 0 {
+        Ok(())
+    } else {
+        Err(LedgerError::Unbalanced)
+    }
+}
+
+/// The combination rules of D-62: origin human requires decision authored
+/// and no source; origin rule or model requires a source and an accepted
+/// decision; the guardrail result is present exactly when the origin is a
+/// rule.
+fn check_provenance(facts: &ProvenanceFacts) -> Result<(), LedgerError> {
+    let has_source = facts
+        .source_ref
+        .as_deref()
+        .is_some_and(|source| !source.is_empty());
+    let accepted = matches!(
+        facts.decision,
+        Decision::AcceptedUnchanged | Decision::AcceptedEdited
+    );
+    let valid = match facts.origin {
+        Origin::Human => {
+            facts.decision == Decision::Authored
+                && facts.source_ref.is_none()
+                && facts.guardrails_clear.is_none()
+        }
+        Origin::Rule => has_source && accepted && facts.guardrails_clear.is_some(),
+        Origin::Model => has_source && accepted && facts.guardrails_clear.is_none(),
+    };
+    if valid {
+        Ok(())
+    } else {
+        Err(LedgerError::ProvenanceInvalid)
+    }
+}
+
+/// The receipt of the document that was posted with this key, when there
+/// is one, with `replayed` set (D-44).
+pub(crate) fn replayed(
+    connection: &Connection,
+    key: &IdempotencyKey,
+) -> Result<Option<CommitReceipt>, LedgerError> {
+    let Some(book) = chart::book_in(connection)? else {
+        return Ok(None);
+    };
+    let found: Option<(i64, String, i64)> = connection
+        .query_row(
+            "SELECT document.document_id, journal.code, document.number \
+             FROM l1_document AS document JOIN l1_journal AS journal USING (journal_id) \
+             WHERE document.book_id = ?1 AND document.idempotency_key = ?2",
+            params![book.book_id.0, key.as_str()],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    let Some((document_id, journal_code, number)) = found else {
+        return Ok(None);
+    };
+    // Every document is written with its audit row in one transaction, so
+    // a document without one is a file this kernel did not write.
+    let audit_seq: i64 = connection
+        .query_row(
+            "SELECT seq FROM l1_audit_event \
+             WHERE object_ref = ?1 AND action IN (?2, ?3) ORDER BY seq LIMIT 1",
+            params![
+                format!("document:{document_id}"),
+                AuditAction::DOCUMENT_POSTED,
+                AuditAction::DOCUMENT_REVERSED
+            ],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or_else(|| corrupt("document without its audit row"))?;
+    Ok(Some(CommitReceipt {
+        document_id: DocumentId(document_id),
+        journal_code,
+        number,
+        audit_seq,
+        replayed: true,
+    }))
+}
+
+/// The canonical JSON of a document as it is stored: the header, the lines
+/// and the postings, each with every non-null column of its row (D-147).
+/// Its digest is the payload digest of the document's audit row.
+fn document_payload(
+    document_id: i64,
+    journal_id: JournalId,
+    number: i64,
+    intent: &DocumentIntent,
+    provenance: &ProvenanceFacts,
+    key: &IdempotencyKey,
+) -> Canonical {
+    let header = &intent.header;
+    let id = document_id.to_string();
+    let header_object = ObjectBuilder::new()
+        .text("document_id", id.clone())
+        .text("book_id", header.book_id.to_string())
+        .text("journal_id", journal_id.to_string())
+        .integer("number", number)
+        .text("document_type", header.document_type.as_str())
+        .text("date", header.dates.date.to_string())
+        .flag("adjustment", header.adjustment)
+        .flag("reversal", header.reversal)
+        .optional_text(
+            "reverses_document_id",
+            header.reverses_document_id.map(|id| id.to_string()),
+        )
+        .text("narrative", header.narrative.clone())
+        .text("origin", provenance.origin.as_str())
+        .optional_text("source_ref", provenance.source_ref.clone())
+        .text("decision", provenance.decision.as_str())
+        .text("approved_by", provenance.approved_by.to_string())
+        .text("approved_at", provenance.approved_at.to_string())
+        .optional_text("group_ref", provenance.group_ref.clone())
+        .optional_flag("guardrails_clear", provenance.guardrails_clear)
+        .text("idempotency_key", key.as_str())
+        .build();
+    let lines = intent
+        .lines
+        .iter()
+        .zip(0_i64..)
+        .map(|(line, index)| {
+            ObjectBuilder::new()
+                .text("document_id", id.clone())
+                .integer("line_index", index)
+                .text("account_id", line.account_id.to_string())
+                .text("amount_minor", line.amount_minor.to_string())
+                .optional_text("narrative", line.narrative.clone())
+                .build()
+        })
+        .collect();
+    let postings = intent
+        .postings
+        .iter()
+        .zip(0_i64..)
+        .map(|(posting, index)| {
+            ObjectBuilder::new()
+                .text("document_id", id.clone())
+                .integer("posting_index", index)
+                .text("account_id", posting.account_id.to_string())
+                .text("amount_minor", posting.amount_minor.to_string())
+                .build()
+        })
+        .collect();
+    ObjectBuilder::new()
+        .set("header", header_object)
+        .set("lines", Canonical::List(lines))
+        .set("postings", Canonical::List(postings))
+        .build()
+}
+
+/// Pipeline steps 6 and 7: inserts the document with the next number of
+/// its journal, its lines and its postings, and appends the audit row.
+#[allow(clippy::too_many_arguments)]
+fn write_document(
+    unit: &mut Unit<'_>,
+    intent: &DocumentIntent,
+    journal_id: JournalId,
+    provenance: &ProvenanceFacts,
+    actor: &HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+    action: &str,
+) -> Result<CommitReceipt, LedgerError> {
+    let connection = unit.connection;
+    let header = &intent.header;
+    let journal_code: String = connection
+        .query_row(
+            "SELECT code FROM l1_journal WHERE journal_id = ?1 AND book_id = ?2",
+            params![journal_id.0, header.book_id.0],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or(LedgerError::NotFound)?;
+    // The number is assigned here, inside the commit's transaction, and
+    // never before: a refused or failed commit takes no number.
+    let number: i64 = connection.query_row(
+        "SELECT COALESCE(MAX(number), 0) + 1 FROM l1_document WHERE journal_id = ?1",
+        [journal_id.0],
+        |row| row.get(0),
+    )?;
+    connection.execute(
+        "INSERT INTO l1_document (book_id, journal_id, number, document_type, date, \
+         adjustment, reversal, reverses_document_id, narrative, origin, source_ref, \
+         decision, approved_by, approved_at, group_ref, guardrails_clear, idempotency_key) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+        params![
+            header.book_id.0,
+            journal_id.0,
+            number,
+            header.document_type.as_str(),
+            header.dates.date.to_string(),
+            header.adjustment,
+            header.reversal,
+            header.reverses_document_id.map(|id| id.0),
+            header.narrative,
+            provenance.origin.as_str(),
+            provenance.source_ref,
+            provenance.decision.as_str(),
+            provenance.approved_by.0,
+            provenance.approved_at.to_string(),
+            provenance.group_ref,
+            provenance.guardrails_clear,
+            key.as_str(),
+        ],
+    )?;
+    let document_id = connection.last_insert_rowid();
+    for (line, index) in intent.lines.iter().zip(0_i64..) {
+        connection.execute(
+            "INSERT INTO l1_line (document_id, line_index, account_id, amount_minor, narrative) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                document_id,
+                index,
+                line.account_id.0,
+                line.amount_minor,
+                line.narrative
+            ],
+        )?;
+    }
+    for (posting, index) in intent.postings.iter().zip(0_i64..) {
+        connection.execute(
+            "INSERT INTO l1_posting (document_id, posting_index, account_id, amount_minor) \
+             VALUES (?1, ?2, ?3, ?4)",
+            params![
+                document_id,
+                index,
+                posting.account_id.0,
+                posting.amount_minor
+            ],
+        )?;
+    }
+
+    #[cfg(feature = "test-fixtures")]
+    unit.fault(FaultPoint::CommitBeforeAudit)?;
+
+    let payload = document_payload(document_id, journal_id, number, intent, provenance, key);
+    let appended = audit::append_in(
+        unit.connection,
+        unit.registry,
+        &AuditEventDraft {
+            action: AuditAction::new(action)?,
+            object_ref: format!("document:{document_id}"),
+            payload_digest: payload.digest(),
+            utc,
+        },
+        &actor.actor_ref(),
+    )?;
+    Ok(CommitReceipt {
+        document_id: DocumentId(document_id),
+        journal_code,
+        number,
+        audit_seq: appended.seq,
+        replayed: false,
+    })
+}
+
+/// The book of the intent is the book of the connection, and every account
+/// that a line or a posting names exists and is active.
+fn check_accounts(connection: &Connection, intent: &DocumentIntent) -> Result<(), LedgerError> {
+    chart::book_in(connection)?
+        .filter(|book| book.book_id == intent.header.book_id)
+        .ok_or(LedgerError::NotFound)?;
+    let accounts = intent
+        .lines
+        .iter()
+        .map(|line| line.account_id)
+        .chain(intent.postings.iter().map(|posting| posting.account_id));
+    for account_id in accounts {
+        match chart::account_state(connection, account_id)? {
+            None => return Err(LedgerError::NotFound),
+            Some((_, false)) => return Err(LedgerError::AccountInactive),
+            Some((_, true)) => {}
+        }
+    }
+    Ok(())
+}
+
+/// `validate` on a connection inside or outside a transaction.
+pub(crate) fn validate_in(
+    connection: &Connection,
+    intent: DocumentIntent,
+    current_date: CurrentDate,
+) -> Result<ValidatedIntent, LedgerError> {
+    // Before S08 there is no period record and no lock date, so nothing is
+    // checked against the current date yet.
+    let _ = current_date;
+    let header = &intent.header;
+    chart::book_in(connection)?
+        .filter(|book| book.book_id == header.book_id)
+        .ok_or(LedgerError::NotFound)?;
+    // A reversal is built only by `commit_reversal`, from the stored
+    // original; an intent that claims to be one is not a valid intent.
+    if intent.postings.is_empty() || header.reversal || header.reverses_document_id.is_some() {
+        return Err(LedgerError::ShapeInvalid);
+    }
+    check_accounts(connection, &intent)?;
+    let journal_id: i64 = connection
+        .query_row(
+            "SELECT journal_id FROM l1_journal WHERE book_id = ?1 AND code = ?2",
+            params![header.book_id.0, header.document_type.journal_code()],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or(LedgerError::NotFound)?;
+    Ok(ValidatedIntent {
+        intent,
+        journal_id: JournalId(journal_id),
+    })
+}
+
+/// `l1.posting.validate` (pipeline step 2 of D-54): checks the intent
+/// against the chart and names its journal. `current_date` is the date the
+/// L4 handler supplies; before S08 no period or lock check uses it.
+///
+/// Errors: `AccountInactive` when a line or posting names an inactive
+/// account; `NotFound` for an unknown account, book or journal;
+/// `ShapeInvalid` for an intent with no postings, or one that claims to be
+/// a reversal (a reversal is built only by `commit_reversal`).
+pub fn validate(
+    ledger: &LedgerConnection,
+    intent: DocumentIntent,
+    current_date: CurrentDate,
+) -> Result<ValidatedIntent, LedgerError> {
+    validate_in(&ledger.connection, intent, current_date)
+}
+
+/// `commit` inside the caller's transaction.
+pub(crate) fn commit_in(
+    unit: &mut Unit<'_>,
+    intent: &ValidatedIntent,
+    provenance: &ProvenanceFacts,
+    actor: &HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+) -> Result<CommitReceipt, LedgerError> {
+    if let Some(receipt) = replayed(unit.connection, key)? {
+        return Ok(receipt);
+    }
+    // The intent may have been validated before the chart last changed:
+    // its accounts are checked again here, inside the transaction.
+    check_accounts(unit.connection, &intent.intent)?;
+    check_postings(&intent.intent)?;
+    check_provenance(provenance)?;
+    write_document(
+        unit,
+        &intent.intent,
+        intent.journal_id,
+        provenance,
+        actor,
+        key,
+        utc,
+        AuditAction::DOCUMENT_POSTED,
+    )
+}
+
+/// `l1.posting.commit` (pipeline steps 5 to 7 of D-54): in one transaction,
+/// checks the posting set, inserts the document with its number, its lines
+/// and its postings, and appends the chained `DOCUMENT_POSTED` audit row.
+/// A repeated key returns the first receipt with `replayed` set and writes
+/// nothing (INV-L14). `utc` is the time injected by the L4 handler.
+///
+/// Errors: `Unbalanced` when the postings do not sum to zero, `Overflow`
+/// when their sum leaves the range; `ProvenanceInvalid` for a combination
+/// of facts that D-62 refuses; the errors of `l1.audit.append`. The
+/// transaction rolls back on an error: no document, number, line, posting
+/// or audit row exists.
+pub fn commit(
+    ledger: &mut LedgerConnection,
+    request: CommitRequest,
+    actor: &HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+) -> Result<CommitReceipt, LedgerError> {
+    ledger.unit(|unit| commit_in(unit, &request.intent, &request.provenance, actor, key, utc))
+}
+
+/// `commit_reversal` inside the caller's transaction.
+pub(crate) fn commit_reversal_in(
+    unit: &mut Unit<'_>,
+    request: &ReversalRequest,
+    actor: &HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+) -> Result<CommitReceipt, LedgerError> {
+    if let Some(receipt) = replayed(unit.connection, key)? {
+        return Ok(receipt);
+    }
+    let original =
+        load_document(unit.connection, request.document_id)?.ok_or(LedgerError::NotFound)?;
+    let header = &original.view.intent.header;
+    if header.reversal {
+        return Err(LedgerError::ReversalOfReversal);
+    }
+    if original.view.reversed_by.is_some() {
+        return Err(LedgerError::AlreadyReversed);
+    }
+    check_provenance(&request.provenance)?;
+
+    // Built from the stored original: same type and journal, every amount
+    // negated exactly. The least amount has no negation in range.
+    let negate = |amount: i64| {
+        amount
+            .checked_neg()
+            .ok_or(LedgerError::Money(MoneyError::Overflow))
+    };
+    let mut lines = Vec::with_capacity(original.view.intent.lines.len());
+    for line in &original.view.intent.lines {
+        lines.push(IntentLine {
+            account_id: line.account_id,
+            amount_minor: negate(line.amount_minor)?,
+            narrative: line.narrative.clone(),
+        });
+    }
+    let mut postings = Vec::with_capacity(original.view.intent.postings.len());
+    for posting in &original.view.intent.postings {
+        postings.push(PostingLine {
+            account_id: posting.account_id,
+            amount_minor: negate(posting.amount_minor)?,
+        });
+    }
+    let intent = DocumentIntent {
+        header: IntentHeader {
+            document_type: header.document_type,
+            book_id: header.book_id,
+            dates: DocumentDates {
+                // Before S08 there is no lock date: the original date
+                // applies unless the request names another.
+                date: request.date.unwrap_or(header.dates.date),
+            },
+            adjustment: header.adjustment,
+            reversal: true,
+            reverses_document_id: Some(original.view.document_id),
+            narrative: header.narrative.clone(),
+        },
+        lines,
+        postings,
+    };
+    check_postings(&intent)?;
+    write_document(
+        unit,
+        &intent,
+        original.journal_id,
+        &request.provenance,
+        actor,
+        key,
+        utc,
+        AuditAction::DOCUMENT_REVERSED,
+    )
+}
+
+/// `l1.posting.commit_reversal`: in one transaction, posts a new document
+/// that negates a posted one exactly: same type and journal, flagged as a
+/// reversal, `reverses_document_id` set, its own number in the same
+/// sequence, dated the request's date or the original's. It appends the
+/// chained `DOCUMENT_REVERSED` audit row. The original is never touched.
+/// A repeated key returns the first receipt with `replayed` set.
+///
+/// Errors: `AlreadyReversed`; `ReversalOfReversal`; `NotFound` for an
+/// unknown document; `ProvenanceInvalid`; the errors of `l1.audit.append`.
+/// Nothing is written on an error.
+pub fn commit_reversal(
+    ledger: &mut LedgerConnection,
+    request: ReversalRequest,
+    actor: &HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+) -> Result<CommitReceipt, LedgerError> {
+    ledger.unit(|unit| commit_reversal_in(unit, &request, actor, key, utc))
+}
+
+/// `l1.posting.trial_balance`: per account, the signed sum of postings
+/// dated within the selector's range, both ends included; a range from
+/// 0001-01-01 gives balances at its end date (D-177). An account appears
+/// when it has a posting dated within the range, even when its sum is zero.
+/// Rows are in code order. Writes nothing.
+///
+/// Errors: `NotFound` for an unknown book; `Overflow` when a sum leaves the
+/// range.
+pub fn trial_balance(
+    ledger: &LedgerConnection,
+    book_id: BookId,
+    selector: &PeriodSelector,
+) -> Result<TrialBalance, LedgerError> {
+    let connection = &ledger.connection;
+    let book = chart::book_in(connection)?
+        .filter(|book| book.book_id == book_id)
+        .ok_or(LedgerError::NotFound)?;
+    let PeriodSelector::Range(range) = selector;
+
+    // The sums are taken here, not in SQL, and in 128 bits: no order of
+    // the rows can overflow on the way, and a final sum outside the range
+    // of the type is the kernel's own `Overflow`.
+    let narrow =
+        |sum: i128| i64::try_from(sum).map_err(|_| LedgerError::Money(MoneyError::Overflow));
+    let mut sums: BTreeMap<i64, i128> = BTreeMap::new();
+    let mut statement = connection.prepare(
+        "SELECT posting.account_id, posting.amount_minor \
+         FROM l1_posting AS posting JOIN l1_document AS document USING (document_id) \
+         WHERE document.book_id = ?1 AND document.date >= ?2 AND document.date <= ?3",
+    )?;
+    let mut rows = statement.query(params![
+        book_id.0,
+        range.start.to_string(),
+        range.end.to_string()
+    ])?;
+    while let Some(row) = rows.next()? {
+        let account_id: i64 = row.get(0)?;
+        let amount: i64 = row.get(1)?;
+        *sums.entry(account_id).or_insert(0) += i128::from(amount);
+    }
+
+    let mut coded = Vec::with_capacity(sums.len());
+    let mut total: i128 = 0;
+    for (account_id, sum) in sums {
+        let (code, _active) = chart::account_state(connection, AccountId(account_id))?
+            .ok_or_else(|| corrupt("posting on an unknown account"))?;
+        total += sum;
+        coded.push((code, account_id, narrow(sum)?));
+    }
+    coded.sort();
+    let total = narrow(total)?;
+    let currency = book.base_currency;
+    Ok(TrialBalance {
+        book_id,
+        selector: *selector,
+        rows: coded
+            .into_iter()
+            .map(|(_code, account_id, minor)| TrialBalanceRow {
+                account_id: AccountId(account_id),
+                balance: Money { minor, currency },
+            })
+            .collect(),
+        total: Money {
+            minor: total,
+            currency,
+        },
+    })
+}
+
+/// A posted document with the journal it is numbered in.
+pub(crate) struct StoredDocument {
+    pub(crate) view: DocumentView,
+    pub(crate) journal_id: JournalId,
+}
+
+const DOCUMENT_SELECT: &str = "SELECT document.document_id, document.book_id, \
+     document.journal_id, journal.code, document.number, document.document_type, \
+     document.date, document.adjustment, document.reversal, document.reverses_document_id, \
+     document.narrative, document.origin, document.source_ref, document.decision, \
+     document.approved_by, document.approved_at, document.group_ref, \
+     document.guardrails_clear, \
+     (SELECT reversal.document_id FROM l1_document AS reversal \
+      WHERE reversal.reverses_document_id = document.document_id) \
+     FROM l1_document AS document JOIN l1_journal AS journal USING (journal_id)";
+
+/// The header columns of one row of [`DOCUMENT_SELECT`], as stored.
+struct HeaderRow {
+    document_id: i64,
+    book_id: i64,
+    journal_id: i64,
+    journal_code: String,
+    number: i64,
+    document_type: String,
+    date: String,
+    adjustment: bool,
+    reversal: bool,
+    reverses_document_id: Option<i64>,
+    narrative: String,
+    origin: String,
+    source_ref: Option<String>,
+    decision: String,
+    approved_by: i64,
+    approved_at: String,
+    group_ref: Option<String>,
+    guardrails_clear: Option<bool>,
+    reversed_by: Option<i64>,
+}
+
+impl HeaderRow {
+    fn read(row: &rusqlite::Row<'_>) -> rusqlite::Result<HeaderRow> {
+        Ok(HeaderRow {
+            document_id: row.get(0)?,
+            book_id: row.get(1)?,
+            journal_id: row.get(2)?,
+            journal_code: row.get(3)?,
+            number: row.get(4)?,
+            document_type: row.get(5)?,
+            date: row.get(6)?,
+            adjustment: row.get(7)?,
+            reversal: row.get(8)?,
+            reverses_document_id: row.get(9)?,
+            narrative: row.get(10)?,
+            origin: row.get(11)?,
+            source_ref: row.get(12)?,
+            decision: row.get(13)?,
+            approved_by: row.get(14)?,
+            approved_at: row.get(15)?,
+            group_ref: row.get(16)?,
+            guardrails_clear: row.get(17)?,
+            reversed_by: row.get(18)?,
+        })
+    }
+
+    /// The document with its lines and postings.
+    fn into_stored(self, connection: &Connection) -> Result<StoredDocument, LedgerError> {
+        let mut lines = Vec::new();
+        let mut statement = connection.prepare(
+            "SELECT account_id, amount_minor, narrative FROM l1_line \
+             WHERE document_id = ?1 ORDER BY line_index",
+        )?;
+        let mut rows = statement.query([self.document_id])?;
+        while let Some(row) = rows.next()? {
+            lines.push(IntentLine {
+                account_id: AccountId(row.get(0)?),
+                amount_minor: row.get(1)?,
+                narrative: row.get(2)?,
+            });
+        }
+        let mut postings = Vec::new();
+        let mut statement = connection.prepare(
+            "SELECT account_id, amount_minor FROM l1_posting \
+             WHERE document_id = ?1 ORDER BY posting_index",
+        )?;
+        let mut rows = statement.query([self.document_id])?;
+        while let Some(row) = rows.next()? {
+            postings.push(PostingLine {
+                account_id: AccountId(row.get(0)?),
+                amount_minor: row.get(1)?,
+            });
+        }
+
+        let header = IntentHeader {
+            document_type: DocumentType::from_stored(&self.document_type)
+                .ok_or_else(|| corrupt("document type"))?,
+            book_id: BookId(self.book_id),
+            dates: DocumentDates {
+                date: self.date.parse().map_err(|_| corrupt("date"))?,
+            },
+            adjustment: self.adjustment,
+            reversal: self.reversal,
+            reverses_document_id: self.reverses_document_id.map(DocumentId),
+            narrative: self.narrative,
+        };
+        let provenance = ProvenanceFacts {
+            origin: Origin::from_stored(&self.origin).ok_or_else(|| corrupt("origin"))?,
+            source_ref: self.source_ref,
+            decision: Decision::from_stored(&self.decision).ok_or_else(|| corrupt("decision"))?,
+            approved_by: UserId(self.approved_by),
+            approved_at: self
+                .approved_at
+                .parse()
+                .map_err(|_| corrupt("approval time"))?,
+            group_ref: self.group_ref,
+            guardrails_clear: self.guardrails_clear,
+        };
+        Ok(StoredDocument {
+            view: DocumentView {
+                document_id: DocumentId(self.document_id),
+                journal_code: self.journal_code,
+                number: self.number,
+                intent: DocumentIntent {
+                    header,
+                    lines,
+                    postings,
+                },
+                provenance,
+                reversed_by: self.reversed_by.map(DocumentId),
+            },
+            journal_id: JournalId(self.journal_id),
+        })
+    }
+}
+
+/// One posted document, when it exists.
+pub(crate) fn load_document(
+    connection: &Connection,
+    document_id: DocumentId,
+) -> Result<Option<StoredDocument>, LedgerError> {
+    connection
+        .query_row(
+            &format!("{DOCUMENT_SELECT} WHERE document.document_id = ?1"),
+            [document_id.0],
+            HeaderRow::read,
+        )
+        .optional()?
+        .map(|header| header.into_stored(connection))
+        .transpose()
+}
+
+/// `l1.posting.list_documents`: the posted documents that match `filter`,
+/// with their numbers and reversal links, in journal and number order.
+/// Writes nothing.
+pub fn list_documents(
+    ledger: &LedgerConnection,
+    filter: &DocumentFilter,
+) -> Result<Vec<DocumentView>, LedgerError> {
+    let connection = &ledger.connection;
+    let mut statement = connection.prepare(&format!(
+        "{DOCUMENT_SELECT} WHERE document.book_id = ?1 \
+         AND (?2 IS NULL OR document.document_type = ?2) \
+         AND (?3 IS NULL OR journal.code = ?3) \
+         AND (?4 IS NULL OR document.date >= ?4) \
+         AND (?5 IS NULL OR document.date <= ?5) \
+         ORDER BY journal.code, document.number"
+    ))?;
+    let headers = statement.query_map(
+        params![
+            filter.book_id.0,
+            filter.document_type.map(DocumentType::as_str),
+            filter.journal_code,
+            filter.range.map(|range| range.start.to_string()),
+            filter.range.map(|range| range.end.to_string()),
+        ],
+        HeaderRow::read,
+    )?;
+    let mut documents = Vec::new();
+    for header in headers {
+        documents.push(header?.into_stored(connection)?.view);
+    }
+    Ok(documents)
+}
+
+#[cfg(test)]
+mod tests;

@@ -3,19 +3,33 @@
 //! It is run for the slice named in `app/SLICE`. A registry row whose first
 //! slice is that slice or an earlier one is due: a runtime row runs the
 //! check function bound to its id, a static row reads its result from the
-//! report that `cargo xtask check-all` writes. A row that is not due prints
-//! PENDING with its slice or gate.
+//! report that `cargo xtask check-all` writes. A due runtime row with an
+//! `xtask` case (INV-L13, INV-V07, INV-C02) also needs the report entry
+//! written under its id, from the slice that case counts at (D-145). A row
+//! that is not due prints PENDING with its slice or gate.
+//!
+//! From S01 the run is reached through the command registry (D-144):
+//! [`SelfcheckHandler`] is the handler of the pre-session `selfcheck`
+//! command, and [`run_through_registry`] is what `aurion-cli selfcheck`
+//! does.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
-use std::sync::Once;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, Once, PoisonError};
 
+use aurion_l1_ledger::UtcTimestamp;
+use aurion_l4_practice::commands::{
+    Clock, CommandError, CommandHandler, CommandOutcome, CommandPayload, Commands, InvariantKind,
+    SELFCHECK_SPEC, SelfcheckReport, SelfcheckRequest, SelfcheckRow, SelfcheckStatus,
+};
+use aurion_l4_practice::permissions::Session;
 use serde::Deserialize;
 
-use crate::channel::{InvariantKind, SelfcheckReport, SelfcheckRow, SelfcheckStatus};
-use crate::harness::{Slice, Tables};
+use crate::compose::FixtureClock;
+
+use crate::harness::{Slice, Tables, xtask_case_counts};
 
 /// The result of one selfcheck run.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +53,65 @@ pub struct Cause {
 /// Runs the harness of the tree for the slice named in `<app_dir>/SLICE`.
 pub fn run(app_dir: &Path) -> Outcome {
     run_tables(&crate::harness::TABLES, app_dir)
+}
+
+/// Where a [`SelfcheckHandler`] leaves the FAIL causes of its last run, for
+/// the composition root that registered it: the report carries statuses
+/// only, and the causes go to standard error (D-145).
+pub type CauseSink = Arc<Mutex<Vec<Cause>>>;
+
+/// The handler of the pre-session `selfcheck` command (D-144): it runs the
+/// registry and the runner of this crate for `app/` and returns the
+/// `SelfcheckReport`. It needs no session, no ledger and no clock.
+#[derive(Debug)]
+pub struct SelfcheckHandler {
+    app_dir: PathBuf,
+    causes: CauseSink,
+}
+
+impl SelfcheckHandler {
+    /// A handler that runs the harness for `<app_dir>/SLICE`, and the sink
+    /// it shares the causes of each run through.
+    pub fn new(app_dir: &Path) -> (SelfcheckHandler, CauseSink) {
+        let causes = CauseSink::default();
+        let handler = SelfcheckHandler {
+            app_dir: app_dir.to_path_buf(),
+            causes: Arc::clone(&causes),
+        };
+        (handler, causes)
+    }
+}
+
+impl CommandHandler for SelfcheckHandler {
+    fn handle(
+        &self,
+        _session: Option<&mut Session>,
+        payload: &CommandPayload,
+        _clock: &dyn Clock,
+    ) -> Result<CommandOutcome, CommandError> {
+        let SelfcheckRequest {} = payload.read()?;
+        let outcome = run(&self.app_dir);
+        *self.causes.lock().unwrap_or_else(PoisonError::into_inner) = outcome.causes;
+        CommandOutcome::of(&outcome.report)
+    }
+}
+
+/// Runs the harness through the command registry, as `aurion-cli
+/// selfcheck` does: a registry with the `selfcheck` handler registered,
+/// then `l4.commands.selfcheck`. The outcome is the one [`run`] returns.
+pub fn run_through_registry(app_dir: &Path) -> Result<Outcome, CommandError> {
+    let mut commands = Commands::new();
+    // dispatch refuses every command, pre-session ones included, until a
+    // clock is set. The selfcheck handler reads none, so any fixed instant
+    // serves; no system clock is read.
+    let instant = UtcTimestamp::from_unix_seconds(0)
+        .ok_or_else(|| CommandError::Other("NoFixedInstant".to_owned()))?;
+    commands.set_clock(Box::new(FixtureClock::new(instant)));
+    let (handler, causes) = SelfcheckHandler::new(app_dir);
+    commands.register(SELFCHECK_SPEC, Box::new(handler))?;
+    let report = commands.selfcheck()?;
+    let causes = std::mem::take(&mut *causes.lock().unwrap_or_else(PoisonError::into_inner));
+    Ok(Outcome { report, causes })
 }
 
 /// One entry of the report that `cargo xtask check-all` writes.
@@ -154,6 +227,15 @@ fn runtime_result(tables: &Tables, id: &str, slice: Slice) -> Result<(), String>
     })
 }
 
+/// Both results: a pass when both pass, else every cause.
+fn both(first: Result<(), String>, second: Result<(), String>) -> Result<(), String> {
+    match (first, second) {
+        (Ok(()), Ok(())) => Ok(()),
+        (Err(cause), Ok(())) | (Ok(()), Err(cause)) => Err(cause),
+        (Err(first), Err(second)) => Err(format!("{first}; {second}")),
+    }
+}
+
 /// Runs a harness for the slice named in `<app_dir>/SLICE`.
 pub fn run_tables(tables: &Tables, app_dir: &Path) -> Outcome {
     let slice = read_slice(app_dir);
@@ -170,7 +252,17 @@ pub fn run_tables(tables: &Tables, app_dir: &Path) -> Outcome {
                     Ok(SelfcheckStatus::Pending)
                 } else {
                     match row.kind {
-                        InvariantKind::Runtime => runtime_result(tables, row.id, *current),
+                        InvariantKind::Runtime => {
+                            let check = runtime_result(tables, row.id, *current);
+                            // The check still runs when the report entry is
+                            // missing, so both causes are shown.
+                            let report = if xtask_case_counts(row.id, *current) {
+                                static_result(&static_results, row.id)
+                            } else {
+                                Ok(())
+                            };
+                            both(check, report)
+                        }
                         InvariantKind::Static => static_result(&static_results, row.id),
                     }
                     .map(|()| SelfcheckStatus::Pass)
@@ -230,7 +322,8 @@ pub fn render_json(report: &SelfcheckReport) -> String {
 pub(crate) mod tests {
     use super::*;
     use crate::harness::{Binding, TABLES};
-    use crate::registry::{InvariantRow, REGISTRY};
+    use crate::registry::REGISTRY;
+    use aurion_l4_practice::commands::InvariantRow;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -570,5 +663,169 @@ pub(crate) mod tests {
         ));
         let back: SelfcheckReport = serde_json::from_str(&json).expect("the JSON form parses");
         assert_eq!(back, report);
+    }
+
+    /// A one-row harness: `id`, first due at `first`, bound to `check`.
+    fn one_runtime_row(
+        id: &'static str,
+        first: &'static str,
+        check: crate::harness::CheckFn,
+    ) -> Tables {
+        // Leaked so that the tables are 'static; a test makes a handful.
+        let rows: &'static [InvariantRow] = Box::leak(Box::new([InvariantRow {
+            id,
+            name: "a_test_row",
+            first,
+            kind: InvariantKind::Runtime,
+        }]));
+        let bindings: &'static [Binding] = Box::leak(Box::new([Binding { id, check }]));
+        Tables {
+            registry: rows,
+            bindings,
+            ids: Box::leak(format!("{id}\n").into_boxed_str()),
+        }
+    }
+
+    #[test]
+    fn a_due_row_with_an_xtask_case_needs_its_report_entry() {
+        let tables = one_runtime_row("INV-L13", "S01", passes);
+
+        let app = ScratchApp::new(Some("S01"), Some("[]"));
+        let outcome = run_tables(&tables, app.path());
+        assert_eq!(status_of(&outcome, "INV-L13"), SelfcheckStatus::Fail);
+        assert!(cause_of(&outcome, "INV-L13").contains("no entry"));
+
+        let failing = r#"[{"id": "INV-L13", "result": "FAIL", "cause": "a second site"}]"#;
+        let app = ScratchApp::new(Some("S01"), Some(failing));
+        let outcome = run_tables(&tables, app.path());
+        assert_eq!(cause_of(&outcome, "INV-L13"), "a second site");
+
+        let passing = r#"[{"id": "INV-L13", "result": "PASS", "cause": ""}]"#;
+        let app = ScratchApp::new(Some("S01"), Some(passing));
+        let outcome = run_tables(&tables, app.path());
+        assert_eq!(status_of(&outcome, "INV-L13"), SelfcheckStatus::Pass);
+        assert_eq!(outcome.causes, Vec::new());
+
+        // A report that cannot be read fails the row as it fails a static
+        // row.
+        let app = ScratchApp::new(Some("S01"), None);
+        let outcome = run_tables(&tables, app.path());
+        assert!(cause_of(&outcome, "INV-L13").contains("aurion-checks.json"));
+
+        // Before its slice the row is not due, and no entry is needed.
+        let app = ScratchApp::new(Some("S00"), Some("[]"));
+        let outcome = run_tables(&tables, app.path());
+        assert_eq!(status_of(&outcome, "INV-L13"), SelfcheckStatus::Pending);
+    }
+
+    #[test]
+    fn a_row_with_an_xtask_case_passes_only_when_its_check_passes_too() {
+        let tables = one_runtime_row("INV-L13", "S01", fails);
+        let passing = r#"[{"id": "INV-L13", "result": "PASS", "cause": ""}]"#;
+        let app = ScratchApp::new(Some("S01"), Some(passing));
+        let outcome = run_tables(&tables, app.path());
+        assert_eq!(status_of(&outcome, "INV-L13"), SelfcheckStatus::Fail);
+        assert_eq!(cause_of(&outcome, "INV-L13"), "first line second line");
+
+        // Both failing: both causes, the check's first.
+        let app = ScratchApp::new(Some("S01"), Some("[]"));
+        let outcome = run_tables(&tables, app.path());
+        let cause = cause_of(&outcome, "INV-L13");
+        assert!(cause.starts_with("first line second line; "), "{cause}");
+        assert!(cause.contains("no entry"), "{cause}");
+    }
+
+    #[test]
+    fn the_xtask_case_of_a_row_counts_from_its_own_slice() {
+        // INV-V07 has an xtask case from S03: a row bound early is not yet
+        // asked for the entry.
+        let tables = one_runtime_row("INV-V07", "S01", passes);
+        let app = ScratchApp::new(Some("S02"), Some("[]"));
+        let outcome = run_tables(&tables, app.path());
+        assert_eq!(status_of(&outcome, "INV-V07"), SelfcheckStatus::Pass);
+        let app = ScratchApp::new(Some("S03"), Some("[]"));
+        let outcome = run_tables(&tables, app.path());
+        assert_eq!(status_of(&outcome, "INV-V07"), SelfcheckStatus::Fail);
+
+        // A row without an xtask case never needs an entry.
+        let tables = one_runtime_row("INV-L14", "S01", passes);
+        let app = ScratchApp::new(Some("S41"), Some("[]"));
+        let outcome = run_tables(&tables, app.path());
+        assert_eq!(status_of(&outcome, "INV-L14"), SelfcheckStatus::Pass);
+    }
+
+    #[test]
+    fn the_handler_returns_the_report_and_shares_the_causes() {
+        struct NoClock;
+        impl Clock for NoClock {
+            fn today(&self) -> aurion_l1_ledger::posting::CurrentDate {
+                unreachable!("selfcheck reads no clock")
+            }
+            fn now(&self) -> aurion_l1_ledger::UtcTimestamp {
+                unreachable!("selfcheck reads no clock")
+            }
+        }
+        let app = ScratchApp::new(Some("S00"), None);
+        let (handler, causes) = SelfcheckHandler::new(app.path());
+        let payload = CommandPayload::of(&SelfcheckRequest {}).expect("a payload");
+        let outcome = handler
+            .handle(None, &payload, &NoClock)
+            .expect("the handler runs");
+        let report: SelfcheckReport = outcome.read().expect("a report");
+        let direct = run(app.path());
+        assert_eq!(report, direct.report);
+        assert_eq!(*causes.lock().expect("the causes"), direct.causes);
+        assert_eq!(direct.causes.len(), 4);
+
+        let wrong = CommandPayload(serde_json::json!("not a request"));
+        assert_eq!(
+            handler.handle(None, &wrong, &NoClock),
+            Err(CommandError::ShapeInvalid)
+        );
+    }
+
+    #[test]
+    fn the_run_through_the_registry_is_the_direct_run() {
+        let app = ScratchApp::new(Some("S00"), Some(ALL_PASS));
+        let through = run_through_registry(app.path()).expect("selfcheck dispatches");
+        assert_eq!(through, run(app.path()));
+        let app = ScratchApp::new(Some("S00"), None);
+        let through = run_through_registry(app.path()).expect("selfcheck dispatches");
+        assert_eq!(through, run(app.path()));
+        assert_eq!(through.causes.len(), 4);
+    }
+
+    #[cfg(feature = "test-fixtures")]
+    #[test]
+    fn at_slice_1_the_ledger_rows_pass_and_inv_l13_needs_its_entry() {
+        const S01_ROWS: [&str; 8] = [
+            "INV-L01", "INV-L02", "INV-L03", "INV-L04", "INV-L05", "INV-L13", "INV-L14", "INV-L16",
+        ];
+        let with_l13 = ALL_PASS.replacen(
+            "[",
+            r#"[{"id": "INV-L13", "result": "PASS", "cause": ""},"#,
+            1,
+        );
+        let app = ScratchApp::new(Some("S01"), Some(&with_l13));
+        let outcome = run(app.path());
+        assert_eq!(outcome.causes, Vec::new());
+        for row in &outcome.report.rows {
+            let due = SLICE_0.contains(&row.id.as_str()) || S01_ROWS.contains(&row.id.as_str());
+            let expected = if due {
+                SelfcheckStatus::Pass
+            } else {
+                SelfcheckStatus::Pending
+            };
+            assert_eq!(row.status, expected, "{}", row.id);
+        }
+
+        let app = ScratchApp::new(Some("S01"), Some(ALL_PASS));
+        let outcome = run(app.path());
+        let failed: Vec<&str> = outcome
+            .causes
+            .iter()
+            .map(|cause| cause.id.as_str())
+            .collect();
+        assert_eq!(failed, ["INV-L13"]);
     }
 }

@@ -9,8 +9,9 @@ use std::fmt;
 
 use aurion_money::invariant_checks;
 
-use crate::channel::InvariantKind;
-use crate::registry::{INVARIANT_IDS, InvariantRow, REGISTRY};
+use aurion_l4_practice::commands::{InvariantKind, InvariantRow};
+
+use crate::registry::{INVARIANT_IDS, REGISTRY};
 
 /// A slice id, `S00` to `S99`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -51,11 +52,10 @@ pub struct Binding {
     pub check: CheckFn,
 }
 
-/// The binding table: each runtime invariant that has a test, with its
-/// check function. INV-M02 to INV-M06 are the plain public functions of
-/// `aurion_money::invariant_checks`; their cases are the same at every
-/// slice.
-pub const BINDINGS: &[Binding] = &[
+/// The bindings of slice 0. INV-M02 to INV-M06 are the plain public
+/// functions of `aurion_money::invariant_checks`; their cases are the same
+/// at every slice.
+const SLICE_0_BINDINGS: &[Binding] = &[
     Binding {
         id: "INV-M02",
         check: |_| invariant_checks::inv_m02(),
@@ -81,6 +81,70 @@ pub const BINDINGS: &[Binding] = &[
         check: inv_a03,
     },
 ];
+
+/// The ledger rows of S01. They need the fault points and the digest of
+/// the kernel's `test-fixtures` feature; a build without it leaves them
+/// unbound, so a due one fails as unbound.
+#[cfg(feature = "test-fixtures")]
+const LEDGER_BINDINGS: &[Binding] = crate::ledger_checks::BINDINGS;
+#[cfg(not(feature = "test-fixtures"))]
+const LEDGER_BINDINGS: &[Binding] = &[];
+
+/// `first` followed by `second`. `first` is not empty.
+const fn joined<const N: usize>(first: &[Binding], second: &[Binding]) -> [Binding; N] {
+    let mut table = [first[0]; N];
+    let mut index = 0;
+    while index < first.len() {
+        table[index] = first[index];
+        index += 1;
+    }
+    let mut index = 0;
+    while index < second.len() {
+        table[first.len() + index] = second[index];
+        index += 1;
+    }
+    table
+}
+
+const ALL_BINDINGS: [Binding; SLICE_0_BINDINGS.len() + LEDGER_BINDINGS.len()] =
+    joined(SLICE_0_BINDINGS, LEDGER_BINDINGS);
+
+/// The binding table: each runtime invariant that has a test, with its
+/// check function.
+pub const BINDINGS: &[Binding] = &ALL_BINDINGS;
+
+/// A runtime row with an `xtask` case: the row also needs the entry that
+/// `cargo xtask check-all` writes under its id (07 section 2, D-145).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct XtaskCase {
+    /// The invariant id.
+    pub id: &'static str,
+    /// The slice from which the case counts.
+    pub from: &'static str,
+}
+
+/// The runtime rows with an `xtask` case.
+pub const XTASK_CASES: &[XtaskCase] = &[
+    XtaskCase {
+        id: "INV-L13",
+        from: "S01",
+    },
+    XtaskCase {
+        id: "INV-V07",
+        from: "S03",
+    },
+    XtaskCase {
+        id: "INV-C02",
+        from: "S09",
+    },
+];
+
+/// Whether the row `id` needs its report entry in a run for `slice`.
+pub fn xtask_case_counts(id: &str, slice: Slice) -> bool {
+    XTASK_CASES
+        .iter()
+        .any(|case| case.id == id && Slice::parse(case.from).is_some_and(|from| from <= slice))
+}
 
 /// The three tables of a harness.
 #[derive(Debug, Clone, Copy)]
@@ -443,6 +507,47 @@ mod tests {
         one_fault(&FIXTURE_ROW_REMOVED, S00, "INV-X03");
         one_fault(&FIXTURE_DUE_ROW_UNBOUND, S00, "INV-M02");
         one_fault(&FIXTURE_BINDING_WITHOUT_ROW, S00, "INV-Z99");
+    }
+
+    // The S01 rows are bound only with the kernel's test fixtures.
+    #[cfg(feature = "test-fixtures")]
+    #[test]
+    fn the_tables_of_the_tree_have_no_fault_at_slice_1() {
+        assert_eq!(structure_faults(&TABLES, Slice(1)), Vec::<String>::new());
+    }
+
+    // The S01 rows are bound only with the kernel's test fixtures.
+    #[cfg(feature = "test-fixtures")]
+    #[test]
+    fn the_slice_1_ledger_rows_are_bound() {
+        let bound: Vec<&str> = BINDINGS.iter().map(|binding| binding.id).collect();
+        for id in [
+            "INV-L01", "INV-L02", "INV-L03", "INV-L04", "INV-L05", "INV-L13", "INV-L14", "INV-L16",
+        ] {
+            assert!(bound.contains(&id), "{id} is bound");
+        }
+        // The slice-0 bindings come first, INV-M02 first of all, as the
+        // fixture of a due row with no binding entry expects.
+        assert_eq!(BINDINGS[0].id, "INV-M02");
+    }
+
+    #[test]
+    fn the_xtask_cases_are_runtime_rows_and_count_from_their_slice() {
+        for case in XTASK_CASES {
+            let row = REGISTRY
+                .iter()
+                .find(|row| row.id == case.id)
+                .unwrap_or_else(|| panic!("{} is in the registry", case.id));
+            assert_eq!(row.kind, InvariantKind::Runtime, "{}", case.id);
+            assert!(Slice::parse(case.from).is_some(), "{}", case.id);
+        }
+        assert!(!xtask_case_counts("INV-L13", Slice(0)));
+        assert!(xtask_case_counts("INV-L13", Slice(1)));
+        assert!(!xtask_case_counts("INV-V07", Slice(2)));
+        assert!(xtask_case_counts("INV-V07", Slice(3)));
+        assert!(!xtask_case_counts("INV-C02", Slice(8)));
+        assert!(xtask_case_counts("INV-C02", Slice(9)));
+        assert!(!xtask_case_counts("INV-L14", Slice(41)));
     }
 
     #[test]

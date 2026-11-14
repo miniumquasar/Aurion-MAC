@@ -1,0 +1,257 @@
+//! The ledger connection that L1 works on.
+//!
+//! L1 never opens a file. The composition root opens the SQLite file, sets
+//! `journal_mode=WAL`, `synchronous=FULL` and `foreign_keys=ON`, applies
+//! [`MIGRATIONS`] to a new file and hands the connection over as a
+//! [`LedgerConnection`].
+
+use rusqlite::Connection;
+
+use crate::LedgerError;
+use crate::audit::ActionRegistry;
+#[cfg(feature = "test-fixtures")]
+use crate::fixtures::FaultPoint;
+
+/// One schema migration of L1: its number, global across all layers and
+/// contiguous from 1, its name and its statements.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Migration {
+    /// The migration number.
+    pub number: u32,
+    /// The file name without its extension.
+    pub name: &'static str,
+    /// The statements, as one SQL text.
+    pub sql: &'static str,
+}
+
+/// The migrations that L1 owns, in order.
+pub const MIGRATIONS: &[Migration] = &[Migration {
+    number: 1,
+    name: "0001_l1",
+    sql: include_str!("../migrations/0001_l1.sql"),
+}];
+
+/// An open SQLite connection handed to L1: the development file in S01 and
+/// S02. It also carries the audit codes and actor kinds registered on it
+/// for the life of the process (`l1.audit.register_actions`).
+#[derive(Debug)]
+pub struct LedgerConnection {
+    pub(crate) connection: Connection,
+    pub(crate) registry: ActionRegistry,
+    #[cfg(feature = "test-fixtures")]
+    pub(crate) armed: Vec<FaultPoint>,
+}
+
+impl LedgerConnection {
+    /// Takes over an open connection. It must have `foreign_keys=ON`: the
+    /// ledger's references are part of its integrity, so a connection
+    /// without them is refused (`StorageFailed`).
+    pub fn new(connection: Connection) -> Result<Self, LedgerError> {
+        let foreign_keys: i64 =
+            connection.query_row("PRAGMA foreign_keys", [], |row| row.get(0))?;
+        if foreign_keys != 1 {
+            return Err(LedgerError::StorageFailed(
+                "the connection does not have foreign_keys=ON".to_owned(),
+            ));
+        }
+        Ok(LedgerConnection {
+            connection,
+            registry: ActionRegistry::default(),
+            #[cfg(feature = "test-fixtures")]
+            armed: Vec::new(),
+        })
+    }
+
+    /// Arms a fault point: the next time the kernel reaches it, the
+    /// operation fails there once with `StorageFailed` and the point is
+    /// disarmed. Armed only by a script or a selfcheck row, never through a
+    /// UI command.
+    #[cfg(feature = "test-fixtures")]
+    pub fn arm(&mut self, point: FaultPoint) {
+        if !self.armed.contains(&point) {
+            self.armed.push(point);
+        }
+    }
+
+    /// Runs `body` in one SQLite transaction: its writes are committed
+    /// together when it returns a value and rolled back together when it
+    /// returns an error. Before the unit of work of S04, every write
+    /// function of L1 is one such unit by itself.
+    pub(crate) fn unit<T>(
+        &mut self,
+        body: impl FnOnce(&mut Unit<'_>) -> Result<T, LedgerError>,
+    ) -> Result<T, LedgerError> {
+        let transaction = self.connection.transaction()?;
+        let mut unit = Unit {
+            connection: &transaction,
+            registry: &self.registry,
+            #[cfg(feature = "test-fixtures")]
+            armed: &mut self.armed,
+        };
+        let value = body(&mut unit)?;
+        transaction.commit()?;
+        Ok(value)
+    }
+}
+
+/// What a write function works with inside its transaction.
+pub(crate) struct Unit<'a> {
+    /// The connection, inside the open transaction.
+    pub(crate) connection: &'a Connection,
+    /// The audit codes and actor kinds registered on the connection.
+    pub(crate) registry: &'a ActionRegistry,
+    #[cfg(feature = "test-fixtures")]
+    armed: &'a mut Vec<FaultPoint>,
+}
+
+#[cfg(feature = "test-fixtures")]
+impl Unit<'_> {
+    /// Fails once at `point` when it is armed.
+    pub(crate) fn fault(&mut self, point: FaultPoint) -> Result<(), LedgerError> {
+        match self.armed.iter().position(|armed| *armed == point) {
+            Some(index) => {
+                self.armed.remove(index);
+                Err(LedgerError::StorageFailed(format!(
+                    "fault point {} fired",
+                    point.name()
+                )))
+            }
+            None => Ok(()),
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod testing {
+    //! A fresh ledger file for the unit tests of this crate.
+
+    use rusqlite::Connection;
+    use tempfile::TempDir;
+
+    use super::{LedgerConnection, MIGRATIONS};
+
+    /// A ledger in a temporary directory, which lives as long as this value.
+    pub(crate) struct TestLedger {
+        pub(crate) ledger: LedgerConnection,
+        directory: TempDir,
+    }
+
+    impl TestLedger {
+        /// A second raw connection to the same file, for the raw SQL that a
+        /// test needs.
+        pub(crate) fn raw(&self) -> Connection {
+            let connection =
+                Connection::open(self.directory.path().join("ledger.db")).expect("opens");
+            connection
+                .pragma_update(None, "foreign_keys", "ON")
+                .expect("sets foreign_keys");
+            connection
+        }
+    }
+
+    /// A new ledger file with the L1 schema and no book.
+    pub(crate) fn empty_ledger() -> TestLedger {
+        let directory = tempfile::tempdir().expect("a temporary directory");
+        let connection = Connection::open(directory.path().join("ledger.db")).expect("opens");
+        connection
+            .pragma_update(None, "journal_mode", "WAL")
+            .expect("sets WAL");
+        connection
+            .pragma_update(None, "synchronous", "FULL")
+            .expect("sets synchronous");
+        connection
+            .pragma_update(None, "foreign_keys", "ON")
+            .expect("sets foreign_keys");
+        for migration in MIGRATIONS {
+            connection
+                .execute_batch(migration.sql)
+                .expect("the migration applies");
+        }
+        TestLedger {
+            ledger: LedgerConnection::new(connection).expect("a ledger connection"),
+            directory,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::Connection;
+
+    use super::testing::empty_ledger;
+    use super::*;
+
+    #[test]
+    fn the_migration_applies_to_a_fresh_file() {
+        let test = empty_ledger();
+        let tables: i64 = test
+            .ledger
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name LIKE 'l1\\_%' ESCAPE '\\'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("counts");
+        assert_eq!(tables, 10);
+        let other: i64 = test
+            .ledger
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'l1\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("counts");
+        assert_eq!(other, 0, "every table carries the prefix l1_");
+    }
+
+    #[test]
+    fn every_table_is_strict() {
+        let test = empty_ledger();
+        let mut statement = test
+            .ledger
+            .connection
+            .prepare(
+                "SELECT name, strict FROM pragma_table_list WHERE name LIKE 'l1\\_%' ESCAPE '\\'",
+            )
+            .expect("prepares");
+        let rows: Vec<(String, i64)> = statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("queries")
+            .collect::<Result<_, _>>()
+            .expect("reads");
+        assert_eq!(rows.len(), 10);
+        for (name, strict) in rows {
+            assert_eq!(strict, 1, "{name} is STRICT");
+        }
+    }
+
+    #[test]
+    fn the_migrations_are_numbered_from_one_without_a_gap() {
+        for (index, migration) in MIGRATIONS.iter().enumerate() {
+            assert_eq!(migration.number as usize, index + 1);
+        }
+        assert_eq!(MIGRATIONS[0].name, "0001_l1");
+    }
+
+    #[test]
+    fn a_connection_without_foreign_keys_is_refused() {
+        let connection = Connection::open_in_memory().expect("opens");
+        connection
+            .pragma_update(None, "foreign_keys", "OFF")
+            .expect("sets foreign_keys");
+        let refused = LedgerConnection::new(connection).expect_err("refused");
+        assert_eq!(refused.code(), "StorageFailed");
+    }
+
+    #[test]
+    fn the_bundled_sqlite_is_at_least_3_51_3() {
+        // 05 section 2, "Ledger store": the bundled SQLite is 3.51.3 or later.
+        assert!(
+            rusqlite::version_number() >= 3_051_003,
+            "{}",
+            rusqlite::version()
+        );
+    }
+}

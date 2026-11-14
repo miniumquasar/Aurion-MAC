@@ -5,8 +5,17 @@ edition.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+default = ["test-fixtures"]
+# The fault points and the ledger digest that scripts and selfcheck rows
+# use (from S01). On by default here; a release build never enables it.
+test-fixtures = ["aurion-l1-ledger/test-fixtures"]
+
 [dependencies]
+aurion-l1-ledger = { workspace = true }
+aurion-l4-practice = { workspace = true }
 aurion-money = { workspace = true }
+rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-ts-rs = { workspace = true }
+tempfile = { workspace = true }

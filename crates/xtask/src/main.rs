@@ -1,12 +1,13 @@
 //! Repository checks, run as `cargo xtask <check>`.
 //!
 //! `check-layers` (INV-A01), `check-no-net` (INV-A02), `check-no-float`
-//! (INV-M01), `check-ui-money` (INV-A04), `check-frozen` and `check-all`,
-//! which runs them all and writes the report that `aurion-cli selfcheck`
-//! reads. xtask reads the repository; it links no AURION crate.
+//! (INV-M01), `check-ui-money` (INV-A04), `check-human-actor` (INV-L13),
+//! `check-frozen` and `check-all`, which runs them all and writes the
+//! report that `aurion-cli selfcheck` reads. xtask reads the repository; it links no AURION crate.
 #![forbid(unsafe_code)]
 
 mod frozen;
+mod human_actor;
 mod layers;
 mod no_float;
 mod no_net;
@@ -30,6 +31,7 @@ const USAGE: &str = "usage: cargo xtask <check>
   check-no-net [--metadata <path>]   no network code (INV-A02)
   check-no-float                     no float in the money crate (INV-M01)
   check-ui-money                     no money arithmetic in the UI (INV-A04)
+  check-human-actor                  one construction site of HumanActor (INV-L13)
   check-frozen                       FROZEN.lock matches the frozen files
   check-all                          all of them; writes target/aurion-checks.json
 
@@ -134,12 +136,14 @@ fn check_all(app: &Path) -> bool {
     };
     let no_float = no_float::check(app);
     let ui_money = ui_money::check(app);
+    let human_actor = human_actor::check(app);
 
     let entries = [
         layers.entry("INV-A01"),
         no_net.entry("INV-A02"),
         no_float.entry("INV-M01"),
         ui_money.entry("INV-A04"),
+        human_actor.entry("INV-L13"),
     ];
     for entry in &entries {
         if entry.cause.is_empty() {
@@ -187,6 +191,7 @@ fn main() -> ExitCode {
         }
         ["check-no-float"] => print_checked("check-no-float", &no_float::check(&app)),
         ["check-ui-money"] => print_checked("check-ui-money", &ui_money::check(&app)),
+        ["check-human-actor"] => print_checked("check-human-actor", &human_actor::check(&app)),
         ["check-frozen"] => print_faults("check-frozen", &frozen::tree_faults(&app)),
         ["check-all"] => check_all(&app),
         _ => {

@@ -1,0 +1,192 @@
+//! L4 `permissions`: authenticate the user, build the only `HumanActor`,
+//! and check every command before its handler runs (D-88).
+//!
+//! In S01 and S02 there is one built-in local user and `authenticate` takes
+//! no credential. Key slots arrive in S03; further users and role
+//! enforcement in S08.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use aurion_l1_ledger::audit::{AuditActionSpec, HumanActor, SessionRef, UserId};
+use aurion_l1_ledger::chart::{self, BookSpec};
+use aurion_l1_ledger::posting::BookId;
+use aurion_l1_ledger::{LedgerConnection, LedgerError};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::commands::{CommandError, CommandName};
+
+/// The id of the one built-in local user of S01 and S02.
+const BUILT_IN_USER: &str = "1";
+
+/// A user's role. Roles are enforced from S08; the built-in user is Owner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Role {
+    /// May do everything a human may do.
+    Owner,
+    /// May review and close.
+    Reviewer,
+    /// May prepare and post.
+    Preparer,
+    /// May read.
+    Viewer,
+}
+
+/// An authenticated user at work on one ledger connection. It is held in
+/// the session table of `l4.commands` and never sent on the channel
+/// (D-175, D-184).
+#[derive(Debug)]
+pub struct Session {
+    session_id: String,
+    connection: LedgerConnection,
+    user_id: UserId,
+    role: Role,
+    actor: HumanActor,
+    book_id: BookId,
+}
+
+impl Session {
+    /// The session's id.
+    pub fn session_id(&self) -> &str {
+        &self.session_id
+    }
+
+    /// The user.
+    pub fn user_id(&self) -> UserId {
+        self.user_id
+    }
+
+    /// The user's role.
+    pub fn role(&self) -> Role {
+        self.role
+    }
+
+    /// The one book of the connection.
+    pub fn book_id(&self) -> BookId {
+        self.book_id
+    }
+
+    /// The user as the kernel's write functions take it.
+    pub fn actor(&self) -> &HumanActor {
+        &self.actor
+    }
+
+    /// The ledger connection, for reading.
+    pub fn connection(&self) -> &LedgerConnection {
+        &self.connection
+    }
+
+    /// The ledger connection and the actor together, for a write function
+    /// that takes both.
+    pub fn parts(&mut self) -> (&mut LedgerConnection, &HumanActor) {
+        (&mut self.connection, &self.actor)
+    }
+
+    /// The channel form of the session.
+    pub fn view(&self) -> SessionView {
+        SessionView {
+            session_id: self.session_id.clone(),
+            user_id: self.user_id,
+            role: self.role,
+            book_id: self.book_id,
+        }
+    }
+}
+
+/// The channel form of a [`Session`] (D-175, D-184).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SessionView {
+    /// The session's id.
+    pub session_id: String,
+    /// The user.
+    #[ts(type = "string")]
+    pub user_id: UserId,
+    /// The user's role.
+    pub role: Role,
+    /// The vault's one book.
+    #[ts(type = "string")]
+    pub book_id: BookId,
+}
+
+/// What `authorize` returns: the command it allowed, and for whom.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Authorization {
+    /// The command.
+    pub command: CommandName,
+    /// The user.
+    pub user_id: UserId,
+    /// The user's role.
+    pub role: Role,
+}
+
+/// The ids of the sessions of this process: `session-1`, `session-2`, ...
+static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
+
+fn built_in_user() -> Result<UserId, LedgerError> {
+    BUILT_IN_USER.parse()
+}
+
+/// The built-in user acting in the session named `session_id`. This is the
+/// one construction site of `HumanActor` (D-45, D-150).
+fn built_in_actor(session_id: &str) -> Result<HumanActor, LedgerError> {
+    Ok(HumanActor::from_session(
+        built_in_user()?,
+        SessionRef::new(session_id),
+    ))
+}
+
+/// The audit codes and non-human actor kinds that L4 declares. The
+/// composition root registers them through `l1.audit.register_actions` at
+/// start-up (D-189). L4 writes no audit code of its own before S03.
+pub fn audit_action_specs() -> Vec<AuditActionSpec> {
+    Vec::new()
+}
+
+/// Creates the one entity and book of a new development file as the
+/// built-in user, through `l1.chart.create_book`. The composition root
+/// calls it once on a new file (S01 and S02); from S03 the `create_vault`
+/// handler creates the book inside the creation act.
+///
+/// Errors: those of `l1.chart.create_book`.
+pub fn create_development_book(
+    ledger: &mut LedgerConnection,
+    spec: &BookSpec,
+) -> Result<BookId, LedgerError> {
+    let actor = built_in_actor("book-creation")?;
+    chart::create_book(ledger, spec, &actor)
+}
+
+/// `l4.permissions.authenticate`: in S01 and S02 it takes no credential and
+/// returns the session of the built-in user. It reads the one book of the
+/// connection and sets `Session.book_id` (D-184).
+///
+/// Errors: `NotFound` when the connection holds no book.
+pub fn authenticate(ledger: LedgerConnection) -> Result<Session, CommandError> {
+    let book = chart::book(&ledger)?;
+    let session_id = format!("session-{}", NEXT_SESSION.fetch_add(1, Ordering::Relaxed));
+    let actor = built_in_actor(&session_id)?;
+    Ok(Session {
+        session_id,
+        connection: ledger,
+        user_id: actor.user_id(),
+        role: Role::Owner,
+        actor,
+        book_id: book.book_id,
+    })
+}
+
+/// `l4.permissions.authorize`: before S08 it checks only that the command
+/// exists and that the user is Active. The built-in user is always Active.
+pub fn authorize(session: &Session, command: CommandName) -> Result<Authorization, CommandError> {
+    Ok(Authorization {
+        command,
+        user_id: session.user_id,
+        role: session.role,
+    })
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,14 +1,35 @@
-//! The command-channel types of the S00 harness (D-161).
+//! The types of the `selfcheck` command (D-144, D-161).
 //!
-//! Their TypeScript forms in `ui/src/generated/` are written by the `ts-rs`
+//! They were the channel types of the S00 harness and keep their names, so
+//! the generated TypeScript file names stay. L4 holds no invariant
+//! registry: `aurion-cli` keeps the registry, the binding table and the
+//! runner, and `aurion-app` and `aurion-cli` each register the `selfcheck`
+//! handler that runs them.
+//!
+//! The TypeScript forms in `ui/src/generated/` are written by the `ts-rs`
 //! export tests that `cargo test` runs; they are never written by hand.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+/// One row of the invariant registry: the registry row type, not a channel
+/// type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InvariantRow {
+    /// The invariant id, `INV-xnn`.
+    pub id: &'static str,
+    /// The invariant name.
+    pub name: &'static str,
+    /// The first slice of the invariant (`Snn`), or its gate.
+    pub first: &'static str,
+    /// Where the result comes from.
+    pub kind: InvariantKind,
+}
+
 /// The request of the `selfcheck` command: a struct with no fields, `{}` on
 /// the wire (D-169).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
 #[ts(export)]
 pub struct SelfcheckRequest {}
 
@@ -75,6 +96,8 @@ mod tests {
         assert_eq!(json(&SelfcheckRequest {}), "{}");
         let request: SelfcheckRequest = serde_json::from_str("{}").expect("deserialises");
         assert_eq!(request, SelfcheckRequest {});
+        // The request has no fields: anything else is not this request.
+        assert!(serde_json::from_str::<SelfcheckRequest>(r#"{"rows":[]}"#).is_err());
     }
 
     #[test]

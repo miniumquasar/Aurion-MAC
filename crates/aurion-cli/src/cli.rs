@@ -1,30 +1,45 @@
-//! The command line of `aurion-cli`.
+//! The command line of `aurion-cli`: `selfcheck [--json]` and
+//! `script <name>`.
 
 use std::io::Write;
 
-use crate::{paths, selfcheck};
+use crate::{paths, script, selfcheck};
 
-const USAGE: &str = "usage: aurion-cli selfcheck [--json]";
+const USAGE: &str = "usage: aurion-cli selfcheck [--json]\n       aurion-cli script <name>";
 
 /// Runs `aurion-cli` with `arguments` (the program name left out), writing
 /// to `stdout` and `stderr`, and returns the exit code.
 ///
 /// `selfcheck` prints the text form and `selfcheck --json` the JSON form of
 /// the report; each FAIL cause goes to `stderr` as `<id>: <cause>`; the exit
-/// code is 0 when no row is FAIL, else 1 (D-145). An unknown command line
-/// is exit code 2.
+/// code is 0 when no row is FAIL, else 1 (D-145). The report comes through
+/// the command registry (D-144).
+///
+/// `script <name>` runs a compiled script: exit code 0 when its results
+/// match its golden file, else 1 with one line per difference on `stderr`.
+///
+/// An unknown script or command line is exit code 2.
 pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) -> u8 {
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
-    let json = match arguments.as_slice() {
-        ["selfcheck"] => false,
-        ["selfcheck", "--json"] => true,
+    match arguments.as_slice() {
+        ["selfcheck"] => run_selfcheck(false, stdout, stderr),
+        ["selfcheck", "--json"] => run_selfcheck(true, stdout, stderr),
+        ["script", name] => run_script(name, stderr),
         _ => {
             let _ = writeln!(stderr, "{USAGE}");
-            return 2;
+            2
+        }
+    }
+}
+
+fn run_selfcheck(json: bool, stdout: &mut dyn Write, stderr: &mut dyn Write) -> u8 {
+    let outcome = match selfcheck::run_through_registry(&paths::app_dir()) {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            let _ = writeln!(stderr, "selfcheck cannot be dispatched: {error}");
+            return 1;
         }
     };
-
-    let outcome = selfcheck::run(&paths::app_dir());
     for cause in &outcome.causes {
         let _ = writeln!(stderr, "{}: {}", cause.id, cause.cause);
     }
@@ -36,12 +51,28 @@ pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write)
     u8::from(!outcome.causes.is_empty())
 }
 
+fn run_script(name: &str, stderr: &mut dyn Write) -> u8 {
+    let Some(differences) = script::run(name) else {
+        let _ = writeln!(
+            stderr,
+            "no script is named {name:?}; the scripts are {}",
+            script::SCRIPTS.join(", ")
+        );
+        let _ = writeln!(stderr, "{USAGE}");
+        return 2;
+    };
+    for difference in &differences {
+        let _ = writeln!(stderr, "{difference}");
+    }
+    u8::from(!differences.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::channel::{SelfcheckReport, SelfcheckStatus};
     use crate::paths::app_dir;
     use crate::selfcheck;
+    use aurion_l4_practice::commands::{SelfcheckReport, SelfcheckStatus};
 
     fn run_with(arguments: &[&str]) -> (u8, String, String) {
         let arguments: Vec<String> = arguments
@@ -100,6 +131,7 @@ mod tests {
             &["selfcheck", "--json", "extra"],
             &["--json"],
             &["script"],
+            &["script", "s01-golden-tb", "extra"],
         ] {
             let (code, stdout, stderr) = run_with(arguments);
             assert_eq!(code, 2, "{arguments:?}");
@@ -108,6 +140,24 @@ mod tests {
                 stderr.contains("usage: aurion-cli selfcheck"),
                 "{arguments:?}"
             );
+            assert!(stderr.contains("aurion-cli script <name>"), "{arguments:?}");
         }
+    }
+
+    #[test]
+    fn an_unknown_script_is_a_usage_error() {
+        let (code, stdout, stderr) = run_with(&["script", "s99-nothing"]);
+        assert_eq!(code, 2);
+        assert_eq!(stdout, "");
+        assert!(stderr.contains("s01-golden-tb"), "{stderr}");
+        assert!(stderr.contains("usage: aurion-cli"), "{stderr}");
+    }
+
+    #[test]
+    fn the_golden_script_matches_and_exits_0() {
+        let (code, stdout, stderr) = run_with(&["script", "s01-golden-tb"]);
+        assert_eq!(stderr, "");
+        assert_eq!(stdout, "");
+        assert_eq!(code, 0);
     }
 }

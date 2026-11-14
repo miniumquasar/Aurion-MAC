@@ -1,0 +1,99 @@
+//! The argument structs of the S01 commands whose handlers L4 owns.
+//!
+//! Each handler deserialises its own struct from the opaque
+//! `CommandPayload` (D-149). No struct names a book: the handler takes the
+//! book from the session (D-184). Results are the kernel's own result types.
+
+use aurion_l1_ledger::Date;
+use aurion_l1_ledger::chart::{AccountInput, ChartFilter};
+use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId};
+use aurion_l1_ledger::posting::{
+    DateRange, DocumentId, DocumentType, IdempotencyKey, PeriodSelector,
+};
+use serde::{Deserialize, Serialize};
+
+/// The arguments of `save_account`: create, edit or deactivate an account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaveAccountArgs {
+    /// The account as it should be.
+    pub account: AccountInput,
+}
+
+/// The arguments of `list_accounts`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListAccountsArgs {
+    /// Which accounts to list.
+    #[serde(default)]
+    pub filter: ChartFilter,
+}
+
+/// The arguments of `save_manual_journal_draft`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaveManualJournalDraftArgs {
+    /// The draft to update; absent to create one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft_id: Option<ManualJournalDraftId>,
+    /// The accounting date.
+    pub date: Date,
+    /// Whether the journal belongs to the adjustment period.
+    pub adjustment: bool,
+    /// The lines.
+    pub lines: Vec<LineInput>,
+    /// The journal's narrative.
+    pub narrative: String,
+}
+
+/// The arguments of `list_manual_journal_drafts`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListManualJournalDraftsArgs {}
+
+/// The arguments of `post_manual_journal`. The UI creates the key once per
+/// entry form and reuses it when the same form is sent again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PostManualJournalArgs {
+    /// The draft to post.
+    pub draft_id: ManualJournalDraftId,
+    /// The key of this posting call.
+    pub idempotency_key: IdempotencyKey,
+}
+
+/// The arguments of `reverse_manual_journal`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReverseManualJournalArgs {
+    /// The posted document to reverse.
+    pub document_id: DocumentId,
+    /// The reversal's date; the original's date when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<Date>,
+    /// The key of this posting call.
+    pub idempotency_key: IdempotencyKey,
+}
+
+/// The arguments of `trial_balance`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrialBalanceArgs {
+    /// The dates covered.
+    pub selector: PeriodSelector,
+}
+
+/// The arguments of `list_documents`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListDocumentsArgs {
+    /// Only documents of this type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document_type: Option<DocumentType>,
+    /// Only documents of the journal with this code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub journal_code: Option<String>,
+    /// Only documents dated within this range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range: Option<DateRange>,
+}

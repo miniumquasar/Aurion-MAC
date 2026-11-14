@@ -1,0 +1,444 @@
+//! L4 `commands`: the single registry of named commands and the single
+//! entry point, `dispatch`, between the UI and the kernel (D-90).
+//!
+//! A [`Commands`] value is that registry: the registered handlers, the
+//! session table and the clock. The composition root builds one at
+//! start-up; scripts and selfcheck rows build their own on a temporary
+//! ledger. `dispatch` refuses a command before its handler runs when the
+//! command is not registered, when it needs a session and has none, when
+//! it needs the network, or when `authorize` refuses it.
+//!
+//! `CommandPayload` and `CommandOutcome` are opaque JSON values: each
+//! handler deserialises the argument struct of its own layer, so L4 names
+//! no type of a higher layer (D-149).
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use aurion_l1_ledger::posting::CurrentDate;
+use aurion_l1_ledger::{LedgerError, UtcTimestamp};
+use serde::{Deserialize, Serialize};
+
+use crate::permissions::{self, Role, Session, SessionView};
+
+pub mod args;
+mod handlers;
+mod selfcheck;
+
+pub use self::selfcheck::{
+    InvariantKind, InvariantRow, SelfcheckReport, SelfcheckRequest, SelfcheckRow, SelfcheckStatus,
+};
+
+/// The closed list of commands, by first slice. A command is named after
+/// the function its handler reaches. A new command needs a blueprint
+/// change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CommandName {
+    /// Runs the invariant registry (pre-session).
+    Selfcheck,
+    /// Creates, edits or deactivates an account.
+    SaveAccount,
+    /// Lists accounts.
+    ListAccounts,
+    /// Saves a manual-journal draft.
+    SaveManualJournalDraft,
+    /// Lists the unposted manual-journal drafts.
+    ListManualJournalDrafts,
+    /// Posts a manual-journal draft (`l1.journal.post_manual_journal_draft`).
+    PostManualJournal,
+    /// Reverses a posted manual journal.
+    ReverseManualJournal,
+    /// Reads the trial balance.
+    TrialBalance,
+    /// Lists posted documents.
+    ListDocuments,
+}
+
+impl CommandName {
+    /// Every command, in the order of the blueprint's table.
+    pub const ALL: &'static [CommandName] = &[
+        CommandName::Selfcheck,
+        CommandName::SaveAccount,
+        CommandName::ListAccounts,
+        CommandName::SaveManualJournalDraft,
+        CommandName::ListManualJournalDrafts,
+        CommandName::PostManualJournal,
+        CommandName::ReverseManualJournal,
+        CommandName::TrialBalance,
+        CommandName::ListDocuments,
+    ];
+
+    /// The name as it is written on the channel.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CommandName::Selfcheck => "selfcheck",
+            CommandName::SaveAccount => "save_account",
+            CommandName::ListAccounts => "list_accounts",
+            CommandName::SaveManualJournalDraft => "save_manual_journal_draft",
+            CommandName::ListManualJournalDrafts => "list_manual_journal_drafts",
+            CommandName::PostManualJournal => "post_manual_journal",
+            CommandName::ReverseManualJournal => "reverse_manual_journal",
+            CommandName::TrialBalance => "trial_balance",
+            CommandName::ListDocuments => "list_documents",
+        }
+    }
+
+    /// What the command may do to a posted document whose id its arguments
+    /// take: nothing when it takes none. No command edits or deletes a
+    /// posted document (INV-L03), so [`PostedDocumentUse`] has no such
+    /// variant, and a new command has to be placed here before it compiles.
+    pub fn posted_document_use(self) -> Option<PostedDocumentUse> {
+        match self {
+            CommandName::ReverseManualJournal => Some(PostedDocumentUse::Reverse),
+            CommandName::Selfcheck
+            | CommandName::SaveAccount
+            | CommandName::ListAccounts
+            | CommandName::SaveManualJournalDraft
+            | CommandName::ListManualJournalDrafts
+            | CommandName::PostManualJournal
+            | CommandName::TrialBalance
+            | CommandName::ListDocuments => None,
+        }
+    }
+}
+
+impl fmt::Display for CommandName {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+/// What a command does with the posted document its arguments name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PostedDocumentUse {
+    /// It posts a reversal; the document itself is never touched.
+    Reverse,
+    /// It only reads the document.
+    Read,
+}
+
+/// Whether a command works with the network off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FeatureTag {
+    /// The command needs no network.
+    OfflineOk,
+    /// The command needs the network. Before the air-gap switch of S38
+    /// every such command is refused.
+    NeedsNetwork,
+}
+
+/// How a command is registered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommandSpec {
+    /// The command.
+    pub name: CommandName,
+    /// The roles that may run it (enforced from S08).
+    pub roles: &'static [Role],
+    /// Whether it needs the network.
+    pub feature_tag: FeatureTag,
+    /// Whether it runs without a session.
+    pub pre_session: bool,
+}
+
+/// A command's arguments: an opaque JSON value that L4 never interprets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandPayload(pub serde_json::Value);
+
+/// A command's result: an opaque JSON value that L4 never interprets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandOutcome(pub serde_json::Value);
+
+impl CommandPayload {
+    /// The payload of an argument struct.
+    pub fn of<T: Serialize>(arguments: &T) -> Result<Self, CommandError> {
+        serde_json::to_value(arguments)
+            .map(CommandPayload)
+            .map_err(|_| CommandError::ShapeInvalid)
+    }
+
+    /// The argument struct in the payload; `ShapeInvalid` when the payload
+    /// is not one.
+    pub fn read<T: for<'de> Deserialize<'de>>(&self) -> Result<T, CommandError> {
+        serde_json::from_value(self.0.clone()).map_err(|_| CommandError::ShapeInvalid)
+    }
+}
+
+impl CommandOutcome {
+    /// The outcome of a result value.
+    pub fn of<T: Serialize>(result: &T) -> Result<Self, CommandError> {
+        serde_json::to_value(result)
+            .map(CommandOutcome)
+            .map_err(|_| CommandError::ShapeInvalid)
+    }
+
+    /// The result value in the outcome; `ShapeInvalid` when the outcome is
+    /// not one.
+    pub fn read<T: for<'de> Deserialize<'de>>(&self) -> Result<T, CommandError> {
+        serde_json::from_value(self.0.clone()).map_err(|_| CommandError::ShapeInvalid)
+    }
+}
+
+/// An event that a command reports beside its outcome: opaque text. No S01
+/// command reports one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandEvent(pub String);
+
+/// A named error code of the command channel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CommandError {
+    /// The command is not registered.
+    UnknownCommand,
+    /// The command is already registered.
+    DuplicateCommand,
+    /// The command needs a session and the request names none that is live.
+    NoSession,
+    /// The command needs the network.
+    FeatureNeedsNetwork,
+    /// `permissions` refuses the command or the act.
+    RedLine,
+    /// The user is disabled.
+    UserDisabled,
+    /// No clock was set, so a handler cannot read the date or the time.
+    ClockNotSet,
+    /// The payload is not the handler's argument struct, or a result could
+    /// not be written as an outcome.
+    ShapeInvalid,
+    /// An error of the ledger kernel passed through.
+    Ledger(LedgerError),
+    /// An error code of a handler outside L4.
+    Other(String),
+}
+
+impl CommandError {
+    /// The code as written in the blueprint.
+    pub fn code(&self) -> &str {
+        match self {
+            CommandError::UnknownCommand => "UnknownCommand",
+            CommandError::DuplicateCommand => "DuplicateCommand",
+            CommandError::NoSession => "NoSession",
+            CommandError::FeatureNeedsNetwork => "FeatureNeedsNetwork",
+            CommandError::RedLine => "RedLine",
+            CommandError::UserDisabled => "UserDisabled",
+            CommandError::ClockNotSet => "ClockNotSet",
+            CommandError::ShapeInvalid => "ShapeInvalid",
+            CommandError::Ledger(error) => error.code(),
+            CommandError::Other(code) => code,
+        }
+    }
+}
+
+impl fmt::Display for CommandError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CommandError::Ledger(error) => error.fmt(formatter),
+            other => formatter.write_str(other.code()),
+        }
+    }
+}
+
+impl std::error::Error for CommandError {}
+
+impl From<LedgerError> for CommandError {
+    fn from(error: LedgerError) -> Self {
+        CommandError::Ledger(error)
+    }
+}
+
+/// Where every handler reads the current date and time (D-182): the system
+/// clock in `aurion-app`; in scripts and selfcheck a fixture clock that
+/// returns a fixed instant, which only the script itself moves forward.
+pub trait Clock {
+    /// The current date.
+    fn today(&self) -> CurrentDate;
+    /// The current UTC time.
+    fn now(&self) -> UtcTimestamp;
+}
+
+/// The handler of one command. It deserialises the argument struct of its
+/// own layer from the payload and returns the result as an outcome.
+/// `session` is absent only for a pre-session command.
+pub trait CommandHandler {
+    /// Runs the command.
+    fn handle(
+        &self,
+        session: Option<&mut Session>,
+        payload: &CommandPayload,
+        clock: &dyn Clock,
+    ) -> Result<CommandOutcome, CommandError>;
+}
+
+/// One call on the command channel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandRequest {
+    /// The session the call runs in; absent for a pre-session command.
+    pub session_id: Option<String>,
+    /// The command.
+    pub command: CommandName,
+    /// The command's arguments.
+    pub payload: CommandPayload,
+}
+
+/// The answer of the command channel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandResponse {
+    /// The outcome, or the error code.
+    pub result: Result<CommandOutcome, CommandError>,
+    /// The events the command reported.
+    pub events: Vec<CommandEvent>,
+}
+
+struct Registered {
+    spec: CommandSpec,
+    handler: Box<dyn CommandHandler + Send>,
+}
+
+/// The command registry: handlers, sessions and the clock.
+#[derive(Default)]
+pub struct Commands {
+    registered: BTreeMap<CommandName, Registered>,
+    sessions: BTreeMap<String, Session>,
+    clock: Option<Box<dyn Clock + Send>>,
+}
+
+impl fmt::Debug for Commands {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Commands")
+            .field("registered", &self.registered.keys().collect::<Vec<_>>())
+            .field("sessions", &self.sessions.keys().collect::<Vec<_>>())
+            .field("clock_set", &self.clock.is_some())
+            .finish()
+    }
+}
+
+impl Commands {
+    /// An empty registry: no handler, no session, no clock.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `l4.commands.register`: registers the handler of a command.
+    ///
+    /// Errors: `DuplicateCommand` when the command already has a handler;
+    /// the first handler stays.
+    pub fn register(
+        &mut self,
+        spec: CommandSpec,
+        handler: Box<dyn CommandHandler + Send>,
+    ) -> Result<CommandName, CommandError> {
+        if self.registered.contains_key(&spec.name) {
+            return Err(CommandError::DuplicateCommand);
+        }
+        self.registered
+            .insert(spec.name, Registered { spec, handler });
+        Ok(spec.name)
+    }
+
+    /// `l4.commands.set_clock`: sets the clock every handler reads. The
+    /// composition root calls it once at start-up; a later call replaces
+    /// the clock.
+    pub fn set_clock(&mut self, clock: Box<dyn Clock + Send>) {
+        self.clock = Some(clock);
+    }
+
+    /// `l4.commands.attach_session`: places an authenticated session in the
+    /// session table and returns its channel form. The composition root
+    /// uses it in S01 and S02 after `l4.permissions.authenticate` (D-184).
+    pub fn attach_session(&mut self, session: Session) -> SessionView {
+        let view = session.view();
+        self.sessions.insert(view.session_id.clone(), session);
+        view
+    }
+
+    /// Whether the command has a handler.
+    pub fn is_registered(&self, name: CommandName) -> bool {
+        self.registered.contains_key(&name)
+    }
+
+    /// The live session with this id, for a composition root, a script or
+    /// a selfcheck row that works on the session's ledger directly.
+    pub fn session_mut(&mut self, session_id: &str) -> Option<&mut Session> {
+        self.sessions.get_mut(session_id)
+    }
+
+    /// `l4.commands.dispatch`: the single entry point. It finds the
+    /// command's handler, finds the session unless the command is
+    /// pre-session, refuses a command that needs the network, asks
+    /// `l4.permissions.authorize`, and then runs the handler.
+    ///
+    /// Errors, each before any handler runs: `UnknownCommand`, `NoSession`,
+    /// `FeatureNeedsNetwork`, the errors of `authorize`, `ClockNotSet`.
+    /// `dispatch` never inspects the payload.
+    pub fn dispatch(&mut self, request: CommandRequest) -> CommandResponse {
+        CommandResponse {
+            result: self.run(&request),
+            // No S01 command reports an event.
+            events: Vec::new(),
+        }
+    }
+
+    /// The checks of `dispatch`, in order, then the handler.
+    fn run(&mut self, request: &CommandRequest) -> Result<CommandOutcome, CommandError> {
+        let registered = self
+            .registered
+            .get(&request.command)
+            .ok_or(CommandError::UnknownCommand)?;
+        let session = if registered.spec.pre_session {
+            None
+        } else {
+            let session_id = request
+                .session_id
+                .as_deref()
+                .ok_or(CommandError::NoSession)?;
+            Some(
+                self.sessions
+                    .get_mut(session_id)
+                    .ok_or(CommandError::NoSession)?,
+            )
+        };
+        // The application makes no network call before the air-gap switch
+        // of S38, so until then a command that needs the network is refused
+        // whatever the state (fail closed).
+        if registered.spec.feature_tag == FeatureTag::NeedsNetwork {
+            return Err(CommandError::FeatureNeedsNetwork);
+        }
+        if let Some(session) = &session {
+            permissions::authorize(session, request.command)?;
+        }
+        let clock = self.clock.as_deref().ok_or(CommandError::ClockNotSet)?;
+        registered.handler.handle(session, &request.payload, clock)
+    }
+
+    /// `l4.commands.selfcheck`: dispatches the pre-session `selfcheck`
+    /// command and returns its report. L4 holds no registry: the report
+    /// comes from the handler that the composition root registered.
+    pub fn selfcheck(&mut self) -> Result<SelfcheckReport, CommandError> {
+        let response = self.dispatch(CommandRequest {
+            session_id: None,
+            command: CommandName::Selfcheck,
+            payload: CommandPayload::of(&SelfcheckRequest {})?,
+        });
+        response.result?.read()
+    }
+}
+
+/// Registers the handlers of the S01 commands that L4 owns: every S01
+/// command but `selfcheck`, whose handler the composition root registers.
+///
+/// Errors: `DuplicateCommand` when one of them is already registered.
+pub fn register_ledger_commands(commands: &mut Commands) -> Result<(), CommandError> {
+    handlers::register(commands)
+}
+
+/// The spec of the `selfcheck` command: pre-session and offline, for every
+/// role. The composition root registers its handler with it.
+pub const SELFCHECK_SPEC: CommandSpec = CommandSpec {
+    name: CommandName::Selfcheck,
+    roles: &[Role::Owner, Role::Reviewer, Role::Preparer, Role::Viewer],
+    feature_tag: FeatureTag::OfflineOk,
+    pre_session: true,
+};
+
+#[cfg(test)]
+mod tests;

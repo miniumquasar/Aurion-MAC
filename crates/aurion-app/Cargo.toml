@@ -5,12 +5,25 @@ edition.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+default = ["test-fixtures"]
+# Development builds compile the test fixtures of the kernel, so that the
+# Self-check screen can run every invariant. A release build is made with
+# --no-default-features and never enables it.
+test-fixtures = ["aurion-cli/test-fixtures"]
+
 [dependencies]
 aurion-cli = { workspace = true }
+aurion-l1-ledger = { workspace = true }
+aurion-l4-practice = { workspace = true }
+aurion-money = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 tauri = { workspace = true }
+ts-rs = { workspace = true }
 
 [dev-dependencies]
-serde_json = { workspace = true }
+tempfile = { workspace = true }
 
 [build-dependencies]
 tauri-build = { workspace = true }

@@ -1,0 +1,113 @@
+//! Error codes of the L1 ledger kernel.
+
+use std::fmt;
+
+use aurion_money::MoneyError;
+
+/// A named error code of `l1.chart`, `l1.journal`, `l1.posting` or
+/// `l1.audit`. A function that returns one has written nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LedgerError {
+    /// A record named by id does not exist.
+    NotFound,
+    /// The store refused or failed an operation; the text is the cause.
+    StorageFailed(String),
+    /// The connection already holds its one book.
+    BookExists,
+    /// Another account of the book has this code.
+    CodeTaken,
+    /// A combination of account flags that the chart refuses.
+    InvalidFlags,
+    /// An input that cannot become an intent or a record: no lines, an
+    /// empty code, name or key, or text outside its form.
+    ShapeInvalid,
+    /// The draft is posted, so it is no longer a draft.
+    NotADraft,
+    /// The amounts do not sum to zero.
+    Unbalanced,
+    /// The document is not a manual journal.
+    NotAManualJournal,
+    /// A line names an account that is not active.
+    AccountInactive,
+    /// A combination of provenance facts that the commit refuses.
+    ProvenanceInvalid,
+    /// The document already has a reversal.
+    AlreadyReversed,
+    /// The document is itself a reversal.
+    ReversalOfReversal,
+    /// An audit code or actor kind registered twice.
+    DuplicateAction,
+    /// An audit code or actor kind that is neither L1's own nor registered.
+    UnknownAction,
+    /// The audit chain does not verify.
+    ChainBroken,
+    /// An error of `l1.money` passed through.
+    Money(MoneyError),
+}
+
+impl LedgerError {
+    /// The code as written in the blueprint.
+    pub fn code(&self) -> &'static str {
+        match self {
+            LedgerError::NotFound => "NotFound",
+            LedgerError::StorageFailed(_) => "StorageFailed",
+            LedgerError::BookExists => "BookExists",
+            LedgerError::CodeTaken => "CodeTaken",
+            LedgerError::InvalidFlags => "InvalidFlags",
+            LedgerError::ShapeInvalid => "ShapeInvalid",
+            LedgerError::NotADraft => "NotADraft",
+            LedgerError::Unbalanced => "Unbalanced",
+            LedgerError::NotAManualJournal => "NotAManualJournal",
+            LedgerError::AccountInactive => "AccountInactive",
+            LedgerError::ProvenanceInvalid => "ProvenanceInvalid",
+            LedgerError::AlreadyReversed => "AlreadyReversed",
+            LedgerError::ReversalOfReversal => "ReversalOfReversal",
+            LedgerError::DuplicateAction => "DuplicateAction",
+            LedgerError::UnknownAction => "UnknownAction",
+            LedgerError::ChainBroken => "ChainBroken",
+            LedgerError::Money(error) => error.code(),
+        }
+    }
+}
+
+impl fmt::Display for LedgerError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            LedgerError::StorageFailed(cause) => write!(formatter, "StorageFailed: {cause}"),
+            other => formatter.write_str(other.code()),
+        }
+    }
+}
+
+impl std::error::Error for LedgerError {}
+
+impl From<MoneyError> for LedgerError {
+    fn from(error: MoneyError) -> Self {
+        LedgerError::Money(error)
+    }
+}
+
+impl From<rusqlite::Error> for LedgerError {
+    fn from(error: rusqlite::Error) -> Self {
+        LedgerError::StorageFailed(error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_money_error_keeps_its_own_code() {
+        let error = LedgerError::from(MoneyError::TooManyDecimals);
+        assert_eq!(error.code(), "TooManyDecimals");
+        assert_eq!(error.to_string(), "TooManyDecimals");
+    }
+
+    #[test]
+    fn a_storage_failure_shows_its_cause_and_keeps_one_code() {
+        let error = LedgerError::StorageFailed("disk full".to_owned());
+        assert_eq!(error.code(), "StorageFailed");
+        assert_eq!(error.to_string(), "StorageFailed: disk full");
+    }
+}

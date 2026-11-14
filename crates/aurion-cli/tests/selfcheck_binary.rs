@@ -8,7 +8,7 @@
 
 use std::process::{Command, Output};
 
-use aurion_cli::channel::{SelfcheckReport, SelfcheckStatus};
+use aurion_l4_practice::commands::{SelfcheckReport, SelfcheckStatus};
 
 fn aurion_cli(arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_aurion-cli"))

@@ -132,3 +132,278 @@ tbody tr:last-child td {
   background: var(--pending-surface);
   color: var(--pending);
 }
+
+/* The S01 screens: navigation, forms, grids and notices. */
+
+:root {
+  --accent: #1f5fbf;
+  --accent-ink: #ffffff;
+  --focus: #1f5fbf;
+  --current-row: #eaf1fb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #7fb0ff;
+    --accent-ink: #0d1520;
+    --focus: #9cc2ff;
+    --current-row: #1e2b3d;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+h1:focus {
+  outline: none;
+}
+
+h1:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+h2 {
+  margin: 24px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.panel h2 {
+  margin-top: 0;
+}
+
+.nav {
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}
+
+.nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 8px 24px;
+  list-style: none;
+}
+
+.nav button[aria-current="page"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+button {
+  padding: 5px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+kbd {
+  margin-left: 4px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+input,
+select {
+  padding: 5px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+}
+
+input[type="checkbox"] {
+  padding: 0;
+}
+
+.panel {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: flex-end;
+}
+
+.fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.fields label.wide {
+  flex: 1 1 320px;
+}
+
+.fields label.inline,
+.checks label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.fields input,
+.fields select {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 16px 0 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+
+.checks legend {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.checks label {
+  display: flex;
+}
+
+.hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.grid {
+  margin-top: 16px;
+}
+
+.grid td {
+  padding: 4px 6px;
+}
+
+.grid select,
+.grid input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.amount {
+  text-align: right;
+}
+
+input.amount {
+  min-width: 9em;
+}
+
+.row-action {
+  cursor: pointer;
+}
+
+.row-action:hover,
+.row-current {
+  background: var(--current-row);
+}
+
+tr.row-action:focus-visible {
+  outline-offset: -2px;
+}
+
+.inline-form td {
+  background: var(--current-row);
+}
+
+.inline-form [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+}
+
+.inline-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+tfoot th,
+tfoot td {
+  border-top: 2px solid var(--rule);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.notices {
+  margin: 0 0 12px;
+}
+
+.notice {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+.notice:empty {
+  margin: 0;
+  padding: 0;
+}
+
+.notice-done:not(:empty) {
+  border: 1px solid var(--pass);
+  background: var(--pass-surface);
+  color: var(--pass);
+}
+
+.notice-refused:not(:empty) {
+  border: 1px solid var(--fail);
+  background: var(--fail-surface);
+  color: var(--fail);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

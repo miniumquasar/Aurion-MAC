@@ -1,21 +1,9 @@
 //! The invariant registry: every invariant of 07_INVARIANTS.md with its id,
-//! name, first slice and kind, in the order of `invariant_ids.txt`.
+//! name, first slice and kind, in the order of `invariant_ids.txt`. The row
+//! type is the `l4.commands` type `InvariantRow` (D-144); the registry
+//! itself stays here.
 
-use crate::channel::InvariantKind;
-
-/// One row of the registry. It is the registry row type, not a channel
-/// type; the report row adds a status to it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct InvariantRow {
-    /// The invariant id, `INV-xnn`.
-    pub id: &'static str,
-    /// The invariant name.
-    pub name: &'static str,
-    /// The first slice, `Snn`, or the gate of a later invariant.
-    pub first: &'static str,
-    /// Where selfcheck takes the result from (D-145).
-    pub kind: InvariantKind,
-}
+use aurion_l4_practice::commands::{InvariantKind, InvariantRow};
 
 /// The ids of 07_INVARIANTS.md sections 4, 4a and 5 to 10, one per line, in
 /// file order. The registry is checked against this list (INV-A03).

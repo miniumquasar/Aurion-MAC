@@ -1,0 +1,202 @@
+//! Repository checks, run as `cargo xtask <check>`.
+//!
+//! `check-layers` (INV-A01), `check-no-net` (INV-A02), `check-no-float`
+//! (INV-M01), `check-ui-money` (INV-A04), `check-frozen` and `check-all`,
+//! which runs them all and writes the report that `aurion-cli selfcheck`
+//! reads. xtask reads the repository; it links no AURION crate.
+#![forbid(unsafe_code)]
+
+mod frozen;
+mod layers;
+mod no_float;
+mod no_net;
+mod paths;
+mod report;
+mod source_text;
+mod tree_copy;
+mod ui_money;
+
+use std::fs;
+use std::path::Path;
+use std::process::ExitCode;
+
+use cargo_metadata::{Metadata, MetadataCommand};
+
+use crate::report::{Checked, FixtureResult};
+
+const USAGE: &str = "usage: cargo xtask <check>
+
+  check-layers [--metadata <path>]   crate graph against the layer matrix (INV-A01)
+  check-no-net [--metadata <path>]   no network code (INV-A02)
+  check-no-float                     no float in the money crate (INV-M01)
+  check-ui-money                     no money arithmetic in the UI (INV-A04)
+  check-frozen                       FROZEN.lock matches the frozen files
+  check-all                          all of them; writes target/aurion-checks.json
+
+With --metadata, the dependency-graph part of the check reads the named
+cargo metadata document in place of the live graph.";
+
+/// The `cargo metadata` document of the live workspace.
+fn live_metadata(app: &Path) -> Result<Metadata, String> {
+    MetadataCommand::new()
+        .manifest_path(app.join("Cargo.toml"))
+        .other_options(vec!["--locked".to_owned()])
+        .exec()
+        .map_err(|error| format!("cargo metadata failed: {error}"))
+}
+
+/// A `cargo metadata` document read from a file.
+fn metadata_file(path: &Path) -> Result<Metadata, String> {
+    let text = fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    MetadataCommand::parse(text).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+/// The faults of the live workspace graph, or the reason it could not be
+/// read as the only fault.
+fn layer_faults(metadata: Result<Metadata, String>) -> Vec<String> {
+    match metadata {
+        Ok(metadata) => layers::graph_faults(&metadata),
+        Err(error) => vec![error],
+    }
+}
+
+/// What a graph check found on its fixture document. The fixture fails as
+/// intended only when a fault names `expected`.
+fn graph_fixture(faults: Result<Vec<String>, String>, expected: &str) -> FixtureResult {
+    match faults {
+        Err(error) => FixtureResult::FailedOtherwise(error),
+        Ok(faults) if faults.is_empty() => FixtureResult::DidNotFail,
+        Ok(faults) => {
+            let all = faults.join("; ");
+            if faults.iter().any(|fault| fault.contains(expected)) {
+                FixtureResult::FailedAsIntended(all)
+            } else {
+                FixtureResult::FailedOtherwise(all)
+            }
+        }
+    }
+}
+
+/// Prints the result of a check that runs on one input and returns whether
+/// it passed.
+fn print_faults(check: &str, faults: &[String]) -> bool {
+    for fault in faults {
+        eprintln!("{check}: {fault}");
+    }
+    println!(
+        "{check}: {}",
+        if faults.is_empty() { "PASS" } else { "FAIL" }
+    );
+    faults.is_empty()
+}
+
+/// Prints the result of a check that runs on the tree and on its fixture
+/// and returns whether it passed.
+fn print_checked(check: &str, checked: &Checked) -> bool {
+    let entry = checked.entry(check);
+    match &checked.fixture {
+        FixtureResult::FailedAsIntended(named) => {
+            println!("{check}: the fixture fails as intended: {named}");
+        }
+        FixtureResult::DidNotFail | FixtureResult::FailedOtherwise(_) => {}
+    }
+    if !entry.cause.is_empty() {
+        eprintln!("{check}: {}", entry.cause);
+    }
+    println!("{check}: {}", entry.result);
+    entry.result == "PASS"
+}
+
+/// `check-all`: every check on the tree and on its fixture, and the report.
+/// The exit code follows the entries written (D-160).
+fn check_all(app: &Path) -> bool {
+    if let Err(error) = report::clear(app) {
+        eprintln!("check-all: the old report could not be removed: {error}");
+        return false;
+    }
+    let fixtures = app.join("crates").join("xtask").join("fixtures");
+
+    let layers = Checked {
+        tree: layer_faults(live_metadata(app)),
+        fixture: graph_fixture(
+            metadata_file(&fixtures.join("a01_upward_edge.json"))
+                .map(|metadata| layers::graph_faults(&metadata)),
+            "aurion-l1-ledger -> aurion-l2-subledger",
+        ),
+    };
+    let no_net = Checked {
+        tree: no_net::tree_faults(app),
+        fixture: graph_fixture(
+            metadata_file(&fixtures.join("a02_net_dep.json"))
+                .map(|metadata| no_net::metadata_faults(&metadata)),
+            "networking deny list",
+        ),
+    };
+    let no_float = no_float::check(app);
+    let ui_money = ui_money::check(app);
+
+    let entries = [
+        layers.entry("INV-A01"),
+        no_net.entry("INV-A02"),
+        no_float.entry("INV-M01"),
+        ui_money.entry("INV-A04"),
+    ];
+    for entry in &entries {
+        if entry.cause.is_empty() {
+            println!("{} {}", entry.id, entry.result);
+        } else {
+            println!("{} {}: {}", entry.id, entry.result, entry.cause);
+        }
+    }
+    // At S00 check-frozen runs on the tree only and writes no entry.
+    print_faults("check-frozen", &frozen::tree_faults(app));
+
+    if let Err(error) = report::write(app, &entries) {
+        eprintln!("check-all: the report could not be written: {error}");
+        return false;
+    }
+    println!("check-all: report written to target/aurion-checks.json");
+    entries.iter().all(|entry| entry.result == "PASS")
+}
+
+fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+
+    let app = match paths::app_dir().canonicalize() {
+        Ok(app) => app,
+        Err(error) => {
+            eprintln!("xtask: the repository root was not found: {error}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let passed = match arguments.as_slice() {
+        ["check-layers"] => print_faults("check-layers", &layer_faults(live_metadata(&app))),
+        ["check-layers", "--metadata", path] => print_faults(
+            "check-layers",
+            &layer_faults(metadata_file(Path::new(path))),
+        ),
+        ["check-no-net"] => print_faults("check-no-net", &no_net::tree_faults(&app)),
+        ["check-no-net", "--metadata", path] => {
+            let faults = match metadata_file(Path::new(path)) {
+                Ok(metadata) => no_net::metadata_faults(&metadata),
+                Err(error) => vec![error],
+            };
+            print_faults("check-no-net", &faults)
+        }
+        ["check-no-float"] => print_checked("check-no-float", &no_float::check(&app)),
+        ["check-ui-money"] => print_checked("check-ui-money", &ui_money::check(&app)),
+        ["check-frozen"] => print_faults("check-frozen", &frozen::tree_faults(&app)),
+        ["check-all"] => check_all(&app),
+        _ => {
+            eprintln!("{USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    if passed {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}

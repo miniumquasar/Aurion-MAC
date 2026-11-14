@@ -1,0 +1,16 @@
+[package]
+name = "aurion-app"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+aurion-cli = { workspace = true }
+tauri = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[build-dependencies]
+tauri-build = { workspace = true }

@@ -1,0 +1,5 @@
+[alias]
+xtask = "run -p xtask --"
+
+[env]
+TS_RS_EXPORT_DIR = { value = "ui/src/generated/", relative = true }

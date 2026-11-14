@@ -1,0 +1,143 @@
+{
+  "packages": [
+    {
+      "name": "aurion-l1-ledger",
+      "version": "0.1.0",
+      "id": "path+file:///fixture/crates/aurion-l1-ledger#0.1.0",
+      "license": null,
+      "license_file": null,
+      "description": null,
+      "source": null,
+      "dependencies": [
+        {
+          "name": "aurion-l2-subledger",
+          "source": null,
+          "req": "*",
+          "kind": null,
+          "rename": null,
+          "optional": false,
+          "uses_default_features": true,
+          "features": [],
+          "target": null,
+          "registry": null,
+          "path": "/fixture/crates/aurion-l2-subledger"
+        }
+      ],
+      "targets": [
+        {
+          "kind": [
+            "lib"
+          ],
+          "crate_types": [
+            "lib"
+          ],
+          "name": "aurion_l1_ledger",
+          "src_path": "/fixture/crates/aurion-l1-ledger/src/lib.rs",
+          "edition": "2024",
+          "doc": true,
+          "doctest": true,
+          "test": true
+        }
+      ],
+      "features": {},
+      "manifest_path": "/fixture/crates/aurion-l1-ledger/Cargo.toml",
+      "metadata": null,
+      "publish": [],
+      "authors": [],
+      "categories": [],
+      "keywords": [],
+      "readme": null,
+      "repository": null,
+      "homepage": null,
+      "documentation": null,
+      "edition": "2024",
+      "links": null,
+      "default_run": null,
+      "rust_version": "1.99.1"
+    },
+    {
+      "name": "aurion-l2-subledger",
+      "version": "0.1.0",
+      "id": "path+file:///fixture/crates/aurion-l2-subledger#0.1.0",
+      "license": null,
+      "license_file": null,
+      "description": null,
+      "source": null,
+      "dependencies": [],
+      "targets": [
+        {
+          "kind": [
+            "lib"
+          ],
+          "crate_types": [
+            "lib"
+          ],
+          "name": "aurion_l2_subledger",
+          "src_path": "/fixture/crates/aurion-l2-subledger/src/lib.rs",
+          "edition": "2024",
+          "doc": true,
+          "doctest": true,
+          "test": true
+        }
+      ],
+      "features": {},
+      "manifest_path": "/fixture/crates/aurion-l2-subledger/Cargo.toml",
+      "metadata": null,
+      "publish": [],
+      "authors": [],
+      "categories": [],
+      "keywords": [],
+      "readme": null,
+      "repository": null,
+      "homepage": null,
+      "documentation": null,
+      "edition": "2024",
+      "links": null,
+      "default_run": null,
+      "rust_version": "1.99.1"
+    }
+  ],
+  "workspace_members": [
+    "path+file:///fixture/crates/aurion-l1-ledger#0.1.0",
+    "path+file:///fixture/crates/aurion-l2-subledger#0.1.0"
+  ],
+  "workspace_default_members": [
+    "path+file:///fixture/crates/aurion-l1-ledger#0.1.0",
+    "path+file:///fixture/crates/aurion-l2-subledger#0.1.0"
+  ],
+  "resolve": {
+    "nodes": [
+      {
+        "id": "path+file:///fixture/crates/aurion-l1-ledger#0.1.0",
+        "dependencies": [
+          "path+file:///fixture/crates/aurion-l2-subledger#0.1.0"
+        ],
+        "deps": [
+          {
+            "name": "aurion_l2_subledger",
+            "pkg": "path+file:///fixture/crates/aurion-l2-subledger#0.1.0",
+            "dep_kinds": [
+              {
+                "kind": null,
+                "target": null
+              }
+            ]
+          }
+        ],
+        "features": []
+      },
+      {
+        "id": "path+file:///fixture/crates/aurion-l2-subledger#0.1.0",
+        "dependencies": [],
+        "deps": [],
+        "features": []
+      }
+    ],
+    "root": null
+  },
+  "target_directory": "/fixture/target",
+  "build_directory": "/fixture/target",
+  "version": 1,
+  "workspace_root": "/fixture",
+  "metadata": null
+}

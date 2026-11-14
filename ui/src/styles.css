@@ -1,0 +1,134 @@
+:root {
+  color-scheme: light dark;
+  --page: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #16191d;
+  --muted: #5b6470;
+  --rule: #d9dde3;
+  --pass: #0f6b3c;
+  --pass-surface: #e2f4ea;
+  --fail: #a4161a;
+  --fail-surface: #fbe4e4;
+  --pending: #5b6470;
+  --pending-surface: #eceef1;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14171b;
+    --surface: #1c2026;
+    --ink: #e8eaed;
+    --muted: #a0a8b3;
+    --rule: #323842;
+    --pass: #7bd8a4;
+    --pass-surface: #173527;
+    --fail: #ff9a9d;
+    --fail-surface: #45191b;
+    --pending: #a0a8b3;
+    --pending-surface: #2a2f37;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+}
+
+.screen {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 24px 48px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.summary {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.failure {
+  padding: 12px 14px;
+  border: 1px solid var(--fail);
+  border-radius: 6px;
+  background: var(--fail-surface);
+  color: var(--fail);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+tbody tr:last-child th,
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.name {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: inline-block;
+  min-width: 68px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+}
+
+.status-pass {
+  background: var(--pass-surface);
+  color: var(--pass);
+}
+
+.status-fail {
+  background: var(--fail-surface);
+  color: var(--fail);
+}
+
+.status-pending {
+  background: var(--pending-surface);
+  color: var(--pending);
+}

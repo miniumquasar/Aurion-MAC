@@ -1,0 +1,17 @@
+disallowed-types = [
+    { path = "f32", reason = "no binary floating point in money (INV-M01)" },
+    { path = "f64", reason = "no binary floating point in money (INV-M01)" },
+]
+
+disallowed-methods = [
+    { path = "rust_decimal::Decimal::round", reason = "bare rounding is banker's rounding; name a RoundingStrategy (INV-M04)" },
+    { path = "rust_decimal::Decimal::round_dp", reason = "bare rounding is banker's rounding; name a RoundingStrategy (INV-M04)" },
+    { path = "rust_decimal::Decimal::round_sf", reason = "bare rounding is banker's rounding; name a RoundingStrategy (INV-M04)" },
+    { path = "rust_decimal::Decimal::rescale", reason = "rescaling rounds with no named mode (INV-M04)" },
+    { path = "rust_decimal::Decimal::from_f32_retain", reason = "no binary floating point in money (INV-M01)" },
+    { path = "rust_decimal::Decimal::from_f64_retain", reason = "no binary floating point in money (INV-M01)" },
+    { path = "num_traits::FromPrimitive::from_f32", reason = "no binary floating point in money (INV-M01)" },
+    { path = "num_traits::FromPrimitive::from_f64", reason = "no binary floating point in money (INV-M01)" },
+    { path = "num_traits::ToPrimitive::to_f32", reason = "no binary floating point in money (INV-M01)" },
+    { path = "num_traits::ToPrimitive::to_f64", reason = "no binary floating point in money (INV-M01)" },
+]

@@ -1,4 +1,4 @@
-//! The handlers of the S01 commands that L4 owns.
+//! The handlers of the S01 and S02 commands that L4 owns.
 //!
 //! Each handler deserialises its argument struct from the payload, takes
 //! the book from the session (D-184) and the date and time from the clock
@@ -12,12 +12,14 @@ use aurion_l1_ledger::journal::{
     self, ManualJournalDraftId, ManualJournalDraftView, ManualJournalInput,
 };
 use aurion_l1_ledger::posting::{
-    self, CommitReceipt, DocumentDates, DocumentFilter, DocumentView, TrialBalance,
+    self, CommitReceipt, DocumentDates, DocumentFilter, DocumentView, DrillResult, Statement,
+    TrialBalance,
 };
 use serde::{Deserialize, Serialize};
 
 use super::args::{
-    ListAccountsArgs, ListDocumentsArgs, ListManualJournalDraftsArgs, PostManualJournalArgs,
+    BalanceSheetArgs, DrillDownArgs, ListAccountsArgs, ListDocumentsArgs,
+    ListManualJournalDraftsArgs, PostManualJournalArgs, ProfitAndLossArgs,
     ReverseManualJournalArgs, SaveAccountArgs, SaveManualJournalDraftArgs, TrialBalanceArgs,
 };
 use super::{
@@ -171,6 +173,42 @@ fn list_documents(
     Ok(posting::list_documents(session.connection(), &filter)?)
 }
 
+fn profit_and_loss(
+    session: &mut Session,
+    arguments: ProfitAndLossArgs,
+    _clock: &dyn Clock,
+) -> Result<Statement, CommandError> {
+    Ok(posting::profit_and_loss(
+        session.connection(),
+        session.book_id(),
+        &arguments.selector,
+    )?)
+}
+
+fn balance_sheet(
+    session: &mut Session,
+    arguments: BalanceSheetArgs,
+    _clock: &dyn Clock,
+) -> Result<Statement, CommandError> {
+    Ok(posting::balance_sheet(
+        session.connection(),
+        session.book_id(),
+        arguments.as_at,
+    )?)
+}
+
+fn drill_down(
+    session: &mut Session,
+    arguments: DrillDownArgs,
+    _clock: &dyn Clock,
+) -> Result<DrillResult, CommandError> {
+    Ok(posting::drill_down(
+        session.connection(),
+        session.book_id(),
+        &arguments.target,
+    )?)
+}
+
 /// Registers one offline command that runs in a session.
 fn add<A, R>(
     commands: &mut Commands,
@@ -193,10 +231,10 @@ where
         .map(|_| ())
 }
 
-/// Registers every S01 handler of L4. When one of the commands already has
+/// Registers every S01 and S02 handler of L4. When one of the commands already has
 /// a handler nothing is registered.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
-    const OWNED: [CommandName; 8] = [
+    const OWNED: [CommandName; 11] = [
         CommandName::SaveAccount,
         CommandName::ListAccounts,
         CommandName::SaveManualJournalDraft,
@@ -205,6 +243,9 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::ReverseManualJournal,
         CommandName::TrialBalance,
         CommandName::ListDocuments,
+        CommandName::ProfitAndLoss,
+        CommandName::BalanceSheet,
+        CommandName::DrillDown,
     ];
     if OWNED.iter().any(|name| commands.is_registered(*name)) {
         return Err(CommandError::DuplicateCommand);
@@ -241,5 +282,13 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::ListDocuments,
         READERS,
         list_documents,
-    )
+    )?;
+    add(
+        commands,
+        CommandName::ProfitAndLoss,
+        READERS,
+        profit_and_loss,
+    )?;
+    add(commands, CommandName::BalanceSheet, READERS, balance_sheet)?;
+    add(commands, CommandName::DrillDown, READERS, drill_down)
 }

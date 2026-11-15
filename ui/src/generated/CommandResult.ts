@@ -4,12 +4,14 @@ import type { CommitReceiptRecord } from "./CommitReceiptRecord";
 import type { DocumentRecord } from "./DocumentRecord";
 import type { DraftReceipt } from "./DraftReceipt";
 import type { DraftRecord } from "./DraftRecord";
+import type { DrillReport } from "./DrillReport";
 import type { MasterDataReceiptRecord } from "./MasterDataReceiptRecord";
 import type { SelfcheckReport } from "./SelfcheckReport";
+import type { StatementReport } from "./StatementReport";
 import type { TrialBalanceReport } from "./TrialBalanceReport";
 
 /**
  * The answer of the channel, one variant per result type. Posting and
  * reversing both answer with a commit receipt.
  */
-export type CommandResult = { "result": "selfcheck_report", "value": SelfcheckReport } | { "result": "master_data_receipt", "value": MasterDataReceiptRecord } | { "result": "account_list", "value": Array<AccountRecord> } | { "result": "draft_receipt", "value": DraftReceipt } | { "result": "draft_list", "value": Array<DraftRecord> } | { "result": "commit_receipt", "value": CommitReceiptRecord } | { "result": "trial_balance", "value": TrialBalanceReport } | { "result": "document_list", "value": Array<DocumentRecord> };
+export type CommandResult = { "result": "selfcheck_report", "value": SelfcheckReport } | { "result": "master_data_receipt", "value": MasterDataReceiptRecord } | { "result": "account_list", "value": Array<AccountRecord> } | { "result": "draft_receipt", "value": DraftReceipt } | { "result": "draft_list", "value": Array<DraftRecord> } | { "result": "commit_receipt", "value": CommitReceiptRecord } | { "result": "trial_balance", "value": TrialBalanceReport } | { "result": "document_list", "value": Array<DocumentRecord> } | { "result": "statement", "value": StatementReport } | { "result": "drill", "value": DrillReport };

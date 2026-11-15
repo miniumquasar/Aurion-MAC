@@ -1,5 +1,6 @@
-//! The ledger checks of S01: INV-L01 to L05, L13, L14 and, for accounts,
-//! L16, written from the rows of 07_INVARIANTS.md section 5.
+//! The ledger checks of S01 and S02: INV-L01 to L05, L13, L14 and, for
+//! accounts, L16 (S01), INV-L06 and L08 (S02), written from the rows of
+//! 07_INVARIANTS.md section 5.
 //!
 //! Each check works on a fresh temporary ledger composed with a fixture
 //! clock, as the built-in user of `l4.permissions`, with the current date
@@ -10,8 +11,8 @@
 //! trial balance over all dates whose total must be 0 (INV-L02: "the total
 //! is 0 after every commit in every other test").
 //!
-//! Only the cases before a row's first "From Snn" marker exist at S01, so
-//! no check reads its slice yet.
+//! Only the cases before a row's first "From Snn" marker exist at the slice
+//! of a row, so no check reads its slice yet.
 
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -25,11 +26,14 @@ use aurion_l1_ledger::fixtures::{self, FaultPoint};
 use aurion_l1_ledger::journal::{self, LineInput, ManualJournalDraftId, ManualJournalInput};
 use aurion_l1_ledger::posting::{
     self, CommitReceipt, CommitRequest, CurrentDate, DateRange, Decision, DocumentDates,
-    DocumentFilter, DocumentId, DocumentIntent, DocumentType, DocumentView, IdempotencyKey,
-    IntentHeader, IntentLine, Origin, PeriodSelector, PostingLine, ProvenanceFacts,
+    DocumentFilter, DocumentId, DocumentIntent, DocumentType, DocumentView, DrillResult,
+    DrillTarget, IdempotencyKey, IntentHeader, IntentLine, Origin, PeriodSelector, PostingLine,
+    PresentationSign, ProvenanceFacts, Statement,
 };
 use aurion_l1_ledger::{Date, LedgerConnection, LedgerError, UtcTimestamp};
-use aurion_l4_practice::commands::args::SaveManualJournalDraftArgs;
+use aurion_l4_practice::commands::args::{
+    BalanceSheetArgs, DrillDownArgs, ProfitAndLossArgs, SaveManualJournalDraftArgs,
+};
 use aurion_l4_practice::commands::{CommandError, CommandName, PostedDocumentUse};
 use aurion_l4_practice::permissions::Session;
 use aurion_money::MoneyText;
@@ -73,6 +77,14 @@ pub const BINDINGS: &[Binding] = &[
     Binding {
         id: "INV-L16",
         check: inv_l16,
+    },
+    Binding {
+        id: "INV-L06",
+        check: inv_l06,
+    },
+    Binding {
+        id: "INV-L08",
+        check: inv_l08,
     },
 ];
 
@@ -1333,12 +1345,248 @@ pub fn inv_l16(_slice: Slice) -> Result<(), String> {
     Ok(())
 }
 
+impl Bench {
+    /// The profit and loss from `start` to `end`, through `dispatch`.
+    fn profit_and_loss(&mut self, start: &str, end: &str) -> Result<Statement, String> {
+        let selector = PeriodSelector::Range(DateRange {
+            start: date(start)?,
+            end: date(end)?,
+        });
+        self.fresh
+            .dispatch(CommandName::ProfitAndLoss, &ProfitAndLossArgs { selector })
+            .map_err(|error| format!("profit_and_loss {start} to {end}: {error}"))
+    }
+
+    /// The balance sheet as at `as_at`, through `dispatch`.
+    fn balance_sheet(&mut self, as_at: &str) -> Result<Statement, String> {
+        let as_at = date(as_at)?;
+        self.fresh
+            .dispatch(CommandName::BalanceSheet, &BalanceSheetArgs { as_at })
+            .map_err(|error| format!("balance_sheet at {as_at}: {error}"))
+    }
+
+    /// A drill, through `dispatch`.
+    fn drill(&mut self, target: DrillTarget) -> Result<DrillResult, String> {
+        self.fresh
+            .dispatch(
+                CommandName::DrillDown,
+                &DrillDownArgs {
+                    target: target.clone(),
+                },
+            )
+            .map_err(|error| format!("drill_down {target:?}: {error}"))
+    }
+}
+
+/// The cell of `row_key` in a statement.
+fn cell<'a>(statement: &'a Statement, row_key: &str) -> Result<&'a posting::StatementLine, String> {
+    statement
+        .lines
+        .iter()
+        .find(|line| line.cell.row_key.as_str() == row_key)
+        .ok_or_else(|| format!("{:?} has no line {row_key}", statement.kind))
+}
+
+/// INV-L06 assets_equal_liabilities_plus_equity_including_current_earnings:
+/// with JS posted and no close, the balance sheet at 2030-01-31 and the
+/// profit and loss for 2030-01-01 to 2030-01-31 give `total.asset` +680000;
+/// `total.liability` 0; equity 3000 -500000; `current_earnings` -180000;
+/// `total.equity` -680000; `total.asset` plus `total.liabilities_and_equity`
+/// 0. `display`: 6800.00 `AsIs` for `total.asset`; 0.00, 5000.00, 1800.00
+/// and 6800.00 `Negated` for `total.liability`, 3000, `current_earnings`
+/// and `total.equity`. The `current_earnings` cell equals the `result` cell,
+/// and no posting is written.
+pub fn inv_l06(_slice: Slice) -> Result<(), String> {
+    let mut bench = Bench::with_ch()?;
+    for (journal, posting_key) in [(J1, "inv-l06-j1"), (J2, "inv-l06-j2"), (J3, "inv-l06-j3")] {
+        bench.post(&journal, posting_key)?;
+    }
+    let digest = bench.digest()?;
+    let counts = bench.row_counts()?;
+    let sheet = bench.balance_sheet("2030-01-31")?;
+    let result = bench.profit_and_loss("2030-01-01", "2030-01-31")?;
+
+    for (key, minor, sign, display) in [
+        ("total.asset", 680_000, PresentationSign::AsIs, "6800.00"),
+        ("total.liability", 0, PresentationSign::Negated, "0.00"),
+        ("3000", -500_000, PresentationSign::Negated, "5000.00"),
+        (
+            "current_earnings",
+            -180_000,
+            PresentationSign::Negated,
+            "1800.00",
+        ),
+        (
+            "total.equity",
+            -680_000,
+            PresentationSign::Negated,
+            "6800.00",
+        ),
+        (
+            "total.liabilities_and_equity",
+            -680_000,
+            PresentationSign::Negated,
+            "6800.00",
+        ),
+    ] {
+        let line = cell(&sheet, key)?;
+        ensure!(
+            line.amount.minor == minor
+                && line.presentation_sign == sign
+                && line.display.text == display,
+            "balance sheet {key}: {} {:?} {:?}, not {minor} {sign:?} {display:?}",
+            line.amount.minor,
+            line.presentation_sign,
+            line.display.text
+        );
+    }
+    let assets = cell(&sheet, "total.asset")?.amount.minor;
+    let against = cell(&sheet, "total.liabilities_and_equity")?.amount.minor;
+    ensure!(
+        assets + against == 0,
+        "total.asset {assets} and total.liabilities_and_equity {against} do not cancel"
+    );
+    let earnings = cell(&sheet, "current_earnings")?.amount.minor;
+    let outcome = cell(&result, "result")?.amount.minor;
+    ensure!(
+        earnings == outcome && outcome == -180_000,
+        "current_earnings {earnings} is not the profit and loss result {outcome}"
+    );
+    ensure!(
+        sheet.current_earnings.map(|money| money.minor) == Some(-180_000),
+        "current_earnings? is {:?}, not -180000",
+        sheet.current_earnings
+    );
+    ensure!(
+        bench.row_counts()? == counts && bench.digest()? == digest,
+        "a statement query wrote a row"
+    );
+    Ok(())
+}
+
+/// INV-L08 report_totals_equal_trial_balance: with JS posted, the trial
+/// balance and the profit and loss over 0001-01-01 to 2030-01-31 and the
+/// balance sheet at 2030-01-31, drilled cell by cell: every report line
+/// equals the sum of the signed trial-balance balances of its accounts, and
+/// each drill returns postings that sum exactly to the cell, with no
+/// negation.
+pub fn inv_l08(_slice: Slice) -> Result<(), String> {
+    let mut bench = Bench::with_ch()?;
+    for (journal, posting_key) in [(J1, "inv-l08-j1"), (J2, "inv-l08-j2"), (J3, "inv-l08-j3")] {
+        bench.post(&journal, posting_key)?;
+    }
+    let (balances, total) = bench.trial_balance("0001-01-01", "2030-01-31")?;
+    ensure!(total == 0, "the trial balance totals {total}, not 0");
+    let signed = |code: &str| {
+        balances
+            .iter()
+            .find(|(row, _)| row == code)
+            .map_or(0, |(_, balance)| *balance)
+    };
+    let types: BTreeMap<String, chart::AccountType> =
+        chart::list_accounts(bench.ledger()?, &ChartFilter::default())
+            .map_err(|error| format!("list_accounts: {error}"))?
+            .into_iter()
+            .map(|account| (account.code, account.account_type))
+            .collect();
+    let of_types = |wanted: &[chart::AccountType]| -> i64 {
+        types
+            .iter()
+            .filter(|(_, account_type)| wanted.contains(account_type))
+            .map(|(code, _)| signed(code))
+            .sum()
+    };
+    use chart::AccountType::{Asset, Equity, Expense, Income, Liability};
+
+    let selector = PeriodSelector::Range(DateRange {
+        start: date("0001-01-01")?,
+        end: date("2030-01-31")?,
+    });
+    // The trial balance: each cell drills through its account.
+    let book_id = bench.fresh.session.book_id;
+    let balance = posting::trial_balance(bench.ledger()?, book_id, &selector)
+        .map_err(|error| format!("the trial balance: {error}"))?;
+    for row in &balance.rows {
+        let drilled = bench.drill(DrillTarget::Account(row.account_id, selector))?;
+        let sum: i64 = drilled
+            .postings
+            .iter()
+            .map(|drilled| drilled.line.amount_minor)
+            .sum();
+        ensure!(
+            sum == row.balance.minor,
+            "trial balance cell {}: its drill sums to {sum}, not {}",
+            bench.code_of(row.account_id),
+            row.balance.minor
+        );
+    }
+
+    let sheet = bench.balance_sheet("2030-01-31")?;
+    let result = bench.profit_and_loss("0001-01-01", "2030-01-31")?;
+    for statement in [&sheet, &result] {
+        for line in &statement.lines {
+            let key = line.cell.row_key.as_str();
+            let wanted = match (statement.kind, key) {
+                (_, code) if types.contains_key(code) => signed(code),
+                (posting::StatementKind::ProfitAndLoss, "total.income") => of_types(&[Income]),
+                (posting::StatementKind::ProfitAndLoss, "total.expense") => of_types(&[Expense]),
+                (posting::StatementKind::ProfitAndLoss, "result") => of_types(&[Income, Expense]),
+                (posting::StatementKind::BalanceSheet, "total.asset") => of_types(&[Asset]),
+                (posting::StatementKind::BalanceSheet, "total.liability") => of_types(&[Liability]),
+                (posting::StatementKind::BalanceSheet, "current_earnings") => {
+                    of_types(&[Income, Expense])
+                }
+                (posting::StatementKind::BalanceSheet, "total.equity") => {
+                    of_types(&[Equity, Income, Expense])
+                }
+                (posting::StatementKind::BalanceSheet, "total.liabilities_and_equity") => {
+                    of_types(&[Liability, Equity, Income, Expense])
+                }
+                (kind, other) => return Err(format!("{kind:?} has an unexpected line {other}")),
+            };
+            ensure!(
+                line.amount.minor == wanted,
+                "{:?} {key}: {}, but the trial balance gives {wanted}",
+                statement.kind,
+                line.amount.minor
+            );
+            let drilled = bench.drill(DrillTarget::Cell(line.cell.clone()))?;
+            let sum: i64 = drilled
+                .postings
+                .iter()
+                .map(|drilled| drilled.line.amount_minor)
+                .sum();
+            ensure!(
+                sum == line.amount.minor,
+                "{:?} {key}: its drill sums to {sum}, not {}",
+                statement.kind,
+                line.amount.minor
+            );
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn s01() -> Slice {
         Slice::parse("S01").expect("a slice")
+    }
+
+    fn s02() -> Slice {
+        Slice::parse("S02").expect("a slice")
+    }
+
+    #[test]
+    fn inv_l06_assets_equal_liabilities_plus_equity_including_current_earnings() {
+        assert_eq!(inv_l06(s02()), Ok(()));
+    }
+
+    #[test]
+    fn inv_l08_report_totals_equal_trial_balance() {
+        assert_eq!(inv_l08(s02()), Ok(()));
     }
 
     #[test]

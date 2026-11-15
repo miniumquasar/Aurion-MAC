@@ -132,8 +132,10 @@ mod tests {
 
     use super::*;
     use crate::wire::{
-        AccountType, JournalLine, ListAccountsRequest, PostJournalRequest, SaveAccountRequest,
-        SaveDraftRequest, TrialBalanceRequest,
+        AccountType, BalanceSheetRequest, DocumentTarget, DrillDownRequest, DrillTargetRecord,
+        JournalLine, ListAccountsRequest, PostJournalRequest, PresentationSign,
+        ProfitAndLossRequest, ReverseJournalRequest, SaveAccountRequest, SaveDraftRequest,
+        TrialBalanceRequest,
     };
 
     /// A kernel composed on a fresh file in a temporary folder of its own,
@@ -292,5 +294,115 @@ mod tests {
             .map(|row| (row.debit.as_str(), row.credit.as_str()))
             .collect();
         assert_eq!(columns, [("6800.00", ""), ("", "6800.00")]);
+
+        // The balance sheet as at the journal's date: each cell is text the
+        // kernel wrote, and drilling a cell opens the postings behind it.
+        let sheet = dispatch_on(
+            &mut kernel,
+            CommandArgs::BalanceSheet(BalanceSheetRequest {
+                as_at: "2030-01-05".to_owned(),
+            }),
+        );
+        let Ok(CommandResult::Statement(sheet)) = sheet else {
+            panic!("balance_sheet answered {sheet:?}");
+        };
+        let shown: Vec<(&str, &str, PresentationSign)> = sheet
+            .lines
+            .iter()
+            .map(|line| {
+                (
+                    line.cell.row_key.as_str(),
+                    line.display.as_str(),
+                    line.presentation_sign,
+                )
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("1200", "6800.00", PresentationSign::AsIs),
+                ("total.asset", "6800.00", PresentationSign::AsIs),
+                ("total.liability", "0.00", PresentationSign::Negated),
+                ("3000", "6800.00", PresentationSign::Negated),
+                ("total.equity", "6800.00", PresentationSign::Negated),
+                (
+                    "total.liabilities_and_equity",
+                    "6800.00",
+                    PresentationSign::Negated
+                ),
+            ]
+        );
+        let total_assets = sheet.lines[1].cell.clone();
+        let drilled = dispatch_on(
+            &mut kernel,
+            CommandArgs::DrillDown(DrillDownRequest {
+                target: DrillTargetRecord::Cell(total_assets),
+            }),
+        );
+        let Ok(CommandResult::Drill(drilled)) = drilled else {
+            panic!("drill_down answered {drilled:?}");
+        };
+        assert_eq!(drilled.postings.len(), 1);
+        assert_eq!(drilled.postings[0].debit, "6800.00");
+        assert_eq!(drilled.postings[0].credit, "");
+        assert_eq!(drilled.documents.len(), 1);
+
+        // The posting opens its journal document, which is then reversed
+        // through the S01 command; the balance sheet follows.
+        let document_id = drilled.postings[0].document_id.clone();
+        let opened = dispatch_on(
+            &mut kernel,
+            CommandArgs::DrillDown(DrillDownRequest {
+                target: DrillTargetRecord::Document(DocumentTarget {
+                    document_id: document_id.clone(),
+                }),
+            }),
+        );
+        let Ok(CommandResult::Drill(opened)) = opened else {
+            panic!("the document drill answered {opened:?}");
+        };
+        assert_eq!(opened.postings.len(), 2);
+        assert_eq!(opened.documents[0].document_id, document_id);
+        let reversed = dispatch_on(
+            &mut kernel,
+            CommandArgs::ReverseManualJournal(ReverseJournalRequest {
+                document_id,
+                date: None,
+                idempotency_key: "form-2".to_owned(),
+            }),
+        );
+        assert!(
+            matches!(reversed, Ok(CommandResult::CommitReceipt(_))),
+            "{reversed:?}"
+        );
+        let after = dispatch_on(
+            &mut kernel,
+            CommandArgs::BalanceSheet(BalanceSheetRequest {
+                as_at: "2030-01-05".to_owned(),
+            }),
+        );
+        let Ok(CommandResult::Statement(after)) = after else {
+            panic!("balance_sheet answered {after:?}");
+        };
+        // The reversal dated the same day cancels the journal: no account
+        // line is left and every total is zero.
+        assert!(after.lines.iter().all(|line| line.display == "0.00"));
+
+        let pnl = dispatch_on(
+            &mut kernel,
+            CommandArgs::ProfitAndLoss(ProfitAndLossRequest {
+                from: "2030-01-01".to_owned(),
+                to: "2030-12-31".to_owned(),
+            }),
+        );
+        let Ok(CommandResult::Statement(pnl)) = pnl else {
+            panic!("profit_and_loss answered {pnl:?}");
+        };
+        let keys: Vec<&str> = pnl
+            .lines
+            .iter()
+            .map(|line| line.cell.row_key.as_str())
+            .collect();
+        assert_eq!(keys, ["total.income", "total.expense", "result"]);
     }
 }

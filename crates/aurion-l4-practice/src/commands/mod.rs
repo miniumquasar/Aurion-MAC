@@ -53,6 +53,12 @@ pub enum CommandName {
     TrialBalance,
     /// Lists posted documents.
     ListDocuments,
+    /// Reads the profit and loss for a range of dates (S02).
+    ProfitAndLoss,
+    /// Reads the balance sheet as at a date (S02).
+    BalanceSheet,
+    /// Opens a cell of a report, or a document, to its postings (S02).
+    DrillDown,
 }
 
 impl CommandName {
@@ -67,6 +73,9 @@ impl CommandName {
         CommandName::ReverseManualJournal,
         CommandName::TrialBalance,
         CommandName::ListDocuments,
+        CommandName::ProfitAndLoss,
+        CommandName::BalanceSheet,
+        CommandName::DrillDown,
     ];
 
     /// The name as it is written on the channel.
@@ -81,6 +90,9 @@ impl CommandName {
             CommandName::ReverseManualJournal => "reverse_manual_journal",
             CommandName::TrialBalance => "trial_balance",
             CommandName::ListDocuments => "list_documents",
+            CommandName::ProfitAndLoss => "profit_and_loss",
+            CommandName::BalanceSheet => "balance_sheet",
+            CommandName::DrillDown => "drill_down",
         }
     }
 
@@ -91,6 +103,7 @@ impl CommandName {
     pub fn posted_document_use(self) -> Option<PostedDocumentUse> {
         match self {
             CommandName::ReverseManualJournal => Some(PostedDocumentUse::Reverse),
+            CommandName::DrillDown => Some(PostedDocumentUse::Read),
             CommandName::Selfcheck
             | CommandName::SaveAccount
             | CommandName::ListAccounts
@@ -98,7 +111,9 @@ impl CommandName {
             | CommandName::ListManualJournalDrafts
             | CommandName::PostManualJournal
             | CommandName::TrialBalance
-            | CommandName::ListDocuments => None,
+            | CommandName::ListDocuments
+            | CommandName::ProfitAndLoss
+            | CommandName::BalanceSheet => None,
         }
     }
 }

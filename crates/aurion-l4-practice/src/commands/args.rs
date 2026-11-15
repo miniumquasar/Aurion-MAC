@@ -1,4 +1,4 @@
-//! The argument structs of the S01 commands whose handlers L4 owns.
+//! The argument structs of the S01 and S02 commands whose handlers L4 owns.
 //!
 //! Each handler deserialises its own struct from the opaque
 //! `CommandPayload` (D-149). No struct names a book: the handler takes the
@@ -8,7 +8,7 @@ use aurion_l1_ledger::Date;
 use aurion_l1_ledger::chart::{AccountInput, ChartFilter};
 use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId};
 use aurion_l1_ledger::posting::{
-    DateRange, DocumentId, DocumentType, IdempotencyKey, PeriodSelector,
+    DateRange, DocumentId, DocumentType, DrillTarget, IdempotencyKey, PeriodSelector,
 };
 use serde::{Deserialize, Serialize};
 
@@ -96,4 +96,28 @@ pub struct ListDocumentsArgs {
     /// Only documents dated within this range.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub range: Option<DateRange>,
+}
+
+/// The arguments of `profit_and_loss`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProfitAndLossArgs {
+    /// The dates covered, both ends included.
+    pub selector: PeriodSelector,
+}
+
+/// The arguments of `balance_sheet`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BalanceSheetArgs {
+    /// The date the balance sheet is as at.
+    pub as_at: Date,
+}
+
+/// The arguments of `drill_down`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DrillDownArgs {
+    /// The cell, account or document to open.
+    pub target: DrillTarget,
 }

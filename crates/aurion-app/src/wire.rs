@@ -20,11 +20,12 @@ use aurion_l1_ledger::audit::MasterDataReceipt;
 use aurion_l1_ledger::chart::{self, Account, AccountId, AccountInput};
 use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId, ManualJournalDraftView};
 use aurion_l1_ledger::posting::{
-    CommitReceipt, DateRange, DocumentId, DocumentView, IdempotencyKey, PeriodSelector,
-    TrialBalance,
+    self, CommitReceipt, DateRange, DocumentId, DocumentView, DrillResult, DrillTarget,
+    IdempotencyKey, PeriodSelector, Statement, StatementCellRef, TrialBalance,
 };
 use aurion_l4_practice::commands::args::{
-    ListAccountsArgs, ListDocumentsArgs, ListManualJournalDraftsArgs, PostManualJournalArgs,
+    BalanceSheetArgs, DrillDownArgs, ListAccountsArgs, ListDocumentsArgs,
+    ListManualJournalDraftsArgs, PostManualJournalArgs, ProfitAndLossArgs,
     ReverseManualJournalArgs, SaveAccountArgs, SaveManualJournalDraftArgs, TrialBalanceArgs,
 };
 use aurion_l4_practice::commands::{
@@ -80,6 +81,13 @@ pub enum CommandArgs {
     TrialBalance(TrialBalanceRequest),
     /// Lists every posted document.
     ListDocuments(ListDocumentsRequest),
+    /// Reads the profit and loss for a range of dates.
+    ProfitAndLoss(ProfitAndLossRequest),
+    /// Reads the balance sheet as at a date.
+    BalanceSheet(BalanceSheetRequest),
+    /// Opens a report cell, a trial-balance cell or a document to its
+    /// postings.
+    DrillDown(DrillDownRequest),
 }
 
 /// The answer of the channel, one variant per result type. Posting and
@@ -104,6 +112,10 @@ pub enum CommandResult {
     TrialBalance(TrialBalanceReport),
     /// The answer of `list_documents`, in journal and number order.
     DocumentList(Vec<DocumentRecord>),
+    /// The answer of `profit_and_loss` and `balance_sheet`.
+    Statement(StatementReport),
+    /// The answer of `drill_down`.
+    Drill(DrillReport),
 }
 
 /// The five account types.
@@ -437,6 +449,164 @@ pub struct DocumentRecord {
     pub reversed_by: Option<String>,
     /// The lines, each amount in its column.
     pub lines: Vec<JournalLine>,
+}
+
+/// The arguments of `profit_and_loss`: both ends included.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ProfitAndLossRequest {
+    /// The first date, `YYYY-MM-DD`.
+    pub from: String,
+    /// The last date, `YYYY-MM-DD`.
+    pub to: String,
+}
+
+/// The arguments of `balance_sheet`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct BalanceSheetRequest {
+    /// The date the balance sheet is as at, `YYYY-MM-DD`.
+    pub as_at: String,
+}
+
+/// Which statement a cell belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum StatementKind {
+    /// Profit and loss.
+    ProfitAndLoss,
+    /// The balance sheet.
+    BalanceSheet,
+}
+
+/// How a cell is shown: as it is, or with its sign turned. The kernel has
+/// already written `display` accordingly; the UI never applies it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PresentationSign {
+    /// Shown as the signed sum.
+    AsIs,
+    /// Shown negated.
+    Negated,
+}
+
+/// The address of a statement cell: what the UI sends back to open it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct CellRef {
+    /// The statement.
+    pub kind: StatementKind,
+    /// An account code or a fixed key such as `total.asset`.
+    pub row_key: String,
+    /// The first date the cell sums over, `YYYY-MM-DD`.
+    pub from: String,
+    /// The last date the cell sums over, `YYYY-MM-DD`.
+    pub to: String,
+}
+
+/// One line of a statement as the UI shows it: the kernel's label and
+/// display text, and the address to open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StatementLineRecord {
+    /// The cell's address.
+    pub cell: CellRef,
+    /// The account's name, or a fixed English label.
+    pub label: String,
+    /// The text to show, written by the kernel.
+    pub display: String,
+    /// Whether `display` is the signed cell or its negation.
+    pub presentation_sign: PresentationSign,
+}
+
+/// A profit and loss or a balance sheet: lines in order, each section
+/// closed by its total line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StatementReport {
+    /// Which statement.
+    pub kind: StatementKind,
+    /// The first date covered.
+    pub from: String,
+    /// The last date covered.
+    pub to: String,
+    /// The lines.
+    pub lines: Vec<StatementLineRecord>,
+}
+
+/// A trial-balance cell to open: an account over the trial balance's dates.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct AccountTarget {
+    /// The account.
+    pub account_id: String,
+    /// The first date, `YYYY-MM-DD`.
+    pub from: String,
+    /// The last date, `YYYY-MM-DD`.
+    pub to: String,
+}
+
+/// A document to open to its postings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct DocumentTarget {
+    /// The posted document.
+    pub document_id: String,
+}
+
+/// What a drill opens.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "target", content = "value", rename_all = "snake_case")]
+#[ts(export)]
+pub enum DrillTargetRecord {
+    /// A cell of the profit and loss or the balance sheet.
+    Cell(CellRef),
+    /// A trial-balance cell.
+    Account(AccountTarget),
+    /// One document.
+    Document(DocumentTarget),
+}
+
+/// The arguments of `drill_down`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct DrillDownRequest {
+    /// What to open.
+    pub target: DrillTargetRecord,
+}
+
+/// One posting: its address, its account and its amount in its column.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PostingRecord {
+    /// The document the posting belongs to.
+    pub document_id: String,
+    /// The posting's place in the document, from 0.
+    pub posting_index: u32,
+    /// The account.
+    pub account_id: String,
+    /// The debit amount, or empty.
+    pub debit: String,
+    /// The credit amount, or empty.
+    pub credit: String,
+}
+
+/// The postings behind a cell and their documents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DrillReport {
+    /// The postings, in the kernel's order.
+    pub postings: Vec<PostingRecord>,
+    /// The documents of those postings, each once.
+    pub documents: Vec<DocumentRecord>,
 }
 
 /// The magnitude of a count of minor units as decimal text with
@@ -795,6 +965,131 @@ impl DocumentRecord {
     }
 }
 
+impl From<posting::StatementKind> for StatementKind {
+    fn from(kind: posting::StatementKind) -> Self {
+        match kind {
+            posting::StatementKind::ProfitAndLoss => StatementKind::ProfitAndLoss,
+            posting::StatementKind::BalanceSheet => StatementKind::BalanceSheet,
+        }
+    }
+}
+
+impl From<StatementKind> for posting::StatementKind {
+    fn from(kind: StatementKind) -> Self {
+        match kind {
+            StatementKind::ProfitAndLoss => posting::StatementKind::ProfitAndLoss,
+            StatementKind::BalanceSheet => posting::StatementKind::BalanceSheet,
+        }
+    }
+}
+
+impl From<posting::PresentationSign> for PresentationSign {
+    fn from(sign: posting::PresentationSign) -> Self {
+        match sign {
+            posting::PresentationSign::AsIs => PresentationSign::AsIs,
+            posting::PresentationSign::Negated => PresentationSign::Negated,
+        }
+    }
+}
+
+/// The dates of a selector; only a range exists before S08.
+fn range_texts(selector: PeriodSelector) -> (String, String) {
+    let PeriodSelector::Range(range) = selector;
+    (range.start.to_string(), range.end.to_string())
+}
+
+fn selector_of(from: &str, to: &str) -> Result<PeriodSelector, CommandFailure> {
+    Ok(PeriodSelector::Range(DateRange {
+        start: parse(from)?,
+        end: parse(to)?,
+    }))
+}
+
+impl From<StatementCellRef> for CellRef {
+    fn from(cell: StatementCellRef) -> Self {
+        let (from, to) = range_texts(cell.selector);
+        CellRef {
+            kind: cell.kind.into(),
+            row_key: cell.row_key,
+            from,
+            to,
+        }
+    }
+}
+
+impl CellRef {
+    fn into_kernel(self) -> Result<StatementCellRef, CommandFailure> {
+        Ok(StatementCellRef {
+            kind: self.kind.into(),
+            row_key: self.row_key,
+            selector: selector_of(&self.from, &self.to)?,
+        })
+    }
+}
+
+impl From<Statement> for StatementReport {
+    fn from(statement: Statement) -> Self {
+        let (from, to) = range_texts(statement.selector);
+        StatementReport {
+            kind: statement.kind.into(),
+            from,
+            to,
+            lines: statement
+                .lines
+                .into_iter()
+                .map(|line| StatementLineRecord {
+                    cell: line.cell.into(),
+                    label: line.label,
+                    display: line.display.text,
+                    presentation_sign: line.presentation_sign.into(),
+                })
+                .collect(),
+        }
+    }
+}
+
+impl DrillTargetRecord {
+    fn into_kernel(self) -> Result<DrillTarget, CommandFailure> {
+        Ok(match self {
+            DrillTargetRecord::Cell(cell) => DrillTarget::Cell(cell.into_kernel()?),
+            DrillTargetRecord::Account(target) => DrillTarget::Account(
+                parse::<AccountId>(&target.account_id)?,
+                selector_of(&target.from, &target.to)?,
+            ),
+            DrillTargetRecord::Document(target) => {
+                DrillTarget::Document(parse::<DocumentId>(&target.document_id)?)
+            }
+        })
+    }
+}
+
+impl DrillReport {
+    /// The drill with its amounts at `exponent` places.
+    fn of_result(result: DrillResult, exponent: u8) -> Result<Self, CommandFailure> {
+        Ok(DrillReport {
+            postings: result
+                .postings
+                .into_iter()
+                .map(|posting| {
+                    let (debit, credit) = debit_credit_text(posting.line.amount_minor, exponent);
+                    PostingRecord {
+                        document_id: posting.reference.document_id.to_string(),
+                        posting_index: posting.reference.posting_index,
+                        account_id: posting.line.account_id.to_string(),
+                        debit,
+                        credit,
+                    }
+                })
+                .collect(),
+            documents: result
+                .documents
+                .into_iter()
+                .map(|document| DocumentRecord::of_view(document, exponent))
+                .collect::<Result<Vec<_>, _>>()?,
+        })
+    }
+}
+
 /// The base currency's exponent. The development book's currency is fixed
 /// (S01 and S02), and the UI never names one.
 fn base_exponent() -> Result<u8, CommandFailure> {
@@ -825,6 +1120,9 @@ impl CommandArgs {
             CommandArgs::ReverseManualJournal(_) => CommandName::ReverseManualJournal,
             CommandArgs::TrialBalance(_) => CommandName::TrialBalance,
             CommandArgs::ListDocuments(_) => CommandName::ListDocuments,
+            CommandArgs::ProfitAndLoss(_) => CommandName::ProfitAndLoss,
+            CommandArgs::BalanceSheet(_) => CommandName::BalanceSheet,
+            CommandArgs::DrillDown(_) => CommandName::DrillDown,
         }
     }
 
@@ -864,6 +1162,15 @@ impl CommandArgs {
             CommandArgs::ListDocuments(ListDocumentsRequest {}) => {
                 payload(&ListDocumentsArgs::default())?
             }
+            CommandArgs::ProfitAndLoss(request) => payload(&ProfitAndLossArgs {
+                selector: selector_of(&request.from, &request.to)?,
+            })?,
+            CommandArgs::BalanceSheet(request) => payload(&BalanceSheetArgs {
+                as_at: parse(&request.as_at)?,
+            })?,
+            CommandArgs::DrillDown(request) => payload(&DrillDownArgs {
+                target: request.target.into_kernel()?,
+            })?,
         };
         Ok(CommandRequest {
             session_id,
@@ -922,6 +1229,13 @@ impl CommandResult {
                         .collect::<Result<Vec<_>, _>>()?,
                 )
             }
+            CommandName::ProfitAndLoss | CommandName::BalanceSheet => {
+                CommandResult::Statement(read::<Statement>(outcome)?.into())
+            }
+            CommandName::DrillDown => CommandResult::Drill(DrillReport::of_result(
+                read::<DrillResult>(outcome)?,
+                base_exponent()?,
+            )?),
         })
     }
 }
@@ -1059,6 +1373,54 @@ mod tests {
             (
                 CommandArgs::ListDocuments(ListDocumentsRequest {}),
                 json!({"command": "list_documents", "args": {}}),
+            ),
+            (
+                CommandArgs::ProfitAndLoss(ProfitAndLossRequest {
+                    from: "2030-01-01".to_owned(),
+                    to: "2030-01-31".to_owned(),
+                }),
+                json!({"command": "profit_and_loss", "args": {
+                    "from": "2030-01-01", "to": "2030-01-31"}}),
+            ),
+            (
+                CommandArgs::BalanceSheet(BalanceSheetRequest {
+                    as_at: "2030-01-31".to_owned(),
+                }),
+                json!({"command": "balance_sheet", "args": {"as_at": "2030-01-31"}}),
+            ),
+            (
+                CommandArgs::DrillDown(DrillDownRequest {
+                    target: DrillTargetRecord::Cell(CellRef {
+                        kind: StatementKind::BalanceSheet,
+                        row_key: "total.asset".to_owned(),
+                        from: "0001-01-01".to_owned(),
+                        to: "2030-01-31".to_owned(),
+                    }),
+                }),
+                json!({"command": "drill_down", "args": {"target": {
+                    "target": "cell", "value": {"kind": "balance_sheet",
+                    "row_key": "total.asset", "from": "0001-01-01", "to": "2030-01-31"}}}}),
+            ),
+            (
+                CommandArgs::DrillDown(DrillDownRequest {
+                    target: DrillTargetRecord::Account(AccountTarget {
+                        account_id: "4".to_owned(),
+                        from: "2030-01-01".to_owned(),
+                        to: "2030-01-31".to_owned(),
+                    }),
+                }),
+                json!({"command": "drill_down", "args": {"target": {
+                    "target": "account", "value": {"account_id": "4",
+                    "from": "2030-01-01", "to": "2030-01-31"}}}}),
+            ),
+            (
+                CommandArgs::DrillDown(DrillDownRequest {
+                    target: DrillTargetRecord::Document(DocumentTarget {
+                        document_id: "7".to_owned(),
+                    }),
+                }),
+                json!({"command": "drill_down", "args": {"target": {
+                    "target": "document", "value": {"document_id": "7"}}}}),
             ),
         ];
         for (value, text) in cases {
@@ -1373,6 +1735,132 @@ mod tests {
             payload_of(CommandArgs::ListDocuments(ListDocumentsRequest {})).expect("a request");
         assert_eq!(command, CommandName::ListDocuments);
         serde_json::from_value::<ListDocumentsArgs>(payload).expect("the L4 struct");
+
+        let (command, payload) = payload_of(CommandArgs::ProfitAndLoss(ProfitAndLossRequest {
+            from: "2030-01-01".to_owned(),
+            to: "2030-01-31".to_owned(),
+        }))
+        .expect("a request");
+        assert_eq!(command, CommandName::ProfitAndLoss);
+        assert_eq!(
+            payload,
+            json!({"selector": {"range": {"start": "2030-01-01", "end": "2030-01-31"}}})
+        );
+        serde_json::from_value::<ProfitAndLossArgs>(payload).expect("the L4 struct");
+
+        let (command, payload) = payload_of(CommandArgs::BalanceSheet(BalanceSheetRequest {
+            as_at: "2030-01-31".to_owned(),
+        }))
+        .expect("a request");
+        assert_eq!(command, CommandName::BalanceSheet);
+        assert_eq!(payload, json!({"as_at": "2030-01-31"}));
+        serde_json::from_value::<BalanceSheetArgs>(payload).expect("the L4 struct");
+
+        for target in [
+            DrillTargetRecord::Cell(CellRef {
+                kind: StatementKind::ProfitAndLoss,
+                row_key: "result".to_owned(),
+                from: "2030-01-01".to_owned(),
+                to: "2030-01-31".to_owned(),
+            }),
+            DrillTargetRecord::Account(AccountTarget {
+                account_id: "4".to_owned(),
+                from: "2030-01-01".to_owned(),
+                to: "2030-01-31".to_owned(),
+            }),
+            DrillTargetRecord::Document(DocumentTarget {
+                document_id: "7".to_owned(),
+            }),
+        ] {
+            let (command, payload) =
+                payload_of(CommandArgs::DrillDown(DrillDownRequest { target })).expect("a request");
+            assert_eq!(command, CommandName::DrillDown);
+            serde_json::from_value::<DrillDownArgs>(payload).expect("the L4 struct");
+        }
+    }
+
+    #[test]
+    fn bad_dates_and_ids_of_the_statement_commands_are_shape_invalid() {
+        let bad = |arguments: CommandArgs| payload_of(arguments).expect_err("refused");
+        assert_eq!(
+            bad(CommandArgs::BalanceSheet(BalanceSheetRequest {
+                as_at: "2030-13-01".to_owned()
+            })),
+            "ShapeInvalid"
+        );
+        assert_eq!(
+            bad(CommandArgs::ProfitAndLoss(ProfitAndLossRequest {
+                from: "2030-01-01".to_owned(),
+                to: "soon".to_owned()
+            })),
+            "ShapeInvalid"
+        );
+        assert_eq!(
+            bad(CommandArgs::DrillDown(DrillDownRequest {
+                target: DrillTargetRecord::Document(DocumentTarget {
+                    document_id: "0".to_owned()
+                })
+            })),
+            "ShapeInvalid"
+        );
+    }
+
+    #[test]
+    fn a_statement_and_a_drill_are_read_as_the_kernels_result_types() {
+        let statement = CommandResult::of_outcome(
+            CommandName::BalanceSheet,
+            &CommandOutcome(json!({
+                "book_id": "1", "kind": "balance_sheet",
+                "selector": {"range": {"start": "0001-01-01", "end": "2030-01-31"}},
+                "lines": [{
+                    "cell": {"kind": "balance_sheet", "row_key": "3000",
+                        "selector": {"range": {"start": "0001-01-01", "end": "2030-01-31"}}},
+                    "label": "Capital",
+                    "amount": {"minor": "-500000", "currency": "GBP"},
+                    "presentation_sign": "negated",
+                    "display": {"text": "5000.00", "currency": "GBP"}}],
+                "current_earnings": {"minor": "-180000", "currency": "GBP"}})),
+        );
+        assert_eq!(
+            statement,
+            Ok(CommandResult::Statement(StatementReport {
+                kind: StatementKind::BalanceSheet,
+                from: "0001-01-01".to_owned(),
+                to: "2030-01-31".to_owned(),
+                lines: vec![StatementLineRecord {
+                    cell: CellRef {
+                        kind: StatementKind::BalanceSheet,
+                        row_key: "3000".to_owned(),
+                        from: "0001-01-01".to_owned(),
+                        to: "2030-01-31".to_owned(),
+                    },
+                    label: "Capital".to_owned(),
+                    display: "5000.00".to_owned(),
+                    presentation_sign: PresentationSign::Negated,
+                }],
+            }))
+        );
+
+        let drill = CommandResult::of_outcome(
+            CommandName::DrillDown,
+            &CommandOutcome(json!({"postings": [{
+                "reference": {"document_id": "1", "posting_index": 1},
+                "line": {"account_id": "7", "amount_minor": "-500000"}}],
+                "documents": []})),
+        );
+        assert_eq!(
+            drill,
+            Ok(CommandResult::Drill(DrillReport {
+                postings: vec![PostingRecord {
+                    document_id: "1".to_owned(),
+                    posting_index: 1,
+                    account_id: "7".to_owned(),
+                    debit: String::new(),
+                    credit: "5000.00".to_owned(),
+                }],
+                documents: Vec::new(),
+            }))
+        );
     }
 
     #[test]

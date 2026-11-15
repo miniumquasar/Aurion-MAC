@@ -1213,5 +1213,12 @@ pub fn list_documents(
     Ok(documents)
 }
 
+mod statements;
+
+pub use self::statements::{
+    DrillResult, DrillTarget, DrilledPosting, PostingRef, PresentationSign, Statement,
+    StatementCellRef, StatementKind, StatementLine, balance_sheet, drill_down, profit_and_loss,
+};
+
 #[cfg(test)]
 mod tests;

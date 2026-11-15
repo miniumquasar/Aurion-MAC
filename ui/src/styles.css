@@ -407,3 +407,9 @@ tfoot td {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.total-line th,
+.total-line td {
+  border-top: 1px solid var(--rule);
+  font-weight: 600;
+}

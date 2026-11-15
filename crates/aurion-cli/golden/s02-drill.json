@@ -1,0 +1,145 @@
+{
+  "script": "s02-drill",
+  "trial_balance": {
+    "start": "2030-01-01",
+    "end": "2030-01-31",
+    "currency": "GBP",
+    "total": "0",
+    "cells": [
+      {
+        "row_key": "1010", "amount": "800000", "sum": "800000", "documents": ["1", "2", "4", "3"],
+        "postings": [
+          {"document_id": "1", "posting_index": 0, "code": "1010", "amount_minor": "500000"},
+          {"document_id": "2", "posting_index": 1, "code": "1010", "amount_minor": "-120000"},
+          {"document_id": "4", "posting_index": 1, "code": "1010", "amount_minor": "120000"},
+          {"document_id": "3", "posting_index": 0, "code": "1010", "amount_minor": "300000"}
+        ]
+      },
+      {
+        "row_key": "3000", "amount": "-500000", "sum": "-500000", "documents": ["1"],
+        "postings": [
+          {"document_id": "1", "posting_index": 1, "code": "3000", "amount_minor": "-500000"}
+        ]
+      },
+      {
+        "row_key": "4000", "amount": "-300000", "sum": "-300000", "documents": ["3"],
+        "postings": [
+          {"document_id": "3", "posting_index": 1, "code": "4000", "amount_minor": "-300000"}
+        ]
+      },
+      {
+        "row_key": "6000", "amount": "0", "sum": "0", "documents": ["2", "4"],
+        "postings": [
+          {"document_id": "2", "posting_index": 0, "code": "6000", "amount_minor": "120000"},
+          {"document_id": "4", "posting_index": 0, "code": "6000", "amount_minor": "-120000"}
+        ]
+      }
+    ]
+  },
+  "profit_and_loss": {
+    "start": "2030-01-01",
+    "end": "2030-01-31",
+    "current_earnings": null,
+    "cells": [
+      {
+        "row_key": "4000", "label": "Sales", "amount": "-300000", "presentation_sign": "negated", "display": "3000.00",
+        "sum": "-300000", "documents": ["3"],
+        "postings": [
+          {"document_id": "3", "posting_index": 1, "code": "4000", "amount_minor": "-300000"}
+        ]
+      },
+      {
+        "row_key": "total.income", "label": "Total income", "amount": "-300000", "presentation_sign": "negated", "display": "3000.00",
+        "sum": "-300000", "documents": ["3"],
+        "postings": [
+          {"document_id": "3", "posting_index": 1, "code": "4000", "amount_minor": "-300000"}
+        ]
+      },
+      {
+        "row_key": "total.expense", "label": "Total expenses", "amount": "0", "presentation_sign": "as_is", "display": "0.00",
+        "sum": "0", "documents": ["2", "4"],
+        "postings": [
+          {"document_id": "2", "posting_index": 0, "code": "6000", "amount_minor": "120000"},
+          {"document_id": "4", "posting_index": 0, "code": "6000", "amount_minor": "-120000"}
+        ]
+      },
+      {
+        "row_key": "result", "label": "Result", "amount": "-300000", "presentation_sign": "negated", "display": "3000.00",
+        "sum": "-300000", "documents": ["2", "4", "3"],
+        "postings": [
+          {"document_id": "2", "posting_index": 0, "code": "6000", "amount_minor": "120000"},
+          {"document_id": "4", "posting_index": 0, "code": "6000", "amount_minor": "-120000"},
+          {"document_id": "3", "posting_index": 1, "code": "4000", "amount_minor": "-300000"}
+        ]
+      }
+    ]
+  },
+  "balance_sheet": {
+    "start": "0001-01-01",
+    "end": "2030-01-31",
+    "current_earnings": "-300000",
+    "cells": [
+      {
+        "row_key": "1010", "label": "Cash", "amount": "800000", "presentation_sign": "as_is", "display": "8000.00",
+        "sum": "800000", "documents": ["1", "2", "4", "3"],
+        "postings": [
+          {"document_id": "1", "posting_index": 0, "code": "1010", "amount_minor": "500000"},
+          {"document_id": "2", "posting_index": 1, "code": "1010", "amount_minor": "-120000"},
+          {"document_id": "4", "posting_index": 1, "code": "1010", "amount_minor": "120000"},
+          {"document_id": "3", "posting_index": 0, "code": "1010", "amount_minor": "300000"}
+        ]
+      },
+      {
+        "row_key": "total.asset", "label": "Total assets", "amount": "800000", "presentation_sign": "as_is", "display": "8000.00",
+        "sum": "800000", "documents": ["1", "2", "4", "3"],
+        "postings": [
+          {"document_id": "1", "posting_index": 0, "code": "1010", "amount_minor": "500000"},
+          {"document_id": "2", "posting_index": 1, "code": "1010", "amount_minor": "-120000"},
+          {"document_id": "4", "posting_index": 1, "code": "1010", "amount_minor": "120000"},
+          {"document_id": "3", "posting_index": 0, "code": "1010", "amount_minor": "300000"}
+        ]
+      },
+      {
+        "row_key": "total.liability", "label": "Total liabilities", "amount": "0", "presentation_sign": "negated", "display": "0.00",
+        "sum": "0", "documents": [],
+        "postings": []
+      },
+      {
+        "row_key": "3000", "label": "Capital", "amount": "-500000", "presentation_sign": "negated", "display": "5000.00",
+        "sum": "-500000", "documents": ["1"],
+        "postings": [
+          {"document_id": "1", "posting_index": 1, "code": "3000", "amount_minor": "-500000"}
+        ]
+      },
+      {
+        "row_key": "current_earnings", "label": "Current earnings", "amount": "-300000", "presentation_sign": "negated", "display": "3000.00",
+        "sum": "-300000", "documents": ["2", "4", "3"],
+        "postings": [
+          {"document_id": "2", "posting_index": 0, "code": "6000", "amount_minor": "120000"},
+          {"document_id": "4", "posting_index": 0, "code": "6000", "amount_minor": "-120000"},
+          {"document_id": "3", "posting_index": 1, "code": "4000", "amount_minor": "-300000"}
+        ]
+      },
+      {
+        "row_key": "total.equity", "label": "Total equity", "amount": "-800000", "presentation_sign": "negated", "display": "8000.00",
+        "sum": "-800000", "documents": ["1", "2", "4", "3"],
+        "postings": [
+          {"document_id": "1", "posting_index": 1, "code": "3000", "amount_minor": "-500000"},
+          {"document_id": "2", "posting_index": 0, "code": "6000", "amount_minor": "120000"},
+          {"document_id": "4", "posting_index": 0, "code": "6000", "amount_minor": "-120000"},
+          {"document_id": "3", "posting_index": 1, "code": "4000", "amount_minor": "-300000"}
+        ]
+      },
+      {
+        "row_key": "total.liabilities_and_equity", "label": "Total liabilities and equity", "amount": "-800000", "presentation_sign": "negated", "display": "8000.00",
+        "sum": "-800000", "documents": ["1", "2", "4", "3"],
+        "postings": [
+          {"document_id": "1", "posting_index": 1, "code": "3000", "amount_minor": "-500000"},
+          {"document_id": "2", "posting_index": 0, "code": "6000", "amount_minor": "120000"},
+          {"document_id": "4", "posting_index": 0, "code": "6000", "amount_minor": "-120000"},
+          {"document_id": "3", "posting_index": 1, "code": "4000", "amount_minor": "-300000"}
+        ]
+      }
+    ]
+  }
+}

@@ -288,7 +288,7 @@ fn selfcheck_returns_the_report_of_the_registered_handler() {
 }
 
 #[test]
-fn command_names_are_the_closed_list_of_s01() {
+fn command_names_are_the_closed_list_of_s02() {
     let names: Vec<&str> = CommandName::ALL.iter().map(|name| name.as_str()).collect();
     assert_eq!(
         names,
@@ -302,6 +302,9 @@ fn command_names_are_the_closed_list_of_s01() {
             "reverse_manual_journal",
             "trial_balance",
             "list_documents",
+            "profit_and_loss",
+            "balance_sheet",
+            "drill_down",
         ]
     );
     for name in CommandName::ALL {
@@ -324,10 +327,13 @@ fn no_command_edits_or_deletes_a_posted_document() {
         .collect();
     assert_eq!(
         users,
-        [(
-            CommandName::ReverseManualJournal,
-            PostedDocumentUse::Reverse
-        )]
+        [
+            (
+                CommandName::ReverseManualJournal,
+                PostedDocumentUse::Reverse
+            ),
+            (CommandName::DrillDown, PostedDocumentUse::Read),
+        ]
     );
 }
 

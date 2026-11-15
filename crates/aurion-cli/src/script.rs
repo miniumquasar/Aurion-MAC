@@ -16,13 +16,14 @@ use aurion_l1_ledger::audit::{self, AuditFilter, AuditRange, MasterDataReceipt};
 use aurion_l1_ledger::chart::{Account, AccountId};
 use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId, ManualJournalDraftView};
 use aurion_l1_ledger::posting::{
-    CommitReceipt, DateRange, DocumentId, DocumentView, IdempotencyKey, PeriodSelector,
-    TrialBalance,
+    CommitReceipt, DateRange, DocumentId, DocumentView, DrillResult, DrillTarget, IdempotencyKey,
+    PeriodSelector, PresentationSign, Statement, TrialBalance,
 };
 use aurion_l1_ledger::{Date, UtcTimestamp};
 use aurion_l4_practice::commands::CommandName;
 use aurion_l4_practice::commands::args::{
-    ListAccountsArgs, ListDocumentsArgs, ListManualJournalDraftsArgs, PostManualJournalArgs,
+    BalanceSheetArgs, DrillDownArgs, ListAccountsArgs, ListDocumentsArgs,
+    ListManualJournalDraftsArgs, PostManualJournalArgs, ProfitAndLossArgs,
     ReverseManualJournalArgs, SaveAccountArgs, SaveManualJournalDraftArgs, TrialBalanceArgs,
 };
 use aurion_money::MoneyText;
@@ -34,13 +35,14 @@ use crate::compose::FreshLedger;
 use crate::test_data::{self, CH, J1, J2, J3, JournalEntry};
 
 /// The names of the compiled scripts.
-pub const SCRIPTS: &[&str] = &["s01-golden-tb"];
+pub const SCRIPTS: &[&str] = &["s01-golden-tb", "s02-drill"];
 
 /// Runs the script `name`: `None` when there is no such script, else one
 /// line per difference from its golden file (none when it matches).
 pub fn run(name: &str) -> Option<Vec<String>> {
     match name {
         "s01-golden-tb" => Some(compare(GOLDEN_S01, s01_golden_tb)),
+        "s02-drill" => Some(compare(GOLDEN_S02, s02_drill)),
         _ => None,
     }
 }
@@ -48,6 +50,10 @@ pub fn run(name: &str) -> Option<Vec<String>> {
 /// The golden file of `s01-golden-tb`, written by hand from the figures of
 /// the scenario (never from the program's output).
 const GOLDEN_S01: &str = include_str!("../golden/s01-golden-tb.json");
+
+/// The golden file of `s02-drill`, worked by hand from the S01 golden data
+/// under the statement layout of 08 S02 (never from the program's output).
+const GOLDEN_S02: &str = include_str!("../golden/s02-drill.json");
 
 /// Runs `scenario` and compares what it built with `golden`. A scenario
 /// that stops early is reported with its cause, and only the parts it
@@ -467,6 +473,180 @@ fn s01_golden_tb(actual: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// The postings behind one cell as the golden file shows them: the
+/// postings' signed sum, the documents and each posting by document,
+/// index, account code and amount.
+fn drill_json(run: &S01, drilled: &DrillResult) -> (i64, Value, Value) {
+    let sum = drilled
+        .postings
+        .iter()
+        .map(|posting| posting.line.amount_minor)
+        .sum();
+    let documents: Vec<Value> = drilled
+        .documents
+        .iter()
+        .map(|document| json!(document.document_id))
+        .collect();
+    let postings: Vec<Value> = drilled
+        .postings
+        .iter()
+        .map(|posting| {
+            json!({
+                "document_id": posting.reference.document_id,
+                "posting_index": posting.reference.posting_index,
+                "code": run.code_of(posting.line.account_id),
+                "amount_minor": posting.line.amount_minor.to_string(),
+            })
+        })
+        .collect();
+    (sum, Value::Array(documents), Value::Array(postings))
+}
+
+fn sign_name(sign: PresentationSign) -> &'static str {
+    match sign {
+        PresentationSign::AsIs => "as_is",
+        PresentationSign::Negated => "negated",
+    }
+}
+
+impl S01 {
+    /// The S01 scenario's data without its recording: CH saved, J1 to J3
+    /// posted, J2 reversed on 2030-01-16 and 6000 renamed.
+    fn load_golden_data(&mut self) -> Result<(), String> {
+        for entry in CH {
+            self.save_account("2030-01-01T09:00:00Z", entry.code, None, entry.name)?;
+        }
+        let mut document_of_j2 = None;
+        for (journal, at, posting_key) in [
+            (J1, "2030-01-05T09:00:00Z", "s02-J1"),
+            (J2, "2030-01-15T09:00:00Z", "s02-J2"),
+            (J3, "2030-01-20T09:00:00Z", "s02-J3"),
+        ] {
+            let args = self.draft_args(&journal)?;
+            let draft_id: ManualJournalDraftId =
+                self.dispatch(at, CommandName::SaveManualJournalDraft, &args)?;
+            let post = PostManualJournalArgs {
+                draft_id,
+                idempotency_key: key(posting_key)?,
+            };
+            let receipt: CommitReceipt =
+                self.dispatch(at, CommandName::PostManualJournal, &post)?;
+            if journal.name == "J2" {
+                document_of_j2 = Some(receipt.document_id);
+            }
+        }
+        let reverse = ReverseManualJournalArgs {
+            document_id: document_of_j2.ok_or("J2 was not posted")?,
+            date: Some(date("2030-01-16")?),
+            idempotency_key: key("s02-R2")?,
+        };
+        let _: CommitReceipt = self.dispatch(
+            "2030-01-25T09:00:00Z",
+            CommandName::ReverseManualJournal,
+            &reverse,
+        )?;
+        let rent = self.account_id("6000")?;
+        self.save_account("2030-01-26T09:00:00Z", "6000", Some(rent), "Rent and rates")?;
+        Ok(())
+    }
+
+    fn drill(&mut self, at: &str, target: DrillTarget) -> Result<DrillResult, String> {
+        self.dispatch(at, CommandName::DrillDown, &DrillDownArgs { target })
+    }
+
+    /// The cells of a statement, each with its drill, as the golden file
+    /// shows them.
+    fn statement_json(&mut self, at: &str, statement: &Statement) -> Result<Value, String> {
+        let PeriodSelector::Range(covered) = statement.selector;
+        let mut cells = Vec::new();
+        for line in &statement.lines {
+            let drilled = self.drill(at, DrillTarget::Cell(line.cell.clone()))?;
+            let (sum, documents, postings) = drill_json(self, &drilled);
+            cells.push(json!({
+                "row_key": line.cell.row_key,
+                "label": line.label,
+                "amount": line.amount.minor.to_string(),
+                "presentation_sign": sign_name(line.presentation_sign),
+                "display": line.display.text,
+                "sum": sum.to_string(),
+                "documents": documents,
+                "postings": postings,
+            }));
+        }
+        Ok(json!({
+            "start": covered.start,
+            "end": covered.end,
+            "current_earnings": statement.current_earnings.map(|money| money.minor.to_string()),
+            "cells": cells,
+        }))
+    }
+}
+
+/// The scenario of `s02-drill`: the S01 golden data, then the trial
+/// balance, the profit and loss and the balance sheet with every cell
+/// drilled.
+fn s02_drill(actual: &mut Map<String, Value>) -> Result<(), String> {
+    actual.insert("script".to_owned(), json!("s02-drill"));
+    let mut run = S01 {
+        fresh: FreshLedger::new(utc("2030-01-01T09:00:00Z")?)?,
+        accounts: BTreeMap::new(),
+        receipts: BTreeMap::new(),
+    };
+    run.load_golden_data()?;
+    let at = "2030-02-01T09:00:00Z";
+    let january = DateRange {
+        start: date("2030-01-01")?,
+        end: date("2030-01-31")?,
+    };
+
+    // The trial balance: a cell per account, drilled through its account.
+    let selector = PeriodSelector::Range(january);
+    let balance: TrialBalance = run.dispatch(
+        at,
+        CommandName::TrialBalance,
+        &TrialBalanceArgs { selector },
+    )?;
+    let mut cells = Vec::new();
+    for row in &balance.rows {
+        let drilled = run.drill(at, DrillTarget::Account(row.account_id, selector))?;
+        let (sum, documents, postings) = drill_json(&run, &drilled);
+        cells.push(json!({
+            "row_key": run.code_of(row.account_id),
+            "amount": row.balance.minor.to_string(),
+            "sum": sum.to_string(),
+            "documents": documents,
+            "postings": postings,
+        }));
+    }
+    actual.insert(
+        "trial_balance".to_owned(),
+        json!({
+            "start": january.start,
+            "end": january.end,
+            "currency": balance.total.currency.alpha3(),
+            "total": balance.total.minor.to_string(),
+            "cells": cells,
+        }),
+    );
+
+    let statement: Statement = run.dispatch(
+        at,
+        CommandName::ProfitAndLoss,
+        &ProfitAndLossArgs { selector },
+    )?;
+    let shown = run.statement_json(at, &statement)?;
+    actual.insert("profit_and_loss".to_owned(), shown);
+
+    let statement: Statement = run.dispatch(
+        at,
+        CommandName::BalanceSheet,
+        &BalanceSheetArgs { as_at: january.end },
+    )?;
+    let shown = run.statement_json(at, &statement)?;
+    actual.insert("balance_sheet".to_owned(), shown);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -523,7 +703,7 @@ mod tests {
     #[test]
     fn an_unknown_script_is_none() {
         assert_eq!(run("s99-nothing"), None);
-        assert_eq!(SCRIPTS, ["s01-golden-tb"]);
+        assert_eq!(SCRIPTS, ["s01-golden-tb", "s02-drill"]);
     }
 
     #[test]
@@ -538,5 +718,40 @@ mod tests {
     #[test]
     fn s01_golden_tb_matches_its_golden_file() {
         assert_eq!(run("s01-golden-tb"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn s02_drill_matches_its_golden_file() {
+        assert_eq!(run("s02-drill"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn the_s02_golden_file_has_every_statement_and_each_cell_sums_to_its_postings() {
+        let golden: Value = serde_json::from_str(GOLDEN_S02).expect("the golden file parses");
+        for part in [
+            "script",
+            "trial_balance",
+            "profit_and_loss",
+            "balance_sheet",
+        ] {
+            assert!(golden.get(part).is_some(), "{part}");
+        }
+        for statement in ["trial_balance", "profit_and_loss", "balance_sheet"] {
+            for cell in golden[statement]["cells"].as_array().expect("cells") {
+                let sum: i64 = cell["postings"]
+                    .as_array()
+                    .expect("postings")
+                    .iter()
+                    .map(|posting| {
+                        posting["amount_minor"]
+                            .as_str()
+                            .and_then(|text| text.parse::<i64>().ok())
+                            .expect("an amount")
+                    })
+                    .sum();
+                assert_eq!(cell["sum"], json!(sum.to_string()), "{statement} {cell}");
+                assert_eq!(cell["amount"], cell["sum"], "{statement} {cell}");
+            }
+        }
     }
 }

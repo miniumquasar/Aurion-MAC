@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
-import type { ScreenProps } from "./App";
+import type { DrillProps, ScreenProps } from "./App";
 import { send, today } from "./channel";
 import type { AccountRecord } from "./generated/AccountRecord";
 import type { TrialBalanceReport } from "./generated/TrialBalanceReport";
@@ -11,7 +11,7 @@ import type { Notice } from "./Notices";
 // The Trial balance screen. Every figure on it is text written by the
 // kernel, the total included; the screen only joins account ids to their
 // codes and names.
-export function TrialBalanceScreen({ active, titleId }: ScreenProps) {
+export function TrialBalanceScreen({ active, titleId, onDrill }: ScreenProps & DrillProps) {
   const [from, setFrom] = useState(() => `${new Date().getFullYear()}-01-01`);
   const [to, setTo] = useState(today);
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
@@ -60,7 +60,10 @@ export function TrialBalanceScreen({ active, titleId }: ScreenProps) {
       <h1 id={titleId} tabIndex={-1}>
         Trial balance
       </h1>
-      <p className="summary">Both dates are included. A range from 0001-01-01 gives the balances at its end date.</p>
+      <p className="summary">
+        Both dates are included. A range from 0001-01-01 gives the balances at its end date. Enter on a row opens its
+        postings.
+      </p>
       <Notices notice={notice} />
       <form className="panel" onSubmit={onSubmit} aria-label="Trial balance range">
         <div className="fields">
@@ -97,8 +100,31 @@ export function TrialBalanceScreen({ active, titleId }: ScreenProps) {
           <tbody>
             {report.rows.map((row) => {
               const account = byId.get(row.account_id);
+              const rowId = `trial-balance-row-${row.account_id}`;
+              const open = () =>
+                onDrill({
+                  target: {
+                    target: "account",
+                    value: { account_id: row.account_id, from: report.from, to: report.to },
+                  },
+                  title: `Postings of ${account?.code ?? row.account_id} ${account?.name ?? ""} from ${report.from} to ${report.to}`,
+                  back: "trial_balance",
+                  backFocusId: rowId,
+                });
               return (
-                <tr key={row.account_id}>
+                <tr
+                  key={row.account_id}
+                  id={rowId}
+                  tabIndex={0}
+                  className="row-action"
+                  onClick={open}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && event.target === event.currentTarget) {
+                      event.preventDefault();
+                      open();
+                    }
+                  }}
+                >
                   <th scope="row">{account?.code ?? row.account_id}</th>
                   <td>{account?.name ?? ""}</td>
                   <td className="amount">{row.debit}</td>

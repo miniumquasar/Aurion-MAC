@@ -10,6 +10,9 @@ use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
+use crate::report::FixtureResult;
+use crate::tree_copy::TreeCopy;
+
 /// One line of `FROZEN.lock`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FrozenEntry {
@@ -132,10 +135,80 @@ pub fn tree_faults(app: &Path) -> Vec<String> {
     faults
 }
 
+/// What `check-frozen` finds on its two fixtures (INV-V07), each a scratch
+/// copy of the lock and the migration files: one byte changed in migration
+/// 1, and a migration inserted below the highest number. Both must fail, the
+/// first with a hash fault on the changed file and the second with a fault
+/// that names the inserted file as not frozen.
+pub fn fixture_result(app: &Path) -> FixtureResult {
+    let scratch = match TreeCopy::fresh_directory() {
+        Ok(scratch) => scratch,
+        Err(error) => return FixtureResult::FailedOtherwise(format!("no scratch directory: {error}")),
+    };
+    let root = scratch.path();
+    let copied = (|| -> Result<Vec<String>, String> {
+        fs::copy(app.join("FROZEN.lock"), root.join("FROZEN.lock")).map_err(|e| format!("FROZEN.lock: {e}"))?;
+        let files = migration_files(app);
+        for (path, _) in &files {
+            let target = root.join(path);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent).map_err(|e| format!("{path}: {e}"))?;
+            }
+            fs::copy(app.join(path), &target).map_err(|e| format!("{path}: {e}"))?;
+        }
+        Ok(files.into_iter().map(|(path, _)| path).collect())
+    })();
+    let files = match copied {
+        Ok(files) if !files.is_empty() => files,
+        Ok(_) => return FixtureResult::FailedOtherwise("the tree has no migration file".to_owned()),
+        Err(error) => return FixtureResult::FailedOtherwise(error),
+    };
+
+    // Fixture 1: one byte changed in migration 1.
+    let first = &files[0];
+    let Ok(mut bytes) = fs::read(root.join(first)) else {
+        return FixtureResult::FailedOtherwise(format!("{first} cannot be read"));
+    };
+    if bytes.is_empty() {
+        return FixtureResult::FailedOtherwise(format!("{first} is empty"));
+    }
+    bytes[0] ^= 1;
+    if fs::write(root.join(first), &bytes).is_err() {
+        return FixtureResult::FailedOtherwise(format!("{first} cannot be changed"));
+    }
+    let changed = tree_faults(root);
+    if !changed.iter().any(|fault| fault.contains(first.as_str()) && fault.contains("frozen hash")) {
+        return if changed.is_empty() {
+            FixtureResult::DidNotFail
+        } else {
+            FixtureResult::FailedOtherwise(changed.join("; "))
+        };
+    }
+    bytes[0] ^= 1;
+    let _ = fs::write(root.join(first), &bytes);
+
+    // Fixture 2: a migration inserted below the highest number.
+    let inserted = "crates/aurion-l1-ledger/migrations/0001_inserted.sql";
+    if let Some(parent) = root.join(inserted).parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if fs::write(root.join(inserted), "CREATE TABLE inserted (x);").is_err() {
+        return FixtureResult::FailedOtherwise("the inserted migration cannot be written".to_owned());
+    }
+    let below = tree_faults(root);
+    if !below.iter().any(|fault| fault.contains("0001_inserted.sql") && fault.contains("not frozen")) {
+        return if below.is_empty() {
+            FixtureResult::DidNotFail
+        } else {
+            FixtureResult::FailedOtherwise(below.join("; "))
+        };
+    }
+    FixtureResult::FailedAsIntended(format!("{}; {}", changed.join("; "), below.join("; ")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tree_copy::TreeCopy;
 
     const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 

@@ -137,6 +137,11 @@ fn check_all(app: &Path) -> bool {
     let no_float = no_float::check(app);
     let ui_money = ui_money::check(app);
     let human_actor = human_actor::check(app);
+    // From S03: the frozen migrations (INV-V07), on the tree and on its two fixtures.
+    let frozen = Checked {
+        tree: frozen::tree_faults(app),
+        fixture: frozen::fixture_result(app),
+    };
 
     let entries = [
         layers.entry("INV-A01"),
@@ -144,6 +149,7 @@ fn check_all(app: &Path) -> bool {
         no_float.entry("INV-M01"),
         ui_money.entry("INV-A04"),
         human_actor.entry("INV-L13"),
+        frozen.entry("INV-V07"),
     ];
     for entry in &entries {
         if entry.cause.is_empty() {
@@ -152,8 +158,7 @@ fn check_all(app: &Path) -> bool {
             println!("{} {}: {}", entry.id, entry.result, entry.cause);
         }
     }
-    // At S00 check-frozen runs on the tree only and writes no entry.
-    print_faults("check-frozen", &frozen::tree_faults(app));
+    print_faults("check-frozen", &frozen.tree);
 
     if let Err(error) = report::write(app, &entries) {
         eprintln!("check-all: the report could not be written: {error}");
@@ -192,7 +197,13 @@ fn main() -> ExitCode {
         ["check-no-float"] => print_checked("check-no-float", &no_float::check(&app)),
         ["check-ui-money"] => print_checked("check-ui-money", &ui_money::check(&app)),
         ["check-human-actor"] => print_checked("check-human-actor", &human_actor::check(&app)),
-        ["check-frozen"] => print_faults("check-frozen", &frozen::tree_faults(&app)),
+        ["check-frozen"] => print_checked(
+            "check-frozen",
+            &Checked {
+                tree: frozen::tree_faults(&app),
+                fixture: frozen::fixture_result(&app),
+            },
+        ),
         ["check-all"] => check_all(&app),
         _ => {
             eprintln!("{USAGE}");

@@ -29,7 +29,7 @@ argon2 = "=0.6.0"
 cargo_metadata = "=0.23.1"
 getrandom = "=0.4.3"
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
-rusqlite = { version = "=0.42.0", default-features = false, features = ["bundled-sqlcipher", "backup"] }
+rusqlite = { version = "=0.42.0", default-features = false, features = ["bundled-sqlcipher", "backup", "hooks"] }
 rustix = { version = "=1.1.6", default-features = false, features = ["fs", "std"] }
 rust_decimal = "=1.43.0"
 serde = { version = "=1.0.229", features = ["derive"] }

@@ -1504,6 +1504,9 @@ pub fn list_documents(
 }
 
 mod statements;
+mod unit;
+
+pub use self::unit::{LayerTag, UnitHandle, with_unit};
 
 pub use self::statements::{
     DrillResult, DrillTarget, DrilledPosting, PostingRef, PresentationSign, Statement,
@@ -1512,5 +1515,7 @@ pub use self::statements::{
 
 #[cfg(test)]
 mod invoice_tests;
+#[cfg(test)]
+mod unit_tests;
 #[cfg(test)]
 mod tests;

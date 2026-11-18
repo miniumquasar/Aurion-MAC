@@ -15,6 +15,11 @@ pub enum FaultPoint {
     /// `commit.before_audit`: between the posting insert and the audit
     /// insert of a commit (INV-L05).
     CommitBeforeAudit,
+    /// `unit.after_step(n)`: inside `l1.posting.with_unit`, after step `n`
+    /// of the body (INV-L17, from S04).
+    UnitAfterStep(u32),
+    /// `unit.final`: after the body returned and before the unit commits.
+    UnitFinal,
 }
 
 impl FaultPoint {
@@ -22,6 +27,8 @@ impl FaultPoint {
     pub fn name(self) -> &'static str {
         match self {
             FaultPoint::CommitBeforeAudit => "commit.before_audit",
+            FaultPoint::UnitAfterStep(_) => "unit.after_step",
+            FaultPoint::UnitFinal => "unit.final",
         }
     }
 }

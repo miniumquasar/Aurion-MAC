@@ -4,6 +4,16 @@ use std::fmt;
 
 use aurion_money::MoneyError;
 
+/// One reason a unit of work was refused: the object it concerns and the
+/// error code it would have returned. `UnitRefused` lists every one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Blocker {
+    /// The object the blocker names, such as `document:7` or a table.
+    pub object_ref: String,
+    /// The error code.
+    pub code: String,
+}
+
 /// A named error code of `l1.chart`, `l1.journal`, `l1.posting` or
 /// `l1.audit`. A function that returns one has written nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,6 +33,10 @@ pub enum LedgerError {
     ShapeInvalid,
     /// The draft is posted, so it is no longer a draft.
     NotADraft,
+    /// A unit of work was refused whole; it lists every blocker (D-98).
+    UnitRefused(Vec<Blocker>),
+    /// Code of a unit wrote to the table of another layer (INV-A05).
+    ForeignTablePrefix,
     /// A control account that refuses this document type (D-47, INV-S10).
     ControlAccountRule,
     /// The amounts do not sum to zero.
@@ -58,6 +72,8 @@ impl LedgerError {
             LedgerError::InvalidFlags => "InvalidFlags",
             LedgerError::ShapeInvalid => "ShapeInvalid",
             LedgerError::NotADraft => "NotADraft",
+            LedgerError::UnitRefused(_) => "UnitRefused",
+            LedgerError::ForeignTablePrefix => "ForeignTablePrefix",
             LedgerError::ControlAccountRule => "ControlAccountRule",
             LedgerError::Unbalanced => "Unbalanced",
             LedgerError::NotAManualJournal => "NotAManualJournal",

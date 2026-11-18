@@ -31,6 +31,26 @@ pub const MIGRATIONS: &[Migration] = &[Migration {
     sql: include_str!("../migrations/0001_l1.sql"),
 }];
 
+/// The migrations of L1 as units for `l0.vault_container.migrate`: opaque
+/// statements, numbered globally, hashed over the text of the migration file
+/// that `FROZEN.lock` holds.
+#[must_use]
+pub fn migration_units() -> Vec<aurion_l0_platform::vault_container::MigrationUnit> {
+    use aurion_l0_platform::vault_container::{MigrationUnit, unit_hash};
+    MIGRATIONS
+        .iter()
+        .map(|migration| {
+            let statements = vec![migration.sql.to_owned()];
+            MigrationUnit {
+                owning_layer: "l1".to_owned(),
+                number: migration.number,
+                sha256: unit_hash(&statements),
+                statements,
+            }
+        })
+        .collect()
+}
+
 /// An open SQLite connection handed to L1: the development file in S01 and
 /// S02. It also carries the audit codes and actor kinds registered on it
 /// for the life of the process (`l1.audit.register_actions`).
@@ -253,5 +273,20 @@ mod tests {
             "{}",
             rusqlite::version()
         );
+    }
+
+    #[test]
+    fn every_l1_unit_is_frozen_and_its_hash_is_that_of_its_file() {
+        use aurion_l0_platform::vault_container::FROZEN_LOCK;
+        let units = crate::connection::migration_units();
+        assert_eq!(units.len(), MIGRATIONS.len());
+        for unit in &units {
+            assert!(
+                FROZEN_LOCK.lines().any(|line| line.starts_with(&format!("{}  ", unit.sha256))),
+                "unit {} is not in FROZEN.lock",
+                unit.number
+            );
+        }
+        assert_eq!(units[0].number, 1);
     }
 }

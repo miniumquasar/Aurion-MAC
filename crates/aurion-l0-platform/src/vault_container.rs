@@ -55,6 +55,10 @@ pub struct VaultKeep {
 pub struct VaultHandle {
     pub keep: VaultKeep,
     pub connection: Connection,
+    /// Fault point `migration.unit(n)`: the next `migrate` fails inside unit
+    /// `n`. Armed only by a script or a selfcheck row, never by a UI command.
+    #[cfg(any(test, feature = "test-fixtures"))]
+    migration_fault: Option<SchemaVersion>,
 }
 
 impl VaultHandle {
@@ -63,6 +67,12 @@ impl VaultHandle {
     #[must_use]
     pub fn split(self) -> (Connection, VaultKeep) {
         (self.connection, self.keep)
+    }
+
+    /// Arms the fault point `migration.unit(n)` (INV-V07).
+    #[cfg(any(test, feature = "test-fixtures"))]
+    pub fn arm_migration_fault(&mut self, unit: SchemaVersion) {
+        self.migration_fault = Some(unit);
     }
 
     #[must_use]
@@ -324,7 +334,12 @@ fn build_new_vault(spec: &VaultCreateSpec) -> Result<VaultCreated, L0Error> {
     Ok(VaultCreated {
         user_slot_id: keys.user_slot.id,
         recovery_key: keys.recovery_key,
-        handle: VaultHandle { keep, connection },
+        handle: VaultHandle {
+            keep,
+            connection,
+            #[cfg(any(test, feature = "test-fixtures"))]
+            migration_fault: None,
+        },
     })
 }
 
@@ -367,6 +382,8 @@ pub fn open_with_version(
             _lock: lock,
         },
         connection,
+        #[cfg(any(test, feature = "test-fixtures"))]
+        migration_fault: None,
     })
 }
 
@@ -386,13 +403,90 @@ pub fn close(vault: VaultHandle) -> CloseReport {
     close_parts(connection, keep)
 }
 
-/// `l0.vault_container.migrate`.
+/// The frozen list, compiled in: every migration hash that `FROZEN.lock`
+/// holds. A unit whose hash is not on it is refused.
+pub const FROZEN_LOCK: &str = include_str!("../../../FROZEN.lock");
+
+/// SHA-256 of the unit's statements, joined as one text: for a unit that
+/// holds the text of its migration file, the hash of that file.
+#[must_use]
+pub fn unit_hash(statements: &[String]) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    for statement in statements {
+        hasher.update(statement.as_bytes());
+    }
+    hex(&hasher.finalize())
+}
+
+fn frozen_hashes(lock_text: &str) -> Vec<&str> {
+    lock_text.lines().filter_map(|line| line.split_once("  ").map(|(hash, _)| hash)).collect()
+}
+
+/// `l0.vault_container.migrate`: the hash of every unit is checked against
+/// `FROZEN.lock`, then all pending units are applied in one transaction or
+/// none. A vault newer than the highest unit is refused (`SchemaNewer`). An
+/// automatic backup must exist first, except for a vault created in the same
+/// act, which is still empty (D-185). The caller records `SCHEMA_MIGRATED`
+/// from the version before and after.
 pub fn migrate(
-    _vault: &mut VaultHandle,
-    _backup: Option<&BackupReceipt>,
-    _units: &[MigrationUnit],
+    vault: &mut VaultHandle,
+    backup: Option<&BackupReceipt>,
+    units: &[MigrationUnit],
 ) -> Result<SchemaVersion, L0Error> {
-    Err(L0Error::NotYetBuilt)
+    migrate_against(vault, backup, units, FROZEN_LOCK)
+}
+
+/// `migrate` against a stated lock text, for the fixtures of INV-V07, whose
+/// units are compiled only in test builds and are no entries of the lock.
+pub fn migrate_against(
+    vault: &mut VaultHandle,
+    backup: Option<&BackupReceipt>,
+    units: &[MigrationUnit],
+    lock_text: &str,
+) -> Result<SchemaVersion, L0Error> {
+    let frozen = frozen_hashes(lock_text);
+    for unit in units {
+        if unit_hash(&unit.statements) != unit.sha256 || !frozen.contains(&unit.sha256.as_str()) {
+            return Err(L0Error::FrozenHashMismatch);
+        }
+    }
+    let current = vault.keep.schema_version;
+    let highest = units.iter().map(|unit| unit.number).max().unwrap_or(0);
+    if current > highest {
+        return Err(L0Error::SchemaNewer);
+    }
+    let mut pending: Vec<&MigrationUnit> = units.iter().filter(|unit| unit.number > current).collect();
+    pending.sort_by_key(|unit| unit.number);
+    if pending.is_empty() {
+        return Ok(current);
+    }
+    if backup.is_none() && current > 0 {
+        return Err(L0Error::MigrationFailed);
+    }
+    let fail = |connection: &Connection| {
+        let _ = connection.execute_batch("ROLLBACK;");
+        L0Error::MigrationFailed
+    };
+    vault.connection.execute_batch("BEGIN;").map_err(|_| L0Error::MigrationFailed)?;
+    for unit in &pending {
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if vault.migration_fault == Some(unit.number) {
+            vault.migration_fault = None;
+            return Err(fail(&vault.connection));
+        }
+        for statement in &unit.statements {
+            if vault.connection.execute_batch(statement).is_err() {
+                return Err(fail(&vault.connection));
+            }
+        }
+    }
+    let applied = vault.connection.execute_batch(&format!("PRAGMA user_version = {highest}; COMMIT;"));
+    if applied.is_err() {
+        return Err(fail(&vault.connection));
+    }
+    vault.keep.schema_version = highest;
+    Ok(highest)
 }
 
 /// `l0.vault_container.read_key_slots`: the current slots of `vault.json`.
@@ -590,6 +684,112 @@ mod tests {
         let handle = reopen(&path, &Credential::Passphrase(PASS.to_owned())).unwrap();
         assert!(path.0.join(CACHE_DIR).is_dir());
         drop(handle);
+    }
+
+    fn unit(number: SchemaVersion, sql: &str) -> MigrationUnit {
+        let statements = vec![sql.to_owned()];
+        MigrationUnit { owning_layer: "test".to_owned(), number, sha256: unit_hash(&statements), statements }
+    }
+
+    fn lock_of(units: &[MigrationUnit]) -> String {
+        units.iter().map(|u| format!("{}  fixture/{}.sql\n", u.sha256, u.number)).collect()
+    }
+
+    fn receipt() -> BackupReceipt {
+        BackupReceipt {
+            path: crate::FilePath(std::path::PathBuf::from("backup.aurbak")),
+            utc_stamp: "20300101T000000Z".to_owned(),
+            manifest_sha256: None,
+        }
+    }
+
+    fn tables(connection: &Connection) -> Vec<String> {
+        let mut statement = connection.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").unwrap();
+        statement.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect()
+    }
+
+    #[test]
+    fn a_vault_created_in_the_same_act_takes_every_unit_with_no_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut made = created(dir.path(), "Test.aurion").handle;
+        let units = [unit(1, "CREATE TABLE a (x);"), unit(2, "CREATE TABLE b (y);")];
+        assert_eq!(migrate_against(&mut made, None, &units, &lock_of(&units)), Ok(2));
+        assert_eq!(made.schema_version(), 2);
+        assert_eq!(tables(&made.connection), ["a", "b"]);
+        // The version is stored in the file: a reopen sees it.
+        let path = made.path().clone();
+        let _ = close(made);
+        assert_eq!(reopen(&path, &Credential::Passphrase(PASS.to_owned())).unwrap().schema_version(), 2);
+    }
+
+    #[test]
+    fn a_fault_in_the_second_pending_unit_applies_none_and_a_clean_run_applies_both() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut vault = created(dir.path(), "Test.aurion").handle;
+        let base = [unit(1, "CREATE TABLE base (x);")];
+        migrate_against(&mut vault, None, &base, &lock_of(&base)).unwrap();
+        let units = [base[0].clone(), unit(2, "CREATE TABLE a (x);"), unit(3, "CREATE TABLE b (y);")];
+        let lock = lock_of(&units);
+        vault.arm_migration_fault(3);
+        let failed = migrate_against(&mut vault, Some(&receipt()), &units, &lock).unwrap_err();
+        assert_eq!(failed, L0Error::MigrationFailed);
+        assert_eq!(vault.schema_version(), 1, "schema version unchanged");
+        assert_eq!(tables(&vault.connection), ["base"], "unit 2 was rolled back too");
+        assert_eq!(migrate_against(&mut vault, Some(&receipt()), &units, &lock), Ok(3));
+        assert_eq!(tables(&vault.connection), ["a", "b", "base"]);
+    }
+
+    #[test]
+    fn a_unit_whose_text_changed_or_that_is_not_frozen_is_refused_and_nothing_is_applied() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut vault = created(dir.path(), "Test.aurion").handle;
+        let good = unit(1, "CREATE TABLE a (x);");
+        let lock = lock_of(std::slice::from_ref(&good));
+        let mut changed = good.clone();
+        changed.statements = vec!["CREATE TABLE a (y);".to_owned()];
+        assert_eq!(migrate_against(&mut vault, None, &[changed], &lock), Err(L0Error::FrozenHashMismatch));
+        assert_eq!(migrate_against(&mut vault, None, &[good], ""), Err(L0Error::FrozenHashMismatch));
+        assert_eq!(vault.schema_version(), 0);
+        assert!(tables(&vault.connection).is_empty());
+    }
+
+    #[test]
+    fn a_vault_newer_than_the_app_is_refused_and_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut vault = created(dir.path(), "Test.aurion").handle;
+        let three = [unit(1, "CREATE TABLE a (x);"), unit(2, "CREATE TABLE b (x);"), unit(3, "CREATE TABLE c (x);")];
+        migrate_against(&mut vault, None, &three, &lock_of(&three)).unwrap();
+        let two = &three[..2];
+        assert_eq!(migrate_against(&mut vault, Some(&receipt()), two, &lock_of(two)), Err(L0Error::SchemaNewer));
+        assert_eq!(vault.schema_version(), 3);
+        assert_eq!(tables(&vault.connection), ["a", "b", "c"]);
+    }
+
+    #[test]
+    fn an_older_vault_is_not_migrated_without_a_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut vault = created(dir.path(), "Test.aurion").handle;
+        let one = [unit(1, "CREATE TABLE a (x);")];
+        migrate_against(&mut vault, None, &one, &lock_of(&one)).unwrap();
+        let two = [one[0].clone(), unit(2, "CREATE TABLE b (x);")];
+        assert_eq!(migrate_against(&mut vault, None, &two, &lock_of(&two)), Err(L0Error::MigrationFailed));
+        assert_eq!(vault.schema_version(), 1);
+        assert_eq!(migrate_against(&mut vault, Some(&receipt()), &two, &lock_of(&two)), Ok(2));
+    }
+
+    #[test]
+    fn nothing_pending_returns_the_version_and_needs_no_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut vault = created(dir.path(), "Test.aurion").handle;
+        let one = [unit(1, "CREATE TABLE a (x);")];
+        migrate_against(&mut vault, None, &one, &lock_of(&one)).unwrap();
+        assert_eq!(migrate_against(&mut vault, None, &one, &lock_of(&one)), Ok(1));
+    }
+
+    #[test]
+    fn the_compiled_lock_is_the_frozen_list_of_the_tree() {
+        assert!(frozen_hashes(FROZEN_LOCK).iter().all(|hash| hash.len() == 64));
+        assert!(!FROZEN_LOCK.trim().is_empty(), "FROZEN.lock is non-empty from S03");
     }
 
     #[test]

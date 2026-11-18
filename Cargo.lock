@@ -179,6 +179,7 @@ dependencies = [
 name = "aurion-l1-ledger"
 version = "0.1.0"
 dependencies = [
+ "aurion-l0-platform",
  "aurion-money",
  "rusqlite",
  "serde",

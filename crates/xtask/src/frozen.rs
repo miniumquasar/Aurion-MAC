@@ -55,6 +55,59 @@ pub fn hex_sha256(bytes: &[u8]) -> String {
         .collect()
 }
 
+/// The migration files of the tree: `crates/<crate>/migrations/<number>_<name>.sql`,
+/// as `(path relative to app/, number)`. A file whose name does not start
+/// with a number is returned with `None`.
+fn migration_files(app: &Path) -> Vec<(String, Option<u32>)> {
+    let mut found = Vec::new();
+    let Ok(crates) = fs::read_dir(app.join("crates")) else {
+        return found;
+    };
+    for krate in crates.flatten() {
+        let dir = krate.path().join("migrations");
+        let Ok(files) = fs::read_dir(&dir) else { continue };
+        for file in files.flatten() {
+            let name = file.file_name().to_string_lossy().into_owned();
+            if !name.ends_with(".sql") {
+                continue;
+            }
+            let number = name.split('_').next().and_then(|digits| digits.parse::<u32>().ok());
+            let crate_name = krate.file_name().to_string_lossy().into_owned();
+            found.push((format!("crates/{crate_name}/migrations/{name}"), number));
+        }
+    }
+    found.sort();
+    found
+}
+
+/// The faults of the migration files against the lock (D-188, INV-V07): a
+/// migration file that is not frozen (this includes one inserted below the
+/// highest number), and a migration number that repeats or leaves a gap.
+fn migration_faults(app: &Path, entries: &[FrozenEntry]) -> Vec<String> {
+    let files = migration_files(app);
+    let mut faults = Vec::new();
+    for (path, number) in &files {
+        if number.is_none() {
+            faults.push(format!("{path} has no migration number"));
+        }
+        if !entries.iter().any(|entry| &entry.path == path) {
+            faults.push(format!("{path} is a migration that is not frozen in FROZEN.lock"));
+        }
+    }
+    let mut numbers: Vec<u32> = files.iter().filter_map(|(_, number)| *number).collect();
+    numbers.sort_unstable();
+    for (index, number) in numbers.iter().enumerate() {
+        let expected = u32::try_from(index + 1).unwrap_or(u32::MAX);
+        if *number != expected {
+            faults.push(format!(
+                "migration numbers are not unique and contiguous from 1: found {number} where {expected} is next"
+            ));
+            break;
+        }
+    }
+    faults
+}
+
 /// The faults of `<app>/FROZEN.lock` against the files of the tree.
 pub fn tree_faults(app: &Path) -> Vec<String> {
     let text = match fs::read_to_string(app.join("FROZEN.lock")) {
@@ -65,7 +118,7 @@ pub fn tree_faults(app: &Path) -> Vec<String> {
         Ok(entries) => entries,
         Err(fault) => return vec![fault],
     };
-    let mut faults = Vec::new();
+    let mut faults = migration_faults(app, &entries);
     for entry in entries {
         match fs::read(app.join(&entry.path)) {
             Ok(bytes) => {
@@ -152,5 +205,56 @@ mod tests {
         let faults = tree_faults(root);
         assert_eq!(faults.len(), 1, "{faults:?}");
         assert!(faults[0].contains("FROZEN.lock"), "{faults:?}");
+    }
+
+    fn write_migration(root: &Path, name: &str, text: &str) -> String {
+        let dir = root.join("crates/aurion-l1-ledger/migrations");
+        fs::create_dir_all(&dir).expect("a directory");
+        fs::write(dir.join(name), text).expect("a migration");
+        format!("crates/aurion-l1-ledger/migrations/{name}")
+    }
+
+    fn lock_line(text: &str, path: &str) -> String {
+        format!("{}  {path}\n", hex_sha256(text.as_bytes()))
+    }
+
+    #[test]
+    fn a_frozen_migration_passes_and_a_byte_changed_in_it_fails() {
+        let tree = TreeCopy::fresh_directory().expect("a scratch tree");
+        let root = tree.path();
+        let path = write_migration(root, "0001_l1.sql", "CREATE TABLE a (x);");
+        fs::write(root.join("FROZEN.lock"), lock_line("CREATE TABLE a (x);", &path)).expect("a lock");
+        assert_eq!(tree_faults(root), Vec::<String>::new());
+        write_migration(root, "0001_l1.sql", "CREATE TABLE a (y);");
+        let faults = tree_faults(root);
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert!(faults[0].contains("0001_l1.sql"), "{faults:?}");
+    }
+
+    #[test]
+    fn a_migration_inserted_below_the_highest_number_fails() {
+        let tree = TreeCopy::fresh_directory().expect("a scratch tree");
+        let root = tree.path();
+        let first = write_migration(root, "0001_l1.sql", "A;");
+        let second = write_migration(root, "0002_l1.sql", "B;");
+        let lock = lock_line("A;", &first) + &lock_line("B;", &second);
+        fs::write(root.join("FROZEN.lock"), lock).expect("a lock");
+        assert_eq!(tree_faults(root), Vec::<String>::new());
+        write_migration(root, "0001_inserted.sql", "C;");
+        let faults = tree_faults(root);
+        assert!(faults.iter().any(|f| f.contains("0001_inserted.sql") && f.contains("not frozen")), "{faults:?}");
+        assert!(faults.iter().any(|f| f.contains("unique and contiguous")), "{faults:?}");
+    }
+
+    #[test]
+    fn a_gap_in_the_migration_numbers_fails() {
+        let tree = TreeCopy::fresh_directory().expect("a scratch tree");
+        let root = tree.path();
+        let first = write_migration(root, "0001_l1.sql", "A;");
+        let third = write_migration(root, "0003_l1.sql", "B;");
+        let lock = lock_line("A;", &first) + &lock_line("B;", &third);
+        fs::write(root.join("FROZEN.lock"), lock).expect("a lock");
+        let faults = tree_faults(root);
+        assert!(faults.iter().any(|f| f.contains("unique and contiguous")), "{faults:?}");
     }
 }

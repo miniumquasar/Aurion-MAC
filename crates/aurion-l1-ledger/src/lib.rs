@@ -87,6 +87,6 @@ mod ids;
 #[cfg(test)]
 mod testing;
 
-pub use crate::connection::{LedgerConnection, MIGRATIONS, Migration};
+pub use crate::connection::{LedgerConnection, MIGRATIONS, Migration, migration_units};
 pub use crate::dates::{Date, UtcTimestamp};
 pub use crate::error::LedgerError;

@@ -12,6 +12,7 @@ publish = false
 test-fixtures = []
 
 [dependencies]
+aurion-l0-platform = { workspace = true }
 aurion-money = { workspace = true }
 rusqlite = { workspace = true }
 serde = { workspace = true }

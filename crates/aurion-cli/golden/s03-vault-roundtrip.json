@@ -1,0 +1,63 @@
+{
+  "script": "s03-vault-roundtrip",
+  "created": {"user_id": "1", "owner": true, "audit_rows": 17, "documents": 4},
+  "trial_balance_before": {
+    "rows": [["1010", "800000"], ["3000", "-500000"], ["4000", "-300000"], ["6000", "0"]],
+    "total": "0"
+  },
+  "backup": {
+    "file": "Test-20300201T090000Z.aurbak",
+    "utc_stamp": "20300201T090000Z",
+    "verified": true,
+    "members": ["manifest.json", "vault.json", "ledger.db"],
+    "audit_rows_after": 18,
+    "last_action": "BACKUP_MADE"
+  },
+  "flipped_byte": {"code": "HashMismatch", "directory_unchanged": true},
+  "restore": {
+    "staging": "Test.aurion.restoring-20300202T090000Z",
+    "verified": true,
+    "passed": ["schema_version", "quick_check", "trial_balance_zero", "audit_chain"],
+    "skipped": ["ar_control_equals_open_items", "ap_control_equals_open_items", "attachment_hashes"],
+    "trial_balance": {
+      "rows": [["1010", "800000"], ["3000", "-500000"], ["4000", "-300000"], ["6000", "0"]],
+      "total": "0"
+    },
+    "equal_to_before": true,
+    "audit_rows": 17,
+    "owner": true
+  },
+  "accept": {
+    "replaced": "Test.aurion.replaced-20300203T090000Z",
+    "old_vault_kept": true,
+    "session_after_accept": "NoSession",
+    "trial_balance_equal": true,
+    "audit_rows": 19,
+    "last_actions": ["RESTORE_ACCEPTED", "VAULT_OPENED"]
+  },
+  "swap_fault": {
+    "code": "ReplaceFailed",
+    "names_every_path": true,
+    "old_vault_whole": true,
+    "staging_whole": true,
+    "destination_exists": false,
+    "staging_opens_with_equal_trial_balance": true
+  },
+  "recovery": {"replaced": null, "trial_balance_equal": true},
+  "accept_refused": {
+    "no_session": "NoSession",
+    "not_a_restored_copy": "NoRestorePending",
+    "viewer": "RedLine",
+    "viewer_role_seen": true
+  },
+  "directory": [
+    "Flipped.aurbak",
+    "Other.aurion",
+    "Test-20300201T090000Z.aurbak",
+    "Test.aurion",
+    "Test.aurion.replaced-20300203T090000Z",
+    "Test.aurion.replaced-20300205T090000Z",
+    "Test.aurion.restoring-20300204T090000Z",
+    "Viewer.aurion.restoring-20300208T090000Z"
+  ]
+}

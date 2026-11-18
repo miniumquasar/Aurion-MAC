@@ -124,3 +124,14 @@ fn work(arguments: &[&str], stdout: &mut dyn Write) -> Result<(), String> {
         _ => Err("usage: vault-child open <vault> | crash-commit <vault> <draft id> <key>".to_owned()),
     }
 }
+
+/// Tests that start a child process or take a vault lock again after
+/// releasing it hold this guard: a child forked while another test's vault is
+/// open shares that vault's lock descriptor until it executes, so a lock just
+/// released could look held. `aurion-cli selfcheck` runs its rows one after
+/// the other and has no such race.
+#[cfg(test)]
+pub(crate) fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}

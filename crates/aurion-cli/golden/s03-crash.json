@@ -1,0 +1,25 @@
+{
+  "script": "s03-crash",
+  "before": {
+    "documents": 1,
+    "audit_rows": 13,
+    "trial_balance": {"rows": [["1010", "500000"], ["3000", "-500000"]], "total": "0"}
+  },
+  "child": {"killed": true, "exited_zero": false, "printed": ""},
+  "after_reopen": {
+    "opened": true,
+    "documents": 1,
+    "trial_balance_equal": true,
+    "chain_verifies": true,
+    "audit_actions_tail": ["VAULT_CLOSED", "VAULT_OPENED", "VAULT_OPENED"],
+    "audit_rows": 16,
+    "names_the_crashed_document": false
+  },
+  "recommit": {
+    "journal_code": "GJ",
+    "number": 2,
+    "replayed": false,
+    "documents": 2,
+    "trial_balance_total": "0"
+  }
+}

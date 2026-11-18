@@ -710,23 +710,14 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Mutex, MutexGuard, PoisonError};
-
     use super::*;
 
-    /// A child process that is forked while another test's vault is open
-    /// shares that vault's lock descriptor until it executes, so a lock just
-    /// released can look held. The checks run one after the other, as
-    /// `aurion-cli selfcheck` runs them; these tests do the same.
-    static SERIAL: Mutex<()> = Mutex::new(());
+    use crate::vault_child::one_at_a_time;
 
     fn slice() -> Slice {
         Slice::parse("S03").expect("a slice")
     }
 
-    fn one_at_a_time() -> MutexGuard<'static, ()> {
-        SERIAL.lock().unwrap_or_else(PoisonError::into_inner)
-    }
 
     #[test]
     fn inv_v01_passes() {

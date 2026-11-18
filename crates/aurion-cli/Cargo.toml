@@ -9,9 +9,14 @@ publish = false
 default = ["test-fixtures"]
 # The fault points and the ledger digest that scripts and selfcheck rows
 # use (from S01). On by default here; a release build never enables it.
-test-fixtures = ["aurion-l1-ledger/test-fixtures"]
+test-fixtures = [
+    "aurion-l0-platform/test-fixtures",
+    "aurion-l1-ledger/test-fixtures",
+    "aurion-l4-practice/test-fixtures",
+]
 
 [dependencies]
+aurion-l0-platform = { workspace = true }
 aurion-l1-ledger = { workspace = true }
 aurion-l4-practice = { workspace = true }
 aurion-money = { workspace = true }

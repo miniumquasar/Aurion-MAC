@@ -1,18 +1,18 @@
 {
   "script": "s01-golden-tb",
   "account_saves": [
-    {"utc": "2030-01-01T09:00:00Z", "code": "1000", "object_ref": "account:1", "version": 1, "before": "none", "audit_seq": 1},
-    {"utc": "2030-01-01T09:00:00Z", "code": "1010", "object_ref": "account:2", "version": 1, "before": "none", "audit_seq": 2},
-    {"utc": "2030-01-01T09:00:00Z", "code": "1100", "object_ref": "account:3", "version": 1, "before": "none", "audit_seq": 3},
-    {"utc": "2030-01-01T09:00:00Z", "code": "2000", "object_ref": "account:4", "version": 1, "before": "none", "audit_seq": 4},
-    {"utc": "2030-01-01T09:00:00Z", "code": "2200", "object_ref": "account:5", "version": 1, "before": "none", "audit_seq": 5},
-    {"utc": "2030-01-01T09:00:00Z", "code": "2210", "object_ref": "account:6", "version": 1, "before": "none", "audit_seq": 6},
-    {"utc": "2030-01-01T09:00:00Z", "code": "3000", "object_ref": "account:7", "version": 1, "before": "none", "audit_seq": 7},
-    {"utc": "2030-01-01T09:00:00Z", "code": "3100", "object_ref": "account:8", "version": 1, "before": "none", "audit_seq": 8},
-    {"utc": "2030-01-01T09:00:00Z", "code": "4000", "object_ref": "account:9", "version": 1, "before": "none", "audit_seq": 9},
-    {"utc": "2030-01-01T09:00:00Z", "code": "5000", "object_ref": "account:10", "version": 1, "before": "none", "audit_seq": 10},
-    {"utc": "2030-01-01T09:00:00Z", "code": "6000", "object_ref": "account:11", "version": 1, "before": "none", "audit_seq": 11},
-    {"utc": "2030-01-26T09:00:00Z", "code": "6000", "object_ref": "account:11", "version": 2, "before": "previous_after", "audit_seq": 16}
+    {"utc": "2030-01-01T09:00:00Z", "code": "1000", "object_ref": "account:1", "version": 1, "before": "none", "audit_seq": 2},
+    {"utc": "2030-01-01T09:00:00Z", "code": "1010", "object_ref": "account:2", "version": 1, "before": "none", "audit_seq": 3},
+    {"utc": "2030-01-01T09:00:00Z", "code": "1100", "object_ref": "account:3", "version": 1, "before": "none", "audit_seq": 4},
+    {"utc": "2030-01-01T09:00:00Z", "code": "2000", "object_ref": "account:4", "version": 1, "before": "none", "audit_seq": 5},
+    {"utc": "2030-01-01T09:00:00Z", "code": "2200", "object_ref": "account:5", "version": 1, "before": "none", "audit_seq": 6},
+    {"utc": "2030-01-01T09:00:00Z", "code": "2210", "object_ref": "account:6", "version": 1, "before": "none", "audit_seq": 7},
+    {"utc": "2030-01-01T09:00:00Z", "code": "3000", "object_ref": "account:7", "version": 1, "before": "none", "audit_seq": 8},
+    {"utc": "2030-01-01T09:00:00Z", "code": "3100", "object_ref": "account:8", "version": 1, "before": "none", "audit_seq": 9},
+    {"utc": "2030-01-01T09:00:00Z", "code": "4000", "object_ref": "account:9", "version": 1, "before": "none", "audit_seq": 10},
+    {"utc": "2030-01-01T09:00:00Z", "code": "5000", "object_ref": "account:10", "version": 1, "before": "none", "audit_seq": 11},
+    {"utc": "2030-01-01T09:00:00Z", "code": "6000", "object_ref": "account:11", "version": 1, "before": "none", "audit_seq": 12},
+    {"utc": "2030-01-26T09:00:00Z", "code": "6000", "object_ref": "account:11", "version": 2, "before": "previous_after", "audit_seq": 17}
   ],
   "drafts": [
     {"utc": "2030-01-05T09:00:00Z", "journal": "J1", "draft_id": "1"},
@@ -20,11 +20,11 @@
     {"utc": "2030-01-20T09:00:00Z", "journal": "J3", "draft_id": "3"}
   ],
   "commits": [
-    {"utc": "2030-01-05T09:00:00Z", "step": "post J1, key s01-J1", "document_id": "1", "journal_code": "GJ", "number": 1, "audit_seq": 12, "replayed": false, "documents_after": 1, "audit_rows_after": 12},
-    {"utc": "2030-01-15T09:00:00Z", "step": "post J2, key s01-J2", "document_id": "2", "journal_code": "GJ", "number": 2, "audit_seq": 13, "replayed": false, "documents_after": 2, "audit_rows_after": 13},
-    {"utc": "2030-01-20T09:00:00Z", "step": "post J3, key s01-J3", "document_id": "3", "journal_code": "GJ", "number": 3, "audit_seq": 14, "replayed": false, "documents_after": 3, "audit_rows_after": 14},
-    {"utc": "2030-01-21T09:00:00Z", "step": "post J2 again, key s01-J2", "document_id": "2", "journal_code": "GJ", "number": 2, "audit_seq": 13, "replayed": true, "documents_after": 3, "audit_rows_after": 14},
-    {"utc": "2030-01-25T09:00:00Z", "step": "reverse document 2 dated 2030-01-16, key s01-R2", "document_id": "4", "journal_code": "GJ", "number": 4, "audit_seq": 15, "replayed": false, "documents_after": 4, "audit_rows_after": 15}
+    {"utc": "2030-01-05T09:00:00Z", "step": "post J1, key s01-J1", "document_id": "1", "journal_code": "GJ", "number": 1, "audit_seq": 13, "replayed": false, "documents_after": 1, "audit_rows_after": 13},
+    {"utc": "2030-01-15T09:00:00Z", "step": "post J2, key s01-J2", "document_id": "2", "journal_code": "GJ", "number": 2, "audit_seq": 14, "replayed": false, "documents_after": 2, "audit_rows_after": 14},
+    {"utc": "2030-01-20T09:00:00Z", "step": "post J3, key s01-J3", "document_id": "3", "journal_code": "GJ", "number": 3, "audit_seq": 15, "replayed": false, "documents_after": 3, "audit_rows_after": 15},
+    {"utc": "2030-01-21T09:00:00Z", "step": "post J2 again, key s01-J2", "document_id": "2", "journal_code": "GJ", "number": 2, "audit_seq": 14, "replayed": true, "documents_after": 3, "audit_rows_after": 15},
+    {"utc": "2030-01-25T09:00:00Z", "step": "reverse document 2 dated 2030-01-16, key s01-R2", "document_id": "4", "journal_code": "GJ", "number": 4, "audit_seq": 16, "replayed": false, "documents_after": 4, "audit_rows_after": 16}
   ],
   "accounts": [
     {"account_id": "1", "code": "1000", "name": "Bank", "type": "asset", "flags": ["control_bank"], "active": true},
@@ -79,22 +79,23 @@
   ],
   "drafts_left": [],
   "audit": [
-    {"seq": 1, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:1"},
-    {"seq": 2, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:2"},
-    {"seq": 3, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:3"},
-    {"seq": 4, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:4"},
-    {"seq": 5, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:5"},
-    {"seq": 6, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:6"},
-    {"seq": 7, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:7"},
-    {"seq": 8, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:8"},
-    {"seq": 9, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:9"},
-    {"seq": 10, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:10"},
-    {"seq": 11, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:11"},
-    {"seq": 12, "utc": "2030-01-05T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "DOCUMENT_POSTED", "object_ref": "document:1"},
-    {"seq": 13, "utc": "2030-01-15T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "DOCUMENT_POSTED", "object_ref": "document:2"},
-    {"seq": 14, "utc": "2030-01-20T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "DOCUMENT_POSTED", "object_ref": "document:3"},
-    {"seq": 15, "utc": "2030-01-25T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "DOCUMENT_REVERSED", "object_ref": "document:4"},
-    {"seq": 16, "utc": "2030-01-26T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:11"}
+    {"seq": 1, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "VAULT_CREATED", "object_ref": "book:1"},
+    {"seq": 2, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:1"},
+    {"seq": 3, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:2"},
+    {"seq": 4, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:3"},
+    {"seq": 5, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:4"},
+    {"seq": 6, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:5"},
+    {"seq": 7, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:6"},
+    {"seq": 8, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:7"},
+    {"seq": 9, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:8"},
+    {"seq": 10, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:9"},
+    {"seq": 11, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:10"},
+    {"seq": 12, "utc": "2030-01-01T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:11"},
+    {"seq": 13, "utc": "2030-01-05T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "DOCUMENT_POSTED", "object_ref": "document:1"},
+    {"seq": 14, "utc": "2030-01-15T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "DOCUMENT_POSTED", "object_ref": "document:2"},
+    {"seq": 15, "utc": "2030-01-20T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "DOCUMENT_POSTED", "object_ref": "document:3"},
+    {"seq": 16, "utc": "2030-01-25T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "DOCUMENT_REVERSED", "object_ref": "document:4"},
+    {"seq": 17, "utc": "2030-01-26T09:00:00Z", "actor": {"kind": "human", "user_id": "1"}, "action": "MASTER_DATA_CHANGED", "object_ref": "account:11"}
   ],
   "audit_chain": {"ok": true, "first_bad_seq": null}
 }

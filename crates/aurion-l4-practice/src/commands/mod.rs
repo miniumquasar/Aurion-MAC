@@ -435,6 +435,11 @@ impl Commands {
         Self::is_vault_command(name) || self.registered.contains_key(&name)
     }
 
+    /// The live session with this id, for reading.
+    pub fn session(&self, session_id: &str) -> Option<&Session> {
+        self.sessions.get(session_id)
+    }
+
     /// The live session with this id, for a composition root, a script or
     /// a selfcheck row that works on the session's ledger directly.
     pub fn session_mut(&mut self, session_id: &str) -> Option<&mut Session> {

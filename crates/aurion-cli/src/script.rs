@@ -696,7 +696,7 @@ mod tests {
         ] {
             assert!(golden.get(part).is_some(), "{part}");
         }
-        assert_eq!(golden["audit"].as_array().map(Vec::len), Some(16));
+        assert_eq!(golden["audit"].as_array().map(Vec::len), Some(17));
         assert_eq!(golden["account_saves"].as_array().map(Vec::len), Some(12));
     }
 

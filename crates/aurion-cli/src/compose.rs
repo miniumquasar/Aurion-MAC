@@ -15,11 +15,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use aurion_l1_ledger::chart::{self, BookSpec};
 use aurion_l1_ledger::posting::CurrentDate;
 use aurion_l1_ledger::{LedgerConnection, LedgerError, MIGRATIONS, UtcTimestamp, audit};
+use aurion_l4_practice::commands::vault::{CreateVaultArgs, NewVaultSession};
 use aurion_l4_practice::commands::{
-    self, Clock, CommandError, CommandName, CommandPayload, CommandRequest, Commands,
+    self, Clock, CommandError, CommandName, CommandPayload, CommandRequest, Commands, KdfProfile,
     SELFCHECK_SPEC,
 };
-use aurion_l4_practice::permissions::{self, Session, SessionView};
+use aurion_l4_practice::permissions::{self, Session, SessionView, SetupAnswers};
 use rusqlite::Connection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -84,6 +85,40 @@ pub fn compose(
         .register(SELFCHECK_SPEC, Box::new(handler))
         .map_err(|error| format!("the selfcheck command cannot be registered: {error}"))?;
     Ok(Composition { commands, session })
+}
+
+/// The fixed inputs of the vault every script and selfcheck row creates
+/// (D-173): name, base currency GBP, a fixed test passphrase, the Owner's
+/// name and the two setup answers.
+pub const TEST_PASSPHRASE: &str = "correct-pass-1";
+/// The Owner's user name in the fixed creation inputs.
+pub const TEST_OWNER: &str = "Test Owner";
+
+/// A command registry for vaults: the clock, the strength of the key
+/// derivation, the migrations of every layer registered through
+/// `l4.commands.register_migrations` (D-188), the audit codes of the higher
+/// layers, the ledger commands and the `selfcheck` handler.
+pub fn vault_commands(
+    clock: Box<dyn Clock + Send>,
+    kdf: KdfProfile,
+    app_dir: &Path,
+) -> Result<Commands, String> {
+    let mut commands = Commands::new();
+    commands.set_clock(clock);
+    commands.set_kdf_profile(kdf);
+    for units in [aurion_l1_ledger::migration_units(), commands::migration_units()] {
+        commands
+            .register_migrations(units)
+            .map_err(|error| format!("the migrations cannot be registered: {error}"))?;
+    }
+    commands.register_audit_actions(permissions::audit_action_specs());
+    commands::register_ledger_commands(&mut commands)
+        .map_err(|error| format!("the ledger commands cannot be registered: {error}"))?;
+    let (handler, _causes) = SelfcheckHandler::new(app_dir);
+    commands
+        .register(SELFCHECK_SPEC, Box::new(handler))
+        .map_err(|error| format!("the selfcheck command cannot be registered: {error}"))?;
+    Ok(commands)
 }
 
 /// Opens the ledger file, creating it when absent, with the connection
@@ -178,51 +213,76 @@ impl Clock for FixtureClock {
     }
 }
 
-/// A composition on a new ledger file in a temporary directory, with a
-/// fixture clock: what every script and every S01 selfcheck row works on.
-/// The directory lives as long as this value.
+/// A composition on a new vault in a temporary directory, created through
+/// `create_vault` with the fixed inputs of D-173, with a fixture clock: what
+/// every script and every selfcheck row works on. The directory lives as
+/// long as this value.
 #[derive(Debug)]
 pub struct FreshLedger {
-    /// The command registry; dropped before the directory, so the ledger
-    /// connection is closed when the directory is removed.
+    /// The command registry; dropped before the directory, so the vault is
+    /// closed when the directory is removed.
     pub commands: Commands,
-    /// The attached session of the built-in user.
+    /// The Owner's session, returned by `create_vault`.
     pub session: SessionView,
+    /// The recovery key `create_vault` showed once.
+    pub recovery_key: String,
     /// The clock the handlers read; set it before each step.
     pub clock: FixtureClock,
+    plain_copies: std::cell::Cell<u32>,
     directory: TempDir,
 }
 
 impl FreshLedger {
-    /// The file name of the ledger inside the temporary directory.
-    const FILE: &'static str = "ledger.db";
+    /// The vault directory's name inside the temporary directory.
+    pub const VAULT: &'static str = "Test.aurion";
 
-    /// Composes a new ledger whose clock starts at `start`.
+    /// Composes a new vault whose clock starts at `start`; the creation act
+    /// is stamped with `start`.
     pub fn new(start: UtcTimestamp) -> Result<Self, String> {
         let directory = tempfile::tempdir()
-            .map_err(|error| format!("no temporary directory for a ledger: {error}"))?;
+            .map_err(|error| format!("no temporary directory for a vault: {error}"))?;
         let clock = FixtureClock::new(start);
-        let Composition { commands, session } = compose(
-            &directory.path().join(Self::FILE),
-            Box::new(clock.clone()),
-            &paths::app_dir(),
-        )?;
+        let mut commands = vault_commands(Box::new(clock.clone()), KdfProfile::Floor, &paths::app_dir())?;
+        let args = CreateVaultArgs {
+            path: directory.path().join(Self::VAULT).display().to_string(),
+            name: DEVELOPMENT_ENTITY.to_owned(),
+            base_currency: DEVELOPMENT_CURRENCY.to_owned(),
+            owner_name: TEST_OWNER.to_owned(),
+            setup_answers: SetupAnswers { multi_country: false, multi_currency: false },
+            passphrase: TEST_PASSPHRASE.to_owned(),
+        };
+        let response = commands.dispatch(CommandRequest {
+            session_id: None,
+            command: CommandName::CreateVault,
+            payload: CommandPayload::of(&args).map_err(|error| error.to_string())?,
+        });
+        let created: NewVaultSession = response
+            .result
+            .and_then(|outcome| outcome.read())
+            .map_err(|error| format!("the test vault cannot be created: {error}"))?;
         Ok(FreshLedger {
             commands,
-            session,
+            session: created.session,
+            recovery_key: created.recovery_key,
             clock,
+            plain_copies: std::cell::Cell::new(0),
             directory,
         })
     }
 
-    /// The temporary directory, for files a check makes beside the ledger.
+    /// The temporary directory, for files a check makes beside the vault.
     pub fn directory(&self) -> &Path {
         self.directory.path()
     }
 
-    /// The ledger file.
+    /// The vault directory.
+    pub fn vault_path(&self) -> PathBuf {
+        self.directory.path().join(Self::VAULT)
+    }
+
+    /// The ledger file inside the vault.
     pub fn ledger_file(&self) -> PathBuf {
-        self.directory.path().join(Self::FILE)
+        self.vault_path().join("ledger.db")
     }
 
     /// The attached session, for work on the kernel itself.
@@ -232,14 +292,32 @@ impl FreshLedger {
             .ok_or_else(|| "the attached session is not in the session table".to_owned())
     }
 
-    /// A second connection to the ledger file, with `foreign_keys=ON`, for
-    /// the raw SQL that a row needs.
+    /// A plaintext snapshot of the vault as it is now, opened with
+    /// `foreign_keys=ON`, for the raw SQL a row needs. The vault holds an
+    /// exclusive lock and its file is encrypted, so no second connection can
+    /// open it; the snapshot is made by SQLCipher's own export through the
+    /// session's connection. Every call takes a new one.
     pub fn raw(&self) -> Result<Connection, String> {
-        let connection = Connection::open(self.ledger_file())
-            .map_err(|error| format!("a second connection to the ledger: {error}"))?;
+        let session = self
+            .commands
+            .session(&self.session.session_id)
+            .ok_or_else(|| "the attached session is not in the session table".to_owned())?;
+        let number = self.plain_copies.get() + 1;
+        self.plain_copies.set(number);
+        let copy = self.directory.path().join(format!("plain-{number}.db"));
+        let shown = copy.display();
+        session
+            .connection()
+            .sqlite()
+            .execute_batch(&format!(
+                "ATTACH DATABASE '{shown}' AS plain KEY ''; SELECT sqlcipher_export('plain'); DETACH DATABASE plain;"
+            ))
+            .map_err(|error| format!("a plaintext snapshot of the vault: {error}"))?;
+        let connection = Connection::open(&copy)
+            .map_err(|error| format!("opening the snapshot: {error}"))?;
         connection
             .pragma_update(None, "foreign_keys", "ON")
-            .map_err(|error| format!("a second connection to the ledger: {error}"))?;
+            .map_err(|error| format!("the snapshot: {error}"))?;
         Ok(connection)
     }
 
@@ -290,24 +368,24 @@ mod tests {
     }
 
     #[test]
-    fn a_new_file_gets_the_schema_and_the_one_book() {
+    fn a_new_vault_has_the_one_book_the_owner_and_exactly_one_audit_row() {
         let mut fresh = FreshLedger::new(at("2030-01-01T09:00:00Z")).expect("composes");
         assert_eq!(fresh.session.user_id.to_string(), "1");
+        assert_eq!(fresh.session.role, aurion_l4_practice::permissions::Role::Owner);
         let session = fresh.session().expect("the session is attached");
         let book = chart::book(session.connection()).expect("the book");
         assert_eq!(book.entity_name, DEVELOPMENT_ENTITY);
         assert_eq!(book.base_currency.alpha3(), DEVELOPMENT_CURRENCY);
         assert_eq!(book.book_id, session.book_id());
-        // create_book writes no audit row of its own (D-151).
+        // The creation act writes exactly one audit row, first in the chain,
+        // and no VAULT_OPENED follows it (D-173).
         let events =
             audit::list_events(session.connection(), &Default::default()).expect("the audit rows");
-        assert_eq!(events, Vec::new());
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].action.as_str(), "VAULT_CREATED");
+        assert_eq!(events[0].seq, 1);
 
-        let raw = fresh.raw().expect("a raw connection");
-        let mode: String = raw
-            .query_row("PRAGMA journal_mode", [], |row| row.get(0))
-            .expect("reads");
-        assert_eq!(mode, "wal");
+        let raw = fresh.raw().expect("a plaintext snapshot");
         let journals: i64 = raw
             .query_row(
                 "SELECT COUNT(*) FROM l1_journal WHERE code = 'GJ'",
@@ -316,6 +394,20 @@ mod tests {
             )
             .expect("counts");
         assert_eq!(journals, 1);
+        // The vault file itself is no plain SQLite.
+        let plain = Connection::open(fresh.ledger_file()).expect("opens");
+        assert!(plain.query_row("SELECT COUNT(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)).is_err());
+    }
+
+    #[test]
+    fn the_snapshot_keeps_the_triggers_of_the_vault() {
+        let fresh = FreshLedger::new(at("2030-01-01T09:00:00Z")).expect("composes");
+        let raw = fresh.raw().expect("a plaintext snapshot");
+        let triggers: i64 = raw
+            .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'", [], |row| row.get(0))
+            .expect("counts");
+        assert!(triggers > 0);
+        assert!(raw.execute("DELETE FROM l1_audit_event", []).is_err());
     }
 
     #[test]

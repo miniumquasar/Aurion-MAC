@@ -1,0 +1,10 @@
+[package]
+name = "aurion-l2-subledger"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+aurion-l1-ledger = { workspace = true }
+aurion-money = { workspace = true }

@@ -5,6 +5,7 @@ members = [
     "crates/aurion-sys-volume",
     "crates/aurion-l0-platform",
     "crates/aurion-l1-ledger",
+    "crates/aurion-l2-subledger",
     "crates/aurion-l4-practice",
     "crates/aurion-cli",
     "crates/aurion-app",
@@ -19,6 +20,7 @@ rust-version = "1.99.1"
 aurion-cli = { path = "crates/aurion-cli", default-features = false }
 aurion-l0-platform = { path = "crates/aurion-l0-platform" }
 aurion-l1-ledger = { path = "crates/aurion-l1-ledger" }
+aurion-l2-subledger = { path = "crates/aurion-l2-subledger" }
 aurion-sys-volume = { path = "crates/aurion-sys-volume" }
 aurion-l4-practice = { path = "crates/aurion-l4-practice" }
 aurion-money = { path = "crates/aurion-money" }

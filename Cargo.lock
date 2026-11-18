@@ -191,6 +191,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aurion-l2-subledger"
+version = "0.1.0"
+dependencies = [
+ "aurion-l1-ledger",
+ "aurion-money",
+]
+
+[[package]]
 name = "aurion-l4-practice"
 version = "0.1.0"
 dependencies = [

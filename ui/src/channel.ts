@@ -2,11 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 
 import type { CommandArgs } from "./generated/CommandArgs";
 import type { CommandResult } from "./generated/CommandResult";
+import { currentSessionId } from "./session";
 
 type ResultKind = CommandResult["result"];
 type ResultValue<K extends ResultKind> = Extract<CommandResult, { result: K }>["value"];
 
-export type Reply<T> = { ok: true; value: T } | { ok: false; code: string };
+export type Reply<T> = { ok: true; value: T } | { ok: false; code: string; detail?: string };
 
 // The one call on the command channel. The kernel answers with the variant
 // of CommandResult that the command returns, or rejects with a
@@ -16,25 +17,26 @@ export async function send<K extends ResultKind>(
   expected: K,
 ): Promise<Reply<ResultValue<K>>> {
   try {
-    const reply = await invoke<CommandResult>("dispatch", { request });
+    const reply = await invoke<CommandResult>("dispatch", { request, sessionId: currentSessionId() ?? null });
     if (reply.result !== expected) {
       return { ok: false, code: "ShapeInvalid" };
     }
     return { ok: true, value: reply.value as ResultValue<K> };
   } catch (error: unknown) {
-    return { ok: false, code: codeOf(error) };
+    return failureOf(error);
   }
 }
 
-function codeOf(error: unknown): string {
+function failureOf(error: unknown): { ok: false; code: string; detail?: string } {
   if (typeof error === "object" && error !== null && "code" in error) {
     const { code } = error;
     if (typeof code === "string") {
-      return code;
+      const detail = "detail" in error && typeof error.detail === "string" ? error.detail : undefined;
+      return detail === undefined ? { ok: false, code } : { ok: false, code, detail };
     }
   }
   // Not a CommandFailure: the channel itself did not answer.
-  return String(error);
+  return { ok: false, code: String(error) };
 }
 
 const MESSAGES: Record<string, string> = {
@@ -55,7 +57,35 @@ const MESSAGES: Record<string, string> = {
   Overflow: "An amount is too large.",
   CurrencyMismatch: "An amount is not in the currency of the book.",
   UnknownCurrency: "The currency of an amount is not known.",
-  NoSession: "There is no open session; restart AURION.",
+  NoSession: "No vault is open. Create one or open one first.",
+  PathRefused:
+    "A vault cannot be opened here: it is on a network share or inside a cloud-sync folder, which can corrupt it. Choose a folder on this computer that no sync service watches.",
+  PathExists: "A file or folder already exists at this path. Choose a path that is free.",
+  HeldBy: "The vault is open in another process or window. Close it there first.",
+  WrongKey: "The passphrase or the recovery key does not open this vault.",
+  QuickCheckFailed: "The vault file is damaged. Restore a backup.",
+  ChainBroken: "The audit trail of this vault is broken. Restore a backup.",
+  LedgerCheckFailed: "The books of this vault do not balance. Restore a backup.",
+  SchemaNewer: "This vault was made by a newer version of AURION. Update AURION to open it.",
+  SqliteTooOld: "The database library of this AURION build is too old to open vaults safely.",
+  MigrationFailed: "The vault could not be brought up to date. It is unchanged; restore a backup if it will not open.",
+  HashMismatch: "The backup file is damaged: a hash does not match. Nothing was restored.",
+  NotABackup: "This file is not an AURION backup.",
+  TargetExists: "A folder for this restore already exists. Nothing was restored.",
+  TargetUnwritable: "The backup file could not be written there, or a file of that name exists.",
+  VaultLocked: "The vault at the destination is open. Close it, then accept the restore.",
+  ReplaceFailed:
+    "The swap stopped between its two steps. Nothing was deleted: the old vault is complete under its replaced name and the restored copy under its staging name. Restore again from the same backup and remove the leftover staging folder by hand.",
+  NoRestorePending: "This session is not a restored copy waiting to be accepted.",
+  RedLine: "Only an Owner may do this.",
+  SlotNotBound: "This key belongs to no user of the vault.",
+  UserDisabled: "This user is disabled.",
+  SettingUnknown: "This setting is not one the vault knows.",
+  SettingInvalid: "The value is not in the form of this setting.",
+  PassphraseMismatch: "The two passphrases are not the same.",
+  PassphraseEmpty: "Choose a passphrase.",
+  FieldsMissing: "Fill in the path, the name and the Owner's name.",
+  FieldsEmpty: "Fill in every field.",
   ClockNotSet: "The kernel has no clock; restart AURION.",
   UnknownCommand: "The kernel does not know this command.",
 };

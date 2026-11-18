@@ -1,10 +1,11 @@
 //! The AURION desktop shell: a Tauri 2 binary and the composition root.
 //!
-//! At start-up it composes the kernel on the development ledger file with
-//! the system clock and keeps the composition in Tauri's managed state. The
-//! one Tauri command, `dispatch`, converts the wire enum `CommandArgs` into
-//! a `CommandRequest`, attaches the composition's session (D-184) and
-//! converts the outcome into `CommandResult` (D-149).
+//! At start-up it composes the command registry with the system clock and
+//! keeps it in Tauri's managed state. No vault is open and no session
+//! exists: the person creates or opens a vault through the pre-session
+//! commands (S03). The one Tauri command, `dispatch`, converts the wire enum
+//! `CommandArgs` into a `CommandRequest` carrying the session id the UI holds
+//! (D-175) and converts the outcome into `CommandResult` (D-149).
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -14,10 +15,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aurion_cli::compose::{self, Composition};
+use aurion_cli::compose::vault_commands;
 use aurion_l1_ledger::UtcTimestamp;
 use aurion_l1_ledger::posting::CurrentDate;
-use aurion_l4_practice::commands::Clock;
+use aurion_l4_practice::commands::{Clock, CommandError, Commands, KdfProfile};
 
 use crate::wire::{CommandArgs, CommandFailure, CommandResult};
 
@@ -25,12 +26,6 @@ use crate::wire::{CommandArgs, CommandFailure, CommandResult};
 /// `app/SLICE` and the check report are read from it at run time.
 fn app_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
-}
-
-/// The plain SQLite development file of S01 and S02, under the build
-/// output folder so that it is never committed.
-fn ledger_file(app_dir: &Path) -> PathBuf {
-    app_dir.join("target").join("dev-ledger.db")
 }
 
 /// The UTC time of a system time, to the second. A time before 1970 or
@@ -61,35 +56,44 @@ impl Clock for SystemClock {
     }
 }
 
-/// The composed kernel, or the cause why composition failed. The app
+/// The command registry, or the cause why composing it failed. The app
 /// starts either way, and every `dispatch` then answers `StorageFailed`.
-type Kernel = Result<Composition, String>;
+type Kernel = Result<Commands, String>;
 
 /// Tauri's managed state: one kernel, one caller at a time.
 struct Shell(Mutex<Kernel>);
 
-/// Composes the kernel on the development file.
+/// Composes the command registry with the system clock and the standard
+/// strength of key derivation. No vault is opened.
 fn compose_kernel(app_dir: &Path) -> Kernel {
-    let file = ledger_file(app_dir);
-    if let Some(folder) = file.parent() {
-        std::fs::create_dir_all(folder)
-            .map_err(|error| format!("{}: {error}", folder.display()))?;
-    }
-    compose::compose(&file, Box::new(SystemClock), app_dir)
+    vault_commands(Box::new(SystemClock), KdfProfile::Standard, app_dir)
 }
 
-/// One call on the channel, with the composition's session attached.
-fn dispatch_on(kernel: &mut Kernel, request: CommandArgs) -> Result<CommandResult, CommandFailure> {
-    let Ok(composition) = kernel else {
+/// The failure the UI is told: the code, and for a vault refusal what it
+/// names (the path rule that fired, the holder, the paths as they now are).
+fn failure_of(error: &CommandError) -> CommandFailure {
+    match error {
+        CommandError::Vault { code, detail } => CommandFailure::with_detail(code, detail),
+        other => CommandFailure::new(other.code()),
+    }
+}
+
+/// One call on the channel, in the session the UI names (none for a
+/// pre-session command).
+fn dispatch_on(
+    kernel: &mut Kernel,
+    request: CommandArgs,
+    session_id: Option<String>,
+) -> Result<CommandResult, CommandFailure> {
+    let Ok(commands) = kernel else {
         return Err(CommandFailure::new("StorageFailed"));
     };
     let command = request.name();
-    let request = request.into_request(Some(composition.session.session_id.clone()))?;
-    let outcome = composition
-        .commands
+    let request = request.into_request(session_id)?;
+    let outcome = commands
         .dispatch(request)
         .result
-        .map_err(|error| CommandFailure::new(error.code()))?;
+        .map_err(|error| failure_of(&error))?;
     CommandResult::of_outcome(command, &outcome)
 }
 
@@ -99,6 +103,7 @@ fn dispatch_on(kernel: &mut Kernel, request: CommandArgs) -> Result<CommandResul
 fn dispatch(
     shell: tauri::State<'_, Shell>,
     request: CommandArgs,
+    session_id: Option<String>,
 ) -> Result<CommandResult, CommandFailure> {
     // A panic while the lock was held leaves no half-written ledger state
     // here (every kernel write is one transaction), so the lock is reused.
@@ -106,7 +111,7 @@ fn dispatch(
         .0
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    dispatch_on(&mut kernel, request)
+    dispatch_on(&mut kernel, request, session_id)
 }
 
 fn main() {
@@ -114,7 +119,7 @@ fn main() {
     // The UI sees only the code StorageFailed; the cause goes to standard
     // error once, where the person running the app can read it.
     if let Err(cause) = &kernel {
-        eprintln!("AURION could not open the development ledger: {cause}");
+        eprintln!("AURION could not start its command registry: {cause}");
     }
     tauri::Builder::default()
         .manage(Shell(Mutex::new(kernel)))
@@ -138,18 +143,45 @@ mod tests {
         TrialBalanceRequest,
     };
 
-    /// A kernel composed on a fresh file in a temporary folder of its own,
+    /// A kernel with a vault created in a temporary folder of its own,
     /// which lives as long as the returned guard, with a clock fixed at
     /// 2030-01-05T09:00:00Z. No test reads the system clock.
-    fn fresh_kernel() -> (Kernel, tempfile::TempDir) {
+    struct TestKernel {
+        kernel: Kernel,
+        session: String,
+    }
+
+    fn fresh_kernel() -> (TestKernel, tempfile::TempDir) {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let clock = FixtureClock::new("2030-01-05T09:00:00Z".parse().expect("a UTC time"));
-        let kernel = compose::compose(
-            &folder.path().join("ledger.db"),
-            Box::new(clock),
-            &app_dir(),
+        let mut kernel = vault_commands(Box::new(clock), KdfProfile::Floor, &app_dir());
+        let created = super::dispatch_on(
+            &mut kernel,
+            CommandArgs::CreateVault(aurion_l4_practice::commands::vault::CreateVaultArgs {
+                path: folder.path().join("Test.aurion").display().to_string(),
+                name: "Test Books".to_owned(),
+                base_currency: "GBP".to_owned(),
+                owner_name: "Olive Owner".to_owned(),
+                setup_answers: aurion_l4_practice::permissions::SetupAnswers {
+                    multi_country: false,
+                    multi_currency: false,
+                },
+                passphrase: "correct-pass-1".to_owned(),
+            }),
+            None,
         );
-        (kernel, folder)
+        let Ok(CommandResult::NewVaultSession(created)) = created else {
+            panic!("create_vault answered {created:?}");
+        };
+        (TestKernel { kernel, session: created.session.session_id }, folder)
+    }
+
+    /// A call in the test vault's session.
+    fn dispatch_on(
+        kernel: &mut TestKernel,
+        request: CommandArgs,
+    ) -> Result<CommandResult, CommandFailure> {
+        super::dispatch_on(&mut kernel.kernel, request, Some(kernel.session.clone()))
     }
 
     #[test]
@@ -179,7 +211,7 @@ mod tests {
             CommandArgs::ListAccounts(ListAccountsRequest {}),
         ] {
             assert_eq!(
-                dispatch_on(&mut kernel, request),
+                super::dispatch_on(&mut kernel, request, None),
                 Err(CommandFailure::new("StorageFailed"))
             );
         }

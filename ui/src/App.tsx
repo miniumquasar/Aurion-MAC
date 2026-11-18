@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 import { AccountsScreen } from "./AccountsScreen";
+import { CreateVaultScreen } from "./CreateVaultScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
 import { JournalScreen } from "./JournalScreen";
+import { OpenVaultScreen } from "./OpenVaultScreen";
 import { PostingListScreen } from "./PostingListScreen";
 import { SelfcheckScreen } from "./SelfcheckScreen";
+import { useAppState } from "./session";
 import { StatementScreen } from "./StatementScreen";
 import { TrialBalanceScreen } from "./TrialBalanceScreen";
+import { VaultScreen } from "./VaultScreen";
 
 export type Screen =
   | "accounts"
@@ -15,7 +19,10 @@ export type Screen =
   | "profit_and_loss"
   | "balance_sheet"
   | "selfcheck"
-  | "postings";
+  | "postings"
+  | "create_vault"
+  | "open_vault"
+  | "vault";
 
 // What a report cell asks the Posting list to open, and where Esc returns:
 // the screen it came from and the element that had focus there.
@@ -28,15 +35,28 @@ export type DrillRequest = {
 
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
+type Entry = { screen: Exclude<Screen, "postings">; label: string; key: string };
+
 // The Posting list is reached by opening a cell, so it has no entry here.
-const SCREENS: { screen: Exclude<Screen, "postings">; label: string; key: string }[] = [
+// The ledger screens exist only while a vault is open; the vault screens
+// are what a window with no vault offers.
+const LEDGER_SCREENS: Entry[] = [
   { screen: "accounts", label: "Accounts", key: "1" },
   { screen: "journal", label: "Journal entry", key: "2" },
   { screen: "trial_balance", label: "Trial balance", key: "3" },
   { screen: "profit_and_loss", label: "Profit and loss", key: "5" },
   { screen: "balance_sheet", label: "Balance sheet", key: "6" },
+];
+const START_SCREENS: Entry[] = [
+  { screen: "create_vault", label: "Create vault", key: "7" },
+  { screen: "open_vault", label: "Open vault", key: "8" },
+];
+const COMMON_SCREENS: Entry[] = [
+  { screen: "vault", label: "Backup and restore", key: "9" },
   { screen: "selfcheck", label: "Self-check", key: "4" },
 ];
+const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "trial_balance", "profit_and_loss", "balance_sheet", "postings"];
 
 // Alt+1 to Alt+6 by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
@@ -47,6 +67,9 @@ const BY_KEY_CODE: Record<string, Screen> = {
   Digit4: "selfcheck",
   Digit5: "profit_and_loss",
   Digit6: "balance_sheet",
+  Digit7: "create_vault",
+  Digit8: "open_vault",
+  Digit9: "vault",
 };
 
 export function titleId(screen: Screen): string {
@@ -57,7 +80,9 @@ export function titleId(screen: Screen): string {
 // mounted, so a half-typed journal and its idempotency key survive a
 // switch; the inactive ones are hidden.
 export function App() {
-  const [screen, setScreen] = useState<Screen>("accounts");
+  const { session } = useAppState();
+  const sessionId = session?.session_id;
+  const [screen, setScreen] = useState<Screen>("open_vault");
   const [switches, setSwitches] = useState(0);
   const [drill, setDrill] = useState<DrillRequest | undefined>(undefined);
   // The element that takes focus after the next switch, set when the
@@ -75,14 +100,28 @@ export function App() {
         return;
       }
       const next = BY_KEY_CODE[event.code];
-      if (next !== undefined) {
+      if (next !== undefined && offered(next, sessionId !== undefined)) {
         event.preventDefault();
         show(next);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [show]);
+  }, [show, sessionId]);
+
+  // The window follows the vault: entering one leaves the start screens, and
+  // losing it leaves the ledger screens. What was drilled belongs to the
+  // vault that was open.
+  useEffect(() => {
+    setDrill(undefined);
+    if (sessionId !== undefined && PRE_SESSION.includes(screen)) {
+      show("accounts");
+    } else if (sessionId === undefined && NEEDS_SESSION.includes(screen)) {
+      show("open_vault");
+    }
+    // Only a change of session moves the window.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
 
   // The heading of the screen takes focus after a switch, so that the
   // next Tab starts inside that screen.
@@ -115,11 +154,12 @@ export function App() {
     }
   }, [refocus, screen]);
 
+  const entries = [...(sessionId === undefined ? START_SCREENS : LEDGER_SCREENS), ...COMMON_SCREENS];
   return (
     <>
       <nav className="nav" aria-label="Screens">
         <ul>
-          {SCREENS.map((entry) => (
+          {entries.map((entry) => (
             <li key={entry.screen}>
               <button
                 type="button"
@@ -133,25 +173,48 @@ export function App() {
           ))}
         </ul>
       </nav>
-      <AccountsScreen active={screen === "accounts"} titleId={titleId("accounts")} />
-      <JournalScreen active={screen === "journal"} titleId={titleId("journal")} />
-      <TrialBalanceScreen active={screen === "trial_balance"} titleId={titleId("trial_balance")} onDrill={openDrill} />
-      <StatementScreen
-        kind="profit_and_loss"
-        active={screen === "profit_and_loss"}
-        titleId={titleId("profit_and_loss")}
-        onDrill={openDrill}
-      />
-      <StatementScreen
-        kind="balance_sheet"
-        active={screen === "balance_sheet"}
-        titleId={titleId("balance_sheet")}
-        onDrill={openDrill}
-      />
-      <PostingListScreen active={screen === "postings"} titleId={titleId("postings")} drill={drill} onBack={closeDrill} />
+      {sessionId === undefined ? (
+        <>
+          <CreateVaultScreen active={screen === "create_vault"} titleId={titleId("create_vault")} />
+          <OpenVaultScreen active={screen === "open_vault"} titleId={titleId("open_vault")} />
+        </>
+      ) : (
+        // A new session remounts every ledger screen: none keeps what it
+        // read from another vault.
+        <Fragment key={sessionId}>
+          <AccountsScreen active={screen === "accounts"} titleId={titleId("accounts")} />
+          <JournalScreen active={screen === "journal"} titleId={titleId("journal")} />
+          <TrialBalanceScreen active={screen === "trial_balance"} titleId={titleId("trial_balance")} onDrill={openDrill} />
+          <StatementScreen
+            kind="profit_and_loss"
+            active={screen === "profit_and_loss"}
+            titleId={titleId("profit_and_loss")}
+            onDrill={openDrill}
+          />
+          <StatementScreen
+            kind="balance_sheet"
+            active={screen === "balance_sheet"}
+            titleId={titleId("balance_sheet")}
+            onDrill={openDrill}
+          />
+          <PostingListScreen active={screen === "postings"} titleId={titleId("postings")} drill={drill} onBack={closeDrill} />
+        </Fragment>
+      )}
+      <VaultScreen active={screen === "vault"} titleId={titleId("vault")} onNavigate={show} />
       <SelfcheckScreen active={screen === "selfcheck"} titleId={titleId("selfcheck")} />
     </>
   );
+}
+
+// Whether the window offers `screen` now.
+function offered(screen: Screen, hasSession: boolean): boolean {
+  if (PRE_SESSION.includes(screen)) {
+    return !hasSession;
+  }
+  if (NEEDS_SESSION.includes(screen)) {
+    return hasSession;
+  }
+  return true;
 }
 
 export type ScreenProps = { active: boolean; titleId: string };

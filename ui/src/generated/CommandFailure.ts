@@ -8,4 +8,10 @@ export type CommandFailure = {
 /**
  * The error code.
  */
-code: string, };
+code: string, 
+/**
+ * What a vault refusal names: the path rule that fired, the holder of
+ * a vault that is open elsewhere, the paths as they now are after a
+ * failed replace. Absent for every other code, and then not written.
+ */
+detail?: string, };

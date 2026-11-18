@@ -2,7 +2,7 @@ import { useRef } from "react";
 
 import { messageFor } from "./channel";
 
-export type Notice = { kind: "none" } | { kind: "done"; text: string } | { kind: "refused"; code: string };
+export type Notice = { kind: "none" } | { kind: "done"; text: string } | { kind: "refused"; code: string; detail?: string };
 
 export const NO_NOTICE: Notice = { kind: "none" };
 
@@ -23,7 +23,14 @@ export function Notices({ notice }: { notice: Notice }) {
         {notice.kind === "done" ? <span key={key}>{notice.text}</span> : ""}
       </p>
       <p role="alert" className="notice notice-refused">
-        {notice.kind === "refused" ? <span key={key}>{`${notice.code}: ${messageFor(notice.code)}`}</span> : ""}
+        {notice.kind === "refused" ? (
+          <span key={key}>
+            {`${notice.code}: ${messageFor(notice.code)}`}
+            {notice.detail !== undefined && notice.detail !== notice.code ? ` (${notice.detail})` : ""}
+          </span>
+        ) : (
+          ""
+        )}
       </p>
     </div>
   );

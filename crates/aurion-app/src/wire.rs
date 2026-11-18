@@ -48,6 +48,12 @@ use ts_rs::TS;
 pub struct CommandFailure {
     /// The error code.
     pub code: String,
+    /// What a vault refusal names: the path rule that fired, the holder of
+    /// a vault that is open elsewhere, the paths as they now are after a
+    /// failed replace. Absent for every other code, and then not written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub detail: Option<String>,
 }
 
 impl CommandFailure {
@@ -55,6 +61,15 @@ impl CommandFailure {
     pub fn new(code: &str) -> Self {
         CommandFailure {
             code: code.to_owned(),
+            detail: None,
+        }
+    }
+
+    /// The failure with this code and what it names.
+    pub fn with_detail(code: &str, detail: &str) -> Self {
+        CommandFailure {
+            code: code.to_owned(),
+            detail: Some(detail.to_owned()),
         }
     }
 

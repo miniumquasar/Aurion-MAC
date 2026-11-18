@@ -413,3 +413,55 @@ tfoot td {
   border-top: 1px solid var(--rule);
   font-weight: 600;
 }
+
+/* S03: the vault screens */
+fieldset {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.9rem;
+}
+
+legend {
+  padding: 0 0.3rem;
+  color: var(--muted);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.3rem 0;
+}
+
+.warning {
+  border-left: 4px solid var(--fail);
+  background: var(--fail-surface);
+  color: var(--ink);
+  padding: 0.6rem 0.8rem;
+}
+
+.recovery-key {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+  user-select: all;
+  margin: 0.75rem 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  word-break: break-all;
+}

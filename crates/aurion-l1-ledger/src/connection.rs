@@ -114,6 +114,61 @@ impl LedgerConnection {
     }
 }
 
+impl LedgerConnection {
+    /// The SQLite connection, for a reader outside L1: L4 reads its own
+    /// `l4_` tables with it and hands it to the SQLite backup API. L1 tables
+    /// are written only through L1 functions.
+    #[must_use]
+    pub fn sqlite(&self) -> &Connection {
+        &self.connection
+    }
+
+    /// Gives the SQLite connection back, for `l0.vault_container.close`.
+    #[must_use]
+    pub fn into_sqlite(self) -> Connection {
+        self.connection
+    }
+
+    /// Runs `body` in one SQLite transaction on this connection, with the
+    /// audit writer of the same transaction, so a row of the caller's own
+    /// layer and its audit row commit together or not at all. It stands in
+    /// for the unit of work of S04 (`l1.posting.with_unit`), which replaces
+    /// it and binds the table-prefix authorizer.
+    pub fn write_unit<T, E: From<LedgerError>>(
+        &mut self,
+        body: impl FnOnce(&OuterUnit<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let transaction = self.connection.transaction().map_err(LedgerError::from)?;
+        let unit = OuterUnit { connection: &transaction, registry: &self.registry };
+        let value = body(&unit)?;
+        transaction.commit().map_err(LedgerError::from)?;
+        Ok(value)
+    }
+}
+
+/// What a caller outside L1 works with inside [`LedgerConnection::write_unit`].
+pub struct OuterUnit<'a> {
+    connection: &'a Connection,
+    registry: &'a ActionRegistry,
+}
+
+impl OuterUnit<'_> {
+    /// The connection, inside the open transaction.
+    #[must_use]
+    pub fn sql(&self) -> &Connection {
+        self.connection
+    }
+
+    /// Appends an audit row in this transaction (`l1.audit.append`).
+    pub fn append_audit(
+        &self,
+        draft: &crate::audit::AuditEventDraft,
+        actor: &crate::audit::ActorRef,
+    ) -> Result<crate::audit::AuditEventRef, LedgerError> {
+        crate::audit::append_in(self.connection, self.registry, draft, actor)
+    }
+}
+
 /// What a write function works with inside its transaction.
 pub(crate) struct Unit<'a> {
     /// The connection, inside the open transaction.

@@ -193,11 +193,13 @@ dependencies = [
 name = "aurion-l4-practice"
 version = "0.1.0"
 dependencies = [
+ "aurion-l0-platform",
  "aurion-l1-ledger",
  "aurion-money",
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "tempfile",
  "ts-rs",
 ]

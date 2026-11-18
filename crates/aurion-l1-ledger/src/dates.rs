@@ -126,6 +126,11 @@ impl UtcTimestamp {
         )))
     }
 
+    /// The whole seconds from 1970-01-01T00:00:00Z to the instant.
+    pub fn unix_seconds(self) -> i64 {
+        self.0.assume_utc().unix_timestamp()
+    }
+
     /// The UTC calendar date of the instant.
     pub fn date(self) -> Date {
         Date(self.0.date())

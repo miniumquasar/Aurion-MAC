@@ -28,9 +28,15 @@ use aurion_l4_practice::commands::args::{
     ListManualJournalDraftsArgs, PostManualJournalArgs, ProfitAndLossArgs,
     ReverseManualJournalArgs, SaveAccountArgs, SaveManualJournalDraftArgs, TrialBalanceArgs,
 };
+use aurion_l4_practice::commands::vault::{
+    AcceptRestoreArgs, BackupReceiptView, BackupVaultArgs, CloseReportView, CloseVaultArgs,
+    CreateVaultArgs, NewVaultSession, OpenVaultArgs, ReplaceReceiptView, RestoreResult,
+    RestoreVaultArgs, SaveVaultSettingArgs,
+};
 use aurion_l4_practice::commands::{
     CommandName, CommandOutcome, CommandPayload, CommandRequest, SelfcheckReport, SelfcheckRequest,
 };
+use aurion_l4_practice::permissions::SessionView;
 use aurion_money::MoneyText;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -88,6 +94,20 @@ pub enum CommandArgs {
     /// Opens a report cell, a trial-balance cell or a document to its
     /// postings.
     DrillDown(DrillDownRequest),
+    /// Creates a vault (pre-session).
+    CreateVault(CreateVaultArgs),
+    /// Opens a vault (pre-session).
+    OpenVault(OpenVaultArgs),
+    /// Closes the vault.
+    CloseVault(CloseVaultArgs),
+    /// Writes a backup file.
+    BackupVault(BackupVaultArgs),
+    /// Restores a backup into a staging directory (pre-session).
+    RestoreVault(RestoreVaultArgs),
+    /// Accepts the restored copy.
+    AcceptRestore(AcceptRestoreArgs),
+    /// Saves a vault setting.
+    SaveVaultSetting(SaveVaultSettingArgs),
 }
 
 /// The answer of the channel, one variant per result type. Posting and
@@ -116,6 +136,18 @@ pub enum CommandResult {
     Statement(StatementReport),
     /// The answer of `drill_down`.
     Drill(DrillReport),
+    /// The answer of `create_vault`.
+    NewVaultSession(NewVaultSession),
+    /// The answer of `open_vault`.
+    SessionView(SessionView),
+    /// The answer of `close_vault`.
+    CloseReport(CloseReportView),
+    /// The answer of `backup_vault`.
+    BackupReceipt(BackupReceiptView),
+    /// The answer of `restore_vault`.
+    RestoreResult(RestoreResult),
+    /// The answer of `accept_restore`.
+    ReplaceReceipt(ReplaceReceiptView),
 }
 
 /// The five account types.
@@ -1123,6 +1155,13 @@ impl CommandArgs {
             CommandArgs::ProfitAndLoss(_) => CommandName::ProfitAndLoss,
             CommandArgs::BalanceSheet(_) => CommandName::BalanceSheet,
             CommandArgs::DrillDown(_) => CommandName::DrillDown,
+            CommandArgs::CreateVault(_) => CommandName::CreateVault,
+            CommandArgs::OpenVault(_) => CommandName::OpenVault,
+            CommandArgs::CloseVault(_) => CommandName::CloseVault,
+            CommandArgs::BackupVault(_) => CommandName::BackupVault,
+            CommandArgs::RestoreVault(_) => CommandName::RestoreVault,
+            CommandArgs::AcceptRestore(_) => CommandName::AcceptRestore,
+            CommandArgs::SaveVaultSetting(_) => CommandName::SaveVaultSetting,
         }
     }
 
@@ -1171,6 +1210,15 @@ impl CommandArgs {
             CommandArgs::DrillDown(request) => payload(&DrillDownArgs {
                 target: request.target.into_kernel()?,
             })?,
+            // The vault arguments carry no amount, so the L4 structs cross
+            // the channel as they are.
+            CommandArgs::CreateVault(args) => payload(&args)?,
+            CommandArgs::OpenVault(args) => payload(&args)?,
+            CommandArgs::CloseVault(args) => payload(&args)?,
+            CommandArgs::BackupVault(args) => payload(&args)?,
+            CommandArgs::RestoreVault(args) => payload(&args)?,
+            CommandArgs::AcceptRestore(args) => payload(&args)?,
+            CommandArgs::SaveVaultSetting(args) => payload(&args)?,
         };
         Ok(CommandRequest {
             session_id,
@@ -1236,6 +1284,15 @@ impl CommandResult {
                 read::<DrillResult>(outcome)?,
                 base_exponent()?,
             )?),
+            CommandName::CreateVault => CommandResult::NewVaultSession(read(outcome)?),
+            CommandName::OpenVault => CommandResult::SessionView(read(outcome)?),
+            CommandName::CloseVault => CommandResult::CloseReport(read(outcome)?),
+            CommandName::BackupVault => CommandResult::BackupReceipt(read(outcome)?),
+            CommandName::RestoreVault => CommandResult::RestoreResult(read(outcome)?),
+            CommandName::AcceptRestore => CommandResult::ReplaceReceipt(read(outcome)?),
+            CommandName::SaveVaultSetting => {
+                CommandResult::MasterDataReceipt(read::<MasterDataReceipt>(outcome)?.try_into()?)
+            }
         })
     }
 }

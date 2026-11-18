@@ -15,6 +15,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use aurion_l0_platform::vault_container::MigrationUnit;
+use aurion_l1_ledger::audit::AuditActionSpec;
 use aurion_l1_ledger::posting::CurrentDate;
 use aurion_l1_ledger::{LedgerError, UtcTimestamp};
 use serde::{Deserialize, Serialize};
@@ -24,6 +26,9 @@ use crate::permissions::{self, Role, Session, SessionView};
 pub mod args;
 mod handlers;
 mod selfcheck;
+pub mod vault;
+
+pub use self::vault::{KdfProfile, empty_payload, migration_units};
 
 pub use self::selfcheck::{
     InvariantKind, InvariantRow, SelfcheckReport, SelfcheckRequest, SelfcheckRow, SelfcheckStatus,
@@ -59,6 +64,20 @@ pub enum CommandName {
     BalanceSheet,
     /// Opens a cell of a report, or a document, to its postings (S02).
     DrillDown,
+    /// Creates a vault and its first session (pre-session; S03).
+    CreateVault,
+    /// Opens a vault with a passphrase or the recovery key (pre-session; S03).
+    OpenVault,
+    /// Closes the vault and releases its lock (S03).
+    CloseVault,
+    /// Writes a backup file (S03).
+    BackupVault,
+    /// Restores a backup into a staging directory (pre-session; S03).
+    RestoreVault,
+    /// Accepts the restored copy: the Owner swaps it in (S03).
+    AcceptRestore,
+    /// Saves a vault setting as a new version (S03).
+    SaveVaultSetting,
 }
 
 impl CommandName {
@@ -76,6 +95,13 @@ impl CommandName {
         CommandName::ProfitAndLoss,
         CommandName::BalanceSheet,
         CommandName::DrillDown,
+        CommandName::CreateVault,
+        CommandName::OpenVault,
+        CommandName::CloseVault,
+        CommandName::BackupVault,
+        CommandName::RestoreVault,
+        CommandName::AcceptRestore,
+        CommandName::SaveVaultSetting,
     ];
 
     /// The name as it is written on the channel.
@@ -93,6 +119,13 @@ impl CommandName {
             CommandName::ProfitAndLoss => "profit_and_loss",
             CommandName::BalanceSheet => "balance_sheet",
             CommandName::DrillDown => "drill_down",
+            CommandName::CreateVault => "create_vault",
+            CommandName::OpenVault => "open_vault",
+            CommandName::CloseVault => "close_vault",
+            CommandName::BackupVault => "backup_vault",
+            CommandName::RestoreVault => "restore_vault",
+            CommandName::AcceptRestore => "accept_restore",
+            CommandName::SaveVaultSetting => "save_vault_setting",
         }
     }
 
@@ -113,7 +146,14 @@ impl CommandName {
             | CommandName::TrialBalance
             | CommandName::ListDocuments
             | CommandName::ProfitAndLoss
-            | CommandName::BalanceSheet => None,
+            | CommandName::BalanceSheet
+            | CommandName::CreateVault
+            | CommandName::OpenVault
+            | CommandName::CloseVault
+            | CommandName::BackupVault
+            | CommandName::RestoreVault
+            | CommandName::AcceptRestore
+            | CommandName::SaveVaultSetting => None,
         }
     }
 }
@@ -223,6 +263,14 @@ pub enum CommandError {
     Ledger(LedgerError),
     /// An error code of a handler outside L4.
     Other(String),
+    /// A refusal of the vault: its code, and what it names (the path rule
+    /// that fired, the holder, the paths as they now are).
+    Vault {
+        /// The blueprint's code.
+        code: String,
+        /// What a person is told.
+        detail: String,
+    },
 }
 
 impl CommandError {
@@ -239,6 +287,7 @@ impl CommandError {
             CommandError::ShapeInvalid => "ShapeInvalid",
             CommandError::Ledger(error) => error.code(),
             CommandError::Other(code) => code,
+            CommandError::Vault { code, .. } => code,
         }
     }
 }
@@ -247,6 +296,7 @@ impl fmt::Display for CommandError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             CommandError::Ledger(error) => error.fmt(formatter),
+            CommandError::Vault { detail, .. } => formatter.write_str(detail),
             other => formatter.write_str(other.code()),
         }
     }
@@ -314,6 +364,20 @@ pub struct Commands {
     registered: BTreeMap<CommandName, Registered>,
     sessions: BTreeMap<String, Session>,
     clock: Option<Box<dyn Clock + Send>>,
+    /// The migration units every layer registered (D-188).
+    migrations: Vec<MigrationUnit>,
+    /// The audit codes every vault connection registers on itself.
+    audit_specs: Vec<AuditActionSpec>,
+    kdf_profile: KdfProfile,
+    /// Test builds: the frozen list a migration is checked against, in place
+    /// of the compiled `FROZEN.lock` (INV-V07 fixture units).
+    #[cfg(any(test, feature = "test-fixtures"))]
+    frozen_lock: Option<String>,
+    /// Test builds: the fault point `migration.unit(n)` for the next open.
+    #[cfg(any(test, feature = "test-fixtures"))]
+    migration_fault: Option<u32>,
+    /// The restores `restore_vault` recorded, by session (D-175).
+    restores: self::vault::Restores,
 }
 
 impl fmt::Debug for Commands {
@@ -368,7 +432,7 @@ impl Commands {
 
     /// Whether the command has a handler.
     pub fn is_registered(&self, name: CommandName) -> bool {
-        self.registered.contains_key(&name)
+        Self::is_vault_command(name) || self.registered.contains_key(&name)
     }
 
     /// The live session with this id, for a composition root, a script or
@@ -395,6 +459,11 @@ impl Commands {
 
     /// The checks of `dispatch`, in order, then the handler.
     fn run(&mut self, request: &CommandRequest) -> Result<CommandOutcome, CommandError> {
+        // The vault lifecycle creates and removes sessions, which only this
+        // registry may do (D-175).
+        if Self::is_vault_command(request.command) {
+            return self.run_vault(request);
+        }
         let registered = self
             .registered
             .get(&request.command)
@@ -457,3 +526,6 @@ pub const SELFCHECK_SPEC: CommandSpec = CommandSpec {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod vault_tests;

@@ -29,6 +29,33 @@ impl Clock for FixedClock {
     }
 }
 
+/// A clock that tests move: every clone reads and sets the same instant.
+#[derive(Clone)]
+pub(crate) struct SharedClock(std::sync::Arc<std::sync::Mutex<UtcTimestamp>>);
+
+impl SharedClock {
+    pub(crate) fn at(text: &str) -> SharedClock {
+        SharedClock(std::sync::Arc::new(std::sync::Mutex::new(text.parse().expect("a UTC time"))))
+    }
+
+    /// Moves the clock forward by whole seconds.
+    pub(crate) fn advance(&self, seconds: i64) {
+        let mut now = self.0.lock().expect("the clock");
+        let unix = now.unix_seconds() + seconds;
+        *now = UtcTimestamp::from_unix_seconds(unix).expect("a UTC time");
+    }
+}
+
+impl Clock for SharedClock {
+    fn today(&self) -> CurrentDate {
+        CurrentDate(self.0.lock().expect("the clock").date())
+    }
+
+    fn now(&self) -> UtcTimestamp {
+        *self.0.lock().expect("the clock")
+    }
+}
+
 /// A ledger file in a temporary directory, which lives as long as this
 /// value.
 pub(crate) struct TestFile {

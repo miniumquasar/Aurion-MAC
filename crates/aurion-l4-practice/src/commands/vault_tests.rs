@@ -1,0 +1,610 @@
+//! Tests of the vault commands through `dispatch`: INV-V01, V02, V05 and V07
+//! (the vault-open cases) and the S03 cases of INV-L16. The cases that need
+//! a second process (INV-V03, INV-V04) are scripts of `aurion-cli`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use aurion_l0_platform::lock;
+use aurion_l0_platform::vault_container::{MigrationUnit, unit_hash};
+use aurion_l0_platform::{HolderInfo, VaultPath};
+use aurion_l1_ledger::audit::{ActorRef, AuditFilter, AuditRange, MasterDataReceipt, list_events, verify_chain};
+use aurion_l1_ledger::posting::{CommitReceipt, TrialBalance};
+use serde_json::{Value, json};
+
+use super::vault::{
+    BackupReceiptView, CloseReportView, NewVaultSession, ReplaceReceiptView, RestoreResult,
+};
+use super::*;
+use crate::permissions::{self, SessionView};
+use crate::testing::SharedClock;
+
+const PASS: &str = "correct-pass-1";
+const START: &str = "2030-01-01T09:00:00Z";
+
+struct Env {
+    dir: tempfile::TempDir,
+    clock: SharedClock,
+    commands: Commands,
+}
+
+fn commands_with(clock: &SharedClock, units: Vec<MigrationUnit>) -> Commands {
+    let mut commands = Commands::new();
+    commands.set_clock(Box::new(clock.clone()));
+    commands.set_kdf_profile(KdfProfile::Floor);
+    commands.register_migrations(units).expect("registers the migrations");
+    commands.register_audit_actions(permissions::audit_action_specs());
+    register_ledger_commands(&mut commands).expect("registers the ledger commands");
+    commands
+}
+
+fn frozen_units() -> Vec<MigrationUnit> {
+    let mut units = aurion_l1_ledger::migration_units();
+    units.extend(migration_units());
+    units
+}
+
+fn env() -> Env {
+    let clock = SharedClock::at(START);
+    let commands = commands_with(&clock, frozen_units());
+    Env { dir: tempfile::tempdir().expect("a directory"), clock, commands }
+}
+
+impl Env {
+    fn path(&self, name: &str) -> PathBuf {
+        self.dir.path().join(name)
+    }
+
+    fn call<T: for<'de> serde::Deserialize<'de>>(
+        &mut self,
+        session: Option<&str>,
+        command: CommandName,
+        payload: Value,
+    ) -> Result<T, CommandError> {
+        let response = self.commands.dispatch(CommandRequest {
+            session_id: session.map(str::to_owned),
+            command,
+            payload: CommandPayload(payload),
+        });
+        response.result.map(|outcome| outcome.read().expect("the result type"))
+    }
+
+    fn create(&mut self, name: &str) -> NewVaultSession {
+        let path = self.path(name).display().to_string();
+        self.call(
+            None,
+            CommandName::CreateVault,
+            json!({"path": path, "name": "Test Books", "base_currency": "GBP", "owner_name": "Olive Owner",
+                   "setup_answers": {"multi_country": false, "multi_currency": false}, "passphrase": PASS}),
+        )
+        .expect("creates the vault")
+    }
+
+    fn open(&mut self, name: &str, credential: Value) -> Result<SessionView, CommandError> {
+        let path = self.path(name).display().to_string();
+        self.call(None, CommandName::OpenVault, json!({"path": path, "credential": credential}))
+    }
+
+    fn open_with_passphrase(&mut self, name: &str) -> SessionView {
+        self.open(name, json!({"kind": "passphrase", "text": PASS})).expect("opens")
+    }
+
+    fn close(&mut self, view: &SessionView) -> CloseReportView {
+        self.call(Some(&view.session_id), CommandName::CloseVault, json!({})).expect("closes")
+    }
+
+    fn run<T: for<'de> serde::Deserialize<'de>>(&mut self, view: &SessionView, command: CommandName, payload: Value) -> T {
+        self.call(Some(&view.session_id), command, payload).expect("runs")
+    }
+
+    /// JS: three accounts and two journals, posted.
+    fn seed(&mut self, view: &SessionView) {
+        for (code, name, kind) in [("1010", "Cash", "asset"), ("3000", "Capital", "equity"), ("6000", "Rent", "expense")] {
+            let _: MasterDataReceipt = self.run(
+                view,
+                CommandName::SaveAccount,
+                json!({"account": {"code": code, "name": name, "type": kind, "active": true}}),
+            );
+        }
+        let line = |account: &str, amount: &str| json!({"account_id": account, "amount": {"text": amount, "currency": "GBP"}});
+        for (key, date, debit, credit, amount) in [("j1", "2030-01-05", "1", "2", "5000.00"), ("j2", "2030-01-15", "3", "1", "1200.00")] {
+            let negative = format!("-{amount}");
+            let draft: String = self.run(
+                view,
+                CommandName::SaveManualJournalDraft,
+                json!({"date": date, "adjustment": false, "narrative": key, "lines": [line(debit, amount), line(credit, &negative)]}),
+            );
+            let _: CommitReceipt = self.run(view, CommandName::PostManualJournal, json!({"draft_id": draft, "idempotency_key": key}));
+        }
+    }
+
+    fn trial_balance(&mut self, view: &SessionView) -> TrialBalance {
+        self.run(
+            view,
+            CommandName::TrialBalance,
+            json!({"selector": {"range": {"start": "0001-01-01", "end": "9999-12-31"}}}),
+        )
+    }
+
+    fn tail(&mut self, view: &SessionView) -> String {
+        let session = self.commands.session_mut(&view.session_id).expect("the session");
+        verify_chain(session.connection(), &AuditRange::ALL).expect("verifies").tail_hash
+    }
+
+    fn actions(&mut self, view: &SessionView) -> Vec<(String, String)> {
+        let session = self.commands.session_mut(&view.session_id).expect("the session");
+        list_events(session.connection(), &AuditFilter::default())
+            .expect("lists")
+            .into_iter()
+            .map(|event| (event.action.as_str().to_owned(), event.object_ref))
+            .collect()
+    }
+}
+
+fn error_code<T: std::fmt::Debug>(result: Result<T, CommandError>) -> String {
+    result.expect_err("an error").code().to_owned()
+}
+
+fn names_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> =
+        fs::read_dir(dir).expect("lists").flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    names
+}
+
+// ---- create and open (INV-V02, INV-V03, INV-V07) -----------------------------
+
+#[test]
+fn creating_a_vault_writes_one_audit_row_and_returns_the_owner_session_holding_the_lock() {
+    let mut env = env();
+    let created = env.create("New.aurion");
+    let view = created.session.clone();
+    assert_eq!((view.user_id.to_string().as_str(), view.role, view.book_id.to_string().as_str()), ("1", Role::Owner, "1"));
+    let groups: Vec<&str> = created.recovery_key.split('-').collect();
+    assert_eq!(groups.len(), 16);
+    assert!(groups.iter().all(|g| g.len() == 4));
+    // Exactly one audit row, VAULT_CREATED, first in the chain; no VAULT_OPENED and no SCHEMA_MIGRATED.
+    assert_eq!(env.actions(&view), [("VAULT_CREATED".to_owned(), "book:1".to_owned())]);
+    // The schema version is the highest registered number, with no backup taken.
+    let session = env.commands.session_mut(&view.session_id).unwrap();
+    assert_eq!(session.vault().unwrap().schema_version, 2);
+    assert_eq!(names_in(env.dir.path()), ["New.aurion"], "no backup beside the vault");
+    // INV-V03: the created vault holds its lock from creation.
+    let held = lock::acquire(&VaultPath(env.path("New.aurion")));
+    assert!(matches!(held, Err(aurion_l0_platform::L0Error::HeldBy(HolderInfo { .. }))));
+    let again = env.open("New.aurion", json!({"kind": "passphrase", "text": PASS}));
+    assert_eq!(error_code(again), "HeldBy");
+}
+
+#[test]
+fn the_vault_holds_one_owner_with_both_slots_bound_and_the_first_setup_answers() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    let session = env.commands.session_mut(&view.session_id).unwrap();
+    let sql = session.connection().sqlite();
+    let users: Vec<(i64, String, String, String)> = sql
+        .prepare("SELECT user_id, name, role, state FROM l4_user")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(users, [(1, "Olive Owner".to_owned(), "owner".to_owned(), "active".to_owned())]);
+    let bound: Vec<(i64, String)> = sql
+        .prepare("SELECT user_id, kind FROM l4_key_slot_binding ORDER BY slot_id")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(bound, [(1, "user".to_owned()), (1, "recovery".to_owned())]);
+    let answers: (i64, String) = sql
+        .query_row("SELECT version, value FROM l4_vault_setting_version WHERE setting_key = 'setup_answers'", [], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    assert_eq!(answers, (1, r#"{"multi_country":false,"multi_currency":false}"#.to_owned()));
+}
+
+#[test]
+fn a_created_vault_with_an_unknown_currency_or_a_refused_path_leaves_nothing() {
+    let mut env = env();
+    let path = env.path("Bad.aurion").display().to_string();
+    let payload = |currency: &str, path: &str| {
+        json!({"path": path, "name": "B", "base_currency": currency, "owner_name": "O",
+               "setup_answers": {"multi_country": false, "multi_currency": false}, "passphrase": PASS})
+    };
+    let unknown: Result<NewVaultSession, _> = env.call(None, CommandName::CreateVault, payload("ZZZ", &path));
+    assert_eq!(error_code(unknown), "UnknownCurrency");
+    let sync = env.path("OneDrive - Firm");
+    fs::create_dir(&sync).unwrap();
+    let refused: Result<NewVaultSession, _> =
+        env.call(None, CommandName::CreateVault, payload("GBP", &sync.join("Test.aurion").display().to_string()));
+    let error = refused.expect_err("refused");
+    assert_eq!((error.code(), error.to_string().as_str()), ("PathRefused", "PathRefused(SyncRootName)"));
+    assert_eq!(names_in(env.dir.path()), ["OneDrive - Firm"]);
+    assert_eq!(names_in(&sync), Vec::<String>::new());
+}
+
+#[test]
+fn the_passphrase_and_the_recovery_key_open_the_vault_as_the_creating_owner() {
+    let mut env = env();
+    let created = env.create("Test.aurion");
+    env.close(&created.session);
+    let by_recovery = env.open("Test.aurion", json!({"kind": "recovery_key", "text": created.recovery_key})).expect("opens");
+    assert_eq!((by_recovery.user_id.to_string().as_str(), by_recovery.role), ("1", Role::Owner));
+    // VAULT_OPENED names that user as the actor.
+    let session = env.commands.session_mut(&by_recovery.session_id).unwrap();
+    let opened = list_events(session.connection(), &AuditFilter::default()).unwrap();
+    let last = opened.last().unwrap();
+    assert_eq!(last.action.as_str(), "VAULT_OPENED");
+    assert_eq!(last.actor, ActorRef::Human("1".parse().expect("a user id")));
+    env.close(&by_recovery);
+    let by_passphrase = env.open_with_passphrase("Test.aurion");
+    assert_eq!(by_passphrase.role, Role::Owner);
+}
+
+#[test]
+fn a_wrong_passphrase_opens_nothing_and_releases_the_lock() {
+    let mut env = env();
+    let created = env.create("Test.aurion");
+    env.close(&created.session);
+    let wrong = env.open("Test.aurion", json!({"kind": "passphrase", "text": "wrong-pass-1"}));
+    assert_eq!(error_code(wrong), "WrongKey");
+    assert!(lock::acquire(&VaultPath(env.path("Test.aurion"))).is_ok(), "the refused open released the vault lock");
+    // Nothing was opened: the next open with the right passphrase is the first session.
+    assert_eq!(env.open_with_passphrase("Test.aurion").role, Role::Owner);
+}
+
+#[test]
+fn closing_writes_vault_closed_removes_the_session_and_releases_the_lock() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    let report = env.close(&view);
+    assert!(report.lock_released && report.snapshot_error.is_none());
+    assert_eq!(error_code(env.call::<Value>(Some(&view.session_id), CommandName::TrialBalance, json!({}))), "NoSession");
+    let reopened = env.open_with_passphrase("Test.aurion");
+    let actions: Vec<String> = env.actions(&reopened).into_iter().map(|(a, _)| a).collect();
+    assert_eq!(actions, ["VAULT_CREATED", "VAULT_CLOSED", "VAULT_OPENED"]);
+}
+
+// ---- settings (INV-L16, S03 cases) --------------------------------------------
+
+#[test]
+fn saving_the_setup_answers_adds_a_version_and_a_policy_changed_row_and_history_is_insert_only() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.clock.advance(60);
+    let receipt: MasterDataReceipt = env.run(
+        &view,
+        CommandName::SaveVaultSetting,
+        json!({"change": {"kind": "setup_answers", "answers": {"multi_country": true, "multi_currency": false}}}),
+    );
+    assert_eq!((receipt.object_ref.as_str(), receipt.version), ("setting:setup_answers", 2));
+    assert!(receipt.before_digest.is_some());
+    let actions = env.actions(&view);
+    assert_eq!(actions.last().unwrap(), &("POLICY_CHANGED".to_owned(), "setting:setup_answers".to_owned()));
+    assert_eq!(actions.len(), 2, "VAULT_CREATED, then one POLICY_CHANGED");
+    // Version rows are insert-only at storage level.
+    let session = env.commands.session_mut(&view.session_id).unwrap();
+    let sql = session.connection().sqlite();
+    for statement in [
+        "UPDATE l4_vault_setting_version SET value = 'x' WHERE version = 1",
+        "DELETE FROM l4_vault_setting_version WHERE version = 1",
+        "UPDATE l4_vault_setting_version SET value = 'x' WHERE version = 2",
+        "DELETE FROM l4_vault_setting_version WHERE version = 2",
+    ] {
+        assert!(sql.execute(statement, []).is_err(), "{statement}");
+    }
+}
+
+#[test]
+fn a_key_outside_the_closed_list_or_a_value_outside_its_form_is_refused_and_writes_nothing() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    let before = env.actions(&view).len();
+    let save = |env: &mut Env, key: &str, value: &str| {
+        env.call::<MasterDataReceipt>(
+            Some(&view.session_id),
+            CommandName::SaveVaultSetting,
+            json!({"change": {"kind": "setting", "key": key, "value": value}}),
+        )
+    };
+    assert_eq!(error_code(save(&mut env, "favourite_colour", "blue")), "SettingUnknown");
+    assert_eq!(error_code(save(&mut env, "aged_buckets", "30,60")), "SettingInvalid");
+    assert_eq!(error_code(save(&mut env, "aged_buckets", "0, 30")), "SettingInvalid");
+    assert_eq!(error_code(save(&mut env, "match_window", "five")), "SettingInvalid");
+    assert_eq!(env.actions(&view).len(), before);
+    let ok = save(&mut env, "aged_buckets", "0,30,60,90").expect("a stored form");
+    assert_eq!(ok.version, 1);
+}
+
+// ---- backup, restore, accept (INV-V01, INV-V05) -------------------------------
+
+fn tick(env: &Env) {
+    env.clock.advance(1);
+}
+
+/// A backup into the test directory.
+fn backup(env: &mut Env, view: &SessionView) -> BackupReceiptView {
+    tick(env);
+    let folder = env.dir.path().display().to_string();
+    env.run(view, CommandName::BackupVault, json!({"target": folder}))
+}
+
+fn restore(env: &mut Env, file: &str, destination: &str) -> Result<RestoreResult, CommandError> {
+    tick(env);
+    env.call(
+        None,
+        CommandName::RestoreVault,
+        json!({"backup": file, "destination": env.path(destination).display().to_string(),
+               "credential": {"kind": "passphrase", "text": PASS}}),
+    )
+}
+
+#[test]
+fn a_backup_is_named_by_the_vault_and_the_stamp_has_no_cache_and_writes_backup_made() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.seed(&view);
+    fs::write(env.path("Test.aurion/cache/cache.db"), "rebuildable").unwrap();
+    let receipt = backup(&mut env, &view);
+    assert_eq!(receipt.utc_stamp, "20300101T090001Z");
+    assert!(receipt.path.ends_with("Test-20300101T090001Z.aurbak"), "{}", receipt.path);
+    let verification = aurion_l0_platform::backup::verify_backup(&aurion_l0_platform::FilePath(PathBuf::from(&receipt.path))).unwrap();
+    assert!(verification.members.iter().all(|m| !m.member.starts_with("cache")), "no cache member (INV-V05)");
+    assert_eq!(verification.manifest_sha256, receipt.manifest_sha256);
+    assert_eq!(env.actions(&view).last().unwrap().0, "BACKUP_MADE");
+}
+
+#[test]
+fn deleting_the_cache_changes_no_posting_and_open_makes_it_again() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.seed(&view);
+    let before = env.trial_balance(&view);
+    env.close(&view);
+    fs::create_dir_all(env.path("Test.aurion/cache")).unwrap();
+    fs::remove_dir_all(env.path("Test.aurion/cache")).unwrap();
+    let reopened = env.open_with_passphrase("Test.aurion");
+    assert!(env.path("Test.aurion/cache").is_dir(), "cache/ is recreated");
+    assert_eq!(env.trial_balance(&reopened), before);
+}
+
+#[test]
+fn damage_restore_and_accept_bring_the_books_back_and_keep_the_old_vault() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.seed(&view);
+    let t1 = env.trial_balance(&view);
+    let h1 = env.tail(&view);
+    let b1 = backup(&mut env, &view);
+    env.close(&view);
+
+    // Zero 4096 bytes inside ledger.db: open fails, nothing opened.
+    let ledger = env.path("Test.aurion/ledger.db");
+    let mut bytes = fs::read(&ledger).unwrap();
+    bytes[4096..8192].fill(0);
+    fs::write(&ledger, bytes).unwrap();
+    assert_eq!(error_code(env.open("Test.aurion", json!({"kind": "passphrase", "text": PASS}))), "QuickCheckFailed");
+    assert!(lock::acquire(&VaultPath(env.path("Test.aurion"))).is_ok());
+
+    // Restore B1 with destination Test.aurion: the staging directory beside it.
+    let restored = restore(&mut env, &b1.path, "Test.aurion").expect("restores");
+    assert!(restored.staging_path.ends_with("Test.aurion.restoring-20300101T090002Z"), "{}", restored.staging_path);
+    assert!(restored.verification.ok);
+    assert!(restored.checks.iter().any(|c| c.name == "trial_balance_zero" && c.outcome == "passed"));
+    assert!(restored.checks.iter().any(|c| c.name == "ar_control_equals_open_items" && c.outcome == "skipped"));
+    // The damaged Test.aurion is not touched; the copy holds T1 and tail H1.
+    assert!(fs::read(&ledger).unwrap().len() >= 8192);
+    let copy = restored.session.clone();
+    assert_eq!(env.trial_balance(&copy), t1);
+    assert_eq!(env.tail(&copy), h1);
+
+    // Accept in the Owner session on the copy.
+    tick(&env);
+    let accepted: ReplaceReceiptView = env.run(&copy, CommandName::AcceptRestore, json!({}));
+    assert!(accepted.replaced_path.as_deref().unwrap().ends_with("Test.aurion.replaced-20300101T090003Z"));
+    assert_eq!(error_code(env.call::<Value>(Some(&copy.session_id), CommandName::TrialBalance, json!({}))), "NoSession");
+    assert!(env.path("Test.aurion.replaced-20300101T090003Z").is_dir(), "the old vault is kept");
+    assert!(!env.path("Test.aurion.restoring-20300101T090002Z").exists());
+    let reopened = env.open_with_passphrase("Test.aurion");
+    assert_eq!(env.trial_balance(&reopened), t1);
+    let actions: Vec<String> = env.actions(&reopened).into_iter().map(|(a, _)| a).collect();
+    assert!(actions.contains(&"RESTORE_ACCEPTED".to_owned()));
+}
+
+#[test]
+fn a_backup_with_one_flipped_byte_is_refused_before_anything_is_unpacked() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.seed(&view);
+    let b1 = backup(&mut env, &view);
+    env.close(&view);
+    let mut bytes = fs::read(&b1.path).unwrap();
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 1;
+    let damaged = env.path("B1-damaged.aurbak");
+    fs::write(&damaged, bytes).unwrap();
+    let before = names_in(env.dir.path());
+    let refused = restore(&mut env, &damaged.display().to_string(), "Test.aurion");
+    assert_eq!(error_code(refused), "HashMismatch");
+    assert_eq!(names_in(env.dir.path()), before, "nothing unpacked, nothing replaced");
+}
+
+#[test]
+fn a_fault_between_the_two_renames_leaves_both_directories_whole_and_a_fresh_restore_recovers() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.seed(&view);
+    let t1 = env.trial_balance(&view);
+    let b1 = backup(&mut env, &view);
+    env.close(&view);
+
+    let restored = restore(&mut env, &b1.path, "Test.aurion").expect("restores");
+    tick(&env);
+    aurion_l0_platform::backup::arm_restore_swap_fault();
+    let failed: Result<ReplaceReceiptView, _> = env.call(Some(&restored.session.session_id), CommandName::AcceptRestore, json!({}));
+    let error = failed.expect_err("the swap faults");
+    assert_eq!(error.code(), "ReplaceFailed");
+    let named = error.to_string();
+    assert!(named.contains("Test.aurion.restoring-") && named.contains("Test.aurion.replaced-"), "{named}");
+    // The old vault is whole under its replaced name; the staging directory still opens and passes the checks.
+    let replaced = format!("Test.aurion.replaced-{}", "20300101T090003Z");
+    assert!(env.path(&replaced).is_dir() && !env.path("Test.aurion").exists());
+    let staged = env.open("Test.aurion.restoring-20300101T090002Z", json!({"kind": "passphrase", "text": PASS})).expect("opens");
+    assert_eq!(env.trial_balance(&staged), t1);
+    env.close(&staged);
+
+    // A fresh restore to the same destination, then accept: the vault opens with T1.
+    let again = restore(&mut env, &b1.path, "Test.aurion").expect("restores again");
+    tick(&env);
+    let accepted: ReplaceReceiptView = env.run(&again.session, CommandName::AcceptRestore, json!({}));
+    assert_eq!(accepted.replaced_path, None, "the destination did not exist");
+    let reopened = env.open_with_passphrase("Test.aurion");
+    assert_eq!(env.trial_balance(&reopened), t1);
+}
+
+#[test]
+fn restoring_to_a_path_that_does_not_exist_makes_no_replaced_directory() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.seed(&view);
+    let t1 = env.trial_balance(&view);
+    let b1 = backup(&mut env, &view);
+    env.close(&view);
+    let restored = restore(&mut env, &b1.path, "New.aurion").expect("restores");
+    tick(&env);
+    let accepted: ReplaceReceiptView = env.run(&restored.session, CommandName::AcceptRestore, json!({}));
+    assert_eq!(accepted.replaced_path, None);
+    assert!(names_in(env.dir.path()).iter().all(|n| !n.contains(".replaced-")));
+    let opened = env.open_with_passphrase("New.aurion");
+    assert_eq!(env.trial_balance(&opened), t1);
+}
+
+#[test]
+fn accepting_needs_a_restored_copy_a_session_and_an_unlocked_destination() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.seed(&view);
+    // No session: refused before any handler.
+    assert_eq!(error_code(env.call::<Value>(None, CommandName::AcceptRestore, json!({}))), "NoSession");
+    // A session that is no restored copy.
+    assert_eq!(error_code(env.call::<Value>(Some(&view.session_id), CommandName::AcceptRestore, json!({}))), "NoRestorePending");
+    let b1 = backup(&mut env, &view);
+    // The destination is open in this process, so a restore to it cannot be accepted.
+    let restored = restore(&mut env, &b1.path, "Test.aurion").expect("restores");
+    assert_eq!(error_code(env.call::<Value>(Some(&restored.session.session_id), CommandName::AcceptRestore, json!({}))), "VaultLocked");
+    assert!(env.path("Test.aurion").is_dir(), "nothing was renamed");
+    assert!(env.commands.session_mut(&restored.session.session_id).is_some(), "the copy stays open in its session");
+}
+
+#[test]
+fn a_user_who_is_not_the_owner_cannot_accept_a_restore() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.seed(&view);
+    let b1 = backup(&mut env, &view);
+    env.close(&view);
+    // Make the copy's user a Viewer in the backup's own copy: restore, then edit the staged vault.
+    let restored = restore(&mut env, &b1.path, "New.aurion").expect("restores");
+    let session = env.commands.session_mut(&restored.session.session_id).unwrap();
+    session.connection().sqlite().execute("UPDATE l4_user SET role = 'viewer'", []).unwrap();
+    env.close(&restored.session);
+    let staged = env.open("New.aurion.restoring-20300101T090002Z", json!({"kind": "passphrase", "text": PASS})).expect("opens");
+    assert_eq!(staged.role, Role::Viewer);
+    assert_eq!(error_code(env.call::<Value>(Some(&staged.session_id), CommandName::AcceptRestore, json!({}))), "RedLine");
+}
+
+// ---- migrations (INV-V07, vault-open cases) -----------------------------------
+
+fn fixture_unit(number: u32, sql: &str) -> MigrationUnit {
+    let statements = vec![sql.to_owned()];
+    MigrationUnit { owning_layer: "fixture".to_owned(), number, sha256: unit_hash(&statements), statements }
+}
+
+#[test]
+fn a_repeated_migration_number_is_refused_whatever_the_layer() {
+    let clock = SharedClock::at(START);
+    let mut commands = commands_with(&clock, frozen_units());
+    let again = commands.register_migrations(vec![fixture_unit(2, "CREATE TABLE x (a);")]);
+    assert_eq!(again.expect_err("refused").code(), "DuplicateMigration");
+    assert_eq!(commands.register_migrations(vec![fixture_unit(3, "CREATE TABLE x (a);")]), Ok(3));
+}
+
+#[test]
+fn a_vault_newer_than_the_app_is_refused_with_schema_newer_and_stays_unchanged() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.close(&view);
+    let before = fs::read(env.path("Test.aurion/ledger.db")).unwrap();
+    let mut older_app = commands_with(&env.clock, aurion_l1_ledger::migration_units());
+    let path = env.path("Test.aurion").display().to_string();
+    let response = older_app.dispatch(CommandRequest {
+        session_id: None,
+        command: CommandName::OpenVault,
+        payload: CommandPayload(json!({"path": path, "credential": {"kind": "passphrase", "text": PASS}})),
+    });
+    assert_eq!(response.result.expect_err("refused").code(), "SchemaNewer");
+    assert_eq!(fs::read(env.path("Test.aurion/ledger.db")).unwrap(), before);
+    assert!(lock::acquire(&VaultPath(env.path("Test.aurion"))).is_ok());
+}
+
+#[test]
+fn an_older_vault_is_backed_up_then_migrated_in_one_transaction_and_a_fault_applies_nothing() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.close(&view);
+
+    // The app now knows two more units, which are test fixtures and no entries of FROZEN.lock.
+    let mut units = frozen_units();
+    units.push(fixture_unit(3, "CREATE TABLE fixture_a (x INTEGER);"));
+    units.push(fixture_unit(4, "CREATE TABLE fixture_b (y INTEGER);"));
+    let lock_text = format!(
+        "{}{}",
+        aurion_l0_platform::vault_container::FROZEN_LOCK,
+        units[2..].iter().map(|u| format!("{}  fixture/{}.sql\n", u.sha256, u.number)).collect::<String>()
+    );
+    let mut newer_app = commands_with(&env.clock, units);
+    newer_app.set_frozen_lock(Some(lock_text));
+    let path = env.path("Test.aurion").display().to_string();
+    let open = |commands: &mut Commands| {
+        commands.dispatch(CommandRequest {
+            session_id: None,
+            command: CommandName::OpenVault,
+            payload: CommandPayload(json!({"path": path, "credential": {"kind": "passphrase", "text": PASS}})),
+        })
+    };
+
+    // The second pending unit faults: no migration is applied.
+    newer_app.arm_migration_fault(Some(4));
+    env.clock.advance(1);
+    let failed = open(&mut newer_app);
+    assert_eq!(failed.result.expect_err("fails").code(), "MigrationFailed");
+    let backups: Vec<String> = names_in(env.dir.path()).into_iter().filter(|n| n.ends_with(".aurbak")).collect();
+    assert_eq!(backups.len(), 1, "an automatic backup exists before any migration: {backups:?}");
+
+    // The clean run applies both in one transaction and writes SCHEMA_MIGRATED.
+    newer_app.arm_migration_fault(None);
+    env.clock.advance(1);
+    let opened: SessionView = open(&mut newer_app).result.expect("opens").read().expect("a view");
+    let session = newer_app.session_mut(&opened.session_id).unwrap();
+    assert_eq!(session.vault().unwrap().schema_version, 4);
+    let tables: i64 = session
+        .connection()
+        .sqlite()
+        .query_row("SELECT count(*) FROM sqlite_master WHERE name IN ('fixture_a', 'fixture_b')", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(tables, 2);
+    let events = list_events(session.connection(), &AuditFilter::default()).unwrap();
+    let migrated: Vec<&str> = events.iter().map(|e| e.action.as_str()).filter(|a| *a == "SCHEMA_MIGRATED").collect();
+    assert_eq!(migrated.len(), 1);
+}
+
+#[test]
+fn only_the_vault_commands_are_routed_before_the_registry_and_each_has_its_pre_session_rule() {
+    let mut env = env();
+    // Each session command without a session is NoSession, whatever its payload.
+    for command in [CommandName::CloseVault, CommandName::BackupVault, CommandName::AcceptRestore, CommandName::SaveVaultSetting] {
+        assert_eq!(error_code(env.call::<Value>(None, command, json!({}))), "NoSession", "{command}");
+    }
+    assert!(CommandName::ALL.iter().all(|name| env.commands.is_registered(*name) || *name == CommandName::Selfcheck));
+}

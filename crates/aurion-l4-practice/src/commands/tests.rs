@@ -288,7 +288,7 @@ fn selfcheck_returns_the_report_of_the_registered_handler() {
 }
 
 #[test]
-fn command_names_are_the_closed_list_of_s02() {
+fn command_names_are_the_closed_list_of_s03() {
     let names: Vec<&str> = CommandName::ALL.iter().map(|name| name.as_str()).collect();
     assert_eq!(
         names,
@@ -305,6 +305,13 @@ fn command_names_are_the_closed_list_of_s02() {
             "profit_and_loss",
             "balance_sheet",
             "drill_down",
+            "create_vault",
+            "open_vault",
+            "close_vault",
+            "backup_vault",
+            "restore_vault",
+            "accept_restore",
+            "save_vault_setting",
         ]
     );
     for name in CommandName::ALL {
@@ -344,10 +351,14 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
     // Every S01 command but selfcheck now has a handler and needs a session.
     for name in CommandName::ALL {
         let response = commands.dispatch(request(*name, None, json!({})));
-        let expected = if *name == CommandName::Selfcheck {
-            "UnknownCommand"
-        } else {
-            "NoSession"
+        // The vault commands that run before a session exists read their
+        // payload first: an empty one is not their argument struct.
+        let expected = match name {
+            CommandName::Selfcheck => "UnknownCommand",
+            CommandName::CreateVault | CommandName::OpenVault | CommandName::RestoreVault => {
+                "ShapeInvalid"
+            }
+            _ => "NoSession",
         };
         assert_eq!(code(&response), expected, "{name}");
     }

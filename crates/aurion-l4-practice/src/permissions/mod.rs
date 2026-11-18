@@ -7,6 +7,8 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use aurion_l0_platform::vault_container::VaultKeep;
+
 use aurion_l1_ledger::audit::{AuditActionSpec, HumanActor, SessionRef, UserId};
 use aurion_l1_ledger::chart::{self, BookSpec};
 use aurion_l1_ledger::posting::BookId;
@@ -15,6 +17,13 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::commands::{CommandError, CommandName};
+
+mod vault;
+
+pub use self::vault::{SetupAnswers, VaultSettingChange, save_vault_setting};
+pub(crate) use self::vault::{
+    authenticate_vault, bind_owner, creation_actor, record, record_as, store_first_setup_answers,
+};
 
 /// The id of the one built-in local user of S01 and S02.
 const BUILT_IN_USER: &str = "1";
@@ -45,6 +54,9 @@ pub struct Session {
     role: Role,
     actor: HumanActor,
     book_id: BookId,
+    /// What stays of the open vault (path, ids and the vault lock); absent
+    /// for the development file of S01 and S02.
+    vault: Option<VaultKeep>,
 }
 
 impl Session {
@@ -82,6 +94,17 @@ impl Session {
     /// that takes both.
     pub fn parts(&mut self) -> (&mut LedgerConnection, &HumanActor) {
         (&mut self.connection, &self.actor)
+    }
+
+    /// The open vault's keep, when the session works on a vault.
+    pub fn vault(&self) -> Option<&VaultKeep> {
+        self.vault.as_ref()
+    }
+
+    /// Takes the session apart for `close_vault`: the connection and the
+    /// keep that holds the vault lock.
+    pub(crate) fn into_parts(self) -> (LedgerConnection, Option<VaultKeep>) {
+        (self.connection, self.vault)
     }
 
     /// The channel form of the session.
@@ -132,17 +155,34 @@ fn built_in_user() -> Result<UserId, LedgerError> {
 /// The built-in user acting in the session named `session_id`. This is the
 /// one construction site of `HumanActor` (D-45, D-150).
 fn built_in_actor(session_id: &str) -> Result<HumanActor, LedgerError> {
-    Ok(HumanActor::from_session(
-        built_in_user()?,
-        SessionRef::new(session_id),
-    ))
+    Ok(actor_of(built_in_user()?, session_id))
+}
+
+/// The user acting in the session named `session_id`, for the built-in user
+/// of S01 and S02 and for the user a key slot authenticates from S03. The
+/// one call of `HumanActor::from_session` in L4 (D-45, D-150).
+fn actor_of(user_id: UserId, session_id: &str) -> HumanActor {
+    HumanActor::from_session(user_id, SessionRef::new(session_id))
 }
 
 /// The audit codes and non-human actor kinds that L4 declares. The
 /// composition root registers them through `l1.audit.register_actions` at
 /// start-up (D-189). L4 writes no audit code of its own before S03.
 pub fn audit_action_specs() -> Vec<AuditActionSpec> {
-    Vec::new()
+    [
+        "VAULT_CREATED",
+        "VAULT_OPENED",
+        "VAULT_CLOSED",
+        "BACKUP_MADE",
+        "RESTORE_ACCEPTED",
+        "SCHEMA_MIGRATED",
+    ]
+    .iter()
+    .map(|code| AuditActionSpec::Action {
+        code: (*code).to_owned(),
+        declared_by: "aurion-l4-practice".to_owned(),
+    })
+    .collect()
 }
 
 /// Creates the one entity and book of a new development file as the
@@ -175,12 +215,18 @@ pub fn authenticate(ledger: LedgerConnection) -> Result<Session, CommandError> {
         role: Role::Owner,
         actor,
         book_id: book.book_id,
+        vault: None,
     })
 }
 
 /// `l4.permissions.authorize`: before S08 it checks only that the command
 /// exists and that the user is Active. The built-in user is always Active.
 pub fn authorize(session: &Session, command: CommandName) -> Result<Authorization, CommandError> {
+    // A named exception before roles are enforced in S08: accepting a
+    // restored copy is for an Owner.
+    if command == CommandName::AcceptRestore && session.role != Role::Owner {
+        return Err(CommandError::RedLine);
+    }
     Ok(Authorization {
         command,
         user_id: session.user_id,

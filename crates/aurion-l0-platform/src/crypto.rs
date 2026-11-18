@@ -101,6 +101,17 @@ impl KdfParams {
         Self { memory_kib: 64 * 1024, iterations: 3, parallelism: 4, salt }
     }
 
+    /// The standard parameters with a fresh random salt.
+    pub fn standard_random() -> Result<Self, L0Error> {
+        Ok(Self::standard(random()?))
+    }
+
+    /// The floor parameters with a fresh random salt, for tests and scripts
+    /// that must stay fast.
+    pub fn floor_random() -> Result<Self, L0Error> {
+        Ok(Self::floor(random()?))
+    }
+
     /// The floor parameters, for tests that must stay fast.
     #[must_use]
     pub fn floor(salt: [u8; 16]) -> Self {

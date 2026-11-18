@@ -1,1 +1,2 @@
 6dacd9a7186098d0c2c9d6f556679ecebcf1872ead080801951dee8fdce07aae  crates/aurion-l1-ledger/migrations/0001_l1.sql
+bb47b9e53a651d427fcf349aff0c3635dbdf1062c01a5ba3d213823b72e41125  crates/aurion-l4-practice/migrations/0002_l4.sql

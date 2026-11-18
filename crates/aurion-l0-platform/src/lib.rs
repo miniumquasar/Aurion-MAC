@@ -70,3 +70,55 @@ pub enum L0Error {
 /// The integer schema version of a vault: the highest applied migration
 /// number (D-188).
 pub type SchemaVersion = u32;
+
+impl L0Error {
+    /// The code as written in the blueprint.
+    #[must_use]
+    pub fn code(&self) -> &'static str {
+        match self {
+            L0Error::PathRefused(_) => "PathRefused",
+            L0Error::PathExists => "PathExists",
+            L0Error::SqliteTooOld { .. } => "SqliteTooOld",
+            L0Error::HeldBy(_) => "HeldBy",
+            L0Error::WrongKey => "WrongKey",
+            L0Error::QuickCheckFailed => "QuickCheckFailed",
+            L0Error::SchemaNewer => "SchemaNewer",
+            L0Error::FrozenHashMismatch => "FrozenHashMismatch",
+            L0Error::MigrationFailed => "MigrationFailed",
+            L0Error::RecoverySlotMissing => "RecoverySlotMissing",
+            L0Error::KdfParamsInvalid => "KdfParamsInvalid",
+            L0Error::TargetUnwritable => "TargetUnwritable",
+            L0Error::NotABackup => "NotABackup",
+            L0Error::HashMismatch => "HashMismatch",
+            L0Error::TargetExists => "TargetExists",
+            L0Error::ReplaceFailed(_) => "ReplaceFailed",
+            L0Error::StorageFailed(_) => "StorageFailed",
+            L0Error::NotYetBuilt => "NotYetBuilt",
+        }
+    }
+
+    /// What a person is told: the code and, where one exists, what it names
+    /// (the rule that fired, the holder, the paths as they now are).
+    #[must_use]
+    pub fn detail(&self) -> String {
+        match self {
+            L0Error::PathRefused(rule) => format!("PathRefused({rule:?})"),
+            L0Error::HeldBy(holder) => format!("HeldBy: {}", holder.text),
+            L0Error::SqliteTooOld { found } => format!("SqliteTooOld: found {found}"),
+            L0Error::ReplaceFailed(paths) => {
+                let named: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+                format!("ReplaceFailed: {}", named.join(", "))
+            }
+            L0Error::StorageFailed(text) => format!("StorageFailed: {text}"),
+            other => other.code().to_owned(),
+        }
+    }
+}
+
+impl std::fmt::Display for L0Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.detail())
+    }
+}
+
+impl std::error::Error for L0Error {}

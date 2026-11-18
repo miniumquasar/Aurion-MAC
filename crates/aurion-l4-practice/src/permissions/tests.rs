@@ -1,7 +1,7 @@
 //! Tests of authentication, the built-in user and authorization.
 
 use aurion_l1_ledger::LedgerError;
-use aurion_l1_ledger::audit::{ActorRef, AuditFilter, list_events};
+use aurion_l1_ledger::audit::{ActorRef, AuditActionSpec, AuditFilter, list_events};
 use aurion_l1_ledger::chart;
 
 use super::*;
@@ -109,8 +109,28 @@ fn before_roles_authorize_allows_every_command_to_the_active_user() {
 }
 
 #[test]
-fn l4_declares_no_audit_code_of_its_own_before_s03() {
-    assert_eq!(audit_action_specs(), Vec::new());
+fn l4_declares_the_audit_codes_of_the_vault_lifecycle_from_s03() {
+    let codes: Vec<String> = audit_action_specs()
+        .into_iter()
+        .map(|spec| match spec {
+            AuditActionSpec::Action { code, declared_by } => {
+                assert_eq!(declared_by, "aurion-l4-practice");
+                code
+            }
+            AuditActionSpec::ActorKind { kind, .. } => panic!("L4 declares no actor kind: {kind}"),
+        })
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            "VAULT_CREATED",
+            "VAULT_OPENED",
+            "VAULT_CLOSED",
+            "BACKUP_MADE",
+            "RESTORE_ACCEPTED",
+            "SCHEMA_MIGRATED",
+        ]
+    );
 }
 
 #[test]

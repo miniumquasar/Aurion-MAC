@@ -62,19 +62,34 @@ fn invoice(chart: &ChartLedger, net: i64, tax: i64) -> DocumentIntent {
     }
 }
 
-fn post_invoice(chart: &mut ChartLedger, intent: DocumentIntent, key_text: &str) -> Result<CommitReceipt, LedgerError> {
+fn post_invoice(
+    chart: &mut ChartLedger,
+    intent: DocumentIntent,
+    key_text: &str,
+) -> Result<CommitReceipt, LedgerError> {
     let validated = validate(&chart.test.ledger, intent, today())?;
     let request = CommitRequest {
         intent: validated,
         provenance: ProvenanceFacts::authored(&test_actor(), utc(AT)),
     };
-    commit(&mut chart.test.ledger, request, &test_actor(), &key(key_text), utc(AT))
+    commit(
+        &mut chart.test.ledger,
+        request,
+        &test_actor(),
+        &key(key_text),
+        utc(AT),
+    )
 }
 
 fn document(chart: &ChartLedger, id: DocumentId) -> DocumentView {
     list_documents(
         &chart.test.ledger,
-        &DocumentFilter { book_id: chart.book_id, document_type: None, journal_code: None, range: None },
+        &DocumentFilter {
+            book_id: chart.book_id,
+            document_type: None,
+            journal_code: None,
+            range: None,
+        },
     )
     .expect("lists")
     .into_iter()
@@ -87,12 +102,28 @@ fn a_sales_invoice_posts_to_sj_with_its_dates_and_components_stored_as_given() {
     let mut chart = chart_ledger();
     let intent = invoice(&chart, 100_000, 20_000);
     let receipt = post_invoice(&mut chart, intent.clone(), "inv-si-1").expect("posts");
-    assert_eq!((receipt.journal_code.as_str(), receipt.number, receipt.replayed), ("SJ", 1, false));
+    assert_eq!(
+        (
+            receipt.journal_code.as_str(),
+            receipt.number,
+            receipt.replayed
+        ),
+        ("SJ", 1, false)
+    );
 
     let stored = document(&chart, receipt.document_id);
-    assert_eq!(stored.intent, intent, "the document reads back as it was committed");
-    assert_eq!(stored.intent.header.dates.document_date, Some(date("2030-01-31")));
-    assert_eq!(stored.intent.header.dates.due_date, Some(date("2030-03-02")));
+    assert_eq!(
+        stored.intent, intent,
+        "the document reads back as it was committed"
+    );
+    assert_eq!(
+        stored.intent.header.dates.document_date,
+        Some(date("2030-01-31"))
+    );
+    assert_eq!(
+        stored.intent.header.dates.due_date,
+        Some(date("2030-03-02"))
+    );
     assert_eq!(stored.intent.tax_components.len(), 1);
 }
 
@@ -104,13 +135,23 @@ fn numbers_run_per_journal_and_a_refused_commit_takes_none() {
     // A refusal (the postings do not balance) writes nothing and takes no number.
     let mut unbalanced = invoice(&chart, 50_000, 2_500);
     unbalanced.postings[0].amount_minor += 1;
-    assert_eq!(post_invoice(&mut chart, unbalanced, "inv-bad"), Err(LedgerError::Unbalanced));
+    assert_eq!(
+        post_invoice(&mut chart, unbalanced, "inv-bad"),
+        Err(LedgerError::Unbalanced)
+    );
     let two = invoice(&chart, 50_000, 2_500);
     let second = post_invoice(&mut chart, two, "inv-2").expect("posts");
     assert_eq!((first.number, second.number), (1, 2));
     // The manual journal keeps its own sequence.
     let manual = chart.post_js();
-    assert_eq!(manual.map(|r| (r.journal_code, r.number)), [("GJ".to_owned(), 1), ("GJ".to_owned(), 2), ("GJ".to_owned(), 3)]);
+    assert_eq!(
+        manual.map(|r| (r.journal_code, r.number)),
+        [
+            ("GJ".to_owned(), 1),
+            ("GJ".to_owned(), 2),
+            ("GJ".to_owned(), 3)
+        ]
+    );
 }
 
 #[test]
@@ -118,12 +159,19 @@ fn a_manual_journal_cannot_touch_the_ar_control_account_but_may_touch_the_tax_co
     let mut chart = chart_ledger();
     // INV-S10: Dr 1100 10000, Cr 4000 10000 is refused at the L1 check and nothing is written.
     let before = chart.written();
-    let ar = chart.journal("2030-02-01", &[("1100", "100.00"), ("4000", "-100.00")], "AR");
+    let ar = chart.journal(
+        "2030-02-01",
+        &[("1100", "100.00"), ("4000", "-100.00")],
+        "AR",
+    );
     let intent = crate::journal::build_manual_journal(&chart.test.ledger, &ar).expect("builds");
     let validated = validate(&chart.test.ledger, intent, today()).expect("validates");
     let refused = commit(
         &mut chart.test.ledger,
-        CommitRequest { intent: validated, provenance: ProvenanceFacts::authored(&test_actor(), utc(AT)) },
+        CommitRequest {
+            intent: validated,
+            provenance: ProvenanceFacts::authored(&test_actor(), utc(AT)),
+        },
         &test_actor(),
         &key("manual-ar"),
         utc(AT),
@@ -132,12 +180,19 @@ fn a_manual_journal_cannot_touch_the_ar_control_account_but_may_touch_the_tax_co
     assert_eq!(chart.written(), before);
 
     // Dr 2200 1000, Cr 6000 1000 commits.
-    let tax = chart.journal("2030-02-01", &[("2200", "10.00"), ("6000", "-10.00")], "Tax");
+    let tax = chart.journal(
+        "2030-02-01",
+        &[("2200", "10.00"), ("6000", "-10.00")],
+        "Tax",
+    );
     let intent = crate::journal::build_manual_journal(&chart.test.ledger, &tax).expect("builds");
     let validated = validate(&chart.test.ledger, intent, today()).expect("validates");
     let receipt = commit(
         &mut chart.test.ledger,
-        CommitRequest { intent: validated, provenance: ProvenanceFacts::authored(&test_actor(), utc(AT)) },
+        CommitRequest {
+            intent: validated,
+            provenance: ProvenanceFacts::authored(&test_actor(), utc(AT)),
+        },
         &test_actor(),
         &key("manual-tax"),
         utc(AT),
@@ -170,7 +225,10 @@ fn a_reversal_negates_the_stored_components_and_keeps_their_rule_versions() {
     assert!(reversal.intent.header.reversal);
     assert_eq!(reversal.intent.header.dates.date, date("2030-02-02"));
     // The other dates travel with the document.
-    assert_eq!(reversal.intent.header.dates.due_date, Some(date("2030-03-02")));
+    assert_eq!(
+        reversal.intent.header.dates.due_date,
+        Some(date("2030-03-02"))
+    );
     let negated = &reversal.intent.tax_components[0].component;
     assert_eq!((negated.base_minor, negated.tax_minor), (-100_000, -20_000));
     assert_eq!(negated.rule_version_ids, ["rv-1"]);
@@ -178,12 +236,21 @@ fn a_reversal_negates_the_stored_components_and_keeps_their_rule_versions() {
     let book = trial_balance(
         &chart.test.ledger,
         chart.book_id,
-        &PeriodSelector::Range(DateRange { start: date("2030-01-01"), end: date("2030-12-31") }),
+        &PeriodSelector::Range(DateRange {
+            start: date("2030-01-01"),
+            end: date("2030-12-31"),
+        }),
     )
     .expect("a trial balance");
-    assert!(book.rows.iter().all(|row| row.balance.minor == 0), "the reversal restores every account");
+    assert!(
+        book.rows.iter().all(|row| row.balance.minor == 0),
+        "the reversal restores every account"
+    );
     // The reversal may touch the AR control account its original touched; a second reversal is refused.
-    assert_eq!(document(&chart, original.document_id).reversed_by, Some(receipt.document_id));
+    assert_eq!(
+        document(&chart, original.document_id).reversed_by,
+        Some(receipt.document_id)
+    );
 }
 
 #[test]
@@ -226,6 +293,9 @@ fn an_invoice_naming_an_unknown_account_is_refused_before_anything_is_written() 
     let before = chart.written();
     let mut unknown = invoice(&chart, 100_000, 20_000);
     unknown.postings[1].account_id = "99".parse().expect("an id");
-    assert_eq!(post_invoice(&mut chart, unknown, "x"), Err(LedgerError::NotFound));
+    assert_eq!(
+        post_invoice(&mut chart, unknown, "x"),
+        Err(LedgerError::NotFound)
+    );
     assert_eq!(chart.written(), before);
 }

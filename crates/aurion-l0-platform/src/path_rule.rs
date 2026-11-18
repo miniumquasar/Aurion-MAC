@@ -71,7 +71,9 @@ impl LocationFacts {
     #[must_use]
     pub fn read(path: &Path) -> Self {
         let macos = cfg!(target_os = "macos");
-        let home = std::env::var_os("HOME").map(PathBuf::from).filter(|_| macos);
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .filter(|_| macos);
         let icloud_desktop_documents_on = home
             .as_ref()
             .is_some_and(|home| home.join(ICLOUD_DESKTOP).is_dir());
@@ -90,7 +92,8 @@ pub const ICLOUD_DESKTOP: &str = "Library/Mobile Documents/com~apple~CloudDocs/D
 
 /// The path of the nearest ancestor of `path` (or `path` itself) that exists.
 fn nearest_existing(path: &Path) -> Option<&Path> {
-    path.ancestors().find(|candidate| !candidate.as_os_str().is_empty() && candidate.exists())
+    path.ancestors()
+        .find(|candidate| !candidate.as_os_str().is_empty() && candidate.exists())
 }
 
 /// macOS: the `f_fstypename` of `statfs` for the volume holding `path`.
@@ -122,7 +125,8 @@ pub fn drive_root(text: &str) -> Option<String> {
 }
 
 fn remote_drive(path: &Path) -> bool {
-    drive_root(&path.to_string_lossy()).is_some_and(|root| aurion_sys_volume::is_remote_drive(&root))
+    drive_root(&path.to_string_lossy())
+        .is_some_and(|root| aurion_sys_volume::is_remote_drive(&root))
 }
 
 /// A UNC name starts with two backslashes, then server and share
@@ -154,14 +158,23 @@ pub fn check(path: &VaultPath, data: &RuleData, facts: &LocationFacts) -> Result
     // directory's own name is not one.
     let ancestors: Vec<&Path> = path.0.ancestors().skip(1).collect();
     for ancestor in &ancestors {
-        let name = ancestor.file_name().map(|name| name.to_string_lossy().into_owned());
-        if name.is_some_and(|name| data.sync_root_prefixes.iter().any(|prefix| name.starts_with(prefix.as_str()))) {
+        let name = ancestor
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned());
+        if name.is_some_and(|name| {
+            data.sync_root_prefixes
+                .iter()
+                .any(|prefix| name.starts_with(prefix.as_str()))
+        }) {
             return refuse(PathRule::SyncRootName);
         }
     }
     for ancestor in &ancestors {
         if !ancestor.as_os_str().is_empty()
-            && data.sync_markers.iter().any(|marker| ancestor.join(marker).exists())
+            && data
+                .sync_markers
+                .iter()
+                .any(|marker| ancestor.join(marker).exists())
         {
             return refuse(PathRule::SyncMarker);
         }
@@ -174,7 +187,8 @@ pub fn check(path: &VaultPath, data: &RuleData, facts: &LocationFacts) -> Result
         let mobile = home.join("Library/Mobile Documents");
         let synced_folder = |name: &str| path.0.starts_with(home.join(name));
         if path.0.starts_with(&mobile)
-            || (facts.icloud_desktop_documents_on && (synced_folder("Desktop") || synced_folder("Documents")))
+            || (facts.icloud_desktop_documents_on
+                && (synced_folder("Desktop") || synced_folder("Documents")))
         {
             return refuse(PathRule::ICloudFolder);
         }
@@ -191,7 +205,11 @@ mod tests {
     }
 
     fn local() -> LocationFacts {
-        LocationFacts { macos: true, home: Some(PathBuf::from("/Users/test")), ..LocationFacts::default() }
+        LocationFacts {
+            macos: true,
+            home: Some(PathBuf::from("/Users/test")),
+            ..LocationFacts::default()
+        }
     }
 
     fn fired(result: Result<(), L0Error>) -> Option<PathRule> {
@@ -204,30 +222,61 @@ mod tests {
 
     #[test]
     fn a1_a_unc_path_is_a_network_volume_before_any_drive_type_is_read() {
-        let facts = LocationFacts { remote_drive: false, ..local() };
-        let rule = fired(check(&vault("\\\\server\\share\\Test.aurion"), &RuleData::standard(), &facts));
+        let facts = LocationFacts {
+            remote_drive: false,
+            ..local()
+        };
+        let rule = fired(check(
+            &vault("\\\\server\\share\\Test.aurion"),
+            &RuleData::standard(),
+            &facts,
+        ));
         assert_eq!(rule, Some(PathRule::NetworkVolume));
     }
 
     #[test]
     fn a2_a_volume_of_type_smbfs_is_a_network_volume() {
         for name in ["smbfs", "nfs", "afpfs", "webdav"] {
-            let facts = LocationFacts { fs_type_name: Some(name.to_owned()), ..local() };
+            let facts = LocationFacts {
+                fs_type_name: Some(name.to_owned()),
+                ..local()
+            };
             assert_eq!(
-                fired(check(&vault("/Volumes/Share/Test.aurion"), &RuleData::standard(), &facts)),
+                fired(check(
+                    &vault("/Volumes/Share/Test.aurion"),
+                    &RuleData::standard(),
+                    &facts
+                )),
                 Some(PathRule::NetworkVolume),
                 "{name}"
             );
         }
-        let apfs = LocationFacts { fs_type_name: Some("apfs".to_owned()), ..local() };
-        assert_eq!(fired(check(&vault("/Users/test/Test.aurion"), &RuleData::standard(), &apfs)), None);
+        let apfs = LocationFacts {
+            fs_type_name: Some("apfs".to_owned()),
+            ..local()
+        };
+        assert_eq!(
+            fired(check(
+                &vault("/Users/test/Test.aurion"),
+                &RuleData::standard(),
+                &apfs
+            )),
+            None
+        );
     }
 
     #[test]
     fn a_remote_windows_drive_is_a_network_volume() {
-        let facts = LocationFacts { remote_drive: true, ..local() };
+        let facts = LocationFacts {
+            remote_drive: true,
+            ..local()
+        };
         assert_eq!(
-            fired(check(&vault("Z:/Test.aurion"), &RuleData::standard(), &facts)),
+            fired(check(
+                &vault("Z:/Test.aurion"),
+                &RuleData::standard(),
+                &facts
+            )),
             Some(PathRule::NetworkVolume)
         );
     }
@@ -255,13 +304,20 @@ mod tests {
         std::fs::create_dir_all(&shared).unwrap();
         std::fs::write(shared.join(".dropbox"), "").unwrap();
         let path = VaultPath(shared.join("Test.aurion"));
-        assert_eq!(fired(check(&path, &RuleData::standard(), &local())), Some(PathRule::SyncMarker));
+        assert_eq!(
+            fired(check(&path, &RuleData::standard(), &local())),
+            Some(PathRule::SyncMarker)
+        );
         for marker in [".stfolder", ".nextcloudsync.log"] {
             let other = dir.path().join("Other");
             std::fs::create_dir_all(&other).unwrap();
             std::fs::write(other.join(marker), "").unwrap();
             let path = VaultPath(other.join("Test.aurion"));
-            assert_eq!(fired(check(&path, &RuleData::standard(), &local())), Some(PathRule::SyncMarker), "{marker}");
+            assert_eq!(
+                fired(check(&path, &RuleData::standard(), &local())),
+                Some(PathRule::SyncMarker),
+                "{marker}"
+            );
             std::fs::remove_file(other.join(marker)).unwrap();
         }
     }
@@ -269,40 +325,91 @@ mod tests {
     #[test]
     fn c1_a_path_under_mobile_documents_is_an_icloud_folder() {
         let path = vault("/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Test.aurion");
-        assert_eq!(fired(check(&path, &RuleData::standard(), &local())), Some(PathRule::ICloudFolder));
+        assert_eq!(
+            fired(check(&path, &RuleData::standard(), &local())),
+            Some(PathRule::ICloudFolder)
+        );
     }
 
     #[test]
     fn c2_documents_and_desktop_are_icloud_only_while_desktop_and_documents_is_on() {
-        let on = LocationFacts { icloud_desktop_documents_on: true, ..local() };
-        for text in ["/Users/test/Documents/Test.aurion", "/Users/test/Desktop/Test.aurion"] {
-            assert_eq!(fired(check(&vault(text), &RuleData::standard(), &on)), Some(PathRule::ICloudFolder), "{text}");
+        let on = LocationFacts {
+            icloud_desktop_documents_on: true,
+            ..local()
+        };
+        for text in [
+            "/Users/test/Documents/Test.aurion",
+            "/Users/test/Desktop/Test.aurion",
+        ] {
+            assert_eq!(
+                fired(check(&vault(text), &RuleData::standard(), &on)),
+                Some(PathRule::ICloudFolder),
+                "{text}"
+            );
         }
         // d1: the same path with the iCloud folder absent opens.
-        assert_eq!(fired(check(&vault("/Users/test/Documents/Test.aurion"), &RuleData::standard(), &local())), None);
+        assert_eq!(
+            fired(check(
+                &vault("/Users/test/Documents/Test.aurion"),
+                &RuleData::standard(),
+                &local()
+            )),
+            None
+        );
     }
 
     #[test]
     fn d2_a_name_that_only_contains_a_listed_name_does_not_begin_with_it() {
-        assert_eq!(fired(check(&vault("Clients/MyDropbox/Test.aurion"), &RuleData::standard(), &local())), None);
+        assert_eq!(
+            fired(check(
+                &vault("Clients/MyDropbox/Test.aurion"),
+                &RuleData::standard(),
+                &local()
+            )),
+            None
+        );
     }
 
     #[test]
     fn the_vault_directorys_own_name_is_not_an_ancestor() {
-        assert_eq!(fired(check(&vault("Clients/Dropbox.aurion"), &RuleData::standard(), &local())), None);
+        assert_eq!(
+            fired(check(
+                &vault("Clients/Dropbox.aurion"),
+                &RuleData::standard(),
+                &local()
+            )),
+            None
+        );
     }
 
     #[test]
     fn the_list_is_data_a_name_added_to_it_is_refused() {
         let mut data = RuleData::standard();
-        assert_eq!(fired(check(&vault("Clients/SyncThing/Test.aurion"), &data, &local())), None);
+        assert_eq!(
+            fired(check(
+                &vault("Clients/SyncThing/Test.aurion"),
+                &data,
+                &local()
+            )),
+            None
+        );
         data.sync_root_prefixes.push("SyncThing".to_owned());
-        assert_eq!(fired(check(&vault("Clients/SyncThing/Test.aurion"), &data, &local())), Some(PathRule::SyncRootName));
+        assert_eq!(
+            fired(check(
+                &vault("Clients/SyncThing/Test.aurion"),
+                &data,
+                &local()
+            )),
+            Some(PathRule::SyncRootName)
+        );
     }
 
     #[test]
     fn the_icloud_rule_does_not_apply_off_macos() {
-        let facts = LocationFacts { macos: false, ..local() };
+        let facts = LocationFacts {
+            macos: false,
+            ..local()
+        };
         let path = vault("/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Test.aurion");
         assert_eq!(fired(check(&path, &RuleData::standard(), &facts)), None);
     }
@@ -320,9 +427,14 @@ mod tests {
         let facts = LocationFacts::read(&dir.path().join("Not.aurion"));
         if cfg!(target_vendor = "apple") {
             // A temporary folder lives on a local file system, never smbfs.
-            let name = facts.fs_type_name.expect("statfs gives a file-system type name");
+            let name = facts
+                .fs_type_name
+                .expect("statfs gives a file-system type name");
             assert!(!name.is_empty());
-            assert!(!RuleData::standard().network_fs_types.contains(&name), "{name}");
+            assert!(
+                !RuleData::standard().network_fs_types.contains(&name),
+                "{name}"
+            );
         }
     }
 }

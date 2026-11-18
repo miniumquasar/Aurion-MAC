@@ -67,14 +67,24 @@ pub fn acquire(path: &VaultPath) -> Result<VaultLockGuard, L0Error> {
         Ok(()) => {}
         Err(TryLockError::WouldBlock) => return Err(L0Error::HeldBy(read_holder(path))),
         Err(TryLockError::Error(error)) => {
-            return Err(L0Error::StorageFailed(format!("{}: {error}", lock_path.display())));
+            return Err(L0Error::StorageFailed(format!(
+                "{}: {error}",
+                lock_path.display()
+            )));
         }
     }
     let holder_file = path.0.join(HOLDER_FILE);
-    let holder = HolderInfo { text: holder_text() };
+    let holder = HolderInfo {
+        text: holder_text(),
+    };
     std::fs::write(&holder_file, &holder.text)
         .map_err(|error| L0Error::StorageFailed(format!("{}: {error}", holder_file.display())))?;
-    Ok(VaultLockGuard { vault_path: path.clone(), holder, _file: file, holder_file })
+    Ok(VaultLockGuard {
+        vault_path: path.clone(),
+        holder,
+        _file: file,
+        holder_file,
+    })
 }
 
 #[cfg(test)]
@@ -107,7 +117,10 @@ mod tests {
         let refused = acquire(&path).unwrap_err();
         assert_eq!(refused, L0Error::HeldBy(guard.holder.clone()));
         // The holder's file is still there after the refusal.
-        assert_eq!(std::fs::read_to_string(path.0.join(HOLDER_FILE)).unwrap(), guard.holder.text);
+        assert_eq!(
+            std::fs::read_to_string(path.0.join(HOLDER_FILE)).unwrap(),
+            guard.holder.text
+        );
     }
 
     #[test]
@@ -137,6 +150,9 @@ mod tests {
     fn a_missing_vault_directory_is_a_storage_failure_not_a_held_vault() {
         let dir = tempfile::tempdir().unwrap();
         let path = VaultPath(dir.path().join("Nothing.aurion"));
-        assert!(matches!(acquire(&path).unwrap_err(), L0Error::StorageFailed(_)));
+        assert!(matches!(
+            acquire(&path).unwrap_err(),
+            L0Error::StorageFailed(_)
+        ));
     }
 }

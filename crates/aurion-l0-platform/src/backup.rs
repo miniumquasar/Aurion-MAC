@@ -69,38 +69,61 @@ fn storage<E: std::fmt::Display>(what: &Path, error: E) -> L0Error {
 /// Names a member may have: the three fixed files and `blobs/<one name>`.
 fn member_is_allowed(name: &str) -> bool {
     match name.strip_prefix("blobs/") {
-        Some(blob) => !blob.is_empty() && !blob.contains('/') && !blob.contains('\\') && blob != "." && blob != "..",
-        None => matches!(name, MANIFEST_JSON | VAULT_JSON | LEDGER_DB | MANIFEST_SHA256),
+        Some(blob) => {
+            !blob.is_empty()
+                && !blob.contains('/')
+                && !blob.contains('\\')
+                && blob != "."
+                && blob != ".."
+        }
+        None => matches!(
+            name,
+            MANIFEST_JSON | VAULT_JSON | LEDGER_DB | MANIFEST_SHA256
+        ),
     }
 }
 
 /// A snapshot of the open ledger through the SQLite backup API, keyed with
 /// the vault's data key and closed to one self-contained file.
-fn snapshot_ledger(connection: &Connection, keep: &VaultKeep, snapshot: &Path) -> Result<Vec<u8>, L0Error> {
+fn snapshot_ledger(
+    connection: &Connection,
+    keep: &VaultKeep,
+    snapshot: &Path,
+) -> Result<Vec<u8>, L0Error> {
     {
         let mut target = Connection::open(snapshot).map_err(|e| storage(snapshot, e))?;
         target
             .execute_batch(&format!("PRAGMA key = \"x'{}'\";", hex(&keep.data_key.0)))
             .map_err(|e| storage(snapshot, e))?;
-        let backup = rusqlite::backup::Backup::new(connection, &mut target).map_err(|e| storage(snapshot, e))?;
+        let backup = rusqlite::backup::Backup::new(connection, &mut target)
+            .map_err(|e| storage(snapshot, e))?;
         backup
             .run_to_completion(64, Duration::from_millis(0), None)
             .map_err(|e| storage(snapshot, e))?;
         drop(backup);
         // One self-contained file: no journal beside it.
         target
-            .query_row("PRAGMA journal_mode = DELETE", [], |row| row.get::<_, String>(0))
+            .query_row("PRAGMA journal_mode = DELETE", [], |row| {
+                row.get::<_, String>(0)
+            })
             .map_err(|e| storage(snapshot, e))?;
     }
     fs::read(snapshot).map_err(|e| storage(snapshot, e))
 }
 
-fn tar_member(builder: &mut tar::Builder<File>, name: &str, bytes: &[u8], file: &Path) -> Result<(), L0Error> {
+fn tar_member(
+    builder: &mut tar::Builder<File>,
+    name: &str,
+    bytes: &[u8],
+    file: &Path,
+) -> Result<(), L0Error> {
     let mut header = tar::Header::new_gnu();
     header.set_size(bytes.len() as u64);
     header.set_mode(0o644);
     header.set_mtime(0);
-    builder.append_data(&mut header, name, bytes).map_err(|e| storage(file, e))
+    builder
+        .append_data(&mut header, name, bytes)
+        .map_err(|e| storage(file, e))
 }
 
 /// `l0.backup.write_backup`: members in fixed order. The file is written
@@ -119,7 +142,10 @@ pub fn write_backup(
     if final_path.exists() {
         return Err(L0Error::TargetUnwritable);
     }
-    let parent = final_path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+    let parent = final_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
     let partial = PathBuf::from(format!("{}.partial", final_path.display()));
     let snapshot = PathBuf::from(format!("{}.snapshot", final_path.display()));
     let outcome = write_members(keep, connection, &partial, &snapshot, utc_stamp, parent);
@@ -155,14 +181,18 @@ fn write_members(
     if !parent.is_dir() {
         return Err(L0Error::TargetUnwritable);
     }
-    let vault_json = fs::read(keep.path.0.join(VAULT_JSON)).map_err(|e| storage(&keep.path.0, e))?;
+    let vault_json =
+        fs::read(keep.path.0.join(VAULT_JSON)).map_err(|e| storage(&keep.path.0, e))?;
     let ledger = snapshot_ledger(connection, keep, snapshot)?;
     let mut blobs: Vec<(String, Vec<u8>)> = Vec::new();
     if let Ok(entries) = fs::read_dir(keep.path.0.join(BLOBS_DIR)) {
         for entry in entries.flatten() {
             if entry.path().is_file() {
                 let name = format!("blobs/{}", entry.file_name().to_string_lossy());
-                blobs.push((name, fs::read(entry.path()).map_err(|e| storage(&entry.path(), e))?));
+                blobs.push((
+                    name,
+                    fs::read(entry.path()).map_err(|e| storage(&entry.path(), e))?,
+                ));
             }
         }
     }
@@ -179,7 +209,10 @@ fn write_members(
         (LEDGER_DB.to_owned(), ledger),
     ];
     members.extend(blobs);
-    let listing: String = members.iter().map(|(name, bytes)| format!("{}  {name}\n", sha(bytes))).collect();
+    let listing: String = members
+        .iter()
+        .map(|(name, bytes)| format!("{}  {name}\n", sha(bytes)))
+        .collect();
 
     let file = File::create(partial).map_err(|_| L0Error::TargetUnwritable)?;
     let mut builder = tar::Builder::new(file);
@@ -199,9 +232,15 @@ fn read_members(file: &FilePath) -> Result<Vec<(String, Vec<u8>)>, L0Error> {
     let mut members = Vec::new();
     for entry in entries {
         let mut entry = entry.map_err(|_| L0Error::NotABackup)?;
-        let name = entry.path().map_err(|_| L0Error::NotABackup)?.to_string_lossy().into_owned();
+        let name = entry
+            .path()
+            .map_err(|_| L0Error::NotABackup)?
+            .to_string_lossy()
+            .into_owned();
         let mut bytes = Vec::new();
-        entry.read_to_end(&mut bytes).map_err(|_| L0Error::NotABackup)?;
+        entry
+            .read_to_end(&mut bytes)
+            .map_err(|_| L0Error::NotABackup)?;
         members.push((name, bytes));
     }
     Ok(members)
@@ -211,7 +250,10 @@ fn read_members(file: &FilePath) -> Result<Vec<(String, Vec<u8>)>, L0Error> {
 /// then `MANIFEST.sha256`; every name allowed, none repeated.
 fn shape_is_right(members: &[(String, Vec<u8>)]) -> bool {
     let names: Vec<&str> = members.iter().map(|(name, _)| name.as_str()).collect();
-    if names.len() < 4 || names[..3] != [MANIFEST_JSON, VAULT_JSON, LEDGER_DB] || names[names.len() - 1] != MANIFEST_SHA256 {
+    if names.len() < 4
+        || names[..3] != [MANIFEST_JSON, VAULT_JSON, LEDGER_DB]
+        || names[names.len() - 1] != MANIFEST_SHA256
+    {
         return false;
     }
     let middle = &names[3..names.len() - 1];
@@ -236,18 +278,28 @@ pub fn verify_backup(file: &FilePath) -> Result<BackupVerification, L0Error> {
     let mut all_ok = true;
     for (name, bytes) in &members[..members.len() - 1] {
         let actual = sha(bytes);
-        let expected = listing
-            .lines()
-            .find_map(|line| line.split_once("  ").filter(|(_, listed)| listed == name).map(|(hash, _)| hash));
+        let expected = listing.lines().find_map(|line| {
+            line.split_once("  ")
+                .filter(|(_, listed)| listed == name)
+                .map(|(hash, _)| hash)
+        });
         let ok = expected == Some(actual.as_str());
         all_ok &= ok;
-        checks.push(MemberCheck { member: name.clone(), sha256: actual, ok });
+        checks.push(MemberCheck {
+            member: name.clone(),
+            sha256: actual,
+            ok,
+        });
     }
     let listed_count = listing.lines().count();
     if listed_count != checks.len() || !all_ok {
         return Err(L0Error::HashMismatch);
     }
-    Ok(BackupVerification { ok: true, manifest_sha256: sha(listing_bytes), members: checks })
+    Ok(BackupVerification {
+        ok: true,
+        manifest_sha256: sha(listing_bytes),
+        members: checks,
+    })
 }
 
 /// `l0.backup.unpack_backup`: after every hash verifies, into the staging
@@ -319,7 +371,9 @@ pub fn replace_vault(
         return Err(involved());
     }
     let replaced_path = if destination.0.exists() {
-        let Some(name) = replaced else { return Err(involved()) };
+        let Some(name) = replaced else {
+            return Err(involved());
+        };
         if name.0.exists() {
             return Err(involved());
         }
@@ -332,7 +386,10 @@ pub fn replace_vault(
         return Err(involved());
     }
     fs::rename(&staging.0, &destination.0).map_err(|_| involved())?;
-    Ok(ReplaceReceipt { destination: destination.clone(), replaced_path })
+    Ok(ReplaceReceipt {
+        destination: destination.clone(),
+        replaced_path,
+    })
 }
 
 #[cfg(test)]
@@ -356,19 +413,31 @@ mod tests {
     }
 
     fn backup_of(handle: &vault_container::VaultHandle, file: &Path) -> BackupReceipt {
-        write_backup(&handle.keep, &handle.connection, &BackupTarget::External(FilePath(file.to_path_buf())), "20300101T000000Z")
-            .unwrap()
+        write_backup(
+            &handle.keep,
+            &handle.connection,
+            &BackupTarget::External(FilePath(file.to_path_buf())),
+            "20300101T000000Z",
+        )
+        .unwrap()
     }
 
     fn member_names(file: &Path) -> Vec<String> {
-        read_members(&FilePath(file.to_path_buf())).unwrap().into_iter().map(|(name, _)| name).collect()
+        read_members(&FilePath(file.to_path_buf()))
+            .unwrap()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
     }
 
     #[test]
     fn a_backup_has_the_fixed_members_in_order_and_no_cache() {
         let dir = tempfile::tempdir().unwrap();
         let vault = new_vault(dir.path(), "Test.aurion");
-        vault.connection.execute_batch("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (7);").unwrap();
+        vault
+            .connection
+            .execute_batch("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (7);")
+            .unwrap();
         fs::write(vault.path().0.join("blobs/b2"), "two").unwrap();
         fs::write(vault.path().0.join("blobs/b1"), "one").unwrap();
         fs::write(vault.path().0.join("cache/cache.db"), "rebuildable").unwrap();
@@ -376,21 +445,40 @@ mod tests {
         let receipt = backup_of(&vault, &file);
         assert_eq!(
             member_names(&file),
-            ["manifest.json", "vault.json", "ledger.db", "blobs/b1", "blobs/b2", "MANIFEST.sha256"]
+            [
+                "manifest.json",
+                "vault.json",
+                "ledger.db",
+                "blobs/b1",
+                "blobs/b2",
+                "MANIFEST.sha256"
+            ]
         );
         let verified = verify_backup(&FilePath(file.clone())).unwrap();
         assert!(verified.ok);
         assert_eq!(Some(verified.manifest_sha256), receipt.manifest_sha256);
         // The snapshot is no copy of the live file and leaves nothing behind.
-        let leftovers: Vec<_> = fs::read_dir(dir.path()).unwrap().flatten().map(|e| e.file_name()).collect();
-        assert!(leftovers.iter().all(|n| !n.to_string_lossy().contains("partial") && !n.to_string_lossy().ends_with(".snapshot")));
+        let leftovers: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert!(
+            leftovers
+                .iter()
+                .all(|n| !n.to_string_lossy().contains("partial")
+                    && !n.to_string_lossy().ends_with(".snapshot"))
+        );
     }
 
     #[test]
     fn a_backup_restores_to_a_vault_with_the_same_data_through_the_staging_directory() {
         let dir = tempfile::tempdir().unwrap();
         let vault = new_vault(dir.path(), "Test.aurion");
-        vault.connection.execute_batch("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (7);").unwrap();
+        vault
+            .connection
+            .execute_batch("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (7);")
+            .unwrap();
         let file = dir.path().join("Test-20300101T000000Z.aurbak");
         backup_of(&vault, &file);
         let staging = VaultPath(dir.path().join("Test.aurion.restoring-20300101T000001Z"));
@@ -400,8 +488,12 @@ mod tests {
         assert!(!staging.0.join("manifest.json").exists());
         // The copy opens with the passphrase and holds the data.
         let guard = lock::acquire(&staging).unwrap();
-        let copy = vault_container::open(&staging, &Credential::Passphrase(PASS.to_owned()), guard).unwrap();
-        let seven: i64 = copy.connection.query_row("SELECT n FROM t", [], |r| r.get(0)).unwrap();
+        let copy = vault_container::open(&staging, &Credential::Passphrase(PASS.to_owned()), guard)
+            .unwrap();
+        let seven: i64 = copy
+            .connection
+            .query_row("SELECT n FROM t", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(seven, 7);
         // The original is untouched and still open.
         assert!(vault.path().0.join("ledger.db").is_file());
@@ -411,7 +503,10 @@ mod tests {
     fn one_flipped_byte_is_a_hash_mismatch_and_nothing_is_unpacked() {
         let dir = tempfile::tempdir().unwrap();
         let vault = new_vault(dir.path(), "Test.aurion");
-        vault.connection.execute_batch("CREATE TABLE t (n INTEGER);").unwrap();
+        vault
+            .connection
+            .execute_batch("CREATE TABLE t (n INTEGER);")
+            .unwrap();
         let file = dir.path().join("B1.aurbak");
         backup_of(&vault, &file);
         let mut bytes = fs::read(&file).unwrap();
@@ -420,9 +515,15 @@ mod tests {
         bytes[at] ^= 0x01;
         let copy = dir.path().join("B1-damaged.aurbak");
         fs::write(&copy, bytes).unwrap();
-        assert_eq!(verify_backup(&FilePath(copy.clone())), Err(L0Error::HashMismatch));
+        assert_eq!(
+            verify_backup(&FilePath(copy.clone())),
+            Err(L0Error::HashMismatch)
+        );
         let staging = VaultPath(dir.path().join("Test.aurion.restoring-20300101T000001Z"));
-        assert_eq!(unpack_backup(&FilePath(copy), &staging), Err(L0Error::HashMismatch));
+        assert_eq!(
+            unpack_backup(&FilePath(copy), &staging),
+            Err(L0Error::HashMismatch)
+        );
         assert!(!staging.0.exists(), "nothing was unpacked");
     }
 
@@ -432,7 +533,10 @@ mod tests {
         let file = dir.path().join("x.aurbak");
         fs::write(&file, "this is not a tar file at all").unwrap();
         assert_eq!(verify_backup(&FilePath(file)), Err(L0Error::NotABackup));
-        assert_eq!(verify_backup(&FilePath(dir.path().join("missing.aurbak"))), Err(L0Error::NotABackup));
+        assert_eq!(
+            verify_backup(&FilePath(dir.path().join("missing.aurbak"))),
+            Err(L0Error::NotABackup)
+        );
     }
 
     #[test]
@@ -450,7 +554,10 @@ mod tests {
         assert_eq!(again, Err(L0Error::TargetUnwritable));
         let staging = VaultPath(dir.path().join("exists"));
         fs::create_dir(&staging.0).unwrap();
-        assert_eq!(unpack_backup(&FilePath(file), &staging), Err(L0Error::TargetExists));
+        assert_eq!(
+            unpack_backup(&FilePath(file), &staging),
+            Err(L0Error::TargetExists)
+        );
     }
 
     #[test]
@@ -458,7 +565,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let vault = new_vault(dir.path(), "Test.aurion");
         let target = BackupTarget::External(FilePath(dir.path().join("no/such/B1.aurbak")));
-        assert_eq!(write_backup(&vault.keep, &vault.connection, &target, "20300101T000000Z"), Err(L0Error::TargetUnwritable));
+        assert_eq!(
+            write_backup(&vault.keep, &vault.connection, &target, "20300101T000000Z"),
+            Err(L0Error::TargetUnwritable)
+        );
     }
 
     fn two_dirs(dir: &Path) -> (VaultPath, VaultPath, VaultPath) {
@@ -478,8 +588,14 @@ mod tests {
         fs::write(destination.0.join("old.txt"), "old").unwrap();
         let receipt = replace_vault(&staging, &destination, Some(&replaced)).unwrap();
         assert_eq!(receipt.replaced_path, Some(replaced.clone()));
-        assert_eq!(fs::read_to_string(destination.0.join("new.txt")).unwrap(), "new");
-        assert_eq!(fs::read_to_string(replaced.0.join("old.txt")).unwrap(), "old");
+        assert_eq!(
+            fs::read_to_string(destination.0.join("new.txt")).unwrap(),
+            "new"
+        );
+        assert_eq!(
+            fs::read_to_string(replaced.0.join("old.txt")).unwrap(),
+            "old"
+        );
         assert!(!staging.0.exists());
     }
 
@@ -501,11 +617,22 @@ mod tests {
         fs::write(destination.0.join("old.txt"), "old").unwrap();
         arm_restore_swap_fault();
         let error = replace_vault(&staging, &destination, Some(&replaced)).unwrap_err();
-        let L0Error::ReplaceFailed(paths) = error else { panic!("{error:?}") };
-        assert_eq!(paths, [staging.0.clone(), destination.0.clone(), replaced.0.clone()]);
+        let L0Error::ReplaceFailed(paths) = error else {
+            panic!("{error:?}")
+        };
+        assert_eq!(
+            paths,
+            [staging.0.clone(), destination.0.clone(), replaced.0.clone()]
+        );
         // The old vault is whole under its replaced name; the copy is whole under its staging name.
-        assert_eq!(fs::read_to_string(replaced.0.join("old.txt")).unwrap(), "old");
-        assert_eq!(fs::read_to_string(staging.0.join("new.txt")).unwrap(), "new");
+        assert_eq!(
+            fs::read_to_string(replaced.0.join("old.txt")).unwrap(),
+            "old"
+        );
+        assert_eq!(
+            fs::read_to_string(staging.0.join("new.txt")).unwrap(),
+            "new"
+        );
         assert!(!destination.0.exists());
         // The fault fired once: a fresh swap works.
         let fresh = VaultPath(dir.path().join("Test.aurion.restoring-20300101T000009Z"));
@@ -521,7 +648,10 @@ mod tests {
         let (staging, destination, replaced) = two_dirs(dir.path());
         fs::create_dir(&destination.0).unwrap();
         fs::create_dir(&replaced.0).unwrap();
-        assert!(matches!(replace_vault(&staging, &destination, Some(&replaced)), Err(L0Error::ReplaceFailed(_))));
+        assert!(matches!(
+            replace_vault(&staging, &destination, Some(&replaced)),
+            Err(L0Error::ReplaceFailed(_))
+        ));
         assert!(staging.0.is_dir() && destination.0.is_dir() && replaced.0.is_dir());
     }
 }

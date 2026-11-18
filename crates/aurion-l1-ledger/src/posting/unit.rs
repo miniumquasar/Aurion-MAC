@@ -24,7 +24,7 @@ use crate::connection::Unit;
 #[cfg(feature = "test-fixtures")]
 use crate::fixtures::FaultPoint;
 use crate::posting::IdempotencyKey;
-use crate::{Blocker, LedgerConnection, LedgerError, UtcTimestamp};
+use crate::{Blocker, LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 
 /// The layer a unit works for. The active tag selects the table prefix the
 /// authorizer allows.
@@ -143,7 +143,9 @@ impl UnitHandle<'_, '_> {
         utc: UtcTimestamp,
     ) -> Result<CommitReceipt, LedgerError> {
         let actor = self.actor;
-        self.as_layer(LayerTag::L1, |unit| commit_reversal_in(unit, request, actor, key, utc))
+        self.as_layer(LayerTag::L1, |unit| {
+            commit_reversal_in(unit, request, actor, key, utc)
+        })
     }
 
     /// `l1.audit.append` inside this unit, as the unit's human.
@@ -152,6 +154,12 @@ impl UnitHandle<'_, '_> {
         self.as_layer(LayerTag::L1, |unit| {
             audit::append_in(unit.connection, unit.registry, draft, &actor)
         })
+    }
+}
+
+impl LedgerRead for UnitHandle<'_, '_> {
+    fn read_sql(&self) -> &Connection {
+        self.sql()
     }
 }
 
@@ -172,7 +180,10 @@ fn authorize(
     if table.starts_with("sqlite_") || table.starts_with(prefix_of(active.load(Ordering::SeqCst))) {
         return Authorization::Allow;
     }
-    refused.lock().unwrap_or_else(PoisonError::into_inner).push(table.to_owned());
+    refused
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(table.to_owned());
     Authorization::Deny
 }
 
@@ -184,20 +195,26 @@ fn authorize(
 /// code in the body wrote to another layer's prefix (every blocker has the
 /// code `ForeignTablePrefix`); in test builds the fault points
 /// `unit.after_step(n)` and `unit.final`.
-pub fn with_unit<T>(
+pub fn with_unit<T, E: From<LedgerError>>(
     ledger: &mut LedgerConnection,
     actor: &HumanActor,
     tag: LayerTag,
-    body: impl FnOnce(&mut UnitHandle<'_, '_>) -> Result<T, LedgerError>,
-) -> Result<T, LedgerError> {
+    body: impl FnOnce(&mut UnitHandle<'_, '_>) -> Result<T, E>,
+) -> Result<T, E> {
     let active = Arc::new(AtomicU8::new(tag.code()));
     let refused = Arc::new(Mutex::new(Vec::<String>::new()));
     {
         let (active, refused) = (Arc::clone(&active), Arc::clone(&refused));
         ledger
             .connection
-            .authorizer(Some(move |context: AuthContext<'_>| authorize(context, &active, &refused)))?;
+            .authorizer(Some(move |context: AuthContext<'_>| {
+                authorize(context, &active, &refused)
+            }))
+            .map_err(LedgerError::from)?;
     }
+    // An error of the body that is not an L1 error is carried out of the
+    // transaction here, and the transaction is rolled back by a marker error.
+    let mut carried: Option<E> = None;
     let outcome = ledger.unit(|unit| {
         let mut handle = UnitHandle {
             unit,
@@ -206,7 +223,13 @@ pub fn with_unit<T>(
             active: Arc::clone(&active),
             steps: 0,
         };
-        let value = body(&mut handle)?;
+        let value = match body(&mut handle) {
+            Ok(value) => value,
+            Err(error) => {
+                carried = Some(error);
+                return Err(LedgerError::ShapeInvalid);
+            }
+        };
         #[cfg(feature = "test-fixtures")]
         handle.unit.fault(FaultPoint::UnitFinal)?;
         Ok(value)
@@ -218,9 +241,9 @@ pub fn with_unit<T>(
     outcome.map_err(|error| {
         let tables = std::mem::take(&mut *refused.lock().unwrap_or_else(PoisonError::into_inner));
         if tables.is_empty() {
-            error
+            carried.take().unwrap_or_else(|| E::from(error))
         } else {
-            LedgerError::UnitRefused(
+            E::from(LedgerError::UnitRefused(
                 tables
                     .into_iter()
                     .map(|table| Blocker {
@@ -228,7 +251,7 @@ pub fn with_unit<T>(
                         code: LedgerError::ForeignTablePrefix.code().to_owned(),
                     })
                     .collect(),
-            )
+            ))
         }
     })
 }

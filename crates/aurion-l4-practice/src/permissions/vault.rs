@@ -6,7 +6,9 @@
 //! `HumanActor` (D-45).
 
 use aurion_l0_platform::vault_container::VaultKeep;
-use aurion_l1_ledger::audit::{self, ActorRef, AuditAction, AuditEventDraft, HumanActor, MasterDataReceipt, UserId};
+use aurion_l1_ledger::audit::{
+    self, ActorRef, AuditAction, AuditEventDraft, HumanActor, MasterDataReceipt, UserId,
+};
 use aurion_l1_ledger::chart;
 use aurion_l1_ledger::{LedgerConnection, LedgerError, UtcTimestamp};
 use rusqlite::{OptionalExtension, params};
@@ -58,7 +60,10 @@ const OWNER_USER_ID: &str = "1";
 /// sorted and writes no whitespace.
 pub(crate) fn digest_of(value: &Value) -> String {
     let text = serde_json::to_string(value).unwrap_or_default();
-    Sha256::digest(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// The `Owner` actor of the creation act, which has no session yet.
@@ -167,14 +172,23 @@ pub(crate) fn record(
 /// bound to a user (`SlotNotBound` when not) and the user must be Active
 /// (`UserDisabled`). A recovery slot authenticates as the user it is bound
 /// to, with that user's current role (D-172).
-pub(crate) fn authenticate_vault(ledger: LedgerConnection, keep: VaultKeep) -> Result<Session, CommandError> {
+pub(crate) fn authenticate_vault(
+    ledger: LedgerConnection,
+    keep: VaultKeep,
+) -> Result<Session, CommandError> {
     let found = ledger
         .sqlite()
         .query_row(
             "SELECT u.user_id, u.role, u.state FROM l4_key_slot_binding b \
              JOIN l4_user u ON u.user_id = b.user_id WHERE b.slot_id = ?1",
             [keep.slot_id.0],
-            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?)),
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
         )
         .optional()
         .map_err(LedgerError::from)?;
@@ -184,7 +198,11 @@ pub(crate) fn authenticate_vault(ledger: LedgerConnection, keep: VaultKeep) -> R
     if state != "active" {
         return Err(CommandError::UserDisabled);
     }
-    let role = role_of(&role).ok_or_else(|| CommandError::Ledger(LedgerError::StorageFailed("l4_user holds an unknown role".to_owned())))?;
+    let role = role_of(&role).ok_or_else(|| {
+        CommandError::Ledger(LedgerError::StorageFailed(
+            "l4_user holds an unknown role".to_owned(),
+        ))
+    })?;
     let book = chart::book(&ledger)?;
     let session_id = format!("session-{}", NEXT_SESSION.fetch_add(1, Ordering::Relaxed));
     let user_id: UserId = user.to_string().parse()?;
@@ -207,7 +225,11 @@ fn setting_value_is_valid(key: &str, value: &str) -> Result<(), CommandError> {
         "aged_buckets" => {
             let bounds: Option<Vec<u32>> = value
                 .split(',')
-                .map(|part| (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())).then(|| part.parse().ok()).flatten())
+                .map(|part| {
+                    (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+                        .then(|| part.parse().ok())
+                        .flatten()
+                })
                 .collect();
             let bounds = bounds.ok_or_else(invalid)?;
             if bounds.first() != Some(&0) || bounds.windows(2).any(|w| w[0] >= w[1]) {
@@ -216,14 +238,21 @@ fn setting_value_is_valid(key: &str, value: &str) -> Result<(), CommandError> {
             Ok(())
         }
         "match_window" => {
-            if !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()) && value.parse::<u32>().is_ok() {
+            if !value.is_empty()
+                && value.bytes().all(|b| b.is_ascii_digit())
+                && value.parse::<u32>().is_ok()
+            {
                 Ok(())
             } else {
                 Err(invalid())
             }
         }
         "coder_narrative_key" | "coder_amount_band" => {
-            if value.trim().is_empty() { Err(invalid()) } else { Ok(()) }
+            if value.trim().is_empty() {
+                Err(invalid())
+            } else {
+                Ok(())
+            }
         }
         _ => Err(CommandError::Other("SettingUnknown".to_owned())),
     }

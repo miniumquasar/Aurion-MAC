@@ -1,0 +1,36 @@
+{
+  "script": "s04-sales",
+  "previews": [
+    {"step": "invoice 1: exclusive, 20% half-up at line level", "lines": ["33.33 +6.67 =40.00", "10.10 +2.02 =12.12"], "net": "43.43", "tax": "8.69", "gross": "52.12"},
+    {"step": "invoice 2: inclusive, 20% half-up at line level", "lines": ["83.33 +16.67 =100.00"], "net": "83.33", "tax": "16.67", "gross": "100.00"},
+    {"step": "invoice 3: exclusive, 5% half-up at document level", "lines": ["0.10 +0.01 =0.11", "0.10 +0.01 =0.11", "0.10 +0.00 =0.10"], "net": "0.30", "tax": "0.02", "gross": "0.32"},
+    {"step": "invoice 4: inclusive, 20% half-up at line level", "lines": ["10.28 +2.06 =12.34"], "net": "10.28", "tax": "2.06", "gross": "12.34"}
+  ],
+  "refusals": {
+    "tax_account_not_tax_control": "AccountNotTaxControl",
+    "tax_code_name_taken": "CodeTaken",
+    "invoice_without_contact": "ShapeInvalid",
+    "reverse_unknown_document": "NotFound"
+  },
+  "posts": [
+    {"step": "invoice 1", "journal_code": "SJ", "number": 1, "replayed": false},
+    {"step": "invoice 1 again with its key", "journal_code": "SJ", "number": 1, "replayed": true},
+    {"step": "invoice 2", "journal_code": "SJ", "number": 2, "replayed": false},
+    {"step": "invoice 3", "journal_code": "SJ", "number": 3, "replayed": false},
+    {"step": "invoice 4, after the refused invoice", "journal_code": "SJ", "number": 4, "replayed": false},
+    {"step": "reversal of invoice 2", "journal_code": "SJ", "number": 5, "replayed": false}
+  ],
+  "documents_after": 5,
+  "open_items": [
+    {"number": 1, "contact": "Acme Ltd", "due": "2030-03-01", "original": "52.12", "open": "52.12"},
+    {"number": 3, "contact": "Acme Ltd", "due": "none", "original": "0.32", "open": "0.32"},
+    {"number": 4, "contact": "Birch Co", "due": "none", "original": "12.34", "open": "12.34"}
+  ],
+  "open_items_of_acme": [1, 3],
+  "open_items_total_minor": "6478",
+  "balances_minor": {"1100": "6478", "2200": "-1077", "4000": "-5401"},
+  "trial_balance_total": "0",
+  "ar_control_equals_open_items": true,
+  "contacts": ["Acme Ltd", "Birch Co"],
+  "tax_codes": ["T20 0.20 half_up line", "T5 0.05 half_up document"]
+}

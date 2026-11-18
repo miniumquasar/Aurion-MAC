@@ -87,6 +87,8 @@ mod ids;
 #[cfg(test)]
 mod testing;
 
-pub use crate::connection::{LedgerConnection, MIGRATIONS, Migration, OuterUnit, migration_units};
+pub use crate::connection::{
+    LedgerConnection, LedgerRead, MIGRATIONS, Migration, OuterUnit, migration_units,
+};
 pub use crate::dates::{Date, UtcTimestamp};
 pub use crate::error::{Blocker, LedgerError};

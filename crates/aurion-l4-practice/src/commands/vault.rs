@@ -230,7 +230,10 @@ pub enum KdfProfile {
 }
 
 fn l0(error: L0Error) -> CommandError {
-    CommandError::Vault { code: error.code().to_owned(), detail: error.detail() }
+    CommandError::Vault {
+        code: error.code().to_owned(),
+        detail: error.detail(),
+    }
 }
 
 fn other(code: &str) -> CommandError {
@@ -244,13 +247,20 @@ fn stamp(utc: UtcTimestamp) -> String {
 
 /// The vault's name for file names: its directory name without `.aurion`.
 fn vault_stem(path: &Path) -> String {
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    name.strip_suffix(".aurion").map(str::to_owned).unwrap_or(name)
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    name.strip_suffix(".aurion")
+        .map(str::to_owned)
+        .unwrap_or(name)
 }
 
 /// The directory a vault sits in.
 fn parent_of(path: &Path) -> PathBuf {
-    path.parent().filter(|p| !p.as_os_str().is_empty()).map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+    path.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
 }
 
 fn whole_ledger() -> Result<PeriodSelector, CommandError> {
@@ -263,7 +273,10 @@ fn whole_ledger() -> Result<PeriodSelector, CommandError> {
 /// every posting, and the audit chain verifies. The checks of AR and AP
 /// control and of attachment hashes are due from the schema versions that
 /// hold their migrations (D-117): none exists at S03, so they are skipped.
-fn ledger_checks(ledger: &LedgerConnection, book_id: BookId) -> Result<Vec<LedgerCheckView>, CommandError> {
+fn ledger_checks(
+    ledger: &LedgerConnection,
+    book_id: BookId,
+) -> Result<Vec<LedgerCheckView>, CommandError> {
     let balance = posting::trial_balance(ledger, book_id, &whole_ledger()?)?;
     if balance.total.minor != 0 {
         return Err(other("LedgerCheckFailed"));
@@ -272,7 +285,10 @@ fn ledger_checks(ledger: &LedgerConnection, book_id: BookId) -> Result<Vec<Ledge
     if !chain.ok {
         return Err(other("ChainBroken"));
     }
-    let view = |name: &str, outcome: &str| LedgerCheckView { name: name.to_owned(), outcome: outcome.to_owned() };
+    let view = |name: &str, outcome: &str| LedgerCheckView {
+        name: name.to_owned(),
+        outcome: outcome.to_owned(),
+    };
     Ok(vec![
         view("schema_version", "passed"),
         view("quick_check", "passed"),
@@ -315,14 +331,24 @@ impl Commands {
 
     /// `l0.vault_container.migrate` with the registered units: against the
     /// compiled `FROZEN.lock`, or in test builds the list that was stated.
-    fn migrate_handle(&self, handle: &mut VaultHandle, receipt: &backup::BackupReceipt) -> Result<u32, CommandError> {
+    fn migrate_handle(
+        &self,
+        handle: &mut VaultHandle,
+        receipt: &backup::BackupReceipt,
+    ) -> Result<u32, CommandError> {
         #[cfg(any(test, feature = "test-fixtures"))]
         {
             if let Some(unit) = self.migration_fault {
                 handle.arm_migration_fault(unit);
             }
             if let Some(lock_text) = &self.frozen_lock {
-                return vault_container::migrate_against(handle, Some(receipt), &self.migrations, lock_text).map_err(l0);
+                return vault_container::migrate_against(
+                    handle,
+                    Some(receipt),
+                    &self.migrations,
+                    lock_text,
+                )
+                .map_err(l0);
             }
         }
         vault_container::migrate(handle, Some(receipt), &self.migrations).map_err(l0)
@@ -355,7 +381,10 @@ impl Commands {
         .map_err(l0)
     }
 
-    fn ledger_of(&self, handle: VaultHandle) -> Result<(LedgerConnection, vault_container::VaultKeep), CommandError> {
+    fn ledger_of(
+        &self,
+        handle: VaultHandle,
+    ) -> Result<(LedgerConnection, vault_container::VaultKeep), CommandError> {
         let (connection, keep) = handle.split();
         let mut ledger = LedgerConnection::new(connection)?;
         audit::register_actions(&mut ledger, &self.audit_specs)?;
@@ -379,38 +408,64 @@ impl Commands {
 
     /// Runs one vault command, in the order of `dispatch`: the session is
     /// found and `authorize` has the first word before anything is done.
-    pub(crate) fn run_vault(&mut self, request: &CommandRequest) -> Result<CommandOutcome, CommandError> {
-        let utc = self.clock.as_deref().ok_or(CommandError::ClockNotSet)?.now();
+    pub(crate) fn run_vault(
+        &mut self,
+        request: &CommandRequest,
+    ) -> Result<CommandOutcome, CommandError> {
+        let utc = self
+            .clock
+            .as_deref()
+            .ok_or(CommandError::ClockNotSet)?
+            .now();
         let command = request.command;
         let payload = &request.payload;
-        let pre_session = matches!(command, CommandName::CreateVault | CommandName::OpenVault | CommandName::RestoreVault);
+        let pre_session = matches!(
+            command,
+            CommandName::CreateVault | CommandName::OpenVault | CommandName::RestoreVault
+        );
         let session_id = if pre_session {
             None
         } else {
-            let id = request.session_id.as_deref().ok_or(CommandError::NoSession)?;
+            let id = request
+                .session_id
+                .as_deref()
+                .ok_or(CommandError::NoSession)?;
             let session = self.sessions.get(id).ok_or(CommandError::NoSession)?;
             permissions::authorize(session, command)?;
             Some(id.to_owned())
         };
         match command {
-            CommandName::CreateVault => CommandOutcome::of(&self.create_vault(payload.read()?, utc)?),
+            CommandName::CreateVault => {
+                CommandOutcome::of(&self.create_vault(payload.read()?, utc)?)
+            }
             CommandName::OpenVault => CommandOutcome::of(&self.open_vault(payload.read()?, utc)?),
-            CommandName::RestoreVault => CommandOutcome::of(&self.restore_vault(payload.read()?, utc)?),
+            CommandName::RestoreVault => {
+                CommandOutcome::of(&self.restore_vault(payload.read()?, utc)?)
+            }
             CommandName::CloseVault => {
                 let _: CloseVaultArgs = payload.read()?;
                 CommandOutcome::of(&self.close_vault(&session_id.unwrap_or_default(), utc)?)
             }
-            CommandName::BackupVault => {
-                CommandOutcome::of(&self.backup_vault(&session_id.unwrap_or_default(), payload.read()?, utc)?)
-            }
+            CommandName::BackupVault => CommandOutcome::of(&self.backup_vault(
+                &session_id.unwrap_or_default(),
+                payload.read()?,
+                utc,
+            )?),
             CommandName::AcceptRestore => {
                 let _: AcceptRestoreArgs = payload.read()?;
                 CommandOutcome::of(&self.accept_restore(&session_id.unwrap_or_default(), utc)?)
             }
             CommandName::SaveVaultSetting => {
                 let args: SaveVaultSettingArgs = payload.read()?;
-                let session = self.sessions.get_mut(&session_id.unwrap_or_default()).ok_or(CommandError::NoSession)?;
-                CommandOutcome::of(&permissions::save_vault_setting(session, &args.change, utc)?)
+                let session = self
+                    .sessions
+                    .get_mut(&session_id.unwrap_or_default())
+                    .ok_or(CommandError::NoSession)?;
+                CommandOutcome::of(&permissions::save_vault_setting(
+                    session,
+                    &args.change,
+                    utc,
+                )?)
             }
             _ => Err(CommandError::UnknownCommand),
         }
@@ -424,8 +479,13 @@ impl Commands {
     /// bindings (D-172), the book, the first setup-answers version, and the
     /// one audit row `VAULT_CREATED`. A failure anywhere removes what was
     /// made.
-    fn create_vault(&mut self, args: CreateVaultArgs, utc: UtcTimestamp) -> Result<NewVaultSession, CommandError> {
-        let currency = aurion_money::currency(&args.base_currency).map_err(|_| other("UnknownCurrency"))?;
+    fn create_vault(
+        &mut self,
+        args: CreateVaultArgs,
+        utc: UtcTimestamp,
+    ) -> Result<NewVaultSession, CommandError> {
+        let currency =
+            aurion_money::currency(&args.base_currency).map_err(|_| other("UnknownCurrency"))?;
         let path = VaultPath(PathBuf::from(&args.path));
         vault_container::check_path(&path).map_err(l0)?;
         let created = vault_container::create(VaultCreateSpec {
@@ -442,7 +502,10 @@ impl Commands {
             Ok(session) => {
                 let view = session.view();
                 self.sessions.insert(view.session_id.clone(), session);
-                Ok(NewVaultSession { session: view, recovery_key })
+                Ok(NewVaultSession {
+                    session: view,
+                    recovery_key,
+                })
             }
             Err(error) => {
                 // The handle and its lock are gone; the directory is ours.
@@ -473,7 +536,10 @@ impl Commands {
         let actor = permissions::creation_actor()?;
         let book_id = chart::create_book(
             &mut ledger,
-            &BookSpec { entity_name: args.name.clone(), base_currency: currency },
+            &BookSpec {
+                entity_name: args.name.clone(),
+                base_currency: currency,
+            },
             &actor,
         )?;
         permissions::store_first_setup_answers(&mut ledger, &args.setup_answers)?;
@@ -502,7 +568,11 @@ impl Commands {
 
     /// `l4.commands.open_vault`: the sequence of D-30. Any failure opens
     /// nothing and releases the vault lock.
-    fn open_vault(&mut self, args: OpenVaultArgs, utc: UtcTimestamp) -> Result<SessionView, CommandError> {
+    fn open_vault(
+        &mut self,
+        args: OpenVaultArgs,
+        utc: UtcTimestamp,
+    ) -> Result<SessionView, CommandError> {
         let path = VaultPath(PathBuf::from(&args.path));
         let credential: Credential = args.credential.into();
         vault_container::check_path(&path).map_err(l0)?;
@@ -543,7 +613,13 @@ impl Commands {
                 utc,
             )?;
         }
-        permissions::record(&mut session, "VAULT_OPENED", format!("book:{book_id}"), &json!({"book_id": book_id.to_string()}), utc)?;
+        permissions::record(
+            &mut session,
+            "VAULT_OPENED",
+            format!("book:{book_id}"),
+            &json!({"book_id": book_id.to_string()}),
+            utc,
+        )?;
         let view = session.view();
         self.sessions.insert(view.session_id.clone(), session);
         Ok(view)
@@ -553,8 +629,15 @@ impl Commands {
 
     /// `l4.commands.close_vault`: writes `VAULT_CLOSED`, removes the session
     /// and always releases the vault lock. It writes no snapshot before S13.
-    fn close_vault(&mut self, session_id: &str, utc: UtcTimestamp) -> Result<CloseReportView, CommandError> {
-        let mut session = self.sessions.remove(session_id).ok_or(CommandError::NoSession)?;
+    fn close_vault(
+        &mut self,
+        session_id: &str,
+        utc: UtcTimestamp,
+    ) -> Result<CloseReportView, CommandError> {
+        let mut session = self
+            .sessions
+            .remove(session_id)
+            .ok_or(CommandError::NoSession)?;
         let book_id = session.book_id();
         // The lock is released whether or not the row can be written.
         let written = permissions::record(
@@ -568,19 +651,37 @@ impl Commands {
         let connection = ledger.into_sqlite();
         let report = match keep {
             Some(keep) => vault_container::close_parts(connection, keep),
-            None => vault_container::CloseReport { snapshot_error: None, lock_released: true },
+            None => vault_container::CloseReport {
+                snapshot_error: None,
+                lock_released: true,
+            },
         };
         written?;
-        Ok(CloseReportView { lock_released: report.lock_released, snapshot_error: report.snapshot_error })
+        Ok(CloseReportView {
+            lock_released: report.lock_released,
+            snapshot_error: report.snapshot_error,
+        })
     }
 
     /// `l4.commands.backup_vault`: writes the backup file, then `BACKUP_MADE`.
-    fn backup_vault(&mut self, session_id: &str, args: BackupVaultArgs, utc: UtcTimestamp) -> Result<BackupReceiptView, CommandError> {
-        let session = self.sessions.get_mut(session_id).ok_or(CommandError::NoSession)?;
+    fn backup_vault(
+        &mut self,
+        session_id: &str,
+        args: BackupVaultArgs,
+        utc: UtcTimestamp,
+    ) -> Result<BackupReceiptView, CommandError> {
+        let session = self
+            .sessions
+            .get_mut(session_id)
+            .ok_or(CommandError::NoSession)?;
         let keep = session.vault().ok_or_else(|| other("NotAVault"))?;
         let target = PathBuf::from(&args.target);
         let file = if target.is_dir() {
-            target.join(format!("{}-{}.aurbak", vault_stem(&keep.path.0), stamp(utc)))
+            target.join(format!(
+                "{}-{}.aurbak",
+                vault_stem(&keep.path.0),
+                stamp(utc)
+            ))
         } else {
             target
         };
@@ -611,13 +712,22 @@ impl Commands {
     /// `l4.commands.restore_vault` (D-180). Nothing outside the staging
     /// directory is touched; when a step fails the copy is closed, its lock
     /// released and the staging directory this call made is removed.
-    fn restore_vault(&mut self, args: RestoreVaultArgs, utc: UtcTimestamp) -> Result<RestoreResult, CommandError> {
+    fn restore_vault(
+        &mut self,
+        args: RestoreVaultArgs,
+        utc: UtcTimestamp,
+    ) -> Result<RestoreResult, CommandError> {
         let destination = VaultPath(PathBuf::from(&args.destination));
         vault_container::check_path(&destination).map_err(l0)?;
         let file = FilePath(PathBuf::from(&args.backup));
         let verified = backup::verify_backup(&file).map_err(l0)?;
-        let name = destination.0.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or(CommandError::ShapeInvalid)?;
-        let staging = VaultPath(parent_of(&destination.0).join(format!("{name}.restoring-{}", stamp(utc))));
+        let name = destination
+            .0
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .ok_or(CommandError::ShapeInvalid)?;
+        let staging =
+            VaultPath(parent_of(&destination.0).join(format!("{name}.restoring-{}", stamp(utc))));
         backup::unpack_backup(&file, &staging).map_err(l0)?;
 
         match self.open_restored(&staging, args.credential.into()) {
@@ -642,7 +752,11 @@ impl Commands {
                         members: verified
                             .members
                             .into_iter()
-                            .map(|m| MemberCheckView { member: m.member, sha256: m.sha256, ok: m.ok })
+                            .map(|m| MemberCheckView {
+                                member: m.member,
+                                sha256: m.sha256,
+                                ok: m.ok,
+                            })
                             .collect(),
                     },
                     checks,
@@ -652,7 +766,10 @@ impl Commands {
                 Ok(()) => Err(error),
                 Err(removal) => Err(CommandError::Vault {
                     code: error.code().to_owned(),
-                    detail: format!("{error}; the staging directory {} could not be removed: {removal}", staging.0.display()),
+                    detail: format!(
+                        "{error}; the staging directory {} could not be removed: {removal}",
+                        staging.0.display()
+                    ),
                 }),
             },
         }
@@ -681,8 +798,16 @@ impl Commands {
     /// (already made by `authorize`), proof that no process holds an
     /// existing destination, `RESTORE_ACCEPTED` in the copy, the copy
     /// closed, then `l0.backup.replace_vault`.
-    fn accept_restore(&mut self, session_id: &str, utc: UtcTimestamp) -> Result<ReplaceReceiptView, CommandError> {
-        let record = self.restores.get(session_id).cloned().ok_or_else(|| other("NoRestorePending"))?;
+    fn accept_restore(
+        &mut self,
+        session_id: &str,
+        utc: UtcTimestamp,
+    ) -> Result<ReplaceReceiptView, CommandError> {
+        let record = self
+            .restores
+            .get(session_id)
+            .cloned()
+            .ok_or_else(|| other("NoRestorePending"))?;
         let destination_exists = record.destination.0.exists();
         if destination_exists {
             match lock::acquire(&record.destination) {
@@ -691,11 +816,22 @@ impl Commands {
                 Err(error) => return Err(l0(error)),
             }
         }
-        let name = record.destination.0.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or(CommandError::ShapeInvalid)?;
-        let replaced = destination_exists
-            .then(|| VaultPath(parent_of(&record.destination.0).join(format!("{name}.replaced-{}", stamp(utc)))));
+        let name = record
+            .destination
+            .0
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .ok_or(CommandError::ShapeInvalid)?;
+        let replaced = destination_exists.then(|| {
+            VaultPath(
+                parent_of(&record.destination.0).join(format!("{name}.replaced-{}", stamp(utc))),
+            )
+        });
 
-        let mut session = self.sessions.remove(session_id).ok_or(CommandError::NoSession)?;
+        let mut session = self
+            .sessions
+            .remove(session_id)
+            .ok_or(CommandError::NoSession)?;
         // The session was removed, so a failure from here closes the copy.
         self.restores.remove(session_id);
         let book_id = session.book_id();
@@ -716,7 +852,9 @@ impl Commands {
             let _ = vault_container::close_parts(connection, keep);
         }
         written?;
-        let receipt = backup::replace_vault(&record.staging, &record.destination, replaced.as_ref()).map_err(l0)?;
+        let receipt =
+            backup::replace_vault(&record.staging, &record.destination, replaced.as_ref())
+                .map_err(l0)?;
         Ok(ReplaceReceiptView {
             destination: receipt.destination.0.display().to_string(),
             replaced_path: receipt.replaced_path.map(|p| p.0.display().to_string()),
@@ -736,11 +874,18 @@ pub fn migration_units() -> Vec<MigrationUnit> {
     use aurion_l0_platform::vault_container::unit_hash;
     let unit = |layer: &str, number: u32, text: &str| {
         let statements = vec![text.to_owned()];
-        MigrationUnit { owning_layer: layer.to_owned(), number, sha256: unit_hash(&statements), statements }
+        MigrationUnit {
+            owning_layer: layer.to_owned(),
+            number,
+            sha256: unit_hash(&statements),
+            statements,
+        }
     };
     let mut units = vec![unit("l4", 2, include_str!("../../migrations/0002_l4.sql"))];
     units.extend(
-        aurion_l2_subledger::MIGRATIONS.iter().map(|(number, _, text)| unit("l2", *number, text)),
+        aurion_l2_subledger::MIGRATIONS
+            .iter()
+            .map(|(number, _, text)| unit("l2", *number, text)),
     );
     units
 }

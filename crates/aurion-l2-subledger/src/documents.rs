@@ -13,11 +13,14 @@ pub use self::determiner::{
     manual_tax_for_document,
 };
 pub use self::invoice::{
-    BuiltIntent, DocumentDraftInput, DocumentPreview, DraftLine, PreviewLine, build_intent, post, preview_document, reverse,
-    save_draft,
+    BuiltIntent, DocumentDraftInput, DocumentPreview, DraftLine, PreviewLine, build_intent, post,
+    post_in, preview_document, reverse, reverse_in, save_draft,
 };
 pub use self::master::{list_contacts, list_tax_codes, save_contact, save_tax_code};
-pub use self::tax::{FlatRate, LineAmount, LineTax, PriceMode, RoundingLevel, TaxError, tax_for_lines};
+pub use self::tax::{
+    FlatRate, LineAmount, LineTax, PriceMode, RoundingLevel, TaxError, tax_for_lines,
+};
 pub use self::types::{
-    ContactInput, ContactState, ContactView, RoundingModeName, TaxCodeInput, TaxCodeState, TaxCodeView,
+    ContactInput, ContactState, ContactView, RoundingModeName, TaxCodeInput, TaxCodeState,
+    TaxCodeView,
 };

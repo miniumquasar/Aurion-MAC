@@ -35,7 +35,9 @@ pub(crate) struct SharedClock(std::sync::Arc<std::sync::Mutex<UtcTimestamp>>);
 
 impl SharedClock {
     pub(crate) fn at(text: &str) -> SharedClock {
-        SharedClock(std::sync::Arc::new(std::sync::Mutex::new(text.parse().expect("a UTC time"))))
+        SharedClock(std::sync::Arc::new(std::sync::Mutex::new(
+            text.parse().expect("a UTC time"),
+        )))
     }
 
     /// Moves the clock forward by whole seconds.

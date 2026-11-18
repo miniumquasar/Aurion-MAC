@@ -98,7 +98,12 @@ impl KdfParams {
     /// with the given 128-bit salt.
     #[must_use]
     pub fn standard(salt: [u8; 16]) -> Self {
-        Self { memory_kib: 64 * 1024, iterations: 3, parallelism: 4, salt }
+        Self {
+            memory_kib: 64 * 1024,
+            iterations: 3,
+            parallelism: 4,
+            salt,
+        }
     }
 
     /// The standard parameters with a fresh random salt.
@@ -136,7 +141,8 @@ impl KdfParams {
 
 fn random<const N: usize>() -> Result<[u8; N], L0Error> {
     let mut bytes = [0_u8; N];
-    getrandom::fill(&mut bytes).map_err(|error| L0Error::StorageFailed(format!("no random data: {error}")))?;
+    getrandom::fill(&mut bytes)
+        .map_err(|error| L0Error::StorageFailed(format!("no random data: {error}")))?;
     Ok(bytes)
 }
 
@@ -173,7 +179,12 @@ fn derive(credential: &Credential, kdf: &KdfParams) -> Result<[u8; 32], L0Error>
 fn new_recovery_key() -> Result<String, L0Error> {
     let bytes: [u8; 32] = random()?;
     let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    Ok(hex.as_bytes().chunks(4).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join("-"))
+    Ok(hex
+        .as_bytes()
+        .chunks(4)
+        .map(|c| String::from_utf8_lossy(c).into_owned())
+        .collect::<Vec<_>>()
+        .join("-"))
 }
 
 /// `l0.crypto.create_key_set`: a random data key, one user slot from the
@@ -185,27 +196,53 @@ pub fn create_key_set(credential: &Credential, kdf: &KdfParams) -> Result<KeySet
     let mut user_slot = wrap_key(&data_key, credential, kdf)?;
     user_slot.id = KeySlotId(1);
     let recovery_key = new_recovery_key()?;
-    let recovery_kdf = KdfParams { salt: random()?, ..kdf.clone() };
-    let mut recovery_slot = wrap_key(&data_key, &Credential::RecoveryKey(recovery_key.clone()), &recovery_kdf)?;
+    let recovery_kdf = KdfParams {
+        salt: random()?,
+        ..kdf.clone()
+    };
+    let mut recovery_slot = wrap_key(
+        &data_key,
+        &Credential::RecoveryKey(recovery_key.clone()),
+        &recovery_kdf,
+    )?;
     recovery_slot.id = KeySlotId(2);
-    Ok(KeySet { data_key, user_slot, recovery_slot, recovery_key })
+    Ok(KeySet {
+        data_key,
+        user_slot,
+        recovery_slot,
+        recovery_key,
+    })
 }
 
 /// `l0.crypto.wrap_key`: AES-256-GCM under the Argon2id key of the
 /// credential, with a random 96-bit nonce. A passphrase makes a `user` slot,
 /// a recovery key a `recovery` slot. The id is assigned by the slot set.
-pub fn wrap_key(key: &DataKey, credential: &Credential, kdf: &KdfParams) -> Result<KeySlot, L0Error> {
+pub fn wrap_key(
+    key: &DataKey,
+    credential: &Credential,
+    kdf: &KdfParams,
+) -> Result<KeySlot, L0Error> {
     use aes_gcm::aead::{Aead, KeyInit};
     let wrapping = derive(credential, kdf)?;
     let nonce_bytes: [u8; 12] = random()?;
-    let cipher = aes_gcm::Aes256Gcm::new_from_slice(&wrapping).map_err(|_| L0Error::KdfParamsInvalid)?;
-    let nonce = aes_gcm::Nonce::try_from(&nonce_bytes[..]).map_err(|_| L0Error::KdfParamsInvalid)?;
-    let wrapped_key = cipher.encrypt(&nonce, key.0.as_slice()).map_err(|_| L0Error::KdfParamsInvalid)?;
+    let cipher =
+        aes_gcm::Aes256Gcm::new_from_slice(&wrapping).map_err(|_| L0Error::KdfParamsInvalid)?;
+    let nonce =
+        aes_gcm::Nonce::try_from(&nonce_bytes[..]).map_err(|_| L0Error::KdfParamsInvalid)?;
+    let wrapped_key = cipher
+        .encrypt(&nonce, key.0.as_slice())
+        .map_err(|_| L0Error::KdfParamsInvalid)?;
     let kind = match credential {
         Credential::Passphrase(_) => KeySlotKind::User,
         Credential::RecoveryKey(_) => KeySlotKind::Recovery,
     };
-    Ok(KeySlot { id: KeySlotId(0), kind, nonce: nonce_bytes, wrapped_key, kdf: kdf.clone() })
+    Ok(KeySlot {
+        id: KeySlotId(0),
+        kind,
+        nonce: nonce_bytes,
+        wrapped_key,
+        kdf: kdf.clone(),
+    })
 }
 
 /// `l0.crypto.unwrap_key`: tries every slot of the credential's kind. No slot
@@ -217,13 +254,22 @@ pub fn unwrap_key(slots: &KeySlotSet, credential: &Credential) -> Result<Unlocke
         Credential::RecoveryKey(_) => KeySlotKind::Recovery,
     };
     for slot in slots.slots.iter().filter(|slot| slot.kind == wanted) {
-        let Ok(wrapping) = derive(credential, &slot.kdf) else { continue };
-        let Ok(cipher) = aes_gcm::Aes256Gcm::new_from_slice(&wrapping) else { continue };
-        let Ok(nonce) = aes_gcm::Nonce::try_from(&slot.nonce[..]) else { continue };
+        let Ok(wrapping) = derive(credential, &slot.kdf) else {
+            continue;
+        };
+        let Ok(cipher) = aes_gcm::Aes256Gcm::new_from_slice(&wrapping) else {
+            continue;
+        };
+        let Ok(nonce) = aes_gcm::Nonce::try_from(&slot.nonce[..]) else {
+            continue;
+        };
         if let Ok(plain) = cipher.decrypt(&nonce, slot.wrapped_key.as_slice())
             && let Ok(bytes) = <[u8; 32]>::try_from(plain.as_slice())
         {
-            return Ok(UnlockedKey { data_key: DataKey(bytes), slot_id: slot.id });
+            return Ok(UnlockedKey {
+                data_key: DataKey(bytes),
+                slot_id: slot.id,
+            });
         }
     }
     Err(L0Error::WrongKey)
@@ -242,7 +288,9 @@ mod tests {
     }
 
     fn set_of(keys: &KeySet) -> KeySlotSet {
-        KeySlotSet { slots: vec![keys.user_slot.clone(), keys.recovery_slot.clone()] }
+        KeySlotSet {
+            slots: vec![keys.user_slot.clone(), keys.recovery_slot.clone()],
+        }
     }
 
     #[test]
@@ -257,7 +305,10 @@ mod tests {
     #[test]
     fn a_wrong_passphrase_is_wrong_key() {
         let keys = create_key_set(&pass("correct-pass-1"), &floor()).unwrap();
-        assert_eq!(unwrap_key(&set_of(&keys), &pass("wrong-pass-1")).unwrap_err(), L0Error::WrongKey);
+        assert_eq!(
+            unwrap_key(&set_of(&keys), &pass("wrong-pass-1")).unwrap_err(),
+            L0Error::WrongKey
+        );
     }
 
     #[test]
@@ -265,19 +316,30 @@ mod tests {
         let keys = create_key_set(&pass("correct-pass-1"), &floor()).unwrap();
         let groups: Vec<&str> = keys.recovery_key.split('-').collect();
         assert_eq!(groups.len(), 16);
-        assert!(groups.iter().all(|g| g.len() == 4 && g.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))));
+        assert!(
+            groups
+                .iter()
+                .all(|g| g.len() == 4 && g.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')))
+        );
         assert_eq!(keys.recovery_key.len(), 64 + 15);
     }
 
     #[test]
     fn the_recovery_key_opens_the_recovery_slot_and_not_the_user_slot() {
         let keys = create_key_set(&pass("correct-pass-1"), &floor()).unwrap();
-        let unlocked = unwrap_key(&set_of(&keys), &Credential::RecoveryKey(keys.recovery_key.clone())).unwrap();
+        let unlocked = unwrap_key(
+            &set_of(&keys),
+            &Credential::RecoveryKey(keys.recovery_key.clone()),
+        )
+        .unwrap();
         assert_eq!(unlocked.data_key, keys.data_key);
         assert_eq!(unlocked.slot_id, keys.recovery_slot.id);
         assert_eq!(keys.recovery_slot.kind, KeySlotKind::Recovery);
         // The recovery key typed as a passphrase finds no user slot that it opens.
-        assert_eq!(unwrap_key(&set_of(&keys), &pass(&keys.recovery_key)).unwrap_err(), L0Error::WrongKey);
+        assert_eq!(
+            unwrap_key(&set_of(&keys), &pass(&keys.recovery_key)).unwrap_err(),
+            L0Error::WrongKey
+        );
     }
 
     #[test]
@@ -289,10 +351,22 @@ mod tests {
 
     #[test]
     fn parameters_below_the_floor_are_refused_and_make_no_slot() {
-        let weak = KdfParams { memory_kib: 1024, ..floor() };
-        assert_eq!(create_key_set(&pass("correct-pass-1"), &weak).unwrap_err(), L0Error::KdfParamsInvalid);
-        let few = KdfParams { iterations: 1, ..floor() };
-        assert_eq!(wrap_key(&DataKey([1; 32]), &pass("x"), &few).unwrap_err(), L0Error::KdfParamsInvalid);
+        let weak = KdfParams {
+            memory_kib: 1024,
+            ..floor()
+        };
+        assert_eq!(
+            create_key_set(&pass("correct-pass-1"), &weak).unwrap_err(),
+            L0Error::KdfParamsInvalid
+        );
+        let few = KdfParams {
+            iterations: 1,
+            ..floor()
+        };
+        assert_eq!(
+            wrap_key(&DataKey([1; 32]), &pass("x"), &few).unwrap_err(),
+            L0Error::KdfParamsInvalid
+        );
     }
 
     #[test]

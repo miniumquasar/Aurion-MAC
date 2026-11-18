@@ -12,7 +12,9 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 use crate::backup::BackupReceipt;
-use crate::crypto::{self, Credential, DataKey, KdfParams, KeySlot, KeySlotId, KeySlotKind, KeySlotSet};
+use crate::crypto::{
+    self, Credential, DataKey, KdfParams, KeySlot, KeySlotId, KeySlotKind, KeySlotSet,
+};
 use crate::lock::{self, VaultLockGuard};
 use crate::{L0Error, SchemaVersion, VaultPath};
 
@@ -216,7 +218,11 @@ fn slot_set(json: &VaultJson) -> Result<KeySlotSet, L0Error> {
     let slots = json
         .key_slots
         .iter()
-        .map(|slot| slot_from_json(slot).ok_or_else(|| L0Error::StorageFailed(format!("{VAULT_JSON}: a key slot is unreadable"))))
+        .map(|slot| {
+            slot_from_json(slot).ok_or_else(|| {
+                L0Error::StorageFailed(format!("{VAULT_JSON}: a key slot is unreadable"))
+            })
+        })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(KeySlotSet { slots })
 }
@@ -233,10 +239,16 @@ pub fn linked_sqlite_version() -> String {
 /// linked library reports; tests pass a stub.
 pub fn check_sqlite_floor(version: &str) -> Result<(), L0Error> {
     let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
-    let found = (parts.next().flatten(), parts.next().flatten(), parts.next().flatten());
+    let found = (
+        parts.next().flatten(),
+        parts.next().flatten(),
+        parts.next().flatten(),
+    );
     match found {
         (Some(a), Some(b), Some(c)) if (a, b, c) >= SQLITE_FLOOR => Ok(()),
-        _ => Err(L0Error::SqliteTooOld { found: version.to_owned() }),
+        _ => Err(L0Error::SqliteTooOld {
+            found: version.to_owned(),
+        }),
     }
 }
 
@@ -259,7 +271,9 @@ pub(crate) fn open_connection(file: &Path, key: &DataKey) -> Result<Connection, 
         .execute_batch(&format!("PRAGMA key = \"x'{}'\";", hex(&key.0)))
         .map_err(|e| storage(file, e))?;
     connection
-        .execute_batch("PRAGMA temp_store = MEMORY; PRAGMA foreign_keys = ON; PRAGMA synchronous = FULL;")
+        .execute_batch(
+            "PRAGMA temp_store = MEMORY; PRAGMA foreign_keys = ON; PRAGMA synchronous = FULL;",
+        )
         .map_err(|e| storage(file, e))?;
     // The key is already proved right by the slot, so a file that will not
     // read now is damaged, not keyed wrongly.
@@ -295,7 +309,10 @@ pub fn create(spec: VaultCreateSpec) -> Result<VaultCreated, L0Error> {
 }
 
 /// `create` against a stated SQLite version, for the stub of INV-V02.
-pub fn create_with_version(spec: VaultCreateSpec, sqlite_version: &str) -> Result<VaultCreated, L0Error> {
+pub fn create_with_version(
+    spec: VaultCreateSpec,
+    sqlite_version: &str,
+) -> Result<VaultCreated, L0Error> {
     check_path(&spec.path)?;
     check_sqlite_floor(sqlite_version)?;
     let dir = &spec.path.0;
@@ -320,13 +337,18 @@ fn build_new_vault(spec: &VaultCreateSpec) -> Result<VaultCreated, L0Error> {
     let json = VaultJson {
         format_version: 1,
         vault_id: vault_id.clone(),
-        key_slots: vec![slot_to_json(&keys.user_slot), slot_to_json(&keys.recovery_slot)],
+        key_slots: vec![
+            slot_to_json(&keys.user_slot),
+            slot_to_json(&keys.recovery_slot),
+        ],
     };
     write_vault_json(dir, &json)?;
     fs::create_dir(dir.join(BLOBS_DIR)).map_err(|e| storage(dir, e))?;
     fs::create_dir(dir.join(CACHE_DIR)).map_err(|e| storage(dir, e))?;
     let connection = open_connection(&dir.join(LEDGER_DB), &keys.data_key)?;
-    connection.execute_batch("PRAGMA user_version = 0;").map_err(|e| storage(dir, e))?;
+    connection
+        .execute_batch("PRAGMA user_version = 0;")
+        .map_err(|e| storage(dir, e))?;
     let keep = VaultKeep {
         path: spec.path.clone(),
         vault_id,
@@ -349,14 +371,19 @@ fn build_new_vault(spec: &VaultCreateSpec) -> Result<VaultCreated, L0Error> {
 
 fn random_16() -> Result<[u8; 16], L0Error> {
     let mut bytes = [0_u8; 16];
-    getrandom::fill(&mut bytes).map_err(|e| L0Error::StorageFailed(format!("no random data: {e}")))?;
+    getrandom::fill(&mut bytes)
+        .map_err(|e| L0Error::StorageFailed(format!("no random data: {e}")))?;
     Ok(bytes)
 }
 
 /// `l0.vault_container.open`: the path rule again, the SQLite floor, the key
 /// from a slot, SQLCipher with WAL and `locking_mode=EXCLUSIVE`, and
 /// `quick_check`. Any refusal drops `lock`, which releases the vault lock.
-pub fn open(path: &VaultPath, credential: &Credential, lock: VaultLockGuard) -> Result<VaultHandle, L0Error> {
+pub fn open(
+    path: &VaultPath,
+    credential: &Credential,
+    lock: VaultLockGuard,
+) -> Result<VaultHandle, L0Error> {
     open_with_version(path, credential, lock, &linked_sqlite_version())
 }
 
@@ -397,7 +424,10 @@ pub fn open_with_version(
 pub fn close_parts(connection: Connection, keep: VaultKeep) -> CloseReport {
     drop(connection);
     drop(keep);
-    CloseReport { snapshot_error: None, lock_released: true }
+    CloseReport {
+        snapshot_error: None,
+        lock_released: true,
+    }
 }
 
 /// `l0.vault_container.close`: always releases the vault lock. Before S13 it
@@ -425,7 +455,10 @@ pub fn unit_hash(statements: &[String]) -> String {
 }
 
 fn frozen_hashes(lock_text: &str) -> Vec<&str> {
-    lock_text.lines().filter_map(|line| line.split_once("  ").map(|(hash, _)| hash)).collect()
+    lock_text
+        .lines()
+        .filter_map(|line| line.split_once("  ").map(|(hash, _)| hash))
+        .collect()
 }
 
 /// `l0.vault_container.migrate`: the hash of every unit is checked against
@@ -461,7 +494,8 @@ pub fn migrate_against(
     if current > highest {
         return Err(L0Error::SchemaNewer);
     }
-    let mut pending: Vec<&MigrationUnit> = units.iter().filter(|unit| unit.number > current).collect();
+    let mut pending: Vec<&MigrationUnit> =
+        units.iter().filter(|unit| unit.number > current).collect();
     pending.sort_by_key(|unit| unit.number);
     if pending.is_empty() {
         return Ok(current);
@@ -473,7 +507,10 @@ pub fn migrate_against(
         let _ = connection.execute_batch("ROLLBACK;");
         L0Error::MigrationFailed
     };
-    vault.connection.execute_batch("BEGIN;").map_err(|_| L0Error::MigrationFailed)?;
+    vault
+        .connection
+        .execute_batch("BEGIN;")
+        .map_err(|_| L0Error::MigrationFailed)?;
     for unit in &pending {
         #[cfg(any(test, feature = "test-fixtures"))]
         if vault.migration_fault == Some(unit.number) {
@@ -486,7 +523,9 @@ pub fn migrate_against(
             }
         }
     }
-    let applied = vault.connection.execute_batch(&format!("PRAGMA user_version = {highest}; COMMIT;"));
+    let applied = vault
+        .connection
+        .execute_batch(&format!("PRAGMA user_version = {highest}; COMMIT;"));
     if applied.is_err() {
         return Err(fail(&vault.connection));
     }
@@ -502,7 +541,11 @@ pub fn read_key_slots(vault: &VaultKeep) -> Result<KeySlotSet, L0Error> {
 /// `l0.vault_container.write_key_slots`: refused with `RecoverySlotMissing`,
 /// and `vault.json` unchanged, when the set holds no recovery slot.
 pub fn write_key_slots(vault: &VaultKeep, slots: &KeySlotSet) -> Result<KeySlotSet, L0Error> {
-    if !slots.slots.iter().any(|slot| slot.kind == KeySlotKind::Recovery) {
+    if !slots
+        .slots
+        .iter()
+        .any(|slot| slot.kind == KeySlotKind::Recovery)
+    {
         return Err(L0Error::RecoverySlotMissing);
     }
     let mut json = read_vault_json(&vault.path.0)?;
@@ -546,10 +589,17 @@ mod tests {
         }
         for member in [BLOBS_DIR, CACHE_DIR] {
             assert!(root.join(member).is_dir(), "{member}");
-            assert_eq!(fs::read_dir(root.join(member)).unwrap().count(), 0, "{member} starts empty");
+            assert_eq!(
+                fs::read_dir(root.join(member)).unwrap().count(),
+                0,
+                "{member} starts empty"
+            );
         }
         // INV-V03: the created vault holds its lock from creation.
-        assert!(matches!(lock::acquire(made.handle.path()), Err(L0Error::HeldBy(_))));
+        assert!(matches!(
+            lock::acquire(made.handle.path()),
+            Err(L0Error::HeldBy(_))
+        ));
         assert_eq!(made.recovery_key.len(), 79);
     }
 
@@ -559,17 +609,27 @@ mod tests {
         let made = created(dir.path(), "Test.aurion");
         made.handle
             .connection
-            .execute_batch("CREATE TABLE t (name TEXT); INSERT INTO t VALUES ('Retained earnings');")
+            .execute_batch(
+                "CREATE TABLE t (name TEXT); INSERT INTO t VALUES ('Retained earnings');",
+            )
             .unwrap();
         let root = made.handle.path().0.clone();
         let _ = close(made.handle);
         // INV-V02: the string is in neither file, and plain SQLite reads nothing.
         for member in [VAULT_JSON, LEDGER_DB] {
             let bytes = fs::read(root.join(member)).unwrap();
-            assert!(!bytes.windows(17).any(|w| w == b"Retained earnings"), "{member}");
+            assert!(
+                !bytes.windows(17).any(|w| w == b"Retained earnings"),
+                "{member}"
+            );
         }
         let plain = Connection::open(root.join(LEDGER_DB)).unwrap();
-        assert!(plain.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)).is_err());
+        assert!(
+            plain
+                .query_row("SELECT count(*) FROM sqlite_master", [], |r| r
+                    .get::<_, i64>(0))
+                .is_err()
+        );
         let text = fs::read_to_string(root.join(VAULT_JSON)).unwrap();
         assert!(!text.contains("Test.aurion") && !text.contains("GBP") && !text.contains(PASS));
     }
@@ -578,7 +638,10 @@ mod tests {
     fn the_right_passphrase_reopens_the_data_and_a_wrong_one_is_wrong_key_with_the_lock_released() {
         let dir = tempfile::tempdir().unwrap();
         let made = created(dir.path(), "Test.aurion");
-        made.handle.connection.execute_batch("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (7);").unwrap();
+        made.handle
+            .connection
+            .execute_batch("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (7);")
+            .unwrap();
         let path = made.handle.path().clone();
         assert!(close(made.handle).lock_released);
 
@@ -586,7 +649,10 @@ mod tests {
         assert_eq!(wrong, L0Error::WrongKey);
         // The refused open released the vault lock: the next open can take it.
         let handle = reopen(&path, &Credential::Passphrase(PASS.to_owned())).unwrap();
-        let seven: i64 = handle.connection.query_row("SELECT n FROM t", [], |r| r.get(0)).unwrap();
+        let seven: i64 = handle
+            .connection
+            .query_row("SELECT n FROM t", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(seven, 7);
     }
 
@@ -601,7 +667,11 @@ mod tests {
         let handle = reopen(&path, &recovery).unwrap();
         assert_ne!(handle.keep.slot_id, user_slot);
         let slots = read_key_slots(&handle.keep).unwrap();
-        let used = slots.slots.iter().find(|s| s.id == handle.keep.slot_id).unwrap();
+        let used = slots
+            .slots
+            .iter()
+            .find(|s| s.id == handle.keep.slot_id)
+            .unwrap();
         assert_eq!(used.kind, KeySlotKind::Recovery);
     }
 
@@ -610,15 +680,27 @@ mod tests {
         assert_eq!(check_sqlite_floor("3.51.3"), Ok(()));
         assert_eq!(check_sqlite_floor("3.54.1"), Ok(()));
         assert_eq!(check_sqlite_floor("4.0.0"), Ok(()));
-        assert!(matches!(check_sqlite_floor("3.51.2"), Err(L0Error::SqliteTooOld { .. })));
-        assert!(matches!(check_sqlite_floor("3.9.9"), Err(L0Error::SqliteTooOld { .. })));
-        assert!(matches!(check_sqlite_floor("nonsense"), Err(L0Error::SqliteTooOld { .. })));
+        assert!(matches!(
+            check_sqlite_floor("3.51.2"),
+            Err(L0Error::SqliteTooOld { .. })
+        ));
+        assert!(matches!(
+            check_sqlite_floor("3.9.9"),
+            Err(L0Error::SqliteTooOld { .. })
+        ));
+        assert!(matches!(
+            check_sqlite_floor("nonsense"),
+            Err(L0Error::SqliteTooOld { .. })
+        ));
         assert!(check_sqlite_floor(&linked_sqlite_version()).is_ok());
 
         let dir = tempfile::tempdir().unwrap();
         let refused = create_with_version(spec(dir.path(), "Old.aurion"), "3.51.2").unwrap_err();
         assert!(matches!(refused, L0Error::SqliteTooOld { .. }));
-        assert!(!dir.path().join("Old.aurion").exists(), "nothing is created");
+        assert!(
+            !dir.path().join("Old.aurion").exists(),
+            "nothing is created"
+        );
 
         let made = created(dir.path(), "Test.aurion");
         let path = made.handle.path().clone();
@@ -627,7 +709,10 @@ mod tests {
         let credential = Credential::Passphrase(PASS.to_owned());
         let refused = open_with_version(&path, &credential, guard, "3.51.2").unwrap_err();
         assert!(matches!(refused, L0Error::SqliteTooOld { .. }));
-        assert!(lock::acquire(&path).is_ok(), "the refused open released the lock");
+        assert!(
+            lock::acquire(&path).is_ok(),
+            "the refused open released the lock"
+        );
     }
 
     #[test]
@@ -637,7 +722,11 @@ mod tests {
         fs::create_dir(&sync).unwrap();
         let refused = create(spec(&sync, "Test.aurion")).unwrap_err();
         assert_eq!(refused, L0Error::PathRefused(crate::PathRule::SyncRootName));
-        assert_eq!(fs::read_dir(&sync).unwrap().count(), 0, "nothing was written");
+        assert_eq!(
+            fs::read_dir(&sync).unwrap().count(),
+            0,
+            "nothing was written"
+        );
     }
 
     #[test]
@@ -647,7 +736,10 @@ mod tests {
         let path = made.handle.path().clone();
         let _ = close(made.handle);
         let before = fs::read(path.0.join(VAULT_JSON)).unwrap();
-        assert_eq!(create(spec(dir.path(), "Test.aurion")).unwrap_err(), L0Error::PathExists);
+        assert_eq!(
+            create(spec(dir.path(), "Test.aurion")).unwrap_err(),
+            L0Error::PathExists
+        );
         assert_eq!(fs::read(path.0.join(VAULT_JSON)).unwrap(), before);
     }
 
@@ -666,7 +758,10 @@ mod tests {
     fn four_thousand_zeroed_bytes_make_open_fail_and_release_the_lock() {
         let dir = tempfile::tempdir().unwrap();
         let made = created(dir.path(), "Test.aurion");
-        made.handle.connection.execute_batch("CREATE TABLE t (n INTEGER);").unwrap();
+        made.handle
+            .connection
+            .execute_batch("CREATE TABLE t (n INTEGER);")
+            .unwrap();
         let path = made.handle.path().clone();
         let _ = close(made.handle);
         let mut bytes = fs::read(path.0.join(LEDGER_DB)).unwrap();
@@ -693,11 +788,19 @@ mod tests {
 
     fn unit(number: SchemaVersion, sql: &str) -> MigrationUnit {
         let statements = vec![sql.to_owned()];
-        MigrationUnit { owning_layer: "test".to_owned(), number, sha256: unit_hash(&statements), statements }
+        MigrationUnit {
+            owning_layer: "test".to_owned(),
+            number,
+            sha256: unit_hash(&statements),
+            statements,
+        }
     }
 
     fn lock_of(units: &[MigrationUnit]) -> String {
-        units.iter().map(|u| format!("{}  fixture/{}.sql\n", u.sha256, u.number)).collect()
+        units
+            .iter()
+            .map(|u| format!("{}  fixture/{}.sql\n", u.sha256, u.number))
+            .collect()
     }
 
     fn receipt() -> BackupReceipt {
@@ -709,22 +812,39 @@ mod tests {
     }
 
     fn tables(connection: &Connection) -> Vec<String> {
-        let mut statement = connection.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").unwrap();
-        statement.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect()
+        let mut statement = connection
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+            .unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
     }
 
     #[test]
     fn a_vault_created_in_the_same_act_takes_every_unit_with_no_backup() {
         let dir = tempfile::tempdir().unwrap();
         let mut made = created(dir.path(), "Test.aurion").handle;
-        let units = [unit(1, "CREATE TABLE a (x);"), unit(2, "CREATE TABLE b (y);")];
-        assert_eq!(migrate_against(&mut made, None, &units, &lock_of(&units)), Ok(2));
+        let units = [
+            unit(1, "CREATE TABLE a (x);"),
+            unit(2, "CREATE TABLE b (y);"),
+        ];
+        assert_eq!(
+            migrate_against(&mut made, None, &units, &lock_of(&units)),
+            Ok(2)
+        );
         assert_eq!(made.schema_version(), 2);
         assert_eq!(tables(&made.connection), ["a", "b"]);
         // The version is stored in the file: a reopen sees it.
         let path = made.path().clone();
         let _ = close(made);
-        assert_eq!(reopen(&path, &Credential::Passphrase(PASS.to_owned())).unwrap().schema_version(), 2);
+        assert_eq!(
+            reopen(&path, &Credential::Passphrase(PASS.to_owned()))
+                .unwrap()
+                .schema_version(),
+            2
+        );
     }
 
     #[test]
@@ -733,14 +853,25 @@ mod tests {
         let mut vault = created(dir.path(), "Test.aurion").handle;
         let base = [unit(1, "CREATE TABLE base (x);")];
         migrate_against(&mut vault, None, &base, &lock_of(&base)).unwrap();
-        let units = [base[0].clone(), unit(2, "CREATE TABLE a (x);"), unit(3, "CREATE TABLE b (y);")];
+        let units = [
+            base[0].clone(),
+            unit(2, "CREATE TABLE a (x);"),
+            unit(3, "CREATE TABLE b (y);"),
+        ];
         let lock = lock_of(&units);
         vault.arm_migration_fault(3);
         let failed = migrate_against(&mut vault, Some(&receipt()), &units, &lock).unwrap_err();
         assert_eq!(failed, L0Error::MigrationFailed);
         assert_eq!(vault.schema_version(), 1, "schema version unchanged");
-        assert_eq!(tables(&vault.connection), ["base"], "unit 2 was rolled back too");
-        assert_eq!(migrate_against(&mut vault, Some(&receipt()), &units, &lock), Ok(3));
+        assert_eq!(
+            tables(&vault.connection),
+            ["base"],
+            "unit 2 was rolled back too"
+        );
+        assert_eq!(
+            migrate_against(&mut vault, Some(&receipt()), &units, &lock),
+            Ok(3)
+        );
         assert_eq!(tables(&vault.connection), ["a", "b", "base"]);
     }
 
@@ -752,8 +883,14 @@ mod tests {
         let lock = lock_of(std::slice::from_ref(&good));
         let mut changed = good.clone();
         changed.statements = vec!["CREATE TABLE a (y);".to_owned()];
-        assert_eq!(migrate_against(&mut vault, None, &[changed], &lock), Err(L0Error::FrozenHashMismatch));
-        assert_eq!(migrate_against(&mut vault, None, &[good], ""), Err(L0Error::FrozenHashMismatch));
+        assert_eq!(
+            migrate_against(&mut vault, None, &[changed], &lock),
+            Err(L0Error::FrozenHashMismatch)
+        );
+        assert_eq!(
+            migrate_against(&mut vault, None, &[good], ""),
+            Err(L0Error::FrozenHashMismatch)
+        );
         assert_eq!(vault.schema_version(), 0);
         assert!(tables(&vault.connection).is_empty());
     }
@@ -762,10 +899,17 @@ mod tests {
     fn a_vault_newer_than_the_app_is_refused_and_unchanged() {
         let dir = tempfile::tempdir().unwrap();
         let mut vault = created(dir.path(), "Test.aurion").handle;
-        let three = [unit(1, "CREATE TABLE a (x);"), unit(2, "CREATE TABLE b (x);"), unit(3, "CREATE TABLE c (x);")];
+        let three = [
+            unit(1, "CREATE TABLE a (x);"),
+            unit(2, "CREATE TABLE b (x);"),
+            unit(3, "CREATE TABLE c (x);"),
+        ];
         migrate_against(&mut vault, None, &three, &lock_of(&three)).unwrap();
         let two = &three[..2];
-        assert_eq!(migrate_against(&mut vault, Some(&receipt()), two, &lock_of(two)), Err(L0Error::SchemaNewer));
+        assert_eq!(
+            migrate_against(&mut vault, Some(&receipt()), two, &lock_of(two)),
+            Err(L0Error::SchemaNewer)
+        );
         assert_eq!(vault.schema_version(), 3);
         assert_eq!(tables(&vault.connection), ["a", "b", "c"]);
     }
@@ -777,9 +921,15 @@ mod tests {
         let one = [unit(1, "CREATE TABLE a (x);")];
         migrate_against(&mut vault, None, &one, &lock_of(&one)).unwrap();
         let two = [one[0].clone(), unit(2, "CREATE TABLE b (x);")];
-        assert_eq!(migrate_against(&mut vault, None, &two, &lock_of(&two)), Err(L0Error::MigrationFailed));
+        assert_eq!(
+            migrate_against(&mut vault, None, &two, &lock_of(&two)),
+            Err(L0Error::MigrationFailed)
+        );
         assert_eq!(vault.schema_version(), 1);
-        assert_eq!(migrate_against(&mut vault, Some(&receipt()), &two, &lock_of(&two)), Ok(2));
+        assert_eq!(
+            migrate_against(&mut vault, Some(&receipt()), &two, &lock_of(&two)),
+            Ok(2)
+        );
     }
 
     #[test]
@@ -788,13 +938,23 @@ mod tests {
         let mut vault = created(dir.path(), "Test.aurion").handle;
         let one = [unit(1, "CREATE TABLE a (x);")];
         migrate_against(&mut vault, None, &one, &lock_of(&one)).unwrap();
-        assert_eq!(migrate_against(&mut vault, None, &one, &lock_of(&one)), Ok(1));
+        assert_eq!(
+            migrate_against(&mut vault, None, &one, &lock_of(&one)),
+            Ok(1)
+        );
     }
 
     #[test]
     fn the_compiled_lock_is_the_frozen_list_of_the_tree() {
-        assert!(frozen_hashes(FROZEN_LOCK).iter().all(|hash| hash.len() == 64));
-        assert!(!FROZEN_LOCK.trim().is_empty(), "FROZEN.lock is non-empty from S03");
+        assert!(
+            frozen_hashes(FROZEN_LOCK)
+                .iter()
+                .all(|hash| hash.len() == 64)
+        );
+        assert!(
+            !FROZEN_LOCK.trim().is_empty(),
+            "FROZEN.lock is non-empty from S03"
+        );
     }
 
     #[test]
@@ -806,10 +966,22 @@ mod tests {
         assert_eq!(slots.slots.len(), 2);
         let before = fs::read(keep.path.0.join(VAULT_JSON)).unwrap();
         let only_user = KeySlotSet {
-            slots: slots.slots.iter().filter(|s| s.kind == KeySlotKind::User).cloned().collect(),
+            slots: slots
+                .slots
+                .iter()
+                .filter(|s| s.kind == KeySlotKind::User)
+                .cloned()
+                .collect(),
         };
-        assert_eq!(write_key_slots(keep, &only_user).unwrap_err(), L0Error::RecoverySlotMissing);
-        assert_eq!(fs::read(keep.path.0.join(VAULT_JSON)).unwrap(), before, "vault.json is unchanged");
+        assert_eq!(
+            write_key_slots(keep, &only_user).unwrap_err(),
+            L0Error::RecoverySlotMissing
+        );
+        assert_eq!(
+            fs::read(keep.path.0.join(VAULT_JSON)).unwrap(),
+            before,
+            "vault.json is unchanged"
+        );
         assert_eq!(write_key_slots(keep, &slots).unwrap(), slots);
     }
 }

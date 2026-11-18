@@ -135,6 +135,7 @@ version = "0.1.0"
 dependencies = [
  "aurion-cli",
  "aurion-l1-ledger",
+ "aurion-l2-subledger",
  "aurion-l4-practice",
  "aurion-money",
  "serde",
@@ -151,6 +152,7 @@ version = "0.1.0"
 dependencies = [
  "aurion-l0-platform",
  "aurion-l1-ledger",
+ "aurion-l2-subledger",
  "aurion-l4-practice",
  "aurion-money",
  "rusqlite",

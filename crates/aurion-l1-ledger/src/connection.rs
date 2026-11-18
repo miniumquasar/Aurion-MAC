@@ -58,6 +58,20 @@ pub fn migration_units() -> Vec<aurion_l0_platform::vault_container::MigrationUn
         .collect()
 }
 
+/// What a read function of L1 needs: a SQLite connection to read through.
+/// A [`LedgerConnection`] and a [`crate::posting::UnitHandle`] both give one, so
+/// the same read runs outside a unit and inside the transaction of one.
+pub trait LedgerRead {
+    /// The connection to read through.
+    fn read_sql(&self) -> &Connection;
+}
+
+impl LedgerRead for LedgerConnection {
+    fn read_sql(&self) -> &Connection {
+        &self.connection
+    }
+}
+
 /// An open SQLite connection handed to L1: the development file in S01 and
 /// S02. It also carries the audit codes and actor kinds registered on it
 /// for the life of the process (`l1.audit.register_actions`).
@@ -165,7 +179,10 @@ impl LedgerConnection {
         body: impl FnOnce(&OuterUnit<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
         let transaction = self.connection.transaction().map_err(LedgerError::from)?;
-        let unit = OuterUnit { connection: &transaction, registry: &self.registry };
+        let unit = OuterUnit {
+            connection: &transaction,
+            registry: &self.registry,
+        };
         let value = body(&unit)?;
         transaction.commit().map_err(LedgerError::from)?;
         Ok(value)
@@ -374,7 +391,9 @@ mod tests {
         assert_eq!(units.len(), MIGRATIONS.len());
         for unit in &units {
             assert!(
-                FROZEN_LOCK.lines().any(|line| line.starts_with(&format!("{}  ", unit.sha256))),
+                FROZEN_LOCK
+                    .lines()
+                    .any(|line| line.starts_with(&format!("{}  ", unit.sha256))),
                 "unit {} is not in FROZEN.lock",
                 unit.number
             );

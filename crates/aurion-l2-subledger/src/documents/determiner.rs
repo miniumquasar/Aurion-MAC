@@ -4,9 +4,11 @@
 //! pinned the determiner is [`ManualTaxDeterminer`], whose rules are the
 //! user-defined flat-rate codes of the vault.
 
-use aurion_l1_ledger::chart::AccountId;
-use aurion_l1_ledger::posting::{DocumentDates, DocumentType, ObligationPeriod, TaxComponent, TaxRole};
 use aurion_l1_ledger::Date;
+use aurion_l1_ledger::chart::AccountId;
+use aurion_l1_ledger::posting::{
+    DocumentDates, DocumentType, ObligationPeriod, TaxComponent, TaxRole,
+};
 use aurion_money::{Decimal, Money, RoundingMode};
 
 use super::tax::{FlatRate, LineAmount, PriceMode, RoundingLevel, TaxError, tax_for_lines};
@@ -141,7 +143,10 @@ pub trait TaxDeterminer {
     /// The tax of every line of a document.
     fn tax_for_document(&self, request: &TaxRequest) -> Result<TaxResult, DeterminerError>;
     /// The statutory periods a document belongs to, per obligation.
-    fn statutory_period_for(&self, request: &PeriodRequest) -> Result<Vec<ObligationPeriod>, DeterminerError>;
+    fn statutory_period_for(
+        &self,
+        request: &PeriodRequest,
+    ) -> Result<Vec<ObligationPeriod>, DeterminerError>;
 }
 
 /// `l2.documents.manual_tax_for_document`: one flat-rate Output component per
@@ -153,18 +158,28 @@ pub fn manual_tax_for_document(request: &TaxRequest) -> Result<TaxResult, Determ
         if line.code.retired {
             return Err(DeterminerError::TaxCodeRetired);
         }
-        let index = match codes.iter().position(|code| code.tax_code_id == line.code.tax_code_id) {
+        let index = match codes
+            .iter()
+            .position(|code| code.tax_code_id == line.code.tax_code_id)
+        {
             Some(index) => index,
             None => {
                 codes.push(line.code);
                 codes.len() - 1
             }
         };
-        lines.push(LineAmount { amount: line.amount, code: index });
+        lines.push(LineAmount {
+            amount: line.amount,
+            code: index,
+        });
     }
     let flat: Vec<FlatRate> = codes
         .iter()
-        .map(|code| FlatRate { rate: code.rate, mode: code.mode, level: code.level })
+        .map(|code| FlatRate {
+            rate: code.rate,
+            mode: code.mode,
+            level: code.level,
+        })
         .collect();
     let taxes = tax_for_lines(&flat, &lines, request.price_mode)?;
     let results = request
@@ -188,13 +203,19 @@ pub fn manual_tax_for_document(request: &TaxRequest) -> Result<TaxResult, Determ
             output_account: line.code.output_account,
         })
         .collect();
-    Ok(TaxResult { lines: results, pin_set_id: None, module_versions: Vec::new() })
+    Ok(TaxResult {
+        lines: results,
+        pin_set_id: None,
+        module_versions: Vec::new(),
+    })
 }
 
 /// `l2.documents.manual_statutory_period_for`: per obligation, the statutory
 /// period that contains the document's date. There are no period records
 /// before S08, so the list is empty.
-pub fn manual_statutory_period_for(_request: &PeriodRequest) -> Result<Vec<ObligationPeriod>, DeterminerError> {
+pub fn manual_statutory_period_for(
+    _request: &PeriodRequest,
+) -> Result<Vec<ObligationPeriod>, DeterminerError> {
     Ok(Vec::new())
 }
 
@@ -207,7 +228,10 @@ impl TaxDeterminer for ManualTaxDeterminer {
         manual_tax_for_document(request)
     }
 
-    fn statutory_period_for(&self, request: &PeriodRequest) -> Result<Vec<ObligationPeriod>, DeterminerError> {
+    fn statutory_period_for(
+        &self,
+        request: &PeriodRequest,
+    ) -> Result<Vec<ObligationPeriod>, DeterminerError> {
         manual_statutory_period_for(request)
     }
 }

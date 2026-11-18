@@ -16,7 +16,7 @@ use crate::canonical::{Canonical, ObjectBuilder};
 use crate::ids::opaque_id;
 use crate::journal::{GENERAL_JOURNAL, SALES_JOURNAL};
 use crate::posting::BookId;
-use crate::{LedgerConnection, LedgerError, UtcTimestamp};
+use crate::{LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 
 opaque_id!(
     /// The id of an account.
@@ -492,8 +492,8 @@ pub fn create_book(
 /// reads to set the session's book (D-184).
 ///
 /// Errors: `NotFound` when the connection holds no book.
-pub fn book(ledger: &LedgerConnection) -> Result<Book, LedgerError> {
-    book_in(&ledger.connection)?.ok_or(LedgerError::NotFound)
+pub fn book(ledger: &(impl LedgerRead + ?Sized)) -> Result<Book, LedgerError> {
+    book_in(ledger.read_sql())?.ok_or(LedgerError::NotFound)
 }
 
 /// `l1.chart.save_account`: inserts a new version row of an account,
@@ -655,11 +655,11 @@ pub fn save_account(
 /// `l1.chart.list_accounts`: the accounts of the book that match `filter`,
 /// each as its newest version, in code order.
 pub fn list_accounts(
-    ledger: &LedgerConnection,
+    ledger: &(impl LedgerRead + ?Sized),
     filter: &ChartFilter,
 ) -> Result<Vec<Account>, LedgerError> {
     let mut statement = ledger
-        .connection
+        .read_sql()
         .prepare(&format!("{CURRENT_VERSIONS} ORDER BY code, account_id"))?;
     let rows = statement.query_map([], VersionRow::read)?;
     let mut accounts = Vec::new();

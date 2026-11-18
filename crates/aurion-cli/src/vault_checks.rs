@@ -45,13 +45,34 @@ macro_rules! ensure {
 
 /// The bindings of the S03 vault rows.
 pub const BINDINGS: &[Binding] = &[
-    Binding { id: "INV-V01", check: inv_v01 },
-    Binding { id: "INV-V02", check: inv_v02 },
-    Binding { id: "INV-V03", check: inv_v03 },
-    Binding { id: "INV-V04", check: inv_v04 },
-    Binding { id: "INV-V05", check: inv_v05 },
-    Binding { id: "INV-V06", check: inv_v06 },
-    Binding { id: "INV-V07", check: inv_v07 },
+    Binding {
+        id: "INV-V01",
+        check: inv_v01,
+    },
+    Binding {
+        id: "INV-V02",
+        check: inv_v02,
+    },
+    Binding {
+        id: "INV-V03",
+        check: inv_v03,
+    },
+    Binding {
+        id: "INV-V04",
+        check: inv_v04,
+    },
+    Binding {
+        id: "INV-V05",
+        check: inv_v05,
+    },
+    Binding {
+        id: "INV-V06",
+        check: inv_v06,
+    },
+    Binding {
+        id: "INV-V07",
+        check: inv_v07,
+    },
 ];
 
 // ---- helpers -----------------------------------------------------------------
@@ -75,7 +96,10 @@ fn call<R: DeserializeOwned>(
 }
 
 /// The code of the refusal a call must end in.
-fn refused<T: std::fmt::Debug>(what: &str, result: Result<T, CommandError>) -> Result<String, String> {
+fn refused<T: std::fmt::Debug>(
+    what: &str,
+    result: Result<T, CommandError>,
+) -> Result<String, String> {
     match result {
         Ok(value) => Err(format!("{what} succeeded with {value:?}")),
         Err(error) => Ok(error.code().to_owned()),
@@ -95,7 +119,12 @@ fn text(path: &Path) -> String {
 }
 
 fn stamp(bench: &Bench) -> String {
-    bench.fresh.clock.instant().to_string().replace(['-', ':'], "")
+    bench
+        .fresh
+        .clock
+        .instant()
+        .to_string()
+        .replace(['-', ':'], "")
 }
 
 fn open_args(path: &Path, credential: Value) -> Value {
@@ -121,16 +150,29 @@ fn names_in(dir: &Path) -> Result<Vec<String>, String> {
 }
 
 fn tail_hash(bench: &Bench, session: &str) -> Result<String, String> {
-    let session = bench.fresh.commands.session(session).ok_or("the session is not live")?;
+    let session = bench
+        .fresh
+        .commands
+        .session(session)
+        .ok_or("the session is not live")?;
     let chain = audit::verify_chain(session.connection(), &AuditRange::ALL)
         .map_err(|error| format!("the audit chain: {error}"))?;
-    ensure!(chain.ok, "the audit chain is broken at {:?}", chain.first_bad_seq);
+    ensure!(
+        chain.ok,
+        "the audit chain is broken at {:?}",
+        chain.first_bad_seq
+    );
     Ok(chain.tail_hash)
 }
 
 fn whole_tb(bench: &mut Bench, session: &str) -> Result<TrialBalance, String> {
-    call(bench, Some(session), CommandName::TrialBalance, whole_range())
-        .map_err(|error| format!("the trial balance: {error}"))
+    call(
+        bench,
+        Some(session),
+        CommandName::TrialBalance,
+        whole_range(),
+    )
+    .map_err(|error| format!("the trial balance: {error}"))
 }
 
 /// The books of JS, posted, with the clock moved one second between posts.
@@ -143,14 +185,28 @@ fn post_js(bench: &mut Bench) -> Result<(), String> {
 }
 
 fn close(bench: &mut Bench, session: &str) -> Result<CloseReportView, String> {
-    call(bench, Some(session), CommandName::CloseVault, json!({})).map_err(|error| format!("closing: {error}"))
+    call(bench, Some(session), CommandName::CloseVault, json!({}))
+        .map_err(|error| format!("closing: {error}"))
 }
 
-fn open_with(bench: &mut Bench, path: &Path, credential: Value) -> Result<SessionView, CommandError> {
-    call(bench, None, CommandName::OpenVault, open_args(path, credential))
+fn open_with(
+    bench: &mut Bench,
+    path: &Path,
+    credential: Value,
+) -> Result<SessionView, CommandError> {
+    call(
+        bench,
+        None,
+        CommandName::OpenVault,
+        open_args(path, credential),
+    )
 }
 
-fn restore(bench: &mut Bench, file: &str, destination: &Path) -> Result<RestoreResult, CommandError> {
+fn restore(
+    bench: &mut Bench,
+    file: &str,
+    destination: &Path,
+) -> Result<RestoreResult, CommandError> {
     call(
         bench,
         None,
@@ -171,35 +227,65 @@ pub fn inv_v01(_slice: Slice) -> Result<(), String> {
     let t1 = whole_tb(&mut bench, &me)?;
     let h1 = tail_hash(&bench, &me)?;
     bench.tick()?;
-    let b1: BackupReceiptView =
-        call(&mut bench, Some(&me), CommandName::BackupVault, json!({"target": text(&root)}))
-            .map_err(|error| format!("backup B1: {error}"))?;
+    let b1: BackupReceiptView = call(
+        &mut bench,
+        Some(&me),
+        CommandName::BackupVault,
+        json!({"target": text(&root)}),
+    )
+    .map_err(|error| format!("backup B1: {error}"))?;
     close(&mut bench, &me)?;
 
     // Zero 4096 bytes inside ledger.db: open fails, nothing is opened.
     let ledger = test.join("ledger.db");
     let mut bytes = fs::read(&ledger).map_err(|e| format!("reading ledger.db: {e}"))?;
-    ensure!(bytes.len() >= 8192, "ledger.db is only {} bytes", bytes.len());
+    ensure!(
+        bytes.len() >= 8192,
+        "ledger.db is only {} bytes",
+        bytes.len()
+    );
     bytes[4096..8192].fill(0);
     fs::write(&ledger, bytes).map_err(|e| format!("damaging ledger.db: {e}"))?;
-    let damaged = refused("open of the damaged vault", open_with(&mut bench, &test, passphrase()))?;
-    ensure!(damaged == "QuickCheckFailed", "the damaged vault opens with {damaged}, not QuickCheckFailed");
-    ensure!(lock::acquire(&VaultPath(test.clone())).is_ok(), "the failed open left the vault locked");
+    let damaged = refused(
+        "open of the damaged vault",
+        open_with(&mut bench, &test, passphrase()),
+    )?;
+    ensure!(
+        damaged == "QuickCheckFailed",
+        "the damaged vault opens with {damaged}, not QuickCheckFailed"
+    );
+    ensure!(
+        lock::acquire(&VaultPath(test.clone())).is_ok(),
+        "the failed open left the vault locked"
+    );
 
     // Restore B1 with destination Test.aurion.
     bench.tick()?;
     let staging_name = format!("Test.aurion.restoring-{}", stamp(&bench));
-    let restored = restore(&mut bench, &b1.path, &test).map_err(|e| format!("restore of B1: {e}"))?;
+    let restored =
+        restore(&mut bench, &b1.path, &test).map_err(|e| format!("restore of B1: {e}"))?;
     ensure!(
         Path::new(&restored.staging_path) == root.join(&staging_name),
         "the staging directory is {}, not {staging_name}",
         restored.staging_path
     );
-    ensure!(Path::new(&restored.destination) == test, "the destination is {}", restored.destination);
+    ensure!(
+        Path::new(&restored.destination) == test,
+        "the destination is {}",
+        restored.destination
+    );
     ensure!(restored.verification.ok, "the backup does not verify");
-    for due in ["schema_version", "quick_check", "trial_balance_zero", "audit_chain"] {
+    for due in [
+        "schema_version",
+        "quick_check",
+        "trial_balance_zero",
+        "audit_chain",
+    ] {
         ensure!(
-            restored.checks.iter().any(|c| c.name == due && c.outcome == "passed"),
+            restored
+                .checks
+                .iter()
+                .any(|c| c.name == due && c.outcome == "passed"),
             "the check {due} did not pass"
         );
     }
@@ -208,25 +294,58 @@ pub fn inv_v01(_slice: Slice) -> Result<(), String> {
         "the damaged Test.aurion was touched"
     );
     let copy = restored.session.session_id.clone();
-    ensure!(whole_tb(&mut bench, &copy)? == t1, "the restored copy's trial balance differs from T1");
-    ensure!(tail_hash(&bench, &copy)? == h1, "the restored copy's audit tail differs from H1");
+    ensure!(
+        whole_tb(&mut bench, &copy)? == t1,
+        "the restored copy's trial balance differs from T1"
+    );
+    ensure!(
+        tail_hash(&bench, &copy)? == h1,
+        "the restored copy's audit tail differs from H1"
+    );
 
     // Accept in the Owner session on the copy.
     bench.tick()?;
     let replaced_name = format!("Test.aurion.replaced-{}", stamp(&bench));
-    let accepted: ReplaceReceiptView = call(&mut bench, Some(&copy), CommandName::AcceptRestore, json!({}))
-        .map_err(|error| format!("accept: {error}"))?;
+    let accepted: ReplaceReceiptView = call(
+        &mut bench,
+        Some(&copy),
+        CommandName::AcceptRestore,
+        json!({}),
+    )
+    .map_err(|error| format!("accept: {error}"))?;
     ensure!(
-        accepted.replaced_path.as_deref().map(Path::new) == Some(root.join(&replaced_name).as_path()),
+        accepted.replaced_path.as_deref().map(Path::new)
+            == Some(root.join(&replaced_name).as_path()),
         "the replaced path is {:?}, not {replaced_name}",
         accepted.replaced_path
     );
-    ensure!(root.join(&replaced_name).is_dir(), "the old vault is not kept");
-    ensure!(!root.join(&staging_name).exists(), "the staging directory is still there");
-    let after = refused("a call in the accepted copy's session", call::<Value>(&mut bench, Some(&copy), CommandName::TrialBalance, json!({})))?;
-    ensure!(after == "NoSession", "a session remains after accept ({after})");
-    let reopened = open_with(&mut bench, &test, passphrase()).map_err(|e| format!("open after accept: {e}"))?;
-    ensure!(whole_tb(&mut bench, &reopened.session_id)? == t1, "the vault after accept differs from T1");
+    ensure!(
+        root.join(&replaced_name).is_dir(),
+        "the old vault is not kept"
+    );
+    ensure!(
+        !root.join(&staging_name).exists(),
+        "the staging directory is still there"
+    );
+    let after = refused(
+        "a call in the accepted copy's session",
+        call::<Value>(
+            &mut bench,
+            Some(&copy),
+            CommandName::TrialBalance,
+            json!({}),
+        ),
+    )?;
+    ensure!(
+        after == "NoSession",
+        "a session remains after accept ({after})"
+    );
+    let reopened = open_with(&mut bench, &test, passphrase())
+        .map_err(|e| format!("open after accept: {e}"))?;
+    ensure!(
+        whole_tb(&mut bench, &reopened.session_id)? == t1,
+        "the vault after accept differs from T1"
+    );
     close(&mut bench, &reopened.session_id)?;
 
     // One flipped byte in a copy of B1: HashMismatch, nothing unpacked.
@@ -237,56 +356,114 @@ pub fn inv_v01(_slice: Slice) -> Result<(), String> {
     fs::write(&copy_of_b1, flipped).map_err(|e| format!("writing the copy of B1: {e}"))?;
     let before = names_in(&root)?;
     bench.tick()?;
-    let refusal = refused("restore of the flipped copy", restore(&mut bench, &text(&copy_of_b1), &test))?;
-    ensure!(refusal == "HashMismatch", "the flipped copy is refused with {refusal}, not HashMismatch");
-    ensure!(names_in(&root)? == before, "the refused restore changed the directory");
+    let refusal = refused(
+        "restore of the flipped copy",
+        restore(&mut bench, &text(&copy_of_b1), &test),
+    )?;
+    ensure!(
+        refusal == "HashMismatch",
+        "the flipped copy is refused with {refusal}, not HashMismatch"
+    );
+    ensure!(
+        names_in(&root)? == before,
+        "the refused restore changed the directory"
+    );
 
     // The fault between the two renames.
     bench.tick()?;
-    let first = restore(&mut bench, &b1.path, &test).map_err(|e| format!("second restore of B1: {e}"))?;
+    let first =
+        restore(&mut bench, &b1.path, &test).map_err(|e| format!("second restore of B1: {e}"))?;
     let first_staging = PathBuf::from(&first.staging_path);
     bench.tick()?;
     let swap_replaced = format!("Test.aurion.replaced-{}", stamp(&bench));
     backup::arm_restore_swap_fault();
-    let failed = call::<Value>(&mut bench, Some(&first.session.session_id), CommandName::AcceptRestore, json!({}));
+    let failed = call::<Value>(
+        &mut bench,
+        Some(&first.session.session_id),
+        CommandName::AcceptRestore,
+        json!({}),
+    );
     let error = failed.err().ok_or("the faulted accept succeeded")?;
-    ensure!(error.code() == "ReplaceFailed", "the faulted accept ends with {}", error.code());
+    ensure!(
+        error.code() == "ReplaceFailed",
+        "the faulted accept ends with {}",
+        error.code()
+    );
     let named = error.to_string();
     ensure!(
-        named.contains(&text(&first_staging)) && named.contains(&swap_replaced) && named.contains(&text(&test)),
+        named.contains(&text(&first_staging))
+            && named.contains(&swap_replaced)
+            && named.contains(&text(&test)),
         "ReplaceFailed does not name every path: {named}"
     );
-    ensure!(root.join(&swap_replaced).join("ledger.db").is_file(), "the old vault is not whole under its replaced name");
-    ensure!(first_staging.join("ledger.db").is_file(), "the staging directory is not whole");
+    ensure!(
+        root.join(&swap_replaced).join("ledger.db").is_file(),
+        "the old vault is not whole under its replaced name"
+    );
+    ensure!(
+        first_staging.join("ledger.db").is_file(),
+        "the staging directory is not whole"
+    );
     let staged = open_with(&mut bench, &first_staging, passphrase())
         .map_err(|e| format!("the staging directory does not open: {e}"))?;
-    ensure!(whole_tb(&mut bench, &staged.session_id)? == t1, "the staging directory's trial balance differs from T1");
+    ensure!(
+        whole_tb(&mut bench, &staged.session_id)? == t1,
+        "the staging directory's trial balance differs from T1"
+    );
     close(&mut bench, &staged.session_id)?;
 
     // A fresh restore of B1 to Test.aurion, then accept.
     bench.tick()?;
-    let fresh = restore(&mut bench, &b1.path, &test).map_err(|e| format!("third restore of B1: {e}"))?;
+    let fresh =
+        restore(&mut bench, &b1.path, &test).map_err(|e| format!("third restore of B1: {e}"))?;
     bench.tick()?;
-    call::<ReplaceReceiptView>(&mut bench, Some(&fresh.session.session_id), CommandName::AcceptRestore, json!({}))
-        .map_err(|e| format!("accept after the fault: {e}"))?;
-    let recovered = open_with(&mut bench, &test, passphrase()).map_err(|e| format!("open after recovery: {e}"))?;
-    ensure!(whole_tb(&mut bench, &recovered.session_id)? == t1, "the recovered vault differs from T1");
+    call::<ReplaceReceiptView>(
+        &mut bench,
+        Some(&fresh.session.session_id),
+        CommandName::AcceptRestore,
+        json!({}),
+    )
+    .map_err(|e| format!("accept after the fault: {e}"))?;
+    let recovered = open_with(&mut bench, &test, passphrase())
+        .map_err(|e| format!("open after recovery: {e}"))?;
+    ensure!(
+        whole_tb(&mut bench, &recovered.session_id)? == t1,
+        "the recovered vault differs from T1"
+    );
     close(&mut bench, &recovered.session_id)?;
 
     // New.aurion, a path that does not exist.
     bench.tick()?;
     let new_path = root.join("New.aurion");
     let before_new = names_in(&root)?;
-    let to_new = restore(&mut bench, &b1.path, &new_path).map_err(|e| format!("restore to New.aurion: {e}"))?;
+    let to_new = restore(&mut bench, &b1.path, &new_path)
+        .map_err(|e| format!("restore to New.aurion: {e}"))?;
     bench.tick()?;
-    let receipt: ReplaceReceiptView =
-        call(&mut bench, Some(&to_new.session.session_id), CommandName::AcceptRestore, json!({}))
-            .map_err(|e| format!("accept to New.aurion: {e}"))?;
-    ensure!(receipt.replaced_path.is_none(), "a replaced path exists for a destination that did not");
-    let added: Vec<String> = names_in(&root)?.into_iter().filter(|n| !before_new.contains(n)).collect();
-    ensure!(added == ["New.aurion"], "restoring to a new path added {added:?}");
-    let opened = open_with(&mut bench, &new_path, passphrase()).map_err(|e| format!("open of New.aurion: {e}"))?;
-    ensure!(whole_tb(&mut bench, &opened.session_id)? == t1, "New.aurion differs from T1");
+    let receipt: ReplaceReceiptView = call(
+        &mut bench,
+        Some(&to_new.session.session_id),
+        CommandName::AcceptRestore,
+        json!({}),
+    )
+    .map_err(|e| format!("accept to New.aurion: {e}"))?;
+    ensure!(
+        receipt.replaced_path.is_none(),
+        "a replaced path exists for a destination that did not"
+    );
+    let added: Vec<String> = names_in(&root)?
+        .into_iter()
+        .filter(|n| !before_new.contains(n))
+        .collect();
+    ensure!(
+        added == ["New.aurion"],
+        "restoring to a new path added {added:?}"
+    );
+    let opened = open_with(&mut bench, &new_path, passphrase())
+        .map_err(|e| format!("open of New.aurion: {e}"))?;
+    ensure!(
+        whole_tb(&mut bench, &opened.session_id)? == t1,
+        "New.aurion differs from T1"
+    );
     close(&mut bench, &opened.session_id)?;
     Ok(())
 }
@@ -304,14 +481,28 @@ pub fn inv_v02(_slice: Slice) -> Result<(), String> {
 
     let wrong = refused(
         "open with a wrong passphrase",
-        open_with(&mut bench, &test, json!({"kind": "passphrase", "text": "wrong-pass-1"})),
+        open_with(
+            &mut bench,
+            &test,
+            json!({"kind": "passphrase", "text": "wrong-pass-1"}),
+        ),
     )?;
-    ensure!(wrong == "WrongKey", "a wrong passphrase gives {wrong}, not WrongKey");
-    ensure!(lock::acquire(&VaultPath(test.clone())).is_ok(), "the wrong key left the vault locked");
+    ensure!(
+        wrong == "WrongKey",
+        "a wrong passphrase gives {wrong}, not WrongKey"
+    );
+    ensure!(
+        lock::acquire(&VaultPath(test.clone())).is_ok(),
+        "the wrong key left the vault locked"
+    );
 
     bench.tick()?;
-    let by_recovery = open_with(&mut bench, &test, json!({"kind": "recovery_key", "text": recovery_key}))
-        .map_err(|e| format!("the recovery key does not open: {e}"))?;
+    let by_recovery = open_with(
+        &mut bench,
+        &test,
+        json!({"kind": "recovery_key", "text": recovery_key}),
+    )
+    .map_err(|e| format!("the recovery key does not open: {e}"))?;
     ensure!(
         by_recovery.user_id.to_string() == "1" && by_recovery.role == Role::Owner,
         "the recovery key opens as user {} role {:?}",
@@ -319,12 +510,17 @@ pub fn inv_v02(_slice: Slice) -> Result<(), String> {
         by_recovery.role
     );
     let events = {
-        let session = bench.fresh.commands.session(&by_recovery.session_id).ok_or("no session")?;
+        let session = bench
+            .fresh
+            .commands
+            .session(&by_recovery.session_id)
+            .ok_or("no session")?;
         audit::list_events(session.connection(), &Default::default()).map_err(|e| e.to_string())?
     };
     let last = events.last().ok_or("no audit row")?;
     ensure!(
-        last.action.as_str() == "VAULT_OPENED" && last.actor == ActorRef::Human(by_recovery.user_id),
+        last.action.as_str() == "VAULT_OPENED"
+            && last.actor == ActorRef::Human(by_recovery.user_id),
         "the last row is {} by {:?}, not VAULT_OPENED by the Owner",
         last.action.as_str(),
         last.actor
@@ -336,13 +532,18 @@ pub fn inv_v02(_slice: Slice) -> Result<(), String> {
     let ledger = test.join("ledger.db");
     let plain = Connection::open(&ledger).map_err(|e| format!("plain open: {e}"))?;
     ensure!(
-        plain.query_row("SELECT COUNT(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)).is_err(),
+        plain
+            .query_row("SELECT COUNT(*) FROM sqlite_master", [], |r| r
+                .get::<_, i64>(0))
+            .is_err(),
         "plain SQLite reads the ledger"
     );
     for member in ["ledger.db", "vault.json"] {
         let bytes = fs::read(test.join(member)).map_err(|e| format!("{member}: {e}"))?;
         ensure!(
-            !bytes.windows(17).any(|window| window == b"Retained earnings"),
+            !bytes
+                .windows(17)
+                .any(|window| window == b"Retained earnings"),
             "{member} holds the text of an account name"
         );
     }
@@ -361,7 +562,10 @@ pub fn inv_v02(_slice: Slice) -> Result<(), String> {
         "SQLite 3.51.2 gives {:?}, not SqliteTooOld",
         too_old.map(|_| ())
     );
-    ensure!(lock::acquire(&path).is_ok(), "SqliteTooOld left the vault locked");
+    ensure!(
+        lock::acquire(&path).is_ok(),
+        "SqliteTooOld left the vault locked"
+    );
     Ok(())
 }
 
@@ -394,9 +598,14 @@ pub fn inv_v03(_slice: Slice) -> Result<(), String> {
 
     // B on Test.aurion: HeldBy, shown the holder read from lock.holder; B wrote nothing.
     let before = fs::read(test.join("ledger.db")).map_err(|e| e.to_string())?;
-    let holder = fs::read_to_string(test.join("lock.holder")).map_err(|e| format!("lock.holder: {e}"))?;
+    let holder =
+        fs::read_to_string(test.join("lock.holder")).map_err(|e| format!("lock.holder: {e}"))?;
     let on_test = run_child(&["open", &text(&test)])?;
-    ensure!(on_test.printed.starts_with("HeldBy"), "B on Test.aurion printed {:?}", on_test.printed);
+    ensure!(
+        on_test.printed.starts_with("HeldBy"),
+        "B on Test.aurion printed {:?}",
+        on_test.printed
+    );
     ensure!(
         on_test.printed.contains(holder.trim()),
         "B was not shown the holder {holder:?}: {:?}",
@@ -412,12 +621,23 @@ pub fn inv_v03(_slice: Slice) -> Result<(), String> {
     bench.post(&J2, "v03-j2")?;
     bench.tick()?;
     close(&mut bench, &me)?;
-    ensure!(!test.join("lock.holder").exists(), "A's close left lock.holder");
+    ensure!(
+        !test.join("lock.holder").exists(),
+        "A's close left lock.holder"
+    );
     let b_open = run_child(&["open", &text(&test)])?;
-    ensure!(b_open.printed == "OPENED", "B after A's close printed {:?}", b_open.printed);
-    ensure!(!test.join("lock.holder").exists(), "B's close left lock.holder");
+    ensure!(
+        b_open.printed == "OPENED",
+        "B after A's close printed {:?}",
+        b_open.printed
+    );
+    ensure!(
+        !test.join("lock.holder").exists(),
+        "B's close left lock.holder"
+    );
     bench.tick()?;
-    let again = open_with(&mut bench, &test, passphrase()).map_err(|e| format!("A opens again: {e}"))?;
+    let again =
+        open_with(&mut bench, &test, passphrase()).map_err(|e| format!("A opens again: {e}"))?;
     close(&mut bench, &again.session_id)?;
     close(&mut bench, &created.session.session_id)?;
     Ok(())
@@ -446,23 +666,44 @@ pub fn inv_v04(_slice: Slice) -> Result<(), String> {
     let expected_rows = events + 3;
 
     let child = run_child(&["crash-commit", &text(&test), &draft.to_string(), "K1"])?;
-    ensure!(child.killed, "the child was not killed at the fault point: {child:?}");
-    ensure!(child.printed.is_empty(), "the child printed {:?} after the fault point", child.printed);
+    ensure!(
+        child.killed,
+        "the child was not killed at the fault point: {child:?}"
+    );
+    ensure!(
+        child.printed.is_empty(),
+        "the child printed {:?} after the fault point",
+        child.printed
+    );
 
     bench.tick()?;
-    let reopened = open_with(&mut bench, &test, passphrase()).map_err(|e| format!("the open sequence after a crash: {e}"))?;
+    let reopened = open_with(&mut bench, &test, passphrase())
+        .map_err(|e| format!("the open sequence after a crash: {e}"))?;
     let me = reopened.session_id.clone();
     // The bench's helpers read the attached session: it is the reopened one now.
     bench.fresh.session = reopened.clone();
-    ensure!(bench.fresh.commands.session(&me).is_some(), "no session after the reopen");
-    ensure!(whole_tb(&mut bench, &me)? == t1, "the trial balance differs from T1 after the crash");
-    let listed: Vec<_> = call::<Vec<Value>>(&mut bench, Some(&me), CommandName::ListDocuments, json!({}))
-        .map_err(|e| e.to_string())?;
-    ensure!(listed.len() == documents, "{} documents after the crash, not {documents}", listed.len());
+    ensure!(
+        bench.fresh.commands.session(&me).is_some(),
+        "no session after the reopen"
+    );
+    ensure!(
+        whole_tb(&mut bench, &me)? == t1,
+        "the trial balance differs from T1 after the crash"
+    );
+    let listed: Vec<_> =
+        call::<Vec<Value>>(&mut bench, Some(&me), CommandName::ListDocuments, json!({}))
+            .map_err(|e| e.to_string())?;
+    ensure!(
+        listed.len() == documents,
+        "{} documents after the crash, not {documents}",
+        listed.len()
+    );
     let after = {
         let session = bench.fresh.commands.session(&me).ok_or("no session")?;
-        let rows = audit::list_events(session.connection(), &Default::default()).map_err(|e| e.to_string())?;
-        let chain = audit::verify_chain(session.connection(), &AuditRange::ALL).map_err(|e| e.to_string())?;
+        let rows = audit::list_events(session.connection(), &Default::default())
+            .map_err(|e| e.to_string())?;
+        let chain = audit::verify_chain(session.connection(), &AuditRange::ALL)
+            .map_err(|e| e.to_string())?;
         ensure!(chain.ok, "the chain does not verify after the crash");
         rows
     };
@@ -490,7 +731,10 @@ pub fn inv_v04(_slice: Slice) -> Result<(), String> {
         receipt["journal_code"] == "GJ" && receipt["number"] == 2 && receipt["replayed"] == false,
         "the recommit gives {receipt}"
     );
-    ensure!(bench.documents()?.len() == documents + 1, "the recommit did not add exactly one document");
+    ensure!(
+        bench.documents()?.len() == documents + 1,
+        "the recommit did not add exactly one document"
+    );
     close(&mut bench, &me)?;
     Ok(())
 }
@@ -506,22 +750,38 @@ pub fn inv_v05(_slice: Slice) -> Result<(), String> {
     let root = bench.fresh.directory().to_path_buf();
     let digest = bench.digest()?;
     let t1 = whole_tb(&mut bench, &me)?;
-    fs::write(test.join("cache").join("cache.db"), "rebuildable").map_err(|e| format!("cache: {e}"))?;
+    fs::write(test.join("cache").join("cache.db"), "rebuildable")
+        .map_err(|e| format!("cache: {e}"))?;
     bench.tick()?;
-    let b1: BackupReceiptView = call(&mut bench, Some(&me), CommandName::BackupVault, json!({"target": text(&root)}))
-        .map_err(|e| format!("backup B1: {e}"))?;
+    let b1: BackupReceiptView = call(
+        &mut bench,
+        Some(&me),
+        CommandName::BackupVault,
+        json!({"target": text(&root)}),
+    )
+    .map_err(|e| format!("backup B1: {e}"))?;
     bench.tick()?;
     close(&mut bench, &me)?;
     fs::remove_dir_all(test.join("cache")).map_err(|e| format!("deleting cache/: {e}"))?;
     bench.tick()?;
-    let reopened = open_with(&mut bench, &test, passphrase()).map_err(|e| format!("open without cache/: {e}"))?;
+    let reopened = open_with(&mut bench, &test, passphrase())
+        .map_err(|e| format!("open without cache/: {e}"))?;
     ensure!(test.join("cache").is_dir(), "cache/ was not recreated");
-    ensure!(bench.digest_of(&reopened.session_id)? == digest, "D changed after deleting cache/");
-    ensure!(whole_tb(&mut bench, &reopened.session_id)? == t1, "the trial balance changed after deleting cache/");
+    ensure!(
+        bench.digest_of(&reopened.session_id)? == digest,
+        "D changed after deleting cache/"
+    );
+    ensure!(
+        whole_tb(&mut bench, &reopened.session_id)? == t1,
+        "the trial balance changed after deleting cache/"
+    );
     let verification = backup::verify_backup(&FilePath(PathBuf::from(&b1.path)))
         .map_err(|e| format!("listing the members of B1: {e}"))?;
     ensure!(
-        verification.members.iter().all(|m| !m.member.starts_with("cache")),
+        verification
+            .members
+            .iter()
+            .all(|m| !m.member.starts_with("cache")),
         "B1 has a cache member"
     );
     close(&mut bench, &reopened.session_id)?;
@@ -531,8 +791,13 @@ pub fn inv_v05(_slice: Slice) -> Result<(), String> {
 impl Bench {
     /// The digest D of the ledger in the named session.
     fn digest_of(&self, session: &str) -> Result<String, String> {
-        let session = self.fresh.commands.session(session).ok_or("the session is not live")?;
-        aurion_l1_ledger::fixtures::ledger_digest(session.connection()).map_err(|e| format!("the digest D: {e}"))
+        let session = self
+            .fresh
+            .commands
+            .session(session)
+            .ok_or("the session is not live")?;
+        aurion_l1_ledger::fixtures::ledger_digest(session.connection())
+            .map_err(|e| format!("the digest D: {e}"))
     }
 }
 
@@ -550,9 +815,19 @@ fn rule_of(result: Result<(), L0Error>) -> Result<Option<PathRule>, String> {
 pub fn inv_v06(_slice: Slice) -> Result<(), String> {
     let data = RuleData::standard();
     let home = PathBuf::from("/Users/test");
-    let local = LocationFacts { macos: true, home: Some(home.clone()), ..LocationFacts::default() };
-    let on = LocationFacts { icloud_desktop_documents_on: true, ..local.clone() };
-    let smb = LocationFacts { fs_type_name: Some("smbfs".to_owned()), ..local.clone() };
+    let local = LocationFacts {
+        macos: true,
+        home: Some(home.clone()),
+        ..LocationFacts::default()
+    };
+    let on = LocationFacts {
+        icloud_desktop_documents_on: true,
+        ..local.clone()
+    };
+    let smb = LocationFacts {
+        fs_type_name: Some("smbfs".to_owned()),
+        ..local.clone()
+    };
     let at = |text: &str| VaultPath(PathBuf::from(text));
     let temp = tempfile::tempdir().map_err(|e| format!("a temporary directory: {e}"))?;
     let shared = temp.path().join("Clients/Shared");
@@ -560,26 +835,77 @@ pub fn inv_v06(_slice: Slice) -> Result<(), String> {
     fs::write(shared.join(".dropbox"), "").map_err(|e| e.to_string())?;
 
     let cases: Vec<(&str, Result<(), L0Error>, Option<PathRule>)> = vec![
-        ("a1", path_rule::check(&at("\\\\server\\share\\Test.aurion"), &data, &local), Some(PathRule::NetworkVolume)),
-        ("a2", path_rule::check(&at("/Volumes/Share/Test.aurion"), &data, &smb), Some(PathRule::NetworkVolume)),
-        ("b1", path_rule::check(&at("Clients/OneDrive - Firm/Test.aurion"), &data, &local), Some(PathRule::SyncRootName)),
-        ("b2", path_rule::check(&at("Clients/Dropbox (Personal)/Test.aurion"), &data, &local), Some(PathRule::SyncRootName)),
-        ("b3", path_rule::check(&at("Clients/Google Drive/Test.aurion"), &data, &local), Some(PathRule::SyncRootName)),
-        ("b4", path_rule::check(&VaultPath(shared.join("Test.aurion")), &data, &local), Some(PathRule::SyncMarker)),
-        ("c1", path_rule::check(&at("/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Test.aurion"), &data, &local), Some(PathRule::ICloudFolder)),
-        ("c2", path_rule::check(&at("/Users/test/Documents/Test.aurion"), &data, &on), Some(PathRule::ICloudFolder)),
-        ("d1", path_rule::check(&at("/Users/test/Documents/Test.aurion"), &data, &local), None),
-        ("d2", path_rule::check(&at("Clients/MyDropbox/Test.aurion"), &data, &local), None),
+        (
+            "a1",
+            path_rule::check(&at("\\\\server\\share\\Test.aurion"), &data, &local),
+            Some(PathRule::NetworkVolume),
+        ),
+        (
+            "a2",
+            path_rule::check(&at("/Volumes/Share/Test.aurion"), &data, &smb),
+            Some(PathRule::NetworkVolume),
+        ),
+        (
+            "b1",
+            path_rule::check(&at("Clients/OneDrive - Firm/Test.aurion"), &data, &local),
+            Some(PathRule::SyncRootName),
+        ),
+        (
+            "b2",
+            path_rule::check(&at("Clients/Dropbox (Personal)/Test.aurion"), &data, &local),
+            Some(PathRule::SyncRootName),
+        ),
+        (
+            "b3",
+            path_rule::check(&at("Clients/Google Drive/Test.aurion"), &data, &local),
+            Some(PathRule::SyncRootName),
+        ),
+        (
+            "b4",
+            path_rule::check(&VaultPath(shared.join("Test.aurion")), &data, &local),
+            Some(PathRule::SyncMarker),
+        ),
+        (
+            "c1",
+            path_rule::check(
+                &at("/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Test.aurion"),
+                &data,
+                &local,
+            ),
+            Some(PathRule::ICloudFolder),
+        ),
+        (
+            "c2",
+            path_rule::check(&at("/Users/test/Documents/Test.aurion"), &data, &on),
+            Some(PathRule::ICloudFolder),
+        ),
+        (
+            "d1",
+            path_rule::check(&at("/Users/test/Documents/Test.aurion"), &data, &local),
+            None,
+        ),
+        (
+            "d2",
+            path_rule::check(&at("Clients/MyDropbox/Test.aurion"), &data, &local),
+            None,
+        ),
     ];
     for (name, result, expected) in cases {
         let fired = rule_of(result)?;
-        ensure!(fired == expected, "case {name} gives {fired:?}, not {expected:?}");
+        ensure!(
+            fired == expected,
+            "case {name} gives {fired:?}, not {expected:?}"
+        );
     }
     // The list is data: a name added to it is refused.
     let mut extended = RuleData::standard();
     extended.sync_root_prefixes.push("SyncThing".to_owned());
     ensure!(
-        rule_of(path_rule::check(&at("Clients/SyncThing/Test.aurion"), &extended, &local))? == Some(PathRule::SyncRootName),
+        rule_of(path_rule::check(
+            &at("Clients/SyncThing/Test.aurion"),
+            &extended,
+            &local
+        ))? == Some(PathRule::SyncRootName),
         "the fixture name is not refused"
     );
 
@@ -588,23 +914,46 @@ pub fn inv_v06(_slice: Slice) -> Result<(), String> {
     let mut bench = Bench::with_ch()?;
     post_js(&mut bench)?;
     let me = own_session(&bench);
-    let sync = bench.fresh.directory().join("Clients").join("OneDrive - Firm");
+    let sync = bench
+        .fresh
+        .directory()
+        .join("Clients")
+        .join("OneDrive - Firm");
     fs::create_dir_all(&sync).map_err(|e| e.to_string())?;
     let refusal = bench.fresh.commands.dispatch(CommandRequest {
         session_id: None,
         command: CommandName::CreateVault,
-        payload: CommandPayload(json!({"path": text(&sync.join("Test.aurion")), "name": "X", "base_currency": "GBP",
+        payload: CommandPayload(
+            json!({"path": text(&sync.join("Test.aurion")), "name": "X", "base_currency": "GBP",
             "owner_name": "O", "setup_answers": {"multi_country": false, "multi_currency": false},
-            "passphrase": TEST_PASSPHRASE})),
+            "passphrase": TEST_PASSPHRASE}),
+        ),
     });
-    let error = refusal.result.err().ok_or("create in a sync folder succeeded")?;
-    ensure!(error.to_string() == "PathRefused(SyncRootName)", "the refusal reads {error}");
-    ensure!(names_in(&sync)?.is_empty(), "the refused path left {:?} behind", names_in(&sync)?);
+    let error = refusal
+        .result
+        .err()
+        .ok_or("create in a sync folder succeeded")?;
+    ensure!(
+        error.to_string() == "PathRefused(SyncRootName)",
+        "the refusal reads {error}"
+    );
+    ensure!(
+        names_in(&sync)?.is_empty(),
+        "the refused path left {:?} behind",
+        names_in(&sync)?
+    );
     bench.tick()?;
-    let backup_made: BackupReceiptView =
-        call(&mut bench, Some(&me), CommandName::BackupVault, json!({"target": text(&sync)}))
-            .map_err(|e| format!("a backup into a sync folder is refused: {e}"))?;
-    ensure!(Path::new(&backup_made.path).is_file(), "the backup file is not there");
+    let backup_made: BackupReceiptView = call(
+        &mut bench,
+        Some(&me),
+        CommandName::BackupVault,
+        json!({"target": text(&sync)}),
+    )
+    .map_err(|e| format!("a backup into a sync folder is refused: {e}"))?;
+    ensure!(
+        Path::new(&backup_made.path).is_file(),
+        "the backup file is not there"
+    );
     Ok(())
 }
 
@@ -612,7 +961,12 @@ pub fn inv_v06(_slice: Slice) -> Result<(), String> {
 
 fn fixture_unit(number: u32, sql: &str) -> MigrationUnit {
     let statements = vec![sql.to_owned()];
-    MigrationUnit { owning_layer: "fixture".to_owned(), number, sha256: unit_hash(&statements), statements }
+    MigrationUnit {
+        owning_layer: "fixture".to_owned(),
+        number,
+        sha256: unit_hash(&statements),
+        statements,
+    }
 }
 
 /// INV-V07: schema migrations are frozen. The `xtask` part (the tree passes,
@@ -631,7 +985,9 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
         "the first audit row is not VAULT_CREATED"
     );
     ensure!(
-        events.iter().all(|e| e.action.as_str() != "SCHEMA_MIGRATED"),
+        events
+            .iter()
+            .all(|e| e.action.as_str() != "SCHEMA_MIGRATED"),
         "create_vault wrote SCHEMA_MIGRATED"
     );
     // The highest number registered by any layer (D-188).
@@ -641,15 +997,27 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
         .map(|unit| unit.number)
         .max()
         .ok_or("no migration is registered")?;
-    let version = bench.fresh.commands.session(&me).and_then(|s| s.vault()).map(|k| k.schema_version);
+    let version = bench
+        .fresh
+        .commands
+        .session(&me)
+        .and_then(|s| s.vault())
+        .map(|k| k.schema_version);
     ensure!(
         version == Some(highest),
         "the created vault's schema version is {version:?}, not the highest registered number {highest}"
     );
-    ensure!(names_in(&root)? == ["Test.aurion"], "create_vault took a backup: {:?}", names_in(&root)?);
+    ensure!(
+        names_in(&root)? == ["Test.aurion"],
+        "create_vault took a backup: {:?}",
+        names_in(&root)?
+    );
 
     // A number registered twice is refused.
-    let duplicate = bench.fresh.commands.register_migrations(vec![fixture_unit(highest, "CREATE TABLE d (a);")]);
+    let duplicate = bench
+        .fresh
+        .commands
+        .register_migrations(vec![fixture_unit(highest, "CREATE TABLE d (a);")]);
     ensure!(
         duplicate.as_ref().err().map(CommandError::code) == Some("DuplicateMigration"),
         "a repeated number gives {duplicate:?}"
@@ -665,7 +1033,10 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
     // An app that knows only the units below the highest one is older than the vault.
     older_app
         .register_migrations(
-            aurion_l1_ledger::migration_units().into_iter().filter(|unit| unit.number < highest).collect(),
+            aurion_l1_ledger::migration_units()
+                .into_iter()
+                .filter(|unit| unit.number < highest)
+                .collect(),
         )
         .map_err(|e| e.to_string())?;
     older_app.register_audit_actions(permissions::audit_action_specs());
@@ -675,30 +1046,68 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
         command: CommandName::OpenVault,
         payload: CommandPayload(open_args(&test, passphrase())),
     });
-    let code = response.result.err().ok_or("an app older than the vault opened it")?.code().to_owned();
-    ensure!(code == "SchemaNewer", "a newer vault gives {code}, not SchemaNewer");
-    ensure!(fs::read(test.join("ledger.db")).map_err(|e| e.to_string())? == before, "the newer vault changed");
-    ensure!(lock::acquire(&VaultPath(test.clone())).is_ok(), "the refusal left the vault locked");
+    let code = response
+        .result
+        .err()
+        .ok_or("an app older than the vault opened it")?
+        .code()
+        .to_owned();
+    ensure!(
+        code == "SchemaNewer",
+        "a newer vault gives {code}, not SchemaNewer"
+    );
+    ensure!(
+        fs::read(test.join("ledger.db")).map_err(|e| e.to_string())? == before,
+        "the newer vault changed"
+    );
+    ensure!(
+        lock::acquire(&VaultPath(test.clone())).is_ok(),
+        "the refusal left the vault locked"
+    );
 
     // An older vault: an automatic backup, then both units in one transaction; a fault applies none.
     let unit_a = fixture_unit(highest + 1, "CREATE TABLE fixture_a (x INTEGER);");
     let unit_b = fixture_unit(highest + 2, "CREATE TABLE fixture_b (y INTEGER);");
     let lock_text = format!(
         "{FROZEN_LOCK}{}",
-        [&unit_a, &unit_b].iter().map(|u| format!("{}  fixture/{}.sql\n", u.sha256, u.number)).collect::<String>()
+        [&unit_a, &unit_b]
+            .iter()
+            .map(|u| format!("{}  fixture/{}.sql\n", u.sha256, u.number))
+            .collect::<String>()
     );
-    bench.fresh.commands.register_migrations(vec![unit_a, unit_b]).map_err(|e| e.to_string())?;
+    bench
+        .fresh
+        .commands
+        .register_migrations(vec![unit_a, unit_b])
+        .map_err(|e| e.to_string())?;
     bench.fresh.commands.set_frozen_lock(Some(lock_text));
     bench.fresh.commands.arm_migration_fault(Some(highest + 2));
     bench.tick()?;
-    let failed = refused("the faulted migration", open_with(&mut bench, &test, passphrase()))?;
-    ensure!(failed == "MigrationFailed", "the faulted migration gives {failed}, not MigrationFailed");
-    let backups: Vec<String> = names_in(&root)?.into_iter().filter(|n| n.ends_with(".aurbak")).collect();
-    ensure!(backups.len() == 1, "an automatic backup should exist before any migration: {backups:?}");
+    let failed = refused(
+        "the faulted migration",
+        open_with(&mut bench, &test, passphrase()),
+    )?;
+    ensure!(
+        failed == "MigrationFailed",
+        "the faulted migration gives {failed}, not MigrationFailed"
+    );
+    let backups: Vec<String> = names_in(&root)?
+        .into_iter()
+        .filter(|n| n.ends_with(".aurbak"))
+        .collect();
+    ensure!(
+        backups.len() == 1,
+        "an automatic backup should exist before any migration: {backups:?}"
+    );
     bench.fresh.commands.arm_migration_fault(None);
     bench.tick()?;
-    let migrated = open_with(&mut bench, &test, passphrase()).map_err(|e| format!("the clean run: {e}"))?;
-    let session = bench.fresh.commands.session(&migrated.session_id).ok_or("no session")?;
+    let migrated =
+        open_with(&mut bench, &test, passphrase()).map_err(|e| format!("the clean run: {e}"))?;
+    let session = bench
+        .fresh
+        .commands
+        .session(&migrated.session_id)
+        .ok_or("no session")?;
     ensure!(
         session.vault().map(|k| k.schema_version) == Some(highest + 2),
         "the migrated schema version is not {}",
@@ -714,9 +1123,13 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     ensure!(tables == 2, "the clean run applied {tables} of 2 units");
-    let rows = audit::list_events(session.connection(), &Default::default()).map_err(|e| e.to_string())?;
+    let rows =
+        audit::list_events(session.connection(), &Default::default()).map_err(|e| e.to_string())?;
     ensure!(
-        rows.iter().filter(|r| r.action.as_str() == "SCHEMA_MIGRATED").count() == 1,
+        rows.iter()
+            .filter(|r| r.action.as_str() == "SCHEMA_MIGRATED")
+            .count()
+            == 1,
         "the clean run did not write one SCHEMA_MIGRATED row"
     );
     Ok(())
@@ -731,7 +1144,6 @@ mod tests {
     fn slice() -> Slice {
         Slice::parse("S03").expect("a slice")
     }
-
 
     #[test]
     fn inv_v01_passes() {

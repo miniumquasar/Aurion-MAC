@@ -329,7 +329,10 @@ impl Bench {
         self.input(journal.date, journal.lines, journal.name)
     }
 
-    pub(crate) fn save_draft(&mut self, input: &ManualJournalInput) -> Result<ManualJournalDraftId, String> {
+    pub(crate) fn save_draft(
+        &mut self,
+        input: &ManualJournalInput,
+    ) -> Result<ManualJournalDraftId, String> {
         let (ledger, actor) = self.session()?.parts();
         journal::save_manual_journal_draft(ledger, input, None, actor)
             .map_err(|error| format!("saving the draft {}: {error}", input.narrative))
@@ -1593,7 +1596,12 @@ fn vault_setting_cases(bench: &mut Bench) -> Result<(), String> {
         saved.version
     );
     let events = bench.events()?;
-    ensure!(events.len() == rows_before + 1, "{} audit rows, not {}", events.len(), rows_before + 1);
+    ensure!(
+        events.len() == rows_before + 1,
+        "{} audit rows, not {}",
+        events.len(),
+        rows_before + 1
+    );
     let row = events.last().ok_or_else(|| "no audit row".to_owned())?;
     ensure!(
         row.action.as_str() == "POLICY_CHANGED" && row.seq == saved.audit_seq,
@@ -1602,7 +1610,10 @@ fn vault_setting_cases(bench: &mut Bench) -> Result<(), String> {
         row.seq,
         saved.audit_seq
     );
-    ensure!(saved.before_digest.is_some(), "the receipt has no before digest");
+    ensure!(
+        saved.before_digest.is_some(),
+        "the receipt has no before digest"
+    );
 
     // Version rows are insert-only at storage level.
     let raw = bench.raw()?;
@@ -1626,7 +1637,10 @@ fn vault_setting_cases(bench: &mut Bench) -> Result<(), String> {
         unknown.as_ref().err().map(CommandError::code) == Some("SettingUnknown"),
         "an unknown key gives {unknown:?}, not SettingUnknown"
     );
-    ensure!(bench.events()?.len() == rows, "the refused key wrote an audit row");
+    ensure!(
+        bench.events()?.len() == rows,
+        "the refused key wrote an audit row"
+    );
     let versions = bench.count("SELECT COUNT(*) FROM l4_vault_setting_version")?;
     ensure!(versions == 2, "{versions} setting version rows, not 2");
     Ok(())

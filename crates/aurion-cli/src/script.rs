@@ -35,7 +35,13 @@ use crate::compose::FreshLedger;
 use crate::test_data::{self, CH, J1, J2, J3, JournalEntry};
 
 /// The names of the compiled scripts.
-pub const SCRIPTS: &[&str] = &["s01-golden-tb", "s02-drill", "s03-vault-roundtrip", "s03-crash"];
+pub const SCRIPTS: &[&str] = &[
+    "s01-golden-tb",
+    "s02-drill",
+    "s03-vault-roundtrip",
+    "s03-crash",
+    "s04-sales",
+];
 
 /// Runs the script `name`: `None` when there is no such script, else one
 /// line per difference from its golden file (none when it matches).
@@ -45,6 +51,7 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s02-drill" => Some(compare(GOLDEN_S02, s02_drill)),
         "s03-vault-roundtrip" => Some(compare(GOLDEN_S03_ROUNDTRIP, s03_vault_roundtrip)),
         "s03-crash" => Some(compare(GOLDEN_S03_CRASH, s03_crash)),
+        "s04-sales" => Some(compare(GOLDEN_S04, s04::s04_sales)),
         _ => None,
     }
 }
@@ -64,6 +71,13 @@ const GOLDEN_S03_ROUNDTRIP: &str = include_str!("../golden/s03-vault-roundtrip.j
 /// The golden file of `s03-crash`, worked by hand (never from the program's
 /// output).
 const GOLDEN_S03_CRASH: &str = include_str!("../golden/s03-crash.json");
+
+/// The golden file of `s04-sales`, worked by hand from the tax rules of
+/// D-56 and the posting rules of the sales invoice (never from the
+/// program's output).
+const GOLDEN_S04: &str = include_str!("../golden/s04-sales.json");
+
+mod s04;
 
 /// Runs `scenario` and compares what it built with `golden`. A scenario
 /// that stops early is reported with its cause, and only the parts it
@@ -669,12 +683,17 @@ impl S01 {
         command: CommandName,
         payload: Value,
     ) -> Result<R, aurion_l4_practice::commands::CommandError> {
-        self.fresh.clock.set(utc(at).map_err(aurion_l4_practice::commands::CommandError::Other)?);
-        let response = self.fresh.commands.dispatch(aurion_l4_practice::commands::CommandRequest {
-            session_id: session.map(str::to_owned),
-            command,
-            payload: aurion_l4_practice::commands::CommandPayload(payload),
-        });
+        self.fresh
+            .clock
+            .set(utc(at).map_err(aurion_l4_practice::commands::CommandError::Other)?);
+        let response = self
+            .fresh
+            .commands
+            .dispatch(aurion_l4_practice::commands::CommandRequest {
+                session_id: session.map(str::to_owned),
+                command,
+                payload: aurion_l4_practice::commands::CommandPayload(payload),
+            });
         response.result?.read()
     }
 
@@ -699,7 +718,12 @@ impl S01 {
             end: date("9999-12-31")?,
         });
         let balance: TrialBalance = self
-            .dispatch_in(at, session, CommandName::TrialBalance, &TrialBalanceArgs { selector })
+            .dispatch_in(
+                at,
+                session,
+                CommandName::TrialBalance,
+                &TrialBalanceArgs { selector },
+            )
             .map_err(|error| format!("the trial balance: {error}"))?;
         let rows: Vec<Value> = balance
             .rows
@@ -722,22 +746,37 @@ impl S01 {
     }
 
     fn rows_of(&self, session: &str) -> Result<Vec<audit::AuditEvent>, String> {
-        let session = self.fresh.commands.session(session).ok_or("the session is not live")?;
+        let session = self
+            .fresh
+            .commands
+            .session(session)
+            .ok_or("the session is not live")?;
         audit::list_events(session.connection(), &AuditFilter::default())
             .map_err(|error| format!("the audit rows: {error}"))
     }
 
     fn tail_of(&self, session: &str) -> Result<String, String> {
-        let session = self.fresh.commands.session(session).ok_or("the session is not live")?;
+        let session = self
+            .fresh
+            .commands
+            .session(session)
+            .ok_or("the session is not live")?;
         let chain = audit::verify_chain(session.connection(), &AuditRange::ALL)
             .map_err(|error| format!("the audit chain: {error}"))?;
         if !chain.ok {
-            return Err(format!("the audit chain is broken at {:?}", chain.first_bad_seq));
+            return Err(format!(
+                "the audit chain is broken at {:?}",
+                chain.first_bad_seq
+            ));
         }
         Ok(chain.tail_hash)
     }
 
-    fn open_vault(&mut self, at: &str, path: &std::path::Path) -> Result<aurion_l4_practice::permissions::SessionView, String> {
+    fn open_vault(
+        &mut self,
+        at: &str,
+        path: &std::path::Path,
+    ) -> Result<aurion_l4_practice::permissions::SessionView, String> {
         self.call(
             at,
             None,
@@ -760,7 +799,10 @@ impl S01 {
         at: &str,
         file: &std::path::Path,
         destination: &std::path::Path,
-    ) -> Result<aurion_l4_practice::commands::vault::RestoreResult, aurion_l4_practice::commands::CommandError> {
+    ) -> Result<
+        aurion_l4_practice::commands::vault::RestoreResult,
+        aurion_l4_practice::commands::CommandError,
+    > {
         self.call(
             at,
             None,
@@ -782,7 +824,9 @@ fn directory_names(dir: &std::path::Path) -> Result<Vec<String>, String> {
 }
 
 fn action_names(rows: &[audit::AuditEvent]) -> Vec<String> {
-    rows.iter().map(|row| row.action.as_str().to_owned()).collect()
+    rows.iter()
+        .map(|row| row.action.as_str().to_owned())
+        .collect()
 }
 
 /// The scenario of `s03-vault-roundtrip`: the S01 golden data in a vault, a
@@ -790,7 +834,9 @@ fn action_names(rows: &[audit::AuditEvent]) -> Vec<String> {
 /// an equal trial balance, the refusals of accept, the accept that keeps the
 /// old vault, a fault between the two renames, and a fresh restore.
 fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
-    use aurion_l4_practice::commands::vault::{BackupReceiptView, NewVaultSession, ReplaceReceiptView};
+    use aurion_l4_practice::commands::vault::{
+        BackupReceiptView, NewVaultSession, ReplaceReceiptView,
+    };
     use aurion_l4_practice::permissions::Role;
 
     actual.insert("script".to_owned(), json!("s03-vault-roundtrip"));
@@ -818,10 +864,17 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
 
     // The backup, then the vault is closed.
     let b1: BackupReceiptView = run
-        .call("2030-02-01T09:00:00Z", Some(&me), CommandName::BackupVault, json!({"target": root.display().to_string()}))
+        .call(
+            "2030-02-01T09:00:00Z",
+            Some(&me),
+            CommandName::BackupVault,
+            json!({"target": root.display().to_string()}),
+        )
         .map_err(|error| format!("backup: {error}"))?;
-    let verified = aurion_l0_platform::backup::verify_backup(&aurion_l0_platform::FilePath(std::path::PathBuf::from(&b1.path)))
-        .map_err(|error| format!("verifying B1: {error}"))?;
+    let verified = aurion_l0_platform::backup::verify_backup(&aurion_l0_platform::FilePath(
+        std::path::PathBuf::from(&b1.path),
+    ))
+    .map_err(|error| format!("verifying B1: {error}"))?;
     let rows = run.rows_of(&me)?;
     actual.insert(
         "backup".to_owned(),
@@ -841,7 +894,8 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
     let middle = bytes.len() / 2;
     bytes[middle] ^= 1;
     let flipped = root.join("Flipped.aurbak");
-    std::fs::write(&flipped, bytes).map_err(|error| format!("writing the flipped copy: {error}"))?;
+    std::fs::write(&flipped, bytes)
+        .map_err(|error| format!("writing the flipped copy: {error}"))?;
     let names_before = directory_names(&root)?;
     let refusal = run.refused::<Value>(
         "2030-02-01T09:01:00Z",
@@ -887,7 +941,12 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
                    "passphrase": crate::compose::TEST_PASSPHRASE}),
         )
         .map_err(|error| format!("creating Other.aurion: {error}"))?;
-    let no_session = run.refused::<Value>("2030-02-02T09:01:00Z", None, CommandName::AcceptRestore, json!({}))?;
+    let no_session = run.refused::<Value>(
+        "2030-02-02T09:01:00Z",
+        None,
+        CommandName::AcceptRestore,
+        json!({}),
+    )?;
     let not_a_copy = run.refused::<Value>(
         "2030-02-02T09:01:10Z",
         Some(&other.session.session_id),
@@ -898,9 +957,19 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
 
     // Accept keeps the old vault under its replaced name.
     let accepted: ReplaceReceiptView = run
-        .call("2030-02-03T09:00:00Z", Some(&copy), CommandName::AcceptRestore, json!({}))
+        .call(
+            "2030-02-03T09:00:00Z",
+            Some(&copy),
+            CommandName::AcceptRestore,
+            json!({}),
+        )
         .map_err(|error| format!("accept: {error}"))?;
-    let after_accept = run.refused::<Value>("2030-02-03T09:00:05Z", Some(&copy), CommandName::TrialBalance, json!({}))?;
+    let after_accept = run.refused::<Value>(
+        "2030-02-03T09:00:05Z",
+        Some(&copy),
+        CommandName::TrialBalance,
+        json!({}),
+    )?;
     let reopened = run.open_vault("2030-02-03T09:01:00Z", &test)?;
     let reopened_balance = run.whole_trial_balance("2030-02-03T09:01:00Z", &reopened.session_id)?;
     let reopened_rows = run.rows_of(&reopened.session_id)?;
@@ -924,7 +993,12 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
         .map_err(|error| format!("restore before the fault: {error}"))?;
     aurion_l0_platform::backup::arm_restore_swap_fault();
     let fault = run
-        .call::<Value>("2030-02-05T09:00:00Z", Some(&again.session.session_id), CommandName::AcceptRestore, json!({}))
+        .call::<Value>(
+            "2030-02-05T09:00:00Z",
+            Some(&again.session.session_id),
+            CommandName::AcceptRestore,
+            json!({}),
+        )
         .err()
         .ok_or("the faulted accept succeeded")?;
     let staging_path = std::path::PathBuf::from(&again.staging_path);
@@ -935,7 +1009,9 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
     let names_every_path = [
         staging_path.display().to_string(),
         test.display().to_string(),
-        root.join("Test.aurion.replaced-20300205T090000Z").display().to_string(),
+        root.join("Test.aurion.replaced-20300205T090000Z")
+            .display()
+            .to_string(),
     ]
     .iter()
     .all(|path| named.contains(path.as_str()));
@@ -956,10 +1032,16 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
         .restore("2030-02-06T09:00:00Z", &b1_path, &test)
         .map_err(|error| format!("the fresh restore: {error}"))?;
     let recovered: ReplaceReceiptView = run
-        .call("2030-02-07T09:00:00Z", Some(&fresh.session.session_id), CommandName::AcceptRestore, json!({}))
+        .call(
+            "2030-02-07T09:00:00Z",
+            Some(&fresh.session.session_id),
+            CommandName::AcceptRestore,
+            json!({}),
+        )
         .map_err(|error| format!("accept after the fault: {error}"))?;
     let final_session = run.open_vault("2030-02-07T09:01:00Z", &test)?;
-    let final_balance = run.whole_trial_balance("2030-02-07T09:01:00Z", &final_session.session_id)?;
+    let final_balance =
+        run.whole_trial_balance("2030-02-07T09:01:00Z", &final_session.session_id)?;
     run.close_vault("2030-02-07T09:02:00Z", &final_session.session_id)?;
     actual.insert(
         "recovery".to_owned(),
@@ -1022,13 +1104,24 @@ fn s03_crash(actual: &mut Map<String, Value>) -> Result<(), String> {
     let me = run.fresh.session.session_id.clone();
     let test = run.fresh.vault_path();
     // J1 is posted; J2 waits as a draft.
-    let j1_draft: ManualJournalDraftId = run.dispatch("2030-01-05T09:00:00Z", CommandName::SaveManualJournalDraft, &run.draft_args(&J1)?)?;
+    let j1_draft: ManualJournalDraftId = run.dispatch(
+        "2030-01-05T09:00:00Z",
+        CommandName::SaveManualJournalDraft,
+        &run.draft_args(&J1)?,
+    )?;
     let _: CommitReceipt = run.dispatch(
         "2030-01-05T09:00:00Z",
         CommandName::PostManualJournal,
-        &PostManualJournalArgs { draft_id: j1_draft, idempotency_key: key("crash-J1")? },
+        &PostManualJournalArgs {
+            draft_id: j1_draft,
+            idempotency_key: key("crash-J1")?,
+        },
     )?;
-    let j2_draft: ManualJournalDraftId = run.dispatch("2030-01-15T09:00:00Z", CommandName::SaveManualJournalDraft, &run.draft_args(&J2)?)?;
+    let j2_draft: ManualJournalDraftId = run.dispatch(
+        "2030-01-15T09:00:00Z",
+        CommandName::SaveManualJournalDraft,
+        &run.draft_args(&J2)?,
+    )?;
     let t1 = run.whole_trial_balance("2030-01-15T09:00:00Z", &me)?;
     let documents_before = run.documents("2030-01-15T09:00:00Z")?.len();
     actual.insert(
@@ -1038,7 +1131,12 @@ fn s03_crash(actual: &mut Map<String, Value>) -> Result<(), String> {
     run.close_vault("2030-01-16T09:00:00Z", &me)?;
 
     // The second process commits J2 with K1 and dies at the fault point.
-    let child = crate::vault_child::run_child(&["crash-commit", &test.display().to_string(), &j2_draft.to_string(), "K1"])?;
+    let child = crate::vault_child::run_child(&[
+        "crash-commit",
+        &test.display().to_string(),
+        &j2_draft.to_string(),
+        "K1",
+    ])?;
     actual.insert(
         "child".to_owned(),
         json!({"killed": child.killed, "exited_zero": child.exited_zero, "printed": child.printed}),
@@ -1064,13 +1162,17 @@ fn s03_crash(actual: &mut Map<String, Value>) -> Result<(), String> {
     );
 
     // The recommit with K1 yields one document with the next number.
-    let receipt: CommitReceipt = run.dispatch_in(
-        "2030-01-18T09:00:00Z",
-        &me,
-        CommandName::PostManualJournal,
-        &PostManualJournalArgs { draft_id: j2_draft, idempotency_key: key("K1")? },
-    )
-    .map_err(|error| format!("the recommit: {error}"))?;
+    let receipt: CommitReceipt = run
+        .dispatch_in(
+            "2030-01-18T09:00:00Z",
+            &me,
+            CommandName::PostManualJournal,
+            &PostManualJournalArgs {
+                draft_id: j2_draft,
+                idempotency_key: key("K1")?,
+            },
+        )
+        .map_err(|error| format!("the recommit: {error}"))?;
     let documents_after = run.refused_free_documents("2030-01-18T09:00:00Z", &me)?;
     actual.insert(
         "recommit".to_owned(),
@@ -1090,7 +1192,12 @@ impl S01 {
     /// How many documents the session's ledger lists.
     fn refused_free_documents(&mut self, at: &str, session: &str) -> Result<usize, String> {
         let documents: Vec<DocumentView> = self
-            .dispatch_in(at, session, CommandName::ListDocuments, &ListDocumentsArgs::default())
+            .dispatch_in(
+                at,
+                session,
+                CommandName::ListDocuments,
+                &ListDocumentsArgs::default(),
+            )
             .map_err(|error| format!("listing documents: {error}"))?;
         Ok(documents.len())
     }
@@ -1152,7 +1259,16 @@ mod tests {
     #[test]
     fn an_unknown_script_is_none() {
         assert_eq!(run("s99-nothing"), None);
-        assert_eq!(SCRIPTS, ["s01-golden-tb", "s02-drill", "s03-vault-roundtrip", "s03-crash"]);
+        assert_eq!(
+            SCRIPTS,
+            [
+                "s01-golden-tb",
+                "s02-drill",
+                "s03-vault-roundtrip",
+                "s03-crash",
+                "s04-sales"
+            ]
+        );
     }
 
     #[test]
@@ -1183,10 +1299,30 @@ mod tests {
 
     #[test]
     fn the_s03_golden_files_parse_and_name_their_scripts() {
-        for (golden, name) in [(GOLDEN_S03_ROUNDTRIP, "s03-vault-roundtrip"), (GOLDEN_S03_CRASH, "s03-crash")] {
+        for (golden, name) in [
+            (GOLDEN_S03_ROUNDTRIP, "s03-vault-roundtrip"),
+            (GOLDEN_S03_CRASH, "s03-crash"),
+        ] {
             let parsed: Value = serde_json::from_str(golden).expect("parses");
             assert_eq!(parsed["script"], name);
         }
+    }
+
+    #[test]
+    fn s04_sales_matches_its_golden_file() {
+        assert_eq!(run("s04-sales"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn a_changed_s04_figure_is_reported() {
+        let changed = GOLDEN_S04.replacen(r#""6478""#, r#""6479""#, 1);
+        let lines = compare(&changed, s04::s04_sales);
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("open_items_total_minor")),
+            "{lines:?}"
+        );
     }
 
     #[test]

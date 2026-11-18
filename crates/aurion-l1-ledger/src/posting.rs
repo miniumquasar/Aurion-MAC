@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::audit::{self, AuditAction, AuditEventDraft, HumanActor, UserId};
 use crate::canonical::{Canonical, ObjectBuilder};
 use crate::chart::{self, AccountId};
-use crate::connection::Unit;
+use crate::connection::{LedgerRead, Unit};
 #[cfg(feature = "test-fixtures")]
 use crate::fixtures::FaultPoint;
 use crate::ids::opaque_id;
@@ -631,7 +631,10 @@ fn check_postings(intent: &DocumentIntent) -> Result<(), LedgerError> {
 /// refused on it. Tax control accounts accept every type that exists so far,
 /// a manual journal included. A reversal is not checked: it may touch what its
 /// original touched.
-fn check_control_accounts(connection: &Connection, intent: &DocumentIntent) -> Result<(), LedgerError> {
+fn check_control_accounts(
+    connection: &Connection,
+    intent: &DocumentIntent,
+) -> Result<(), LedgerError> {
     if intent.header.reversal {
         return Ok(());
     }
@@ -732,10 +735,10 @@ pub(crate) fn replayed(
 /// that builds an intent calls it first, so that a repeated key returns the
 /// first receipt without building anything (D-44, INV-L14).
 pub fn receipt_for_key(
-    ledger: &LedgerConnection,
+    ledger: &(impl LedgerRead + ?Sized),
     key: &IdempotencyKey,
 ) -> Result<Option<CommitReceipt>, LedgerError> {
-    replayed(&ledger.connection, key)
+    replayed(ledger.read_sql(), key)
 }
 
 /// The canonical JSON of a document as it is stored: the header, the lines
@@ -758,8 +761,14 @@ fn document_payload(
         .integer("number", number)
         .text("document_type", header.document_type.as_str())
         .text("date", header.dates.date.to_string())
-        .optional_text("document_date", header.dates.document_date.map(|d| d.to_string()))
-        .optional_text("supply_date", header.dates.supply_date.map(|d| d.to_string()))
+        .optional_text(
+            "document_date",
+            header.dates.document_date.map(|d| d.to_string()),
+        )
+        .optional_text(
+            "supply_date",
+            header.dates.supply_date.map(|d| d.to_string()),
+        )
         .optional_text("due_date", header.dates.due_date.map(|d| d.to_string()))
         .flag("adjustment", header.adjustment)
         .flag("reversal", header.reversal)
@@ -827,7 +836,12 @@ fn document_payload(
                     .set(
                         "rule_version_ids",
                         Canonical::List(
-                            component.rule_version_ids.iter().cloned().map(Canonical::Text).collect(),
+                            component
+                                .rule_version_ids
+                                .iter()
+                                .cloned()
+                                .map(Canonical::Text)
+                                .collect(),
                         ),
                     )
                     .flag("deferred", component.deferred)
@@ -943,10 +957,10 @@ fn write_document(
 
     for entry in &intent.tax_components {
         let component = &entry.component;
-        let rule_versions =
-            serde_json::to_string(&component.rule_version_ids).map_err(|_| LedgerError::ShapeInvalid)?;
-        let periods =
-            serde_json::to_string(&component.obligation_periods).map_err(|_| LedgerError::ShapeInvalid)?;
+        let rule_versions = serde_json::to_string(&component.rule_version_ids)
+            .map_err(|_| LedgerError::ShapeInvalid)?;
+        let periods = serde_json::to_string(&component.obligation_periods)
+            .map_err(|_| LedgerError::ShapeInvalid)?;
         connection.execute(
             "INSERT INTO l1_tax_component (document_id, line_index, component_id, role, \
              base_minor, tax_minor, rate, rule_version_ids, deferred, obligation_periods) \
@@ -1053,11 +1067,11 @@ pub(crate) fn validate_in(
 /// `ShapeInvalid` for an intent with no postings, or one that claims to be
 /// a reversal (a reversal is built only by `commit_reversal`).
 pub fn validate(
-    ledger: &LedgerConnection,
+    ledger: &(impl LedgerRead + ?Sized),
     intent: DocumentIntent,
     current_date: CurrentDate,
 ) -> Result<ValidatedIntent, LedgerError> {
-    validate_in(&ledger.connection, intent, current_date)
+    validate_in(ledger.read_sql(), intent, current_date)
 }
 
 /// `commit` inside the caller's transaction.
@@ -1417,7 +1431,8 @@ impl HeaderRow {
             });
         }
         let parse_date = |text: Option<String>, what: &str| -> Result<Option<Date>, LedgerError> {
-            text.map(|text| text.parse().map_err(|_| corrupt(what))).transpose()
+            text.map(|text| text.parse().map_err(|_| corrupt(what)))
+                .transpose()
         };
         let header = IntentHeader {
             document_type: DocumentType::from_stored(&self.document_type)
@@ -1485,10 +1500,10 @@ pub(crate) fn load_document(
 /// with their numbers and reversal links, in journal and number order.
 /// Writes nothing.
 pub fn list_documents(
-    ledger: &LedgerConnection,
+    ledger: &(impl LedgerRead + ?Sized),
     filter: &DocumentFilter,
 ) -> Result<Vec<DocumentView>, LedgerError> {
-    let connection = &ledger.connection;
+    let connection = ledger.read_sql();
     let mut statement = connection.prepare(&format!(
         "{DOCUMENT_SELECT} WHERE document.book_id = ?1 \
          AND (?2 IS NULL OR document.document_type = ?2) \
@@ -1527,6 +1542,6 @@ pub use self::statements::{
 #[cfg(test)]
 mod invoice_tests;
 #[cfg(test)]
-mod unit_tests;
-#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unit_tests;

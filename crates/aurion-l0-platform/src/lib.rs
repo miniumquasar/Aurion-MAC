@@ -48,7 +48,9 @@ pub struct HolderInfo {
 pub enum L0Error {
     PathRefused(PathRule),
     PathExists,
-    SqliteTooOld { found: String },
+    SqliteTooOld {
+        found: String,
+    },
     HeldBy(HolderInfo),
     WrongKey,
     QuickCheckFailed,

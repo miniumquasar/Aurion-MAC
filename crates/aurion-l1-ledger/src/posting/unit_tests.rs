@@ -16,13 +16,20 @@ fn with_probe() -> ChartLedger {
         .test
         .ledger
         .connection
-        .execute_batch("CREATE TABLE l2_probe (x INTEGER) STRICT; CREATE TABLE l1_probe (x INTEGER) STRICT;")
+        .execute_batch(
+            "CREATE TABLE l2_probe (x INTEGER) STRICT; CREATE TABLE l1_probe (x INTEGER) STRICT;",
+        )
         .expect("scratch tables");
     chart
 }
 
 fn probe_rows(chart: &ChartLedger, table: &str) -> i64 {
-    chart.test.ledger.connection.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0)).expect("counts")
+    chart
+        .test
+        .ledger
+        .connection
+        .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+        .expect("counts")
 }
 
 fn invoice_request(chart: &ChartLedger) -> CommitRequest {
@@ -31,7 +38,10 @@ fn invoice_request(chart: &ChartLedger) -> CommitRequest {
         amount_minor: amount,
         narrative: None,
     };
-    let posting = |account: &str, amount: i64| PostingLine { account_id: chart.account(account), amount_minor: amount };
+    let posting = |account: &str, amount: i64| PostingLine {
+        account_id: chart.account(account),
+        amount_minor: amount,
+    };
     let intent = DocumentIntent {
         header: IntentHeader {
             document_type: DocumentType::SalesInvoice,
@@ -57,10 +67,16 @@ fn a_unit_of_one_layer_cannot_write_another_layers_table() {
     let mut chart = with_probe();
     let before = chart.written();
     // An L2 unit writes to an l1_ table directly.
-    let refused = with_unit(&mut chart.test.ledger, &test_actor(), LayerTag::L2, |unit| {
-        unit.sql().execute("INSERT INTO l1_probe (x) VALUES (1)", [])?;
-        Ok(())
-    });
+    let refused = with_unit(
+        &mut chart.test.ledger,
+        &test_actor(),
+        LayerTag::L2,
+        |unit| {
+            unit.sql()
+                .execute("INSERT INTO l1_probe (x) VALUES (1)", [])?;
+            Ok(())
+        },
+    );
     assert_eq!(
         refused,
         Err(LedgerError::UnitRefused(vec![Blocker {
@@ -71,10 +87,16 @@ fn a_unit_of_one_layer_cannot_write_another_layers_table() {
     assert_eq!(probe_rows(&chart, "l1_probe"), 0);
     assert_eq!(chart.written(), before);
     // An L1 unit writes to an l2_ table directly.
-    let refused = with_unit(&mut chart.test.ledger, &test_actor(), LayerTag::L1, |unit| {
-        unit.sql().execute("INSERT INTO l2_probe (x) VALUES (1)", [])?;
-        Ok(())
-    });
+    let refused = with_unit(
+        &mut chart.test.ledger,
+        &test_actor(),
+        LayerTag::L1,
+        |unit| {
+            unit.sql()
+                .execute("INSERT INTO l2_probe (x) VALUES (1)", [])?;
+            Ok(())
+        },
+    );
     assert!(matches!(refused, Err(LedgerError::UnitRefused(_))));
     assert_eq!(probe_rows(&chart, "l2_probe"), 0);
 }
@@ -83,12 +105,18 @@ fn a_unit_of_one_layer_cannot_write_another_layers_table() {
 fn the_own_prefix_write_and_an_l1_commit_inside_an_l2_unit_commit_together() {
     let mut chart = with_probe();
     let request = invoice_request(&chart);
-    let receipt = with_unit(&mut chart.test.ledger, &test_actor(), LayerTag::L2, |unit| {
-        // The L1 function re-binds the authorizer to l1_ for its call.
-        let receipt = unit.commit(&request, &key("si"), utc(AT))?;
-        unit.sql().execute("INSERT INTO l2_probe (x) VALUES (?1)", [receipt.number])?;
-        Ok(receipt)
-    })
+    let receipt = with_unit(
+        &mut chart.test.ledger,
+        &test_actor(),
+        LayerTag::L2,
+        |unit| {
+            // The L1 function re-binds the authorizer to l1_ for its call.
+            let receipt = unit.commit(&request, &key("si"), utc(AT))?;
+            unit.sql()
+                .execute("INSERT INTO l2_probe (x) VALUES (?1)", [receipt.number])?;
+            Ok::<_, LedgerError>(receipt)
+        },
+    )
     .expect("the unit commits");
     assert_eq!((receipt.journal_code.as_str(), receipt.number), ("SJ", 1));
     assert_eq!(probe_rows(&chart, "l2_probe"), 1);
@@ -99,12 +127,18 @@ fn the_own_prefix_write_and_an_l1_commit_inside_an_l2_unit_commit_together() {
 fn after_the_l1_call_the_callers_tag_is_back_in_force() {
     let mut chart = with_probe();
     let request = invoice_request(&chart);
-    let refused = with_unit(&mut chart.test.ledger, &test_actor(), LayerTag::L2, |unit| {
-        unit.commit(&request, &key("si"), utc(AT))?;
-        // L2 code may not write an l1_ table, not even right after an L1 call.
-        unit.sql().execute("INSERT INTO l1_probe (x) VALUES (1)", [])?;
-        Ok(())
-    });
+    let refused = with_unit(
+        &mut chart.test.ledger,
+        &test_actor(),
+        LayerTag::L2,
+        |unit| {
+            unit.commit(&request, &key("si"), utc(AT))?;
+            // L2 code may not write an l1_ table, not even right after an L1 call.
+            unit.sql()
+                .execute("INSERT INTO l1_probe (x) VALUES (1)", [])?;
+            Ok(())
+        },
+    );
     assert!(matches!(refused, Err(LedgerError::UnitRefused(_))));
     // Everything rolled back, the commit included.
     assert_eq!(chart.count("l1_document"), 0);
@@ -115,24 +149,50 @@ fn after_the_l1_call_the_callers_tag_is_back_in_force() {
 fn an_error_from_the_body_rolls_back_every_step_and_the_next_run_reuses_the_numbers() {
     let mut chart = with_probe();
     let first = invoice_request(&chart);
-    let failed: Result<(), LedgerError> = with_unit(&mut chart.test.ledger, &test_actor(), LayerTag::L2, |unit| {
-        unit.commit(&first, &key("si-a"), utc(AT))?;
-        unit.sql().execute("INSERT INTO l2_probe (x) VALUES (1)", [])?;
-        Err(LedgerError::ShapeInvalid)
-    });
+    let failed: Result<(), LedgerError> = with_unit(
+        &mut chart.test.ledger,
+        &test_actor(),
+        LayerTag::L2,
+        |unit| {
+            unit.commit(&first, &key("si-a"), utc(AT))?;
+            unit.sql()
+                .execute("INSERT INTO l2_probe (x) VALUES (1)", [])?;
+            Err(LedgerError::ShapeInvalid)
+        },
+    );
     assert_eq!(failed, Err(LedgerError::ShapeInvalid));
-    assert_eq!((chart.count("l1_document"), probe_rows(&chart, "l2_probe"), chart.count("l1_audit_event")), (0, 0, 11));
-    let again = with_unit(&mut chart.test.ledger, &test_actor(), LayerTag::L2, |unit| unit.commit(&first, &key("si-a"), utc(AT)))
-        .expect("commits");
+    assert_eq!(
+        (
+            chart.count("l1_document"),
+            probe_rows(&chart, "l2_probe"),
+            chart.count("l1_audit_event")
+        ),
+        (0, 0, 11)
+    );
+    let again = with_unit(
+        &mut chart.test.ledger,
+        &test_actor(),
+        LayerTag::L2,
+        |unit| unit.commit(&first, &key("si-a"), utc(AT)),
+    )
+    .expect("commits");
     assert_eq!(again.number, 1, "the failed run took no number");
 }
 
 #[test]
 fn the_authorizer_belongs_to_the_unit_only() {
     let mut chart = with_probe();
-    with_unit(&mut chart.test.ledger, &test_actor(), LayerTag::L2, |_| Ok(())).expect("an empty unit");
+    with_unit(&mut chart.test.ledger, &test_actor(), LayerTag::L2, |_| {
+        Ok::<_, LedgerError>(())
+    })
+    .expect("an empty unit");
     // Outside a unit nothing restricts the connection: this write succeeds.
-    chart.test.ledger.connection.execute("INSERT INTO l1_probe (x) VALUES (1)", []).expect("unrestricted");
+    chart
+        .test
+        .ledger
+        .connection
+        .execute("INSERT INTO l1_probe (x) VALUES (1)", [])
+        .expect("unrestricted");
 }
 
 #[cfg(feature = "test-fixtures")]
@@ -141,26 +201,44 @@ mod faults {
     use crate::fixtures::FaultPoint;
 
     /// Two commits and a probe write, with a step mark after each.
-    fn two_steps(chart: &mut ChartLedger, first: &CommitRequest, second: &CommitRequest) -> Result<(), LedgerError> {
-        with_unit(&mut chart.test.ledger, &test_actor(), LayerTag::L2, |unit| {
-            unit.commit(first, &key("one"), utc(AT))?;
-            unit.step_done()?;
-            unit.commit(second, &key("two"), utc(AT))?;
-            unit.step_done()?;
-            unit.sql().execute("INSERT INTO l2_probe (x) VALUES (1)", [])?;
-            Ok(())
-        })
+    fn two_steps(
+        chart: &mut ChartLedger,
+        first: &CommitRequest,
+        second: &CommitRequest,
+    ) -> Result<(), LedgerError> {
+        with_unit(
+            &mut chart.test.ledger,
+            &test_actor(),
+            LayerTag::L2,
+            |unit| {
+                unit.commit(first, &key("one"), utc(AT))?;
+                unit.step_done()?;
+                unit.commit(second, &key("two"), utc(AT))?;
+                unit.step_done()?;
+                unit.sql()
+                    .execute("INSERT INTO l2_probe (x) VALUES (1)", [])?;
+                Ok(())
+            },
+        )
     }
 
     #[test]
-    fn a_failure_after_step_one_after_step_two_or_at_the_end_leaves_nothing_and_the_clean_run_commits_both() {
-        for point in [FaultPoint::UnitAfterStep(1), FaultPoint::UnitAfterStep(2), FaultPoint::UnitFinal] {
+    fn a_failure_after_step_one_after_step_two_or_at_the_end_leaves_nothing_and_the_clean_run_commits_both()
+     {
+        for point in [
+            FaultPoint::UnitAfterStep(1),
+            FaultPoint::UnitAfterStep(2),
+            FaultPoint::UnitFinal,
+        ] {
             let mut chart = with_probe();
             let first = invoice_request(&chart);
             let second = invoice_request(&chart);
             chart.test.ledger.arm(point);
             let failed = two_steps(&mut chart, &first, &second);
-            assert!(matches!(failed, Err(LedgerError::StorageFailed(_))), "{point:?}: {failed:?}");
+            assert!(
+                matches!(failed, Err(LedgerError::StorageFailed(_))),
+                "{point:?}: {failed:?}"
+            );
             assert_eq!(chart.count("l1_document"), 0, "{point:?}");
             assert_eq!(probe_rows(&chart, "l2_probe"), 0, "{point:?}");
             assert_eq!(chart.count("l1_audit_event"), 11, "{point:?}: no audit row");

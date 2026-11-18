@@ -10,6 +10,9 @@ use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId};
 use aurion_l1_ledger::posting::{
     DateRange, DocumentId, DocumentType, DrillTarget, IdempotencyKey, PeriodSelector,
 };
+use aurion_l2_subledger::documents::{ContactInput, DocumentDraftInput, TaxCodeInput};
+use aurion_l2_subledger::ids::DraftId;
+use aurion_l2_subledger::open_items::OpenItemQuery;
 use serde::{Deserialize, Serialize};
 
 /// The arguments of `save_account`: create, edit or deactivate an account.
@@ -120,4 +123,78 @@ pub struct BalanceSheetArgs {
 pub struct DrillDownArgs {
     /// The cell, account or document to open.
     pub target: DrillTarget,
+}
+
+/// The arguments of `save_contact`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaveContactArgs {
+    /// The contact as it should be.
+    pub contact: ContactInput,
+}
+
+/// The arguments of `list_contacts`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListContactsArgs {}
+
+/// The arguments of `save_tax_code`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaveTaxCodeArgs {
+    /// The tax code as it should be.
+    pub tax_code: TaxCodeInput,
+}
+
+/// The arguments of `list_tax_codes`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListTaxCodesArgs {}
+
+/// The arguments of `save_document_draft`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaveDocumentDraftArgs {
+    /// The draft as it should be.
+    pub draft: DocumentDraftInput,
+}
+
+/// The arguments of `preview_document`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PreviewDocumentArgs {
+    /// The draft to preview.
+    pub draft_id: DraftId,
+}
+
+/// The arguments of `post_document`. The UI creates the key once per entry
+/// form and reuses it when the same form is sent again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PostDocumentArgs {
+    /// The draft to post.
+    pub draft_id: DraftId,
+    /// The key of this posting call.
+    pub idempotency_key: IdempotencyKey,
+}
+
+/// The arguments of `reverse_document`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReverseDocumentArgs {
+    /// The posted document to reverse.
+    pub document_id: DocumentId,
+    /// The reversal's date; the original's date when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<Date>,
+    /// The key of this posting call.
+    pub idempotency_key: IdempotencyKey,
+}
+
+/// The arguments of `list_open_items`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListOpenItemsArgs {
+    /// The question.
+    pub query: OpenItemQuery,
 }

@@ -78,6 +78,24 @@ pub enum CommandName {
     AcceptRestore,
     /// Saves a vault setting as a new version (S03).
     SaveVaultSetting,
+    /// Creates or edits a contact (S04).
+    SaveContact,
+    /// Lists contacts, newest version each (S04).
+    ListContacts,
+    /// Creates or edits a manual tax code (S04).
+    SaveTaxCode,
+    /// Lists manual tax codes, newest version each (S04).
+    ListTaxCodes,
+    /// Saves a document draft (`l2.documents.save_draft`; S04).
+    SaveDocumentDraft,
+    /// Previews the tax and totals of a draft; writes nothing (S04).
+    PreviewDocument,
+    /// Posts a document draft (`l2.documents.post`; S04).
+    PostDocument,
+    /// Reverses a posted document (`l2.documents.reverse`; S04).
+    ReverseDocument,
+    /// Lists open receivable items (S04).
+    ListOpenItems,
 }
 
 impl CommandName {
@@ -102,6 +120,15 @@ impl CommandName {
         CommandName::RestoreVault,
         CommandName::AcceptRestore,
         CommandName::SaveVaultSetting,
+        CommandName::SaveContact,
+        CommandName::ListContacts,
+        CommandName::SaveTaxCode,
+        CommandName::ListTaxCodes,
+        CommandName::SaveDocumentDraft,
+        CommandName::PreviewDocument,
+        CommandName::PostDocument,
+        CommandName::ReverseDocument,
+        CommandName::ListOpenItems,
     ];
 
     /// The name as it is written on the channel.
@@ -126,6 +153,15 @@ impl CommandName {
             CommandName::RestoreVault => "restore_vault",
             CommandName::AcceptRestore => "accept_restore",
             CommandName::SaveVaultSetting => "save_vault_setting",
+            CommandName::SaveContact => "save_contact",
+            CommandName::ListContacts => "list_contacts",
+            CommandName::SaveTaxCode => "save_tax_code",
+            CommandName::ListTaxCodes => "list_tax_codes",
+            CommandName::SaveDocumentDraft => "save_document_draft",
+            CommandName::PreviewDocument => "preview_document",
+            CommandName::PostDocument => "post_document",
+            CommandName::ReverseDocument => "reverse_document",
+            CommandName::ListOpenItems => "list_open_items",
         }
     }
 
@@ -135,7 +171,9 @@ impl CommandName {
     /// variant, and a new command has to be placed here before it compiles.
     pub fn posted_document_use(self) -> Option<PostedDocumentUse> {
         match self {
-            CommandName::ReverseManualJournal => Some(PostedDocumentUse::Reverse),
+            CommandName::ReverseManualJournal | CommandName::ReverseDocument => {
+                Some(PostedDocumentUse::Reverse)
+            }
             CommandName::DrillDown => Some(PostedDocumentUse::Read),
             CommandName::Selfcheck
             | CommandName::SaveAccount
@@ -153,7 +191,15 @@ impl CommandName {
             | CommandName::BackupVault
             | CommandName::RestoreVault
             | CommandName::AcceptRestore
-            | CommandName::SaveVaultSetting => None,
+            | CommandName::SaveVaultSetting
+            | CommandName::SaveContact
+            | CommandName::ListContacts
+            | CommandName::SaveTaxCode
+            | CommandName::ListTaxCodes
+            | CommandName::SaveDocumentDraft
+            | CommandName::PreviewDocument
+            | CommandName::PostDocument
+            | CommandName::ListOpenItems => None,
         }
     }
 }
@@ -307,6 +353,15 @@ impl std::error::Error for CommandError {}
 impl From<LedgerError> for CommandError {
     fn from(error: LedgerError) -> Self {
         CommandError::Ledger(error)
+    }
+}
+
+impl From<aurion_l2_subledger::DocumentError> for CommandError {
+    fn from(error: aurion_l2_subledger::DocumentError) -> Self {
+        match error {
+            aurion_l2_subledger::DocumentError::Ledger(error) => CommandError::Ledger(error),
+            other => CommandError::Other(other.code().to_owned()),
+        }
     }
 }
 

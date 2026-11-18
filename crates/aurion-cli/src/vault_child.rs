@@ -45,10 +45,16 @@ fn child_exe() -> Result<PathBuf, String> {
     if exe.file_name().is_some_and(|n| n.to_string_lossy() == name) {
         return Ok(exe);
     }
-    let beside = exe.parent().and_then(Path::parent).map(|dir| dir.join(&name));
+    let beside = exe
+        .parent()
+        .and_then(Path::parent)
+        .map(|dir| dir.join(&name));
     match beside {
         Some(path) if path.is_file() => Ok(path),
-        _ => Err(format!("the aurion-cli binary is not at {} (build it with cargo build)", name)),
+        _ => Err(format!(
+            "the aurion-cli binary is not at {} (build it with cargo build)",
+            name
+        )),
     }
 }
 
@@ -78,8 +84,14 @@ pub fn run(arguments: &[&str], stdout: &mut dyn Write, stderr: &mut dyn Write) -
 }
 
 fn work(arguments: &[&str], stdout: &mut dyn Write) -> Result<(), String> {
-    let start: UtcTimestamp = CHILD_CLOCK.parse().map_err(|error| format!("{CHILD_CLOCK}: {error}"))?;
-    let mut commands = vault_commands(Box::new(FixtureClock::new(start)), KdfProfile::Floor, &paths::app_dir())?;
+    let start: UtcTimestamp = CHILD_CLOCK
+        .parse()
+        .map_err(|error| format!("{CHILD_CLOCK}: {error}"))?;
+    let mut commands = vault_commands(
+        Box::new(FixtureClock::new(start)),
+        KdfProfile::Floor,
+        &paths::app_dir(),
+    )?;
     let open = |commands: &mut aurion_l4_practice::commands::Commands, path: &str| {
         commands.dispatch(CommandRequest {
             session_id: None,
@@ -107,7 +119,9 @@ fn work(arguments: &[&str], stdout: &mut dyn Write) -> Result<(), String> {
             Ok(())
         }
         ["crash-commit", path, draft_id, key] => {
-            let outcome = open(&mut commands, path).result.map_err(|error| format!("opening: {error}"))?;
+            let outcome = open(&mut commands, path)
+                .result
+                .map_err(|error| format!("opening: {error}"))?;
             let view: SessionView = outcome.read().map_err(|error| error.to_string())?;
             let session = commands.session_mut(&view.session_id).ok_or("no session")?;
             let (ledger, _actor) = session.parts();
@@ -121,7 +135,9 @@ fn work(arguments: &[&str], stdout: &mut dyn Write) -> Result<(), String> {
             let _ = writeln!(stdout, "RETURNED");
             Ok(())
         }
-        _ => Err("usage: vault-child open <vault> | crash-commit <vault> <draft id> <key>".to_owned()),
+        _ => Err(
+            "usage: vault-child open <vault> | crash-commit <vault> <draft id> <key>".to_owned(),
+        ),
     }
 }
 
@@ -133,5 +149,7 @@ fn work(arguments: &[&str], stdout: &mut dyn Write) -> Result<(), String> {
 #[cfg(test)]
 pub(crate) fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }

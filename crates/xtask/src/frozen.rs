@@ -68,13 +68,18 @@ fn migration_files(app: &Path) -> Vec<(String, Option<u32>)> {
     };
     for krate in crates.flatten() {
         let dir = krate.path().join("migrations");
-        let Ok(files) = fs::read_dir(&dir) else { continue };
+        let Ok(files) = fs::read_dir(&dir) else {
+            continue;
+        };
         for file in files.flatten() {
             let name = file.file_name().to_string_lossy().into_owned();
             if !name.ends_with(".sql") {
                 continue;
             }
-            let number = name.split('_').next().and_then(|digits| digits.parse::<u32>().ok());
+            let number = name
+                .split('_')
+                .next()
+                .and_then(|digits| digits.parse::<u32>().ok());
             let crate_name = krate.file_name().to_string_lossy().into_owned();
             found.push((format!("crates/{crate_name}/migrations/{name}"), number));
         }
@@ -94,7 +99,9 @@ fn migration_faults(app: &Path, entries: &[FrozenEntry]) -> Vec<String> {
             faults.push(format!("{path} has no migration number"));
         }
         if !entries.iter().any(|entry| &entry.path == path) {
-            faults.push(format!("{path} is a migration that is not frozen in FROZEN.lock"));
+            faults.push(format!(
+                "{path} is a migration that is not frozen in FROZEN.lock"
+            ));
         }
     }
     let mut numbers: Vec<u32> = files.iter().filter_map(|(_, number)| *number).collect();
@@ -143,11 +150,14 @@ pub fn tree_faults(app: &Path) -> Vec<String> {
 pub fn fixture_result(app: &Path) -> FixtureResult {
     let scratch = match TreeCopy::fresh_directory() {
         Ok(scratch) => scratch,
-        Err(error) => return FixtureResult::FailedOtherwise(format!("no scratch directory: {error}")),
+        Err(error) => {
+            return FixtureResult::FailedOtherwise(format!("no scratch directory: {error}"));
+        }
     };
     let root = scratch.path();
     let copied = (|| -> Result<Vec<String>, String> {
-        fs::copy(app.join("FROZEN.lock"), root.join("FROZEN.lock")).map_err(|e| format!("FROZEN.lock: {e}"))?;
+        fs::copy(app.join("FROZEN.lock"), root.join("FROZEN.lock"))
+            .map_err(|e| format!("FROZEN.lock: {e}"))?;
         let files = migration_files(app);
         for (path, _) in &files {
             let target = root.join(path);
@@ -160,7 +170,9 @@ pub fn fixture_result(app: &Path) -> FixtureResult {
     })();
     let files = match copied {
         Ok(files) if !files.is_empty() => files,
-        Ok(_) => return FixtureResult::FailedOtherwise("the tree has no migration file".to_owned()),
+        Ok(_) => {
+            return FixtureResult::FailedOtherwise("the tree has no migration file".to_owned());
+        }
         Err(error) => return FixtureResult::FailedOtherwise(error),
     };
 
@@ -177,7 +189,10 @@ pub fn fixture_result(app: &Path) -> FixtureResult {
         return FixtureResult::FailedOtherwise(format!("{first} cannot be changed"));
     }
     let changed = tree_faults(root);
-    if !changed.iter().any(|fault| fault.contains(first.as_str()) && fault.contains("frozen hash")) {
+    if !changed
+        .iter()
+        .any(|fault| fault.contains(first.as_str()) && fault.contains("frozen hash"))
+    {
         return if changed.is_empty() {
             FixtureResult::DidNotFail
         } else {
@@ -193,10 +208,15 @@ pub fn fixture_result(app: &Path) -> FixtureResult {
         let _ = fs::create_dir_all(parent);
     }
     if fs::write(root.join(inserted), "CREATE TABLE inserted (x);").is_err() {
-        return FixtureResult::FailedOtherwise("the inserted migration cannot be written".to_owned());
+        return FixtureResult::FailedOtherwise(
+            "the inserted migration cannot be written".to_owned(),
+        );
     }
     let below = tree_faults(root);
-    if !below.iter().any(|fault| fault.contains("0001_inserted.sql") && fault.contains("not frozen")) {
+    if !below
+        .iter()
+        .any(|fault| fault.contains("0001_inserted.sql") && fault.contains("not frozen"))
+    {
         return if below.is_empty() {
             FixtureResult::DidNotFail
         } else {
@@ -296,7 +316,11 @@ mod tests {
         let tree = TreeCopy::fresh_directory().expect("a scratch tree");
         let root = tree.path();
         let path = write_migration(root, "0001_l1.sql", "CREATE TABLE a (x);");
-        fs::write(root.join("FROZEN.lock"), lock_line("CREATE TABLE a (x);", &path)).expect("a lock");
+        fs::write(
+            root.join("FROZEN.lock"),
+            lock_line("CREATE TABLE a (x);", &path),
+        )
+        .expect("a lock");
         assert_eq!(tree_faults(root), Vec::<String>::new());
         write_migration(root, "0001_l1.sql", "CREATE TABLE a (y);");
         let faults = tree_faults(root);
@@ -315,8 +339,16 @@ mod tests {
         assert_eq!(tree_faults(root), Vec::<String>::new());
         write_migration(root, "0001_inserted.sql", "C;");
         let faults = tree_faults(root);
-        assert!(faults.iter().any(|f| f.contains("0001_inserted.sql") && f.contains("not frozen")), "{faults:?}");
-        assert!(faults.iter().any(|f| f.contains("unique and contiguous")), "{faults:?}");
+        assert!(
+            faults
+                .iter()
+                .any(|f| f.contains("0001_inserted.sql") && f.contains("not frozen")),
+            "{faults:?}"
+        );
+        assert!(
+            faults.iter().any(|f| f.contains("unique and contiguous")),
+            "{faults:?}"
+        );
     }
 
     #[test]
@@ -328,6 +360,9 @@ mod tests {
         let lock = lock_line("A;", &first) + &lock_line("B;", &third);
         fs::write(root.join("FROZEN.lock"), lock).expect("a lock");
         let faults = tree_faults(root);
-        assert!(faults.iter().any(|f| f.contains("unique and contiguous")), "{faults:?}");
+        assert!(
+            faults.iter().any(|f| f.contains("unique and contiguous")),
+            "{faults:?}"
+        );
     }
 }

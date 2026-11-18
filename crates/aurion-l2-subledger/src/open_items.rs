@@ -6,9 +6,9 @@
 //! Receipts and allocations arrive in S06.
 
 use aurion_l1_ledger::Date;
+use aurion_l1_ledger::LedgerRead;
 use aurion_l1_ledger::chart::{self, AccountFlag, ChartFilter};
 use aurion_l1_ledger::posting::{DocumentFilter, DocumentId, DocumentType, list_documents};
-use aurion_l1_ledger::LedgerConnection;
 use aurion_money::MoneyText;
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
@@ -59,7 +59,10 @@ pub struct OpenItem {
 
 /// `l2.open_items.list_open_items`: the open receivables, in journal and
 /// number order. Writes nothing.
-pub fn list_open_items(ledger: &LedgerConnection, query: &OpenItemQuery) -> Result<Vec<OpenItem>, DocumentError> {
+pub fn list_open_items(
+    ledger: &(impl LedgerRead + ?Sized),
+    query: &OpenItemQuery,
+) -> Result<Vec<OpenItem>, DocumentError> {
     let book = chart::book(ledger)?;
     let ar: Vec<_> = chart::list_accounts(ledger, &ChartFilter::default())?
         .into_iter()
@@ -68,7 +71,12 @@ pub fn list_open_items(ledger: &LedgerConnection, query: &OpenItemQuery) -> Resu
         .collect();
     let documents = list_documents(
         ledger,
-        &DocumentFilter { book_id: book.book_id, document_type: Some(DocumentType::SalesInvoice), journal_code: None, range: None },
+        &DocumentFilter {
+            book_id: book.book_id,
+            document_type: Some(DocumentType::SalesInvoice),
+            journal_code: None,
+            range: None,
+        },
     )?;
     let exponent = usize::from(book.base_currency.exponent());
     let text = |minor: i64| {
@@ -76,23 +84,40 @@ pub fn list_open_items(ledger: &LedgerConnection, query: &OpenItemQuery) -> Resu
         let body = if exponent == 0 {
             digits
         } else {
-            let padded = if digits.len() <= exponent { format!("{}{digits}", "0".repeat(exponent + 1 - digits.len())) } else { digits };
+            let padded = if digits.len() <= exponent {
+                format!("{}{digits}", "0".repeat(exponent + 1 - digits.len()))
+            } else {
+                digits
+            };
             let (whole, fraction) = padded.split_at(padded.len() - exponent);
             format!("{whole}.{fraction}")
         };
-        MoneyText { text: if minor < 0 { format!("-{body}") } else { body }, currency: book.base_currency.alpha3().to_owned() }
+        MoneyText {
+            text: if minor < 0 { format!("-{body}") } else { body },
+            currency: book.base_currency.alpha3().to_owned(),
+        }
     };
     let mut items = Vec::new();
     for document in documents {
         if document.intent.header.reversal || document.reversed_by.is_some() {
             continue;
         }
-        let id: i64 = document.document_id.to_string().parse().map_err(|_| aurion_l1_ledger::LedgerError::ShapeInvalid)?;
+        let id: i64 = document
+            .document_id
+            .to_string()
+            .parse()
+            .map_err(|_| aurion_l1_ledger::LedgerError::ShapeInvalid)?;
         let contact: Option<i64> = ledger
-            .sqlite()
-            .query_row("SELECT contact_id FROM l2_document_contact WHERE document_id = ?1", [id], |row| row.get(0))
+            .read_sql()
+            .query_row(
+                "SELECT contact_id FROM l2_document_contact WHERE document_id = ?1",
+                [id],
+                |row| row.get(0),
+            )
             .optional()?;
-        let Some(contact) = contact.map(ContactId::from_row) else { continue };
+        let Some(contact) = contact.map(ContactId::from_row) else {
+            continue;
+        };
         if query.contact_id.is_some_and(|wanted| wanted != contact) {
             continue;
         }

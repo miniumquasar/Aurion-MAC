@@ -23,6 +23,9 @@ use aurion_l1_ledger::posting::{
     self, CommitReceipt, DateRange, DocumentId, DocumentView, DrillResult, DrillTarget,
     IdempotencyKey, PeriodSelector, Statement, StatementCellRef, TrialBalance,
 };
+use aurion_l2_subledger::documents::{ContactView, DocumentPreview, TaxCodeView};
+use aurion_l2_subledger::ids::DraftId;
+use aurion_l2_subledger::open_items::OpenItem;
 use aurion_l4_practice::commands::args::{
     BalanceSheetArgs, DrillDownArgs, ListAccountsArgs, ListDocumentsArgs,
     ListManualJournalDraftsArgs, PostManualJournalArgs, ProfitAndLossArgs,
@@ -40,6 +43,12 @@ use aurion_l4_practice::permissions::SessionView;
 use aurion_money::MoneyText;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use crate::wire_documents::{
+    ContactRecord, ListContactsRequest, ListOpenItemsRequest, ListTaxCodesRequest, OpenItemRecord,
+    PostDocumentRequest, PreviewDocumentRequest, PreviewRecord, ReverseDocumentRequest,
+    SaveContactRequest, SaveDocumentDraftRequest, SaveTaxCodeRequest, TaxCodeRecord,
+};
 
 /// The error the UI receives: the code of the blueprint, such as
 /// `Unbalanced` or `ShapeInvalid`.
@@ -123,6 +132,24 @@ pub enum CommandArgs {
     AcceptRestore(AcceptRestoreArgs),
     /// Saves a vault setting.
     SaveVaultSetting(SaveVaultSettingArgs),
+    /// Creates or edits a contact.
+    SaveContact(SaveContactRequest),
+    /// Lists the contacts.
+    ListContacts(ListContactsRequest),
+    /// Creates or edits a manual tax code.
+    SaveTaxCode(SaveTaxCodeRequest),
+    /// Lists the manual tax codes.
+    ListTaxCodes(ListTaxCodesRequest),
+    /// Saves a sales-invoice draft.
+    SaveDocumentDraft(SaveDocumentDraftRequest),
+    /// Previews the tax and totals of a draft.
+    PreviewDocument(PreviewDocumentRequest),
+    /// Posts a draft.
+    PostDocument(PostDocumentRequest),
+    /// Reverses a posted document.
+    ReverseDocument(ReverseDocumentRequest),
+    /// Lists the open receivables.
+    ListOpenItems(ListOpenItemsRequest),
 }
 
 /// The answer of the channel, one variant per result type. Posting and
@@ -163,6 +190,14 @@ pub enum CommandResult {
     RestoreResult(RestoreResult),
     /// The answer of `accept_restore`.
     ReplaceReceipt(ReplaceReceiptView),
+    /// The answer of `list_contacts`, in id order.
+    ContactList(Vec<ContactRecord>),
+    /// The answer of `list_tax_codes`, in id order.
+    TaxCodeList(Vec<TaxCodeRecord>),
+    /// The answer of `preview_document`.
+    DocumentPreview(PreviewRecord),
+    /// The answer of `list_open_items`, in journal and number order.
+    OpenItemList(Vec<OpenItemRecord>),
 }
 
 /// The five account types.
@@ -1177,6 +1212,15 @@ impl CommandArgs {
             CommandArgs::RestoreVault(_) => CommandName::RestoreVault,
             CommandArgs::AcceptRestore(_) => CommandName::AcceptRestore,
             CommandArgs::SaveVaultSetting(_) => CommandName::SaveVaultSetting,
+            CommandArgs::SaveContact(_) => CommandName::SaveContact,
+            CommandArgs::ListContacts(_) => CommandName::ListContacts,
+            CommandArgs::SaveTaxCode(_) => CommandName::SaveTaxCode,
+            CommandArgs::ListTaxCodes(_) => CommandName::ListTaxCodes,
+            CommandArgs::SaveDocumentDraft(_) => CommandName::SaveDocumentDraft,
+            CommandArgs::PreviewDocument(_) => CommandName::PreviewDocument,
+            CommandArgs::PostDocument(_) => CommandName::PostDocument,
+            CommandArgs::ReverseDocument(_) => CommandName::ReverseDocument,
+            CommandArgs::ListOpenItems(_) => CommandName::ListOpenItems,
         }
     }
 
@@ -1234,6 +1278,15 @@ impl CommandArgs {
             CommandArgs::RestoreVault(args) => payload(&args)?,
             CommandArgs::AcceptRestore(args) => payload(&args)?,
             CommandArgs::SaveVaultSetting(args) => payload(&args)?,
+            CommandArgs::SaveContact(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListContacts(request) => payload(&request.into_args())?,
+            CommandArgs::SaveTaxCode(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListTaxCodes(request) => payload(&request.into_args())?,
+            CommandArgs::SaveDocumentDraft(request) => payload(&request.into_args()?)?,
+            CommandArgs::PreviewDocument(request) => payload(&request.into_args()?)?,
+            CommandArgs::PostDocument(request) => payload(&request.into_args()?)?,
+            CommandArgs::ReverseDocument(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListOpenItems(request) => payload(&request.into_args()?)?,
         };
         Ok(CommandRequest {
             session_id,
@@ -1308,6 +1361,36 @@ impl CommandResult {
             CommandName::SaveVaultSetting => {
                 CommandResult::MasterDataReceipt(read::<MasterDataReceipt>(outcome)?.try_into()?)
             }
+            CommandName::SaveContact | CommandName::SaveTaxCode => {
+                CommandResult::MasterDataReceipt(read::<MasterDataReceipt>(outcome)?.try_into()?)
+            }
+            CommandName::ListContacts => CommandResult::ContactList(
+                read::<Vec<ContactView>>(outcome)?
+                    .into_iter()
+                    .map(ContactRecord::try_from)
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            CommandName::ListTaxCodes => CommandResult::TaxCodeList(
+                read::<Vec<TaxCodeView>>(outcome)?
+                    .into_iter()
+                    .map(TaxCodeRecord::try_from)
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            CommandName::SaveDocumentDraft => CommandResult::DraftReceipt(DraftReceipt {
+                draft_id: read::<DraftId>(outcome)?.to_string(),
+            }),
+            CommandName::PreviewDocument => {
+                CommandResult::DocumentPreview(read::<DocumentPreview>(outcome)?.try_into()?)
+            }
+            CommandName::PostDocument | CommandName::ReverseDocument => {
+                CommandResult::CommitReceipt(read::<CommitReceipt>(outcome)?.try_into()?)
+            }
+            CommandName::ListOpenItems => CommandResult::OpenItemList(
+                read::<Vec<OpenItem>>(outcome)?
+                    .into_iter()
+                    .map(OpenItemRecord::try_from)
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
         })
     }
 }

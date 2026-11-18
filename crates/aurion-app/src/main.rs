@@ -10,6 +10,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod wire;
+mod wire_documents;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -173,7 +174,13 @@ mod tests {
         let Ok(CommandResult::NewVaultSession(created)) = created else {
             panic!("create_vault answered {created:?}");
         };
-        (TestKernel { kernel, session: created.session.session_id }, folder)
+        (
+            TestKernel {
+                kernel,
+                session: created.session.session_id,
+            },
+            folder,
+        )
     }
 
     /// A call in the test vault's session.

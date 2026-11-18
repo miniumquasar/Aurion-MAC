@@ -16,8 +16,8 @@ use sha2::{Digest, Sha256};
 
 use super::tax::RoundingLevel;
 use super::types::{
-    ContactInput, ContactState, ContactView, RoundingModeName, TaxCodeInput, TaxCodeState, TaxCodeView,
-    level_as_str, level_from_stored,
+    ContactInput, ContactState, ContactView, RoundingModeName, TaxCodeInput, TaxCodeState,
+    TaxCodeView, level_as_str, level_from_stored,
 };
 use crate::DocumentError;
 use crate::ids::{ContactId, TaxCodeId};
@@ -26,11 +26,17 @@ use crate::ids::{ContactId, TaxCodeId};
 /// and writes no whitespace.
 pub(crate) fn digest_of(value: &Value) -> String {
     let text = serde_json::to_string(value).unwrap_or_default();
-    Sha256::digest(text.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect()
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 fn account_raw(account: AccountId) -> Result<i64, LedgerError> {
-    account.to_string().parse().map_err(|_| LedgerError::ShapeInvalid)
+    account
+        .to_string()
+        .parse()
+        .map_err(|_| LedgerError::ShapeInvalid)
 }
 
 fn account_from(raw: i64) -> Result<AccountId, LedgerError> {
@@ -59,7 +65,11 @@ pub fn save_contact(
     if name.is_empty() {
         return Err(LedgerError::ShapeInvalid.into());
     }
-    let book_id: i64 = chart::book(ledger)?.book_id.to_string().parse().map_err(|_| LedgerError::ShapeInvalid)?;
+    let book_id: i64 = chart::book(ledger)?
+        .book_id
+        .to_string()
+        .parse()
+        .map_err(|_| LedgerError::ShapeInvalid)?;
     let receipt = with_unit(ledger, actor, LayerTag::L2, |unit| {
         let (contact_id, version, before) = match input.contact_id {
             Some(id) => {
@@ -73,11 +83,22 @@ pub fn save_contact(
                     )
                     .optional()?;
                 let (version, old_name, old_state) = latest.ok_or(LedgerError::NotFound)?;
-                let state = ContactState::from_stored(&old_state).ok_or_else(|| corrupt("contact state"))?;
-                (id.raw(), version + 1, Some(digest_of(&contact_record(id.raw(), version, &old_name, state))))
+                let state = ContactState::from_stored(&old_state)
+                    .ok_or_else(|| corrupt("contact state"))?;
+                (
+                    id.raw(),
+                    version + 1,
+                    Some(digest_of(&contact_record(
+                        id.raw(),
+                        version,
+                        &old_name,
+                        state,
+                    ))),
+                )
             }
             None => {
-                unit.sql().execute("INSERT INTO l2_contact (book_id) VALUES (?1)", [book_id])?;
+                unit.sql()
+                    .execute("INSERT INTO l2_contact (book_id) VALUES (?1)", [book_id])?;
                 (unit.sql().last_insert_rowid(), 1, None)
             }
         };
@@ -97,7 +118,13 @@ pub fn save_contact(
             payload_digest: digest_of(&payload),
             utc,
         })?;
-        Ok(MasterDataReceipt { object_ref, version, before_digest: before, after_digest: after, audit_seq: appended.seq })
+        Ok::<_, LedgerError>(MasterDataReceipt {
+            object_ref,
+            version,
+            before_digest: before,
+            after_digest: after,
+            audit_seq: appended.seq,
+        })
     })?;
     Ok(receipt)
 }
@@ -111,7 +138,12 @@ pub fn list_contacts(ledger: &LedgerConnection) -> Result<Vec<ContactView>, Docu
          ORDER BY v.contact_id",
     )?;
     let rows = statement.query_map([], |row| {
-        Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?, row.get::<_, String>(3)?))
+        Ok((
+            row.get::<_, i64>(0)?,
+            row.get::<_, i64>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, String>(3)?,
+        ))
     })?;
     let mut views = Vec::new();
     for row in rows {
@@ -151,8 +183,10 @@ fn tax_code_record(
 fn decimal_in(text: &str, low: &str, high: &str) -> Result<String, LedgerError> {
     let trimmed = text.trim();
     let value: Decimal = trimmed.parse().map_err(|_| LedgerError::ShapeInvalid)?;
-    let (low, high): (Decimal, Decimal) =
-        (low.parse().map_err(|_| LedgerError::ShapeInvalid)?, high.parse().map_err(|_| LedgerError::ShapeInvalid)?);
+    let (low, high): (Decimal, Decimal) = (
+        low.parse().map_err(|_| LedgerError::ShapeInvalid)?,
+        high.parse().map_err(|_| LedgerError::ShapeInvalid)?,
+    );
     if value < low || value > high {
         return Err(LedgerError::ShapeInvalid);
     }
@@ -161,7 +195,17 @@ fn decimal_in(text: &str, low: &str, high: &str) -> Result<String, LedgerError> 
 
 /// The columns of a stored tax code version after its id: version, name, rate, output account,
 /// input account, recoverable percent, rounding mode, rounding level, state.
-type StoredTaxCode = (i64, String, String, i64, i64, String, String, String, String);
+type StoredTaxCode = (
+    i64,
+    String,
+    String,
+    i64,
+    i64,
+    String,
+    String,
+    String,
+    String,
+);
 
 /// `l2.documents.save_tax_code`: a new version row and `MASTER_DATA_CHANGED`.
 ///
@@ -185,13 +229,23 @@ pub fn save_tax_code(
     let recoverable = decimal_in(&input.recoverable_percent, "0", "100")?;
     let accounts = chart::list_accounts(ledger, &ChartFilter::default())?;
     for account in [input.output_account, input.input_account] {
-        let found = accounts.iter().find(|a| a.account_id == account).ok_or(LedgerError::NotFound)?;
+        let found = accounts
+            .iter()
+            .find(|a| a.account_id == account)
+            .ok_or(LedgerError::NotFound)?;
         if !found.flags.contains(&AccountFlag::ControlTax) {
             return Err(DocumentError::AccountNotTaxControl);
         }
     }
-    let (output, input_account) = (account_raw(input.output_account)?, account_raw(input.input_account)?);
-    let book_id: i64 = chart::book(ledger)?.book_id.to_string().parse().map_err(|_| LedgerError::ShapeInvalid)?;
+    let (output, input_account) = (
+        account_raw(input.output_account)?,
+        account_raw(input.input_account)?,
+    );
+    let book_id: i64 = chart::book(ledger)?
+        .book_id
+        .to_string()
+        .parse()
+        .map_err(|_| LedgerError::ShapeInvalid)?;
     let receipt = with_unit(ledger, actor, LayerTag::L2, |unit| {
         let taken: Option<i64> = unit
             .sql()
@@ -220,8 +274,17 @@ pub fn save_tax_code(
                         },
                     )
                     .optional()?;
-                let (version, old_name, old_rate, old_out, old_in, old_rec, old_mode, old_level, old_state) =
-                    latest.ok_or(LedgerError::NotFound)?;
+                let (
+                    version,
+                    old_name,
+                    old_rate,
+                    old_out,
+                    old_in,
+                    old_rec,
+                    old_mode,
+                    old_level,
+                    old_state,
+                ) = latest.ok_or(LedgerError::NotFound)?;
                 let record = tax_code_record(
                     id.raw(),
                     version,
@@ -230,14 +293,17 @@ pub fn save_tax_code(
                     old_out,
                     old_in,
                     &old_rec,
-                    RoundingModeName::from_stored(&old_mode).ok_or_else(|| corrupt("rounding mode"))?,
+                    RoundingModeName::from_stored(&old_mode)
+                        .ok_or_else(|| corrupt("rounding mode"))?,
                     level_from_stored(&old_level).ok_or_else(|| corrupt("rounding level"))?,
-                    TaxCodeState::from_stored(&old_state).ok_or_else(|| corrupt("tax code state"))?,
+                    TaxCodeState::from_stored(&old_state)
+                        .ok_or_else(|| corrupt("tax code state"))?,
                 );
                 (id.raw(), version + 1, Some(digest_of(&record)))
             }
             None => {
-                unit.sql().execute("INSERT INTO l2_tax_code (book_id) VALUES (?1)", [book_id])?;
+                unit.sql()
+                    .execute("INSERT INTO l2_tax_code (book_id) VALUES (?1)", [book_id])?;
                 (unit.sql().last_insert_rowid(), 1, None)
             }
         };
@@ -281,7 +347,13 @@ pub fn save_tax_code(
             payload_digest: digest_of(&payload),
             utc,
         })?;
-        Ok(MasterDataReceipt { object_ref, version, before_digest: before, after_digest: after, audit_seq: appended.seq })
+        Ok::<_, LedgerError>(MasterDataReceipt {
+            object_ref,
+            version,
+            before_digest: before,
+            after_digest: after,
+            audit_seq: appended.seq,
+        })
     })?;
     Ok(receipt)
 }
@@ -320,7 +392,8 @@ pub fn list_tax_codes(ledger: &LedgerConnection) -> Result<Vec<TaxCodeView>, Doc
             output_account: account_from(output)?,
             input_account: account_from(input)?,
             recoverable_percent: recoverable,
-            rounding_mode: RoundingModeName::from_stored(&mode).ok_or_else(|| corrupt("rounding mode"))?,
+            rounding_mode: RoundingModeName::from_stored(&mode)
+                .ok_or_else(|| corrupt("rounding mode"))?,
             rounding_level: level_from_stored(&level).ok_or_else(|| corrupt("rounding level"))?,
             state: TaxCodeState::from_stored(&state).ok_or_else(|| corrupt("tax code state"))?,
         });
@@ -337,7 +410,11 @@ mod tests {
     use crate::testing::{Bench, bench};
 
     fn contact(name: &str, state: ContactState) -> ContactInput {
-        ContactInput { contact_id: None, name: name.to_owned(), state }
+        ContactInput {
+            contact_id: None,
+            name: name.to_owned(),
+            state,
+        }
     }
 
     fn tax_code(b: &Bench, name: &str, rate: &str) -> TaxCodeInput {
@@ -358,24 +435,48 @@ mod tests {
     fn saving_a_contact_inserts_a_version_and_one_master_data_audit_row() {
         let mut b = bench();
         let at = b.tick();
-        let first = save_contact(&mut b.ledger, &contact("C1", ContactState::Active), &b.actor, at).expect("saves");
-        assert_eq!((first.object_ref.as_str(), first.version, first.before_digest.is_none()), ("contact:1", 1, true));
-        let id = list_contacts(&b.ledger).expect("lists")[0].contact_id;
-        let at = b.tick();
-        let renamed = save_contact(
+        let first = save_contact(
             &mut b.ledger,
-            &ContactInput { contact_id: Some(id), name: "C1 Ltd".to_owned(), state: ContactState::Active },
+            &contact("C1", ContactState::Active),
             &b.actor,
             at,
         )
         .expect("saves");
-        assert_eq!((renamed.version, renamed.before_digest.as_ref()), (2, Some(&first.after_digest)));
+        assert_eq!(
+            (
+                first.object_ref.as_str(),
+                first.version,
+                first.before_digest.is_none()
+            ),
+            ("contact:1", 1, true)
+        );
+        let id = list_contacts(&b.ledger).expect("lists")[0].contact_id;
+        let at = b.tick();
+        let renamed = save_contact(
+            &mut b.ledger,
+            &ContactInput {
+                contact_id: Some(id),
+                name: "C1 Ltd".to_owned(),
+                state: ContactState::Active,
+            },
+            &b.actor,
+            at,
+        )
+        .expect("saves");
+        assert_eq!(
+            (renamed.version, renamed.before_digest.as_ref()),
+            (2, Some(&first.after_digest))
+        );
         let views = list_contacts(&b.ledger).expect("lists");
         assert_eq!(views.len(), 1);
         assert_eq!((views[0].name.as_str(), views[0].version), ("C1 Ltd", 2));
         // One audit row per save, no prior version row changed.
         let events = list_events(&b.ledger, &AuditFilter::default()).expect("lists");
-        let rows: Vec<&str> = events.iter().filter(|e| e.object_ref.starts_with("contact:")).map(|e| e.action.as_str()).collect();
+        let rows: Vec<&str> = events
+            .iter()
+            .filter(|e| e.object_ref.starts_with("contact:"))
+            .map(|e| e.action.as_str())
+            .collect();
         assert_eq!(rows, ["MASTER_DATA_CHANGED", "MASTER_DATA_CHANGED"]);
         assert_eq!(b.count("l2_contact_version"), 2);
     }
@@ -384,12 +485,30 @@ mod tests {
     fn a_contact_is_archived_never_deleted_and_version_rows_are_insert_only() {
         let mut b = bench();
         let at = b.tick();
-        save_contact(&mut b.ledger, &contact("C1", ContactState::Active), &b.actor, at).expect("saves");
+        save_contact(
+            &mut b.ledger,
+            &contact("C1", ContactState::Active),
+            &b.actor,
+            at,
+        )
+        .expect("saves");
         let id = list_contacts(&b.ledger).expect("lists")[0].contact_id;
         let at = b.tick();
-        save_contact(&mut b.ledger, &ContactInput { contact_id: Some(id), name: "C1".to_owned(), state: ContactState::Archived }, &b.actor, at)
-            .expect("archives");
-        assert_eq!(list_contacts(&b.ledger).expect("lists")[0].state, ContactState::Archived);
+        save_contact(
+            &mut b.ledger,
+            &ContactInput {
+                contact_id: Some(id),
+                name: "C1".to_owned(),
+                state: ContactState::Archived,
+            },
+            &b.actor,
+            at,
+        )
+        .expect("archives");
+        assert_eq!(
+            list_contacts(&b.ledger).expect("lists")[0].state,
+            ContactState::Archived
+        );
         let sql = b.ledger.sqlite();
         for statement in [
             "UPDATE l2_contact_version SET name = 'x'",
@@ -406,11 +525,32 @@ mod tests {
         let mut b = bench();
         let before = b.count("l1_audit_event");
         let at = b.tick();
-        let empty = save_contact(&mut b.ledger, &contact("  ", ContactState::Active), &b.actor, at);
+        let empty = save_contact(
+            &mut b.ledger,
+            &contact("  ", ContactState::Active),
+            &b.actor,
+            at,
+        );
         assert_eq!(empty.expect_err("refused").code(), "ShapeInvalid");
-        let missing = ContactInput { contact_id: Some(ContactId::from_row(9)), name: "x".to_owned(), state: ContactState::Active };
-        assert_eq!(save_contact(&mut b.ledger, &missing, &b.actor, at).expect_err("refused").code(), "NotFound");
-        assert_eq!((b.count("l2_contact"), b.count("l2_contact_version"), b.count("l1_audit_event")), (0, 0, before));
+        let missing = ContactInput {
+            contact_id: Some(ContactId::from_row(9)),
+            name: "x".to_owned(),
+            state: ContactState::Active,
+        };
+        assert_eq!(
+            save_contact(&mut b.ledger, &missing, &b.actor, at)
+                .expect_err("refused")
+                .code(),
+            "NotFound"
+        );
+        assert_eq!(
+            (
+                b.count("l2_contact"),
+                b.count("l2_contact_version"),
+                b.count("l1_audit_event")
+            ),
+            (0, 0, before)
+        );
     }
 
     #[test]
@@ -419,17 +559,35 @@ mod tests {
         let at = b.tick();
         let t20 = tax_code(&b, "T20", "0.20");
         let receipt = save_tax_code(&mut b.ledger, &t20, &b.actor, at).expect("saves");
-        assert_eq!((receipt.object_ref.as_str(), receipt.version), ("tax_code:1", 1));
+        assert_eq!(
+            (receipt.object_ref.as_str(), receipt.version),
+            ("tax_code:1", 1)
+        );
         // The output account must carry the Tax control flag.
         let mut bad = tax_code(&b, "T5", "0.05");
         bad.output_account = b.account("4000");
-        assert_eq!(save_tax_code(&mut b.ledger, &bad, &b.actor, at).expect_err("refused").code(), "AccountNotTaxControl");
+        assert_eq!(
+            save_tax_code(&mut b.ledger, &bad, &b.actor, at)
+                .expect_err("refused")
+                .code(),
+            "AccountNotTaxControl"
+        );
         let mut bad_input = tax_code(&b, "T5", "0.05");
         bad_input.input_account = b.account("1100");
-        assert_eq!(save_tax_code(&mut b.ledger, &bad_input, &b.actor, at).expect_err("refused").code(), "AccountNotTaxControl");
+        assert_eq!(
+            save_tax_code(&mut b.ledger, &bad_input, &b.actor, at)
+                .expect_err("refused")
+                .code(),
+            "AccountNotTaxControl"
+        );
         // A name already taken by another code.
         let same_name = tax_code(&b, "T20", "0.05");
-        assert_eq!(save_tax_code(&mut b.ledger, &same_name, &b.actor, at).expect_err("refused").code(), "CodeTaken");
+        assert_eq!(
+            save_tax_code(&mut b.ledger, &same_name, &b.actor, at)
+                .expect_err("refused")
+                .code(),
+            "CodeTaken"
+        );
         assert_eq!(b.count("l2_tax_code_version"), 1);
         // Retire T20: a second version; the first row is unchanged.
         let id = list_tax_codes(&b.ledger).expect("lists")[0].tax_code_id;
@@ -438,10 +596,18 @@ mod tests {
         retired.state = TaxCodeState::Retired;
         let at = b.tick();
         let second = save_tax_code(&mut b.ledger, &retired, &b.actor, at).expect("retires");
-        assert_eq!((second.version, second.before_digest.as_ref()), (2, Some(&receipt.after_digest)));
+        assert_eq!(
+            (second.version, second.before_digest.as_ref()),
+            (2, Some(&receipt.after_digest))
+        );
         let views = list_tax_codes(&b.ledger).expect("lists");
         assert_eq!((views.len(), views[0].state), (1, TaxCodeState::Retired));
-        assert!(b.ledger.sqlite().execute("DELETE FROM l2_tax_code_version", []).is_err());
+        assert!(
+            b.ledger
+                .sqlite()
+                .execute("DELETE FROM l2_tax_code_version", [])
+                .is_err()
+        );
     }
 
     #[test]
@@ -451,12 +617,22 @@ mod tests {
         for rate in ["-0.20", "abc", ""] {
             let code = tax_code(&b, "X", rate);
             let refused = save_tax_code(&mut b.ledger, &code, &b.actor, at);
-            assert_eq!(refused.expect_err("refused").code(), "ShapeInvalid", "{rate:?}");
+            assert_eq!(
+                refused.expect_err("refused").code(),
+                "ShapeInvalid",
+                "{rate:?}"
+            );
         }
         for recoverable in ["101", "-1", "most"] {
             let mut code = tax_code(&b, "X", "0.20");
             code.recoverable_percent = recoverable.to_owned();
-            assert_eq!(save_tax_code(&mut b.ledger, &code, &b.actor, at).expect_err("refused").code(), "ShapeInvalid", "{recoverable:?}");
+            assert_eq!(
+                save_tax_code(&mut b.ledger, &code, &b.actor, at)
+                    .expect_err("refused")
+                    .code(),
+                "ShapeInvalid",
+                "{recoverable:?}"
+            );
         }
         assert_eq!(b.count("l2_tax_code"), 0);
     }
@@ -464,6 +640,9 @@ mod tests {
     #[test]
     fn the_wire_form_of_a_tax_code_has_no_default_rounding_mode() {
         let missing = r#"{"name":"T20","rate":"0.20","output_account":"5","input_account":"5","recoverable_percent":"100","rounding_level":"line","state":"active"}"#;
-        assert!(serde_json::from_str::<TaxCodeInput>(missing).is_err(), "a code without a mode is not a tax code");
+        assert!(
+            serde_json::from_str::<TaxCodeInput>(missing).is_err(),
+            "a code without a mode is not a tax code"
+        );
     }
 }

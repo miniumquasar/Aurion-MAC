@@ -86,8 +86,11 @@ const SLICE_0_BINDINGS: &[Binding] = &[
 /// the kernel's `test-fixtures` feature; a build without it leaves them
 /// unbound, so a due one fails as unbound.
 #[cfg(feature = "test-fixtures")]
-const LEDGER_AND_VAULT: [Binding; crate::ledger_checks::BINDINGS.len() + crate::vault_checks::BINDINGS.len()] =
-    joined(crate::ledger_checks::BINDINGS, crate::vault_checks::BINDINGS);
+const LEDGER_AND_VAULT: [Binding;
+    crate::ledger_checks::BINDINGS.len() + crate::vault_checks::BINDINGS.len()] = joined(
+    crate::ledger_checks::BINDINGS,
+    crate::vault_checks::BINDINGS,
+);
 #[cfg(feature = "test-fixtures")]
 const LEDGER_BINDINGS: &[Binding] = &LEDGER_AND_VAULT;
 #[cfg(not(feature = "test-fixtures"))]

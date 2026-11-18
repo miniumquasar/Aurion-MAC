@@ -26,7 +26,9 @@ impl ContactState {
     }
 
     pub(crate) fn from_stored(text: &str) -> Option<Self> {
-        [ContactState::Active, ContactState::Archived].into_iter().find(|s| s.as_str() == text)
+        [ContactState::Active, ContactState::Archived]
+            .into_iter()
+            .find(|s| s.as_str() == text)
     }
 }
 
@@ -76,7 +78,9 @@ impl TaxCodeState {
     }
 
     pub(crate) fn from_stored(text: &str) -> Option<Self> {
-        [TaxCodeState::Active, TaxCodeState::Retired].into_iter().find(|s| s.as_str() == text)
+        [TaxCodeState::Active, TaxCodeState::Retired]
+            .into_iter()
+            .find(|s| s.as_str() == text)
     }
 }
 
@@ -146,7 +150,9 @@ pub(crate) fn level_as_str(level: RoundingLevel) -> &'static str {
 }
 
 pub(crate) fn level_from_stored(text: &str) -> Option<RoundingLevel> {
-    [RoundingLevel::Line, RoundingLevel::Document].into_iter().find(|l| level_as_str(*l) == text)
+    [RoundingLevel::Line, RoundingLevel::Document]
+        .into_iter()
+        .find(|l| level_as_str(*l) == text)
 }
 
 /// What a person types to save a manual tax code. The rounding mode and level

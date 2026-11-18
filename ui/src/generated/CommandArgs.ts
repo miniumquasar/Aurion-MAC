@@ -6,15 +6,24 @@ import type { CloseVaultArgs } from "./CloseVaultArgs";
 import type { CreateVaultArgs } from "./CreateVaultArgs";
 import type { DrillDownRequest } from "./DrillDownRequest";
 import type { ListAccountsRequest } from "./ListAccountsRequest";
+import type { ListContactsRequest } from "./ListContactsRequest";
 import type { ListDocumentsRequest } from "./ListDocumentsRequest";
 import type { ListDraftsRequest } from "./ListDraftsRequest";
+import type { ListOpenItemsRequest } from "./ListOpenItemsRequest";
+import type { ListTaxCodesRequest } from "./ListTaxCodesRequest";
 import type { OpenVaultArgs } from "./OpenVaultArgs";
+import type { PostDocumentRequest } from "./PostDocumentRequest";
 import type { PostJournalRequest } from "./PostJournalRequest";
+import type { PreviewDocumentRequest } from "./PreviewDocumentRequest";
 import type { ProfitAndLossRequest } from "./ProfitAndLossRequest";
 import type { RestoreVaultArgs } from "./RestoreVaultArgs";
+import type { ReverseDocumentRequest } from "./ReverseDocumentRequest";
 import type { ReverseJournalRequest } from "./ReverseJournalRequest";
 import type { SaveAccountRequest } from "./SaveAccountRequest";
+import type { SaveContactRequest } from "./SaveContactRequest";
+import type { SaveDocumentDraftRequest } from "./SaveDocumentDraftRequest";
 import type { SaveDraftRequest } from "./SaveDraftRequest";
+import type { SaveTaxCodeRequest } from "./SaveTaxCodeRequest";
 import type { SaveVaultSettingArgs } from "./SaveVaultSettingArgs";
 import type { SelfcheckRequest } from "./SelfcheckRequest";
 import type { TrialBalanceRequest } from "./TrialBalanceRequest";
@@ -22,4 +31,4 @@ import type { TrialBalanceRequest } from "./TrialBalanceRequest";
 /**
  * One call on the channel, as the UI sends it.
  */
-export type CommandArgs = { "command": "selfcheck", "args": SelfcheckRequest } | { "command": "save_account", "args": SaveAccountRequest } | { "command": "list_accounts", "args": ListAccountsRequest } | { "command": "save_manual_journal_draft", "args": SaveDraftRequest } | { "command": "list_manual_journal_drafts", "args": ListDraftsRequest } | { "command": "post_manual_journal", "args": PostJournalRequest } | { "command": "reverse_manual_journal", "args": ReverseJournalRequest } | { "command": "trial_balance", "args": TrialBalanceRequest } | { "command": "list_documents", "args": ListDocumentsRequest } | { "command": "profit_and_loss", "args": ProfitAndLossRequest } | { "command": "balance_sheet", "args": BalanceSheetRequest } | { "command": "drill_down", "args": DrillDownRequest } | { "command": "create_vault", "args": CreateVaultArgs } | { "command": "open_vault", "args": OpenVaultArgs } | { "command": "close_vault", "args": CloseVaultArgs } | { "command": "backup_vault", "args": BackupVaultArgs } | { "command": "restore_vault", "args": RestoreVaultArgs } | { "command": "accept_restore", "args": AcceptRestoreArgs } | { "command": "save_vault_setting", "args": SaveVaultSettingArgs };
+export type CommandArgs = { "command": "selfcheck", "args": SelfcheckRequest } | { "command": "save_account", "args": SaveAccountRequest } | { "command": "list_accounts", "args": ListAccountsRequest } | { "command": "save_manual_journal_draft", "args": SaveDraftRequest } | { "command": "list_manual_journal_drafts", "args": ListDraftsRequest } | { "command": "post_manual_journal", "args": PostJournalRequest } | { "command": "reverse_manual_journal", "args": ReverseJournalRequest } | { "command": "trial_balance", "args": TrialBalanceRequest } | { "command": "list_documents", "args": ListDocumentsRequest } | { "command": "profit_and_loss", "args": ProfitAndLossRequest } | { "command": "balance_sheet", "args": BalanceSheetRequest } | { "command": "drill_down", "args": DrillDownRequest } | { "command": "create_vault", "args": CreateVaultArgs } | { "command": "open_vault", "args": OpenVaultArgs } | { "command": "close_vault", "args": CloseVaultArgs } | { "command": "backup_vault", "args": BackupVaultArgs } | { "command": "restore_vault", "args": RestoreVaultArgs } | { "command": "accept_restore", "args": AcceptRestoreArgs } | { "command": "save_vault_setting", "args": SaveVaultSettingArgs } | { "command": "save_contact", "args": SaveContactRequest } | { "command": "list_contacts", "args": ListContactsRequest } | { "command": "save_tax_code", "args": SaveTaxCodeRequest } | { "command": "list_tax_codes", "args": ListTaxCodesRequest } | { "command": "save_document_draft", "args": SaveDocumentDraftRequest } | { "command": "preview_document", "args": PreviewDocumentRequest } | { "command": "post_document", "args": PostDocumentRequest } | { "command": "reverse_document", "args": ReverseDocumentRequest } | { "command": "list_open_items", "args": ListOpenItemsRequest };

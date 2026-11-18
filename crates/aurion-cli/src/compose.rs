@@ -106,7 +106,10 @@ pub fn vault_commands(
     let mut commands = Commands::new();
     commands.set_clock(clock);
     commands.set_kdf_profile(kdf);
-    for units in [aurion_l1_ledger::migration_units(), commands::migration_units()] {
+    for units in [
+        aurion_l1_ledger::migration_units(),
+        commands::migration_units(),
+    ] {
         commands
             .register_migrations(units)
             .map_err(|error| format!("the migrations cannot be registered: {error}"))?;
@@ -242,13 +245,20 @@ impl FreshLedger {
         let directory = tempfile::tempdir()
             .map_err(|error| format!("no temporary directory for a vault: {error}"))?;
         let clock = FixtureClock::new(start);
-        let mut commands = vault_commands(Box::new(clock.clone()), KdfProfile::Floor, &paths::app_dir())?;
+        let mut commands = vault_commands(
+            Box::new(clock.clone()),
+            KdfProfile::Floor,
+            &paths::app_dir(),
+        )?;
         let args = CreateVaultArgs {
             path: directory.path().join(Self::VAULT).display().to_string(),
             name: DEVELOPMENT_ENTITY.to_owned(),
             base_currency: DEVELOPMENT_CURRENCY.to_owned(),
             owner_name: TEST_OWNER.to_owned(),
-            setup_answers: SetupAnswers { multi_country: false, multi_currency: false },
+            setup_answers: SetupAnswers {
+                multi_country: false,
+                multi_currency: false,
+            },
             passphrase: TEST_PASSPHRASE.to_owned(),
         };
         let response = commands.dispatch(CommandRequest {
@@ -313,8 +323,8 @@ impl FreshLedger {
                 "ATTACH DATABASE '{shown}' AS plain KEY ''; SELECT sqlcipher_export('plain'); DETACH DATABASE plain;"
             ))
             .map_err(|error| format!("a plaintext snapshot of the vault: {error}"))?;
-        let connection = Connection::open(&copy)
-            .map_err(|error| format!("opening the snapshot: {error}"))?;
+        let connection =
+            Connection::open(&copy).map_err(|error| format!("opening the snapshot: {error}"))?;
         connection
             .pragma_update(None, "foreign_keys", "ON")
             .map_err(|error| format!("the snapshot: {error}"))?;
@@ -371,7 +381,10 @@ mod tests {
     fn a_new_vault_has_the_one_book_the_owner_and_exactly_one_audit_row() {
         let mut fresh = FreshLedger::new(at("2030-01-01T09:00:00Z")).expect("composes");
         assert_eq!(fresh.session.user_id.to_string(), "1");
-        assert_eq!(fresh.session.role, aurion_l4_practice::permissions::Role::Owner);
+        assert_eq!(
+            fresh.session.role,
+            aurion_l4_practice::permissions::Role::Owner
+        );
         let session = fresh.session().expect("the session is attached");
         let book = chart::book(session.connection()).expect("the book");
         assert_eq!(book.entity_name, DEVELOPMENT_ENTITY);
@@ -396,7 +409,12 @@ mod tests {
         assert_eq!(journals, 1);
         // The vault file itself is no plain SQLite.
         let plain = Connection::open(fresh.ledger_file()).expect("opens");
-        assert!(plain.query_row("SELECT COUNT(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)).is_err());
+        assert!(
+            plain
+                .query_row("SELECT COUNT(*) FROM sqlite_master", [], |r| r
+                    .get::<_, i64>(0))
+                .is_err()
+        );
     }
 
     #[test]
@@ -404,7 +422,11 @@ mod tests {
         let fresh = FreshLedger::new(at("2030-01-01T09:00:00Z")).expect("composes");
         let raw = fresh.raw().expect("a plaintext snapshot");
         let triggers: i64 = raw
-            .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'", [], |row| row.get(0))
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'",
+                [],
+                |row| row.get(0),
+            )
             .expect("counts");
         assert!(triggers > 0);
         assert!(raw.execute("DELETE FROM l1_audit_event", []).is_err());

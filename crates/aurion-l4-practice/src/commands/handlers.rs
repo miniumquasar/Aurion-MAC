@@ -17,10 +17,19 @@ use aurion_l1_ledger::posting::{
 };
 use serde::{Deserialize, Serialize};
 
+use aurion_l1_ledger::posting::ProvenanceFacts;
+use aurion_l2_subledger::documents::{
+    self, ContactView, DocumentPreview, ManualTaxDeterminer, TaxCodeView,
+};
+use aurion_l2_subledger::ids::DraftId;
+use aurion_l2_subledger::open_items::{self, OpenItem};
+
 use super::args::{
-    BalanceSheetArgs, DrillDownArgs, ListAccountsArgs, ListDocumentsArgs,
-    ListManualJournalDraftsArgs, PostManualJournalArgs, ProfitAndLossArgs,
-    ReverseManualJournalArgs, SaveAccountArgs, SaveManualJournalDraftArgs, TrialBalanceArgs,
+    BalanceSheetArgs, DrillDownArgs, ListAccountsArgs, ListContactsArgs, ListDocumentsArgs,
+    ListManualJournalDraftsArgs, ListOpenItemsArgs, ListTaxCodesArgs, PostDocumentArgs,
+    PostManualJournalArgs, PreviewDocumentArgs, ProfitAndLossArgs, ReverseDocumentArgs,
+    ReverseManualJournalArgs, SaveAccountArgs, SaveContactArgs, SaveDocumentDraftArgs,
+    SaveManualJournalDraftArgs, SaveTaxCodeArgs, TrialBalanceArgs,
 };
 use super::{
     Clock, CommandError, CommandHandler, CommandName, CommandOutcome, CommandPayload, CommandSpec,
@@ -207,6 +216,124 @@ fn drill_down(
     )?)
 }
 
+const DETERMINER: ManualTaxDeterminer = ManualTaxDeterminer;
+
+fn save_contact(
+    session: &mut Session,
+    arguments: SaveContactArgs,
+    clock: &dyn Clock,
+) -> Result<MasterDataReceipt, CommandError> {
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    Ok(documents::save_contact(
+        ledger,
+        &arguments.contact,
+        actor,
+        utc,
+    )?)
+}
+
+fn list_contacts(
+    session: &mut Session,
+    _arguments: ListContactsArgs,
+    _clock: &dyn Clock,
+) -> Result<Vec<ContactView>, CommandError> {
+    Ok(documents::list_contacts(session.connection())?)
+}
+
+fn save_tax_code(
+    session: &mut Session,
+    arguments: SaveTaxCodeArgs,
+    clock: &dyn Clock,
+) -> Result<MasterDataReceipt, CommandError> {
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    Ok(documents::save_tax_code(
+        ledger,
+        &arguments.tax_code,
+        actor,
+        utc,
+    )?)
+}
+
+fn list_tax_codes(
+    session: &mut Session,
+    _arguments: ListTaxCodesArgs,
+    _clock: &dyn Clock,
+) -> Result<Vec<TaxCodeView>, CommandError> {
+    Ok(documents::list_tax_codes(session.connection())?)
+}
+
+fn save_document_draft(
+    session: &mut Session,
+    arguments: SaveDocumentDraftArgs,
+    _clock: &dyn Clock,
+) -> Result<DraftId, CommandError> {
+    let (ledger, actor) = session.parts();
+    Ok(documents::save_draft(ledger, &arguments.draft, actor)?)
+}
+
+fn preview_document(
+    session: &mut Session,
+    arguments: PreviewDocumentArgs,
+    _clock: &dyn Clock,
+) -> Result<DocumentPreview, CommandError> {
+    Ok(documents::preview_document(
+        session.connection(),
+        arguments.draft_id,
+        &DETERMINER,
+    )?)
+}
+
+fn post_document(
+    session: &mut Session,
+    arguments: PostDocumentArgs,
+    clock: &dyn Clock,
+) -> Result<CommitReceipt, CommandError> {
+    let (today, utc) = (clock.today(), clock.now());
+    let (ledger, actor) = session.parts();
+    let provenance = ProvenanceFacts::authored(actor, utc);
+    Ok(documents::post(
+        ledger,
+        arguments.draft_id,
+        &provenance,
+        actor,
+        &arguments.idempotency_key,
+        utc,
+        today,
+        &DETERMINER,
+    )?)
+}
+
+fn reverse_document(
+    session: &mut Session,
+    arguments: ReverseDocumentArgs,
+    clock: &dyn Clock,
+) -> Result<CommitReceipt, CommandError> {
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    Ok(documents::reverse(
+        ledger,
+        arguments.document_id,
+        arguments.date,
+        actor,
+        &arguments.idempotency_key,
+        utc,
+        &DETERMINER,
+    )?)
+}
+
+fn list_open_items(
+    session: &mut Session,
+    arguments: ListOpenItemsArgs,
+    _clock: &dyn Clock,
+) -> Result<Vec<OpenItem>, CommandError> {
+    Ok(open_items::list_open_items(
+        session.connection(),
+        &arguments.query,
+    )?)
+}
+
 /// Registers one offline command that runs in a session.
 fn add<A, R>(
     commands: &mut Commands,
@@ -232,7 +359,7 @@ where
 /// Registers every S01 and S02 handler of L4. When one of the commands already has
 /// a handler nothing is registered.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
-    const OWNED: [CommandName; 11] = [
+    const OWNED: [CommandName; 20] = [
         CommandName::SaveAccount,
         CommandName::ListAccounts,
         CommandName::SaveManualJournalDraft,
@@ -244,6 +371,15 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::ProfitAndLoss,
         CommandName::BalanceSheet,
         CommandName::DrillDown,
+        CommandName::SaveContact,
+        CommandName::ListContacts,
+        CommandName::SaveTaxCode,
+        CommandName::ListTaxCodes,
+        CommandName::SaveDocumentDraft,
+        CommandName::PreviewDocument,
+        CommandName::PostDocument,
+        CommandName::ReverseDocument,
+        CommandName::ListOpenItems,
     ];
     if OWNED.iter().any(|name| commands.is_registered(*name)) {
         return Err(CommandError::DuplicateCommand);
@@ -288,5 +424,34 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         profit_and_loss,
     )?;
     add(commands, CommandName::BalanceSheet, READERS, balance_sheet)?;
-    add(commands, CommandName::DrillDown, READERS, drill_down)
+    add(commands, CommandName::DrillDown, READERS, drill_down)?;
+    add(commands, CommandName::SaveContact, WRITERS, save_contact)?;
+    add(commands, CommandName::ListContacts, READERS, list_contacts)?;
+    add(commands, CommandName::SaveTaxCode, WRITERS, save_tax_code)?;
+    add(commands, CommandName::ListTaxCodes, READERS, list_tax_codes)?;
+    add(
+        commands,
+        CommandName::SaveDocumentDraft,
+        WRITERS,
+        save_document_draft,
+    )?;
+    add(
+        commands,
+        CommandName::PreviewDocument,
+        READERS,
+        preview_document,
+    )?;
+    add(commands, CommandName::PostDocument, WRITERS, post_document)?;
+    add(
+        commands,
+        CommandName::ReverseDocument,
+        WRITERS,
+        reverse_document,
+    )?;
+    add(
+        commands,
+        CommandName::ListOpenItems,
+        READERS,
+        list_open_items,
+    )
 }

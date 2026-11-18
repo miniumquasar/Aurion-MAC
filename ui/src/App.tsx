@@ -1,20 +1,26 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 
 import { AccountsScreen } from "./AccountsScreen";
+import { ContactsScreen } from "./ContactsScreen";
 import { CreateVaultScreen } from "./CreateVaultScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
 import { JournalScreen } from "./JournalScreen";
 import { OpenVaultScreen } from "./OpenVaultScreen";
 import { PostingListScreen } from "./PostingListScreen";
+import { SalesInvoiceScreen } from "./SalesInvoiceScreen";
 import { SelfcheckScreen } from "./SelfcheckScreen";
 import { useAppState } from "./session";
 import { StatementScreen } from "./StatementScreen";
+import { TaxCodesScreen } from "./TaxCodesScreen";
 import { TrialBalanceScreen } from "./TrialBalanceScreen";
 import { VaultScreen } from "./VaultScreen";
 
 export type Screen =
   | "accounts"
   | "journal"
+  | "contacts"
+  | "tax_codes"
+  | "sales_invoice"
   | "trial_balance"
   | "profit_and_loss"
   | "balance_sheet"
@@ -43,6 +49,9 @@ type Entry = { screen: Exclude<Screen, "postings">; label: string; key: string }
 const LEDGER_SCREENS: Entry[] = [
   { screen: "accounts", label: "Accounts", key: "1" },
   { screen: "journal", label: "Journal entry", key: "2" },
+  { screen: "contacts", label: "Contacts", key: "C" },
+  { screen: "tax_codes", label: "Tax codes", key: "T" },
+  { screen: "sales_invoice", label: "Sales invoice", key: "I" },
   { screen: "trial_balance", label: "Trial balance", key: "3" },
   { screen: "profit_and_loss", label: "Profit and loss", key: "5" },
   { screen: "balance_sheet", label: "Balance sheet", key: "6" },
@@ -56,9 +65,9 @@ const COMMON_SCREENS: Entry[] = [
   { screen: "selfcheck", label: "Self-check", key: "4" },
 ];
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "trial_balance", "profit_and_loss", "balance_sheet", "postings"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "trial_balance", "profit_and_loss", "balance_sheet", "postings"];
 
-// Alt+1 to Alt+6 by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T and Alt+I by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -70,6 +79,9 @@ const BY_KEY_CODE: Record<string, Screen> = {
   Digit7: "create_vault",
   Digit8: "open_vault",
   Digit9: "vault",
+  KeyC: "contacts",
+  KeyT: "tax_codes",
+  KeyI: "sales_invoice",
 };
 
 export function titleId(screen: Screen): string {
@@ -184,6 +196,9 @@ export function App() {
         <Fragment key={sessionId}>
           <AccountsScreen active={screen === "accounts"} titleId={titleId("accounts")} />
           <JournalScreen active={screen === "journal"} titleId={titleId("journal")} />
+          <ContactsScreen active={screen === "contacts"} titleId={titleId("contacts")} />
+          <TaxCodesScreen active={screen === "tax_codes"} titleId={titleId("tax_codes")} />
+          <SalesInvoiceScreen active={screen === "sales_invoice"} titleId={titleId("sales_invoice")} />
           <TrialBalanceScreen active={screen === "trial_balance"} titleId={titleId("trial_balance")} onDrill={openDrill} />
           <StatementScreen
             kind="profit_and_loss"

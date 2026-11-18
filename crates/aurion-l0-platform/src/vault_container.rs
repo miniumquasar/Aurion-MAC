@@ -45,6 +45,9 @@ pub struct VaultKeep {
     pub vault_id: String,
     pub schema_version: SchemaVersion,
     pub slot_id: KeySlotId,
+    /// The data key, kept in memory for the SQLite backup API, which keys
+    /// the snapshot with it. Never printed, never serialised.
+    pub(crate) data_key: DataKey,
     // Held only so that dropping the keep releases the vault lock.
     _lock: VaultLockGuard,
 }
@@ -137,7 +140,7 @@ struct VaultJson {
     key_slots: Vec<SlotJson>,
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -250,7 +253,7 @@ pub fn check_path(path: &VaultPath) -> Result<(), L0Error> {
 
 /// Opens the SQLCipher file with the raw data key, sets the pragmas of D-13
 /// and D-27 and runs `quick_check`.
-fn open_connection(file: &Path, key: &DataKey) -> Result<Connection, L0Error> {
+pub(crate) fn open_connection(file: &Path, key: &DataKey) -> Result<Connection, L0Error> {
     let connection = Connection::open(file).map_err(|e| storage(file, e))?;
     connection
         .execute_batch(&format!("PRAGMA key = \"x'{}'\";", hex(&key.0)))
@@ -329,6 +332,7 @@ fn build_new_vault(spec: &VaultCreateSpec) -> Result<VaultCreated, L0Error> {
         vault_id,
         schema_version: 0,
         slot_id: keys.user_slot.id,
+        data_key: keys.data_key.clone(),
         _lock: guard,
     };
     Ok(VaultCreated {
@@ -379,6 +383,7 @@ pub fn open_with_version(
             vault_id: json.vault_id,
             schema_version,
             slot_id: unlocked.slot_id,
+            data_key: unlocked.data_key.clone(),
             _lock: lock,
         },
         connection,

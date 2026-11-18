@@ -8,3 +8,17 @@
 #![forbid(unsafe_code)]
 
 pub mod documents;
+pub mod error;
+pub mod ids;
+pub mod open_items;
+
+pub use crate::error::DocumentError;
+pub use crate::ids::{ContactId, DraftId, TaxCodeId};
+
+/// The text of the L2 migrations with their global numbers (D-188). L2 may not
+/// depend on L0, so the composition root and L4 turn these into the units that
+/// `l0.vault_container.migrate` applies.
+pub const MIGRATIONS: &[(u32, &str, &str)] = &[(4, "0004_l2", include_str!("../migrations/0004_l2.sql"))];
+
+#[cfg(test)]
+mod testing;

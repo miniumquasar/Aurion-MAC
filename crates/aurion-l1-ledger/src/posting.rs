@@ -727,6 +727,17 @@ pub(crate) fn replayed(
     }))
 }
 
+/// `l1.posting.receipt_for_key`: the receipt of the document that was posted
+/// with this idempotency key, with `replayed` set, when there is one. A layer
+/// that builds an intent calls it first, so that a repeated key returns the
+/// first receipt without building anything (D-44, INV-L14).
+pub fn receipt_for_key(
+    ledger: &LedgerConnection,
+    key: &IdempotencyKey,
+) -> Result<Option<CommitReceipt>, LedgerError> {
+    replayed(&ledger.connection, key)
+}
+
 /// The canonical JSON of a document as it is stored: the header, the lines
 /// and the postings, each with every non-null column of its row (D-147).
 /// Its digest is the payload digest of the document's audit row.

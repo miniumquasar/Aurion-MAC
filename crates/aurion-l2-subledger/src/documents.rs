@@ -1,8 +1,23 @@
-//! L2 `documents`: contacts, tax codes, drafts and intents. S04 build step 1
-//! holds the tax determination core; the rest follows in later steps.
+//! L2 `documents`: contacts, tax codes, drafts, intents and the manual tax
+//! determiner (S04).
 
+mod determiner;
+mod invoice;
+mod master;
 mod tax;
+mod types;
 
-pub use self::tax::{
-    FlatRate, LineAmount, LineTax, PriceMode, RoundingLevel, TaxError, tax_for_lines,
+pub use self::determiner::{
+    DeterminerError, LineTaxResult, ManualTaxDeterminer, PeriodCause, PeriodRequest, TaxCodeRef,
+    TaxDeterminer, TaxRequest, TaxRequestLine, TaxResult, manual_statutory_period_for,
+    manual_tax_for_document,
+};
+pub use self::invoice::{
+    BuiltIntent, DocumentDraftInput, DocumentPreview, DraftLine, PreviewLine, build_intent, post, preview_document, reverse,
+    save_draft,
+};
+pub use self::master::{list_contacts, list_tax_codes, save_contact, save_tax_code};
+pub use self::tax::{FlatRate, LineAmount, LineTax, PriceMode, RoundingLevel, TaxError, tax_for_lines};
+pub use self::types::{
+    ContactInput, ContactState, ContactView, RoundingModeName, TaxCodeInput, TaxCodeState, TaxCodeView,
 };

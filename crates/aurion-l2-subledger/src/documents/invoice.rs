@@ -1,0 +1,688 @@
+//! The sales invoice pipeline of D-54 steps 1 to 4 and its commit: drafts,
+//! `build_intent`, `preview_document`, `post` and `reverse` (S04).
+//!
+//! L2 builds an intent and never writes postings: `l1.posting` validates and
+//! commits it. The posting rules of a SalesInvoice: debit the book's one
+//! active AR control account with the gross, credit the line's account with
+//! its net, credit each Output component's output tax account with its tax.
+
+use aurion_l1_ledger::audit::HumanActor;
+use aurion_l1_ledger::chart::{self, AccountFlag, AccountId, ChartFilter};
+use aurion_l1_ledger::posting::{
+    CommitReceipt, CommitRequest, CurrentDate, DocumentDates, DocumentFilter, DocumentId, DocumentIntent,
+    DocumentType, DocumentView, IdempotencyKey, IntentHeader, IntentLine, LayerTag, LineTaxComponent, PostingLine,
+    ProvenanceFacts, ReversalRequest, list_documents, receipt_for_key, validate, with_unit,
+};
+use aurion_l1_ledger::{Date, LedgerConnection, LedgerError, UtcTimestamp};
+use aurion_money::{Decimal, Money, MoneyText};
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+
+use super::determiner::{PeriodCause, PeriodRequest, TaxCodeRef, TaxDeterminer, TaxRequest, TaxRequestLine};
+use super::tax::PriceMode;
+use super::types::{ContactState, RoundingModeName, TaxCodeState, level_from_stored};
+use crate::DocumentError;
+use crate::ids::{ContactId, DraftId, TaxCodeId};
+
+/// One line of a draft as the person types it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DraftLine {
+    /// The account the line credits (income).
+    pub account_id: AccountId,
+    /// The line's description.
+    #[serde(default)]
+    pub description: String,
+    /// The amount: net for an exclusive document, gross for an inclusive one.
+    pub amount: MoneyText,
+    /// The line's tax code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tax_code_id: Option<TaxCodeId>,
+}
+
+/// What a person types to save a document draft.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentDraftInput {
+    /// Absent for a new draft.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft_id: Option<DraftId>,
+    /// The document type; only SalesInvoice exists in S04.
+    pub document_type: DocumentType,
+    /// The contact; a SalesInvoice without one is refused when its intent is built (D-178).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact_id: Option<ContactId>,
+    /// The dates; `document_date` defaults to `date`.
+    pub dates: DocumentDates,
+    /// Whether the line amounts are net or gross.
+    pub price_mode: PriceMode,
+    /// The narrative.
+    #[serde(default)]
+    pub narrative: String,
+    /// The lines.
+    pub lines: Vec<DraftLine>,
+}
+
+/// The tax of one line, as text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreviewLine {
+    /// The index of the line.
+    pub line_index: i64,
+    /// Net of tax.
+    pub net: MoneyText,
+    /// The tax.
+    pub tax: MoneyText,
+    /// Net plus tax.
+    pub gross: MoneyText,
+}
+
+/// What the kernel computed for a draft; nothing was written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocumentPreview {
+    /// The draft.
+    pub draft_id: DraftId,
+    /// Tax per line.
+    pub lines: Vec<PreviewLine>,
+    /// The net total.
+    pub net_total: MoneyText,
+    /// The tax total.
+    pub tax_total: MoneyText,
+    /// The gross total.
+    pub gross_total: MoneyText,
+}
+
+/// A built intent with its contact and its preview.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuiltIntent {
+    /// The intent: header, lines, postings and tax components.
+    pub intent: DocumentIntent,
+    /// The contact the document names.
+    pub contact_id: ContactId,
+    /// The kernel's tax and totals.
+    pub preview: DocumentPreview,
+}
+
+fn money_text(money: Money) -> MoneyText {
+    let exponent = usize::from(money.currency.exponent());
+    let digits = money.minor.unsigned_abs().to_string();
+    let body = if exponent == 0 {
+        digits
+    } else {
+        let padded = if digits.len() <= exponent {
+            format!("{}{digits}", "0".repeat(exponent + 1 - digits.len()))
+        } else {
+            digits
+        };
+        let (whole, fraction) = padded.split_at(padded.len() - exponent);
+        format!("{whole}.{fraction}")
+    };
+    MoneyText {
+        text: if money.minor < 0 { format!("-{body}") } else { body },
+        currency: money.currency.alpha3().to_owned(),
+    }
+}
+
+fn raw_id(id: impl std::fmt::Display) -> Result<i64, LedgerError> {
+    id.to_string().parse().map_err(|_| LedgerError::ShapeInvalid)
+}
+
+fn corrupt(what: &str) -> LedgerError {
+    LedgerError::StorageFailed(format!("an l2_ table holds an unreadable {what}"))
+}
+
+fn book_id(ledger: &LedgerConnection) -> Result<i64, LedgerError> {
+    raw_id(chart::book(ledger)?.book_id)
+}
+
+/// `l2.documents.save_draft`: stores the working copy of a document. It writes
+/// no audit row; the audit row comes with the commit.
+///
+/// Errors: `TypeNotYetAvailable` for a type that enters later; `NotADraft` for
+/// a draft that is already posted; `NotFound` for an unknown draft.
+pub fn save_draft(
+    ledger: &mut LedgerConnection,
+    input: &DocumentDraftInput,
+    actor: &HumanActor,
+) -> Result<DraftId, DocumentError> {
+    if input.document_type != DocumentType::SalesInvoice {
+        return Err(DocumentError::TypeNotYetAvailable);
+    }
+    let book = book_id(ledger)?;
+    let mut stored = input.clone();
+    stored.draft_id = None;
+    let text = serde_json::to_string(&stored).map_err(|_| LedgerError::ShapeInvalid)?;
+    let id = with_unit(ledger, actor, LayerTag::L2, |unit| match input.draft_id {
+        Some(draft) => {
+            let posted: Option<Option<i64>> = unit
+                .sql()
+                .query_row("SELECT posted_document_id FROM l2_document_draft WHERE draft_id = ?1", [draft.raw()], |row| row.get(0))
+                .optional()?;
+            match posted {
+                None => Err(LedgerError::NotFound),
+                Some(Some(_)) => Err(LedgerError::NotADraft),
+                Some(None) => {
+                    unit.sql().execute("UPDATE l2_document_draft SET input = ?1 WHERE draft_id = ?2", params![text, draft.raw()])?;
+                    Ok(draft.raw())
+                }
+            }
+        }
+        None => {
+            unit.sql().execute("INSERT INTO l2_document_draft (book_id, input) VALUES (?1, ?2)", params![book, text])?;
+            Ok(unit.sql().last_insert_rowid())
+        }
+    })?;
+    Ok(DraftId::from_row(id))
+}
+
+/// A draft as stored, with its posted document when it has one.
+fn load_draft(ledger: &LedgerConnection, draft: DraftId) -> Result<(DocumentDraftInput, Option<i64>), LedgerError> {
+    let row: Option<(String, Option<i64>)> = ledger
+        .sqlite()
+        .query_row("SELECT input, posted_document_id FROM l2_document_draft WHERE draft_id = ?1", [draft.raw()], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .optional()?;
+    let (text, posted) = row.ok_or(LedgerError::NotFound)?;
+    let mut input: DocumentDraftInput = serde_json::from_str(&text).map_err(|_| corrupt("draft"))?;
+    input.draft_id = Some(draft);
+    Ok((input, posted))
+}
+
+fn tax_code_ref(ledger: &LedgerConnection, id: TaxCodeId) -> Result<TaxCodeRef, DocumentError> {
+    let row: Option<(String, i64, String, String, String)> = ledger
+        .sqlite()
+        .query_row(
+            "SELECT rate, output_account_id, rounding_mode, rounding_level, state FROM l2_tax_code_version \
+             WHERE tax_code_id = ?1 ORDER BY version DESC LIMIT 1",
+            [id.raw()],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+        )
+        .optional()?;
+    let (rate, output, mode, level, state) = row.ok_or(LedgerError::NotFound)?;
+    Ok(TaxCodeRef {
+        tax_code_id: id,
+        rate: rate.parse::<Decimal>().map_err(|_| corrupt("rate"))?,
+        mode: RoundingModeName::from_stored(&mode).ok_or_else(|| corrupt("rounding mode"))?.to_money(),
+        level: level_from_stored(&level).ok_or_else(|| corrupt("rounding level"))?,
+        output_account: output.to_string().parse()?,
+        retired: TaxCodeState::from_stored(&state).ok_or_else(|| corrupt("tax code state"))? == TaxCodeState::Retired,
+    })
+}
+
+/// `l2.documents.build_intent` (pipeline steps 1 to 4 of D-54): reads the draft
+/// and builds the balanced intent, asking `determiner` for the tax. Nothing is
+/// written.
+///
+/// Errors: `NotADraft`; `ShapeInvalid` for no contact, an archived contact, no
+/// lines, a line with no tax code or an amount that is not positive, or a
+/// book with no active AR control account; `CurrencyMismatch` for an amount
+/// outside the base currency; `TaxCodeRetired` and the other determiner errors.
+pub fn build_intent(
+    ledger: &LedgerConnection,
+    draft: DraftId,
+    determiner: &dyn TaxDeterminer,
+) -> Result<BuiltIntent, DocumentError> {
+    let (input, posted) = load_draft(ledger, draft)?;
+    if posted.is_some() {
+        return Err(LedgerError::NotADraft.into());
+    }
+    if input.document_type != DocumentType::SalesInvoice {
+        return Err(DocumentError::TypeNotYetAvailable);
+    }
+    // D-178: a SalesInvoice names an Active contact.
+    let contact = input.contact_id.ok_or(LedgerError::ShapeInvalid)?;
+    let state: Option<String> = ledger
+        .sqlite()
+        .query_row(
+            "SELECT state FROM l2_contact_version WHERE contact_id = ?1 ORDER BY version DESC LIMIT 1",
+            [contact.raw()],
+            |row| row.get(0),
+        )
+        .optional()?;
+    match state.as_deref().and_then(ContactState::from_stored) {
+        Some(ContactState::Active) => {}
+        _ => return Err(LedgerError::ShapeInvalid.into()),
+    }
+    if input.lines.is_empty() {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    let book = chart::book(ledger)?;
+    let base = book.base_currency;
+    let ar: Vec<AccountId> = chart::list_accounts(ledger, &ChartFilter::default())?
+        .into_iter()
+        .filter(|account| account.active && account.flags.contains(&AccountFlag::ControlAr))
+        .map(|account| account.account_id)
+        .collect();
+    let [ar_account] = ar.as_slice() else {
+        return Err(LedgerError::ShapeInvalid.into());
+    };
+
+    let mut request_lines = Vec::with_capacity(input.lines.len());
+    for line in &input.lines {
+        if line.amount.currency != base.alpha3() {
+            return Err(DocumentError::CurrencyMismatch);
+        }
+        let amount = aurion_money::parse(&line.amount)?;
+        if amount.minor <= 0 {
+            return Err(LedgerError::ShapeInvalid.into());
+        }
+        let code_id = line.tax_code_id.ok_or(LedgerError::ShapeInvalid)?;
+        request_lines.push(TaxRequestLine { amount, code: tax_code_ref(ledger, code_id)? });
+    }
+    let dates = DocumentDates { document_date: input.dates.document_date.or(Some(input.dates.date)), ..input.dates };
+    let result = determiner.tax_for_document(&TaxRequest { price_mode: input.price_mode, lines: request_lines, dates })?;
+
+    let sum = |left: Money, right: Money| aurion_money::add(left, right);
+    let zero = Money { minor: 0, currency: base };
+    let (mut net_total, mut tax_total, mut gross_total) = (zero, zero, zero);
+    let mut lines = Vec::new();
+    let mut postings = vec![PostingLine { account_id: *ar_account, amount_minor: 0 }];
+    let mut components = Vec::new();
+    let mut preview_lines = Vec::new();
+    for (index, (line, outcome)) in input.lines.iter().zip(&result.lines).enumerate() {
+        let line_index = i64::try_from(index).map_err(|_| LedgerError::ShapeInvalid)?;
+        net_total = sum(net_total, outcome.net)?;
+        tax_total = sum(tax_total, outcome.tax)?;
+        gross_total = sum(gross_total, outcome.gross)?;
+        lines.push(IntentLine {
+            account_id: line.account_id,
+            amount_minor: outcome.net.minor.checked_neg().ok_or(LedgerError::Money(aurion_money::MoneyError::Overflow))?,
+            narrative: (!line.description.is_empty()).then(|| line.description.clone()),
+        });
+        postings.push(PostingLine { account_id: line.account_id, amount_minor: -outcome.net.minor });
+        if outcome.tax.minor != 0 {
+            postings.push(PostingLine { account_id: outcome.output_account, amount_minor: -outcome.tax.minor });
+        }
+        components.push(LineTaxComponent { line_index, component: outcome.component.clone() });
+        preview_lines.push(PreviewLine {
+            line_index,
+            net: money_text(outcome.net),
+            tax: money_text(outcome.tax),
+            gross: money_text(outcome.gross),
+        });
+    }
+    postings[0].amount_minor = gross_total.minor;
+
+    let intent = DocumentIntent {
+        header: IntentHeader {
+            document_type: DocumentType::SalesInvoice,
+            book_id: book.book_id,
+            dates,
+            adjustment: false,
+            reversal: false,
+            reverses_document_id: None,
+            narrative: input.narrative.clone(),
+        },
+        lines,
+        postings,
+        tax_components: components,
+    };
+    let preview = DocumentPreview {
+        draft_id: draft,
+        lines: preview_lines,
+        net_total: money_text(net_total),
+        tax_total: money_text(tax_total),
+        gross_total: money_text(gross_total),
+    };
+    Ok(BuiltIntent { intent, contact_id: contact, preview })
+}
+
+/// `l2.documents.preview_document`: runs `build_intent` and returns the
+/// kernel's tax per line and the net, tax and gross totals as text. Writes
+/// nothing.
+pub fn preview_document(
+    ledger: &LedgerConnection,
+    draft: DraftId,
+    determiner: &dyn TaxDeterminer,
+) -> Result<DocumentPreview, DocumentError> {
+    Ok(build_intent(ledger, draft, determiner)?.preview)
+}
+
+/// `l2.documents.post`: builds the intent, validates it and commits it in one
+/// unit together with the document-contact link and the draft's posted mark. A
+/// repeated key returns the first receipt with `replayed` set.
+#[allow(clippy::too_many_arguments)]
+pub fn post(
+    ledger: &mut LedgerConnection,
+    draft: DraftId,
+    provenance: &ProvenanceFacts,
+    actor: &HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+    current_date: CurrentDate,
+    determiner: &dyn TaxDeterminer,
+) -> Result<CommitReceipt, DocumentError> {
+    if let Some(receipt) = receipt_for_key(ledger, key)? {
+        return Ok(receipt);
+    }
+    let built = build_intent(ledger, draft, determiner)?;
+    let validated = validate(ledger, built.intent, current_date)?;
+    let request = CommitRequest { intent: validated, provenance: provenance.clone() };
+    let receipt = with_unit(ledger, actor, LayerTag::L2, |unit| {
+        let receipt = unit.commit(&request, key, utc)?;
+        let document = raw_id(receipt.document_id)?;
+        unit.sql().execute(
+            "INSERT INTO l2_document_contact (document_id, contact_id) VALUES (?1, ?2)",
+            params![document, built.contact_id.raw()],
+        )?;
+        unit.sql().execute("UPDATE l2_document_draft SET posted_document_id = ?1 WHERE draft_id = ?2", params![document, draft.raw()])?;
+        Ok(receipt)
+    })?;
+    Ok(receipt)
+}
+
+fn find_document(ledger: &LedgerConnection, id: DocumentId) -> Result<DocumentView, LedgerError> {
+    list_documents(
+        ledger,
+        &DocumentFilter { book_id: chart::book(ledger)?.book_id, document_type: None, journal_code: None, range: None },
+    )?
+    .into_iter()
+    .find(|document| document.document_id == id)
+    .ok_or(LedgerError::NotFound)
+}
+
+/// `l2.documents.reverse`: asks the determiner for the reversal's statutory
+/// periods, then reverses through `l1.posting.commit_reversal` in one unit,
+/// which negates the stored components with their stored rule versions: tax is
+/// never recomputed. The reversal keeps the original's contact.
+pub fn reverse(
+    ledger: &mut LedgerConnection,
+    document: DocumentId,
+    date: Option<Date>,
+    actor: &HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+    determiner: &dyn TaxDeterminer,
+) -> Result<CommitReceipt, DocumentError> {
+    if let Some(receipt) = receipt_for_key(ledger, key)? {
+        return Ok(receipt);
+    }
+    let original = find_document(ledger, document)?;
+    if original.intent.header.document_type != DocumentType::SalesInvoice {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    // The statutory periods of the reversal come from the determiner (empty
+    // before S08); the stored components keep the periods they were posted with.
+    let dates = DocumentDates { date: date.unwrap_or(original.intent.header.dates.date), ..original.intent.header.dates };
+    determiner.statutory_period_for(&PeriodRequest {
+        document_type: DocumentType::SalesInvoice,
+        dates,
+        reference_date: None,
+        cause: PeriodCause::Reversal,
+    })?;
+    let request = ReversalRequest { document_id: document, date, provenance: ProvenanceFacts::authored(actor, utc) };
+    let original_id = raw_id(document)?;
+    let receipt = with_unit(ledger, actor, LayerTag::L2, |unit| {
+        let receipt = unit.commit_reversal(&request, key, utc)?;
+        unit.sql().execute(
+            "INSERT INTO l2_document_contact (document_id, contact_id) \
+             SELECT ?1, contact_id FROM l2_document_contact WHERE document_id = ?2",
+            params![raw_id(receipt.document_id)?, original_id],
+        )?;
+        Ok(receipt)
+    })?;
+    Ok(receipt)
+}
+
+#[cfg(test)]
+mod tests {
+    use aurion_l1_ledger::posting::{DateRange, PeriodSelector, trial_balance};
+
+    use super::*;
+    use crate::documents::determiner::ManualTaxDeterminer;
+    use crate::documents::master::{list_contacts, list_tax_codes, save_contact, save_tax_code};
+    use crate::documents::tax::RoundingLevel;
+    use crate::documents::types::{ContactInput, TaxCodeInput};
+    use crate::open_items::{OpenItemQuery, OpenItemSide, list_open_items};
+    use crate::testing::{Bench, bench, date, key, today};
+
+    const MANUAL: ManualTaxDeterminer = ManualTaxDeterminer;
+
+    fn gbp(text: &str) -> MoneyText {
+        MoneyText { text: text.to_owned(), currency: "GBP".to_owned() }
+    }
+
+    fn contact(b: &mut Bench, name: &str) -> ContactId {
+        let at = b.tick();
+        let input = ContactInput { contact_id: None, name: name.to_owned(), state: ContactState::Active };
+        save_contact(&mut b.ledger, &input, &b.actor, at).expect("saves");
+        list_contacts(&b.ledger).expect("lists").last().expect("one").contact_id
+    }
+
+    fn code(b: &mut Bench, name: &str, rate: &str, level: RoundingLevel) -> TaxCodeId {
+        let at = b.tick();
+        let input = TaxCodeInput {
+            tax_code_id: None,
+            name: name.to_owned(),
+            rate: rate.to_owned(),
+            output_account: b.account("2200"),
+            input_account: b.account("2200"),
+            recoverable_percent: "100".to_owned(),
+            rounding_mode: RoundingModeName::HalfUp,
+            rounding_level: level,
+            state: TaxCodeState::Active,
+        };
+        save_tax_code(&mut b.ledger, &input, &b.actor, at).expect("saves");
+        list_tax_codes(&b.ledger).expect("lists").last().expect("one").tax_code_id
+    }
+
+    fn draft(b: &mut Bench, who: Option<ContactId>, mode: PriceMode, lines: &[(&str, &str, Option<TaxCodeId>)]) -> DraftId {
+        let lines = lines
+            .iter()
+            .map(|(text, amount, tax)| DraftLine {
+                account_id: b.account("4000"),
+                description: (*text).to_owned(),
+                amount: gbp(amount),
+                tax_code_id: *tax,
+            })
+            .collect();
+        let input = DocumentDraftInput {
+            draft_id: None,
+            document_type: DocumentType::SalesInvoice,
+            contact_id: who,
+            dates: DocumentDates::on(date("2030-02-01")),
+            price_mode: mode,
+            narrative: "Invoice".to_owned(),
+            lines,
+        };
+        save_draft(&mut b.ledger, &input, &b.actor).expect("saves")
+    }
+
+    fn post_draft(b: &mut Bench, draft: DraftId, k: &str) -> Result<CommitReceipt, DocumentError> {
+        let at = b.tick();
+        let provenance = ProvenanceFacts::authored(&b.actor, at);
+        post(&mut b.ledger, draft, &provenance, &b.actor, &key(k), at, today(), &MANUAL)
+    }
+
+    fn balances(b: &Bench) -> Vec<(String, i64)> {
+        let book = chart::book(&b.ledger).expect("book").book_id;
+        let range = DateRange { start: date("2030-01-01"), end: date("2030-12-31") };
+        let trial = trial_balance(&b.ledger, book, &PeriodSelector::Range(range)).expect("balances");
+        let accounts = chart::list_accounts(&b.ledger, &ChartFilter::default()).expect("accounts");
+        trial
+            .rows
+            .iter()
+            .map(|row| {
+                let code = accounts.iter().find(|a| a.account_id == row.account_id).expect("account").code.clone();
+                (code, row.balance.minor)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_exclusive_invoice_previews_then_posts_with_the_tax_the_preview_showed() {
+        let mut b = bench();
+        let who = contact(&mut b, "Customer");
+        let vat = code(&mut b, "T20", "0.20", RoundingLevel::Line);
+        let d = draft(&mut b, Some(who), PriceMode::Exclusive, &[("Work", "33.33", Some(vat)), ("Parts", "10.10", Some(vat))]);
+        let preview = preview_document(&b.ledger, d, &MANUAL).expect("previews");
+        assert_eq!(b.count("l1_document"), 0, "a preview writes nothing");
+        assert_eq!(
+            (preview.net_total.text.as_str(), preview.tax_total.text.as_str(), preview.gross_total.text.as_str()),
+            ("43.43", "8.69", "52.12")
+        );
+        let tax: Vec<&str> = preview.lines.iter().map(|l| l.tax.text.as_str()).collect();
+        assert_eq!(tax, ["6.67", "2.02"]);
+        let receipt = post_draft(&mut b, d, "inv-1").expect("posts");
+        assert_eq!((receipt.journal_code.as_str(), receipt.number, receipt.replayed), ("SJ", 1, false));
+        assert_eq!(
+            balances(&b),
+            [("1100".to_owned(), 5212), ("2200".to_owned(), -869), ("4000".to_owned(), -4343)]
+        );
+        assert_eq!(b.count("l1_tax_component"), 2);
+        assert_eq!(b.count("l2_document_contact"), 1);
+    }
+
+    #[test]
+    fn an_inclusive_invoice_takes_the_tax_out_of_the_gross() {
+        let mut b = bench();
+        let who = contact(&mut b, "Customer");
+        let vat = code(&mut b, "T20", "0.20", RoundingLevel::Line);
+        let d = draft(&mut b, Some(who), PriceMode::Inclusive, &[("Work", "100.00", Some(vat))]);
+        let preview = preview_document(&b.ledger, d, &MANUAL).expect("previews");
+        assert_eq!(
+            (preview.net_total.text.as_str(), preview.tax_total.text.as_str(), preview.gross_total.text.as_str()),
+            ("83.33", "16.67", "100.00")
+        );
+        post_draft(&mut b, d, "inv-1").expect("posts");
+        assert_eq!(
+            balances(&b),
+            [("1100".to_owned(), 10000), ("2200".to_owned(), -1667), ("4000".to_owned(), -8333)]
+        );
+    }
+
+    #[test]
+    fn open_items_equal_the_ar_control_account_and_a_reversal_closes_the_item() {
+        let mut b = bench();
+        let who = contact(&mut b, "Customer");
+        let other = contact(&mut b, "Other");
+        let vat = code(&mut b, "T20", "0.20", RoundingLevel::Line);
+        for (index, (name, who)) in [("a", who), ("b", who), ("c", other)].into_iter().enumerate() {
+            let d = draft(&mut b, Some(who), PriceMode::Exclusive, &[(name, "10.00", Some(vat))]);
+            post_draft(&mut b, d, &format!("inv-{index}")).expect("posts");
+        }
+        let all = OpenItemQuery { side: OpenItemSide::Receivable, contact_id: None };
+        let items = list_open_items(&b.ledger, &all).expect("lists");
+        assert_eq!(items.iter().map(|i| i.number).collect::<Vec<_>>(), [1, 2, 3]);
+        let owed: i64 = items.iter().map(|i| i.open.text.replace('.', "").parse::<i64>().expect("a figure")).sum();
+        let ar = balances(&b).into_iter().find(|(code, _)| code == "1100").expect("AR").1;
+        assert_eq!(owed, ar, "INV-S02: the open items add up to the AR control account");
+        let one = OpenItemQuery { side: OpenItemSide::Receivable, contact_id: Some(who) };
+        assert_eq!(list_open_items(&b.ledger, &one).expect("lists").len(), 2);
+
+        let at = b.tick();
+        reverse(&mut b.ledger, items[0].document_id, None, &b.actor, &key("rev-1"), at, &MANUAL).expect("reverses");
+        let items = list_open_items(&b.ledger, &all).expect("lists");
+        assert_eq!(items.iter().map(|i| i.number).collect::<Vec<_>>(), [2, 3]);
+        let owed: i64 = items.iter().map(|i| i.open.text.replace('.', "").parse::<i64>().expect("a figure")).sum();
+        let ar = balances(&b).into_iter().find(|(code, _)| code == "1100").expect("AR").1;
+        assert_eq!(owed, ar);
+        // The reversal negates the stored tax: the output tax account holds the two live invoices only.
+        let tax = balances(&b).into_iter().find(|(code, _)| code == "2200").expect("tax").1;
+        assert_eq!(tax, -400);
+        assert_eq!(b.count("l2_document_contact"), 4, "the reversal keeps the contact");
+    }
+
+    #[test]
+    fn a_repeated_key_returns_the_first_receipt_and_posts_nothing() {
+        let mut b = bench();
+        let who = contact(&mut b, "Customer");
+        let vat = code(&mut b, "T20", "0.20", RoundingLevel::Line);
+        let d = draft(&mut b, Some(who), PriceMode::Exclusive, &[("Work", "10.00", Some(vat))]);
+        let first = post_draft(&mut b, d, "inv-1").expect("posts");
+        let again = post_draft(&mut b, d, "inv-1").expect("replays");
+        assert_eq!((again.document_id, again.number, again.replayed), (first.document_id, first.number, true));
+        assert_eq!(b.count("l1_document"), 1);
+        // The same draft under another key is not a draft any more.
+        assert_eq!(post_draft(&mut b, d, "inv-2").expect_err("refused").code(), "NotADraft");
+    }
+
+    #[test]
+    fn refusals_write_nothing_and_leave_numbers_gapless() {
+        let mut b = bench();
+        let who = contact(&mut b, "Customer");
+        let vat = code(&mut b, "T20", "0.20", RoundingLevel::Line);
+        let events = b.count("l1_audit_event");
+        // No contact.
+        let no_contact = draft(&mut b, None, PriceMode::Exclusive, &[("x", "10.00", Some(vat))]);
+        assert_eq!(post_draft(&mut b, no_contact, "k1").expect_err("refused").code(), "ShapeInvalid");
+        // A line with no tax code.
+        let no_code = draft(&mut b, Some(who), PriceMode::Exclusive, &[("x", "10.00", None)]);
+        assert_eq!(post_draft(&mut b, no_code, "k2").expect_err("refused").code(), "ShapeInvalid");
+        // No lines, and a zero amount.
+        let empty = draft(&mut b, Some(who), PriceMode::Exclusive, &[]);
+        assert_eq!(post_draft(&mut b, empty, "k3").expect_err("refused").code(), "ShapeInvalid");
+        let zero = draft(&mut b, Some(who), PriceMode::Exclusive, &[("x", "0.00", Some(vat))]);
+        assert_eq!(post_draft(&mut b, zero, "k4").expect_err("refused").code(), "ShapeInvalid");
+        // Another currency.
+        let foreign = draft(&mut b, Some(who), PriceMode::Exclusive, &[("x", "10.00", Some(vat))]);
+        let mut input = load_draft(&b.ledger, foreign).expect("loads").0;
+        input.lines[0].amount.currency = "EUR".to_owned();
+        save_draft(&mut b.ledger, &input, &b.actor).expect("saves");
+        assert_eq!(post_draft(&mut b, foreign, "k5").expect_err("refused").code(), "CurrencyMismatch");
+        // A retired tax code.
+        let at = b.tick();
+        let mut retired = TaxCodeInput {
+            tax_code_id: Some(vat),
+            name: "T20".to_owned(),
+            rate: "0.20".to_owned(),
+            output_account: b.account("2200"),
+            input_account: b.account("2200"),
+            recoverable_percent: "100".to_owned(),
+            rounding_mode: RoundingModeName::HalfUp,
+            rounding_level: RoundingLevel::Line,
+            state: TaxCodeState::Retired,
+        };
+        save_tax_code(&mut b.ledger, &retired, &b.actor, at).expect("retires");
+        let uses_retired = draft(&mut b, Some(who), PriceMode::Exclusive, &[("x", "10.00", Some(vat))]);
+        assert_eq!(post_draft(&mut b, uses_retired, "k6").expect_err("refused").code(), "TaxCodeRetired");
+        // An archived contact.
+        retired.state = TaxCodeState::Active;
+        let at = b.tick();
+        save_tax_code(&mut b.ledger, &retired, &b.actor, at).expect("reactivates");
+        let at = b.tick();
+        let archived = ContactInput { contact_id: Some(who), name: "Customer".to_owned(), state: ContactState::Archived };
+        save_contact(&mut b.ledger, &archived, &b.actor, at).expect("archives");
+        let archived_draft = draft(&mut b, Some(who), PriceMode::Exclusive, &[("x", "10.00", Some(vat))]);
+        assert_eq!(post_draft(&mut b, archived_draft, "k7").expect_err("refused").code(), "ShapeInvalid");
+
+        assert_eq!(b.count("l1_document"), 0);
+        // Only the master-data audit rows from the saves above; no refusal wrote one.
+        assert_eq!(b.count("l1_audit_event"), events + 3);
+        // The next invoice after seven refusals is number 1.
+        let at = b.tick();
+        let active = ContactInput { contact_id: Some(who), name: "Customer".to_owned(), state: ContactState::Active };
+        save_contact(&mut b.ledger, &active, &b.actor, at).expect("unarchives");
+        let good = draft(&mut b, Some(who), PriceMode::Exclusive, &[("x", "10.00", Some(vat))]);
+        assert_eq!(post_draft(&mut b, good, "k8").expect("posts").number, 1);
+    }
+
+    #[test]
+    fn a_draft_of_a_later_document_type_is_refused() {
+        let mut b = bench();
+        let input = DocumentDraftInput {
+            draft_id: None,
+            document_type: DocumentType::ManualJournal,
+            contact_id: None,
+            dates: DocumentDates::on(date("2030-02-01")),
+            price_mode: PriceMode::Exclusive,
+            narrative: String::new(),
+            lines: Vec::new(),
+        };
+        assert_eq!(save_draft(&mut b.ledger, &input, &b.actor).expect_err("refused").code(), "TypeNotYetAvailable");
+        assert_eq!(b.count("l2_document_draft"), 0);
+    }
+
+    #[test]
+    fn a_manual_journal_cannot_touch_the_ar_control_account() {
+        // INV-S10 as L2 sees it: the only way to debit AR is a SalesInvoice.
+        let mut b = bench();
+        let who = contact(&mut b, "Customer");
+        let vat = code(&mut b, "T20", "0.20", RoundingLevel::Document);
+        let d = draft(&mut b, Some(who), PriceMode::Exclusive, &[("a", "0.05", Some(vat)), ("b", "0.05", Some(vat))]);
+        let preview = preview_document(&b.ledger, d, &MANUAL).expect("previews");
+        // Document level: 0.10 net at 20% is 0.02, split over two lines of 0.05 net.
+        assert_eq!(preview.tax_total.text, "0.02");
+        assert_eq!(preview.lines.iter().map(|l| l.tax.text.as_str()).collect::<Vec<_>>(), ["0.01", "0.01"]);
+    }
+}

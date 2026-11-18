@@ -6,6 +6,6 @@
 use super::{HumanActor, SessionRef, UserId};
 
 /// A human actor for tests: user 1 in a session named `test-session`.
-pub(crate) fn test_actor() -> HumanActor {
+pub fn test_actor() -> HumanActor {
     HumanActor::from_session(UserId(1), SessionRef::new("test-session"))
 }

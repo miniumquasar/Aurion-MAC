@@ -5,6 +5,18 @@ edition.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+# Test-only helpers of the kernel crates. A release build never enables it.
+test-fixtures = ["aurion-l1-ledger/test-fixtures"]
+
 [dependencies]
 aurion-l1-ledger = { workspace = true }
 aurion-money = { workspace = true }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+aurion-l1-ledger = { workspace = true, features = ["test-fixtures"] }
+tempfile = { workspace = true }

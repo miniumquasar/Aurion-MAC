@@ -15,8 +15,8 @@ use crate::canonical::{Canonical, ObjectBuilder};
 use crate::ids::opaque_id;
 use crate::{LedgerConnection, LedgerError, UtcTimestamp};
 
-#[cfg(test)]
-pub(crate) mod testing;
+#[cfg(any(test, feature = "test-fixtures"))]
+pub mod testing;
 
 opaque_id!(
     /// The id of a user, issued by `l4.permissions`. Opaque to L1.

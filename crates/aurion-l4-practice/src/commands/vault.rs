@@ -729,17 +729,20 @@ pub fn empty_payload() -> Result<CommandPayload, CommandError> {
     CommandPayload::of(&serde_json::json!({}))
 }
 
-/// The migrations of L4 as units for `l0.vault_container.migrate`.
+/// The migrations of L4 and L2 as units for `l0.vault_container.migrate`.
+/// L2 may not depend on L0, so this layer wraps the text its crate exports.
 #[must_use]
 pub fn migration_units() -> Vec<MigrationUnit> {
     use aurion_l0_platform::vault_container::unit_hash;
-    let statements = vec![include_str!("../../migrations/0002_l4.sql").to_owned()];
-    vec![MigrationUnit {
-        owning_layer: "l4".to_owned(),
-        number: 2,
-        sha256: unit_hash(&statements),
-        statements,
-    }]
+    let unit = |layer: &str, number: u32, text: &str| {
+        let statements = vec![text.to_owned()];
+        MigrationUnit { owning_layer: layer.to_owned(), number, sha256: unit_hash(&statements), statements }
+    };
+    let mut units = vec![unit("l4", 2, include_str!("../../migrations/0002_l4.sql"))];
+    units.extend(
+        aurion_l2_subledger::MIGRATIONS.iter().map(|(number, _, text)| unit("l2", *number, text)),
+    );
+    units
 }
 
 /// The registered restore records, keyed by session (used by the type that

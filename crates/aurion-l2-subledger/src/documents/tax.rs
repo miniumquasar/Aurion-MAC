@@ -18,7 +18,8 @@
 use aurion_money::{Decimal, Money, MoneyError, RoundingMode, allocate};
 
 /// The level a tax code rounds at. It has no default.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum RoundingLevel {
     /// Each line's tax is rounded on its own.
     Line,
@@ -27,7 +28,8 @@ pub enum RoundingLevel {
 }
 
 /// Whether the line amounts are net of tax or include it (D-56).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PriceMode {
     /// The amount of a line is its net; tax is added.
     Exclusive,

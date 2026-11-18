@@ -60,6 +60,10 @@ pub struct LedgerConnection {
     pub(crate) registry: ActionRegistry,
     #[cfg(feature = "test-fixtures")]
     pub(crate) armed: Vec<FaultPoint>,
+    /// Fault points at which the process dies instead of the operation
+    /// failing (INV-V04).
+    #[cfg(feature = "test-fixtures")]
+    pub(crate) crash_armed: Vec<FaultPoint>,
 }
 
 impl LedgerConnection {
@@ -79,6 +83,8 @@ impl LedgerConnection {
             registry: ActionRegistry::default(),
             #[cfg(feature = "test-fixtures")]
             armed: Vec::new(),
+            #[cfg(feature = "test-fixtures")]
+            crash_armed: Vec::new(),
         })
     }
 
@@ -90,6 +96,17 @@ impl LedgerConnection {
     pub fn arm(&mut self, point: FaultPoint) {
         if !self.armed.contains(&point) {
             self.armed.push(point);
+        }
+    }
+
+    /// Arms a crash at a fault point: the next time the kernel reaches it
+    /// the process dies on the spot, inside the open transaction, as a kill
+    /// would end it (INV-V04, script `s03-crash`). Armed only by a script
+    /// or a selfcheck row, never through a UI command.
+    #[cfg(feature = "test-fixtures")]
+    pub fn arm_crash(&mut self, point: FaultPoint) {
+        if !self.crash_armed.contains(&point) {
+            self.crash_armed.push(point);
         }
     }
 
@@ -107,6 +124,8 @@ impl LedgerConnection {
             registry: &self.registry,
             #[cfg(feature = "test-fixtures")]
             armed: &mut self.armed,
+            #[cfg(feature = "test-fixtures")]
+            crash_armed: &self.crash_armed,
         };
         let value = body(&mut unit)?;
         transaction.commit()?;
@@ -177,12 +196,19 @@ pub(crate) struct Unit<'a> {
     pub(crate) registry: &'a ActionRegistry,
     #[cfg(feature = "test-fixtures")]
     armed: &'a mut Vec<FaultPoint>,
+    #[cfg(feature = "test-fixtures")]
+    crash_armed: &'a [FaultPoint],
 }
 
 #[cfg(feature = "test-fixtures")]
 impl Unit<'_> {
     /// Fails once at `point` when it is armed.
     pub(crate) fn fault(&mut self, point: FaultPoint) -> Result<(), LedgerError> {
+        if self.crash_armed.contains(&point) {
+            // The transaction is open and uncommitted: nothing runs after
+            // this, as after a kill.
+            std::process::abort();
+        }
         match self.armed.iter().position(|armed| *armed == point) {
             Some(index) => {
                 self.armed.remove(index);

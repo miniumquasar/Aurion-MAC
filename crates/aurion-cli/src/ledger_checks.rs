@@ -211,8 +211,8 @@ const DOCUMENT_COLUMNS: &str = "document_id, book_id, journal_id, number, docume
 type RowCounts = [i64; 4];
 
 /// A fresh ledger, its chart and its clock, for one check.
-struct Bench {
-    fresh: FreshLedger,
+pub(crate) struct Bench {
+    pub(crate) fresh: FreshLedger,
     /// How many instants the bench has handed out.
     ticks: u32,
     /// The account of each CH code.
@@ -223,7 +223,7 @@ struct Bench {
 
 impl Bench {
     /// A fresh ledger with its book and no account.
-    fn new() -> Result<Bench, String> {
+    pub(crate) fn new() -> Result<Bench, String> {
         let start = START
             .parse()
             .map_err(|error| format!("{START} is not a UTC time: {error}"))?;
@@ -236,7 +236,7 @@ impl Bench {
     }
 
     /// A fresh ledger with CH saved, in order.
-    fn with_ch() -> Result<Bench, String> {
+    pub(crate) fn with_ch() -> Result<Bench, String> {
         let mut bench = Bench::new()?;
         for entry in CH {
             let utc = bench.tick()?;
@@ -258,7 +258,7 @@ impl Bench {
     /// The next instant, one second after the last, on the current date.
     /// The fixture clock is moved to it, so that the kernel calls of a
     /// check and its dispatched commands see the same time.
-    fn tick(&mut self) -> Result<UtcTimestamp, String> {
+    pub(crate) fn tick(&mut self) -> Result<UtcTimestamp, String> {
         let base: UtcTimestamp = START
             .parse()
             .map_err(|error| format!("{START} is not a UTC time: {error}"))?;
@@ -273,15 +273,15 @@ impl Bench {
         Ok(instant)
     }
 
-    fn session(&mut self) -> Result<&mut Session, String> {
+    pub(crate) fn session(&mut self) -> Result<&mut Session, String> {
         self.fresh.session()
     }
 
-    fn ledger(&mut self) -> Result<&LedgerConnection, String> {
+    pub(crate) fn ledger(&mut self) -> Result<&LedgerConnection, String> {
         Ok(self.fresh.session()?.connection())
     }
 
-    fn account(&self, code: &str) -> Result<AccountId, String> {
+    pub(crate) fn account(&self, code: &str) -> Result<AccountId, String> {
         self.accounts
             .get(code)
             .copied()
@@ -325,11 +325,11 @@ impl Bench {
         })
     }
 
-    fn journal(&self, journal: &JournalEntry) -> Result<ManualJournalInput, String> {
+    pub(crate) fn journal(&self, journal: &JournalEntry) -> Result<ManualJournalInput, String> {
         self.input(journal.date, journal.lines, journal.name)
     }
 
-    fn save_draft(&mut self, input: &ManualJournalInput) -> Result<ManualJournalDraftId, String> {
+    pub(crate) fn save_draft(&mut self, input: &ManualJournalInput) -> Result<ManualJournalDraftId, String> {
         let (ledger, actor) = self.session()?.parts();
         journal::save_manual_journal_draft(ledger, input, None, actor)
             .map_err(|error| format!("saving the draft {}: {error}", input.narrative))
@@ -337,7 +337,7 @@ impl Bench {
 
     /// Posts a draft with `posting_key`; the kernel's result, checked for a
     /// zero trial balance when it is a commit.
-    fn try_post(
+    pub(crate) fn try_post(
         &mut self,
         draft: ManualJournalDraftId,
         posting_key: &str,
@@ -355,7 +355,7 @@ impl Bench {
     }
 
     /// Saves a journal of JS as a draft and posts it.
-    fn post(
+    pub(crate) fn post(
         &mut self,
         journal: &JournalEntry,
         posting_key: &str,
@@ -390,7 +390,7 @@ impl Bench {
 
     /// The trial balance from `start` to `end`: (code, balance) rows in the
     /// kernel's order, and the total.
-    fn trial_balance(
+    pub(crate) fn trial_balance(
         &mut self,
         start: &str,
         end: &str,
@@ -416,7 +416,7 @@ impl Bench {
     }
 
     /// INV-L02: the trial balance over all dates totals 0.
-    fn total_is_zero(&mut self) -> Result<(), String> {
+    pub(crate) fn total_is_zero(&mut self) -> Result<(), String> {
         let (rows, total) = self.trial_balance("0001-01-01", "9999-12-31")?;
         let sum: i64 = rows.iter().map(|(_, balance)| balance).sum();
         ensure!(
@@ -426,16 +426,16 @@ impl Bench {
         Ok(())
     }
 
-    fn digest(&mut self) -> Result<String, String> {
+    pub(crate) fn digest(&mut self) -> Result<String, String> {
         fixtures::ledger_digest(self.ledger()?).map_err(|error| format!("the digest D: {error}"))
     }
 
-    fn events(&mut self) -> Result<Vec<AuditEvent>, String> {
+    pub(crate) fn events(&mut self) -> Result<Vec<AuditEvent>, String> {
         audit::list_events(self.ledger()?, &AuditFilter::default())
             .map_err(|error| format!("the audit rows: {error}"))
     }
 
-    fn documents(&mut self) -> Result<Vec<DocumentView>, String> {
+    pub(crate) fn documents(&mut self) -> Result<Vec<DocumentView>, String> {
         let filter = DocumentFilter {
             book_id: self.fresh.session.book_id,
             document_type: None,
@@ -453,17 +453,17 @@ impl Bench {
             .ok_or_else(|| format!("document {document} is not listed"))
     }
 
-    fn raw(&self) -> Result<Connection, String> {
+    pub(crate) fn raw(&self) -> Result<Connection, String> {
         self.fresh.raw()
     }
 
-    fn count(&self, sql: &str) -> Result<i64, String> {
+    pub(crate) fn count(&self, sql: &str) -> Result<i64, String> {
         self.raw()?
             .query_row(sql, [], |row| row.get(0))
             .map_err(|error| format!("{sql}: {error}"))
     }
 
-    fn row_counts(&self) -> Result<RowCounts, String> {
+    pub(crate) fn row_counts(&self) -> Result<RowCounts, String> {
         Ok([
             self.count("SELECT COUNT(*) FROM l1_document")?,
             self.count("SELECT COUNT(*) FROM l1_line")?,
@@ -1202,7 +1202,7 @@ pub fn inv_l14(_slice: Slice) -> Result<(), String> {
 /// `MASTER_DATA_CHANGED` row whose before digest is version 1's after
 /// digest; raw UPDATE and DELETE on both version rows and raw DELETE of
 /// the account abort; no command deletes an account; D is unchanged.
-pub fn inv_l16(_slice: Slice) -> Result<(), String> {
+pub fn inv_l16(slice: Slice) -> Result<(), String> {
     let mut bench = Bench::with_ch()?;
     bench.post(&J2, "inv-l16-j2")?;
     let digest = bench.digest()?;
@@ -1342,6 +1342,11 @@ pub fn inv_l16(_slice: Slice) -> Result<(), String> {
         accounts.len(),
         rent_now.name
     );
+
+    // From S03: the setup answers and the vault settings.
+    if Slice::parse("S03").is_some_and(|s03| slice >= s03) {
+        vault_setting_cases(&mut bench)?;
+    }
     Ok(())
 }
 
@@ -1567,6 +1572,67 @@ pub fn inv_l08(_slice: Slice) -> Result<(), String> {
     Ok(())
 }
 
+/// The S03 cases of INV-L16: O saves the setup answers through
+/// `l4.permissions.save_vault_setting`, and a vault setting whose key is
+/// outside the closed key list.
+fn vault_setting_cases(bench: &mut Bench) -> Result<(), String> {
+    let rows_before = bench.events()?.len();
+    bench.tick()?;
+    let saved: MasterDataReceipt = bench
+        .fresh
+        .dispatch(
+            CommandName::SaveVaultSetting,
+            &serde_json::json!({"change": {"kind": "setup_answers",
+                "answers": {"multi_country": true, "multi_currency": false}}}),
+        )
+        .map_err(|error| format!("saving the setup answers: {error}"))?;
+    // The first version belongs to the creation act, so this one is version 2.
+    ensure!(
+        saved.version == 2 && saved.object_ref == "setting:setup_answers",
+        "the setup answers are saved as {} version {}",
+        saved.object_ref,
+        saved.version
+    );
+    let events = bench.events()?;
+    ensure!(events.len() == rows_before + 1, "{} audit rows, not {}", events.len(), rows_before + 1);
+    let row = events.last().ok_or_else(|| "no audit row".to_owned())?;
+    ensure!(
+        row.action.as_str() == "POLICY_CHANGED" && row.seq == saved.audit_seq,
+        "the save wrote {} at seq {}, not POLICY_CHANGED at seq {}",
+        row.action.as_str(),
+        row.seq,
+        saved.audit_seq
+    );
+    ensure!(saved.before_digest.is_some(), "the receipt has no before digest");
+
+    // Version rows are insert-only at storage level.
+    let raw = bench.raw()?;
+    for sql in [
+        "UPDATE l4_vault_setting_version SET value = 'x' WHERE version = 1",
+        "DELETE FROM l4_vault_setting_version WHERE version = 1",
+        "UPDATE l4_vault_setting_version SET value = 'x' WHERE version = 2",
+        "DELETE FROM l4_vault_setting_version WHERE version = 2",
+    ] {
+        ensure!(raw.execute(sql, []).is_err(), "{sql} did not abort");
+    }
+
+    // A key outside the closed key list: SettingUnknown, nothing written.
+    let rows = bench.events()?.len();
+    bench.tick()?;
+    let unknown = bench.fresh.dispatch::<_, MasterDataReceipt>(
+        CommandName::SaveVaultSetting,
+        &serde_json::json!({"change": {"kind": "setting", "key": "favourite_colour", "value": "blue"}}),
+    );
+    ensure!(
+        unknown.as_ref().err().map(CommandError::code) == Some("SettingUnknown"),
+        "an unknown key gives {unknown:?}, not SettingUnknown"
+    );
+    ensure!(bench.events()?.len() == rows, "the refused key wrote an audit row");
+    let versions = bench.count("SELECT COUNT(*) FROM l4_vault_setting_version")?;
+    ensure!(versions == 2, "{versions} setting version rows, not 2");
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1627,6 +1693,12 @@ mod tests {
     #[test]
     fn inv_l16_master_data_change_writes_version_and_audit() {
         assert_eq!(inv_l16(s01()), Ok(()));
+    }
+
+    #[test]
+    fn inv_l16_also_covers_the_vault_settings_from_s03() {
+        let s03 = Slice::parse("S03").expect("a slice");
+        assert_eq!(inv_l16(s03), Ok(()));
     }
 
     #[test]

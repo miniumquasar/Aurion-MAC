@@ -25,6 +25,9 @@ pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write)
         ["selfcheck"] => run_selfcheck(false, stdout, stderr),
         ["selfcheck", "--json"] => run_selfcheck(true, stdout, stderr),
         ["script", name] => run_script(name, stderr),
+        // The second process of the vault rows and scripts; not for people.
+        #[cfg(feature = "test-fixtures")]
+        ["vault-child", rest @ ..] => crate::vault_child::run(rest, stdout, stderr),
         _ => {
             let _ = writeln!(stderr, "{USAGE}");
             2

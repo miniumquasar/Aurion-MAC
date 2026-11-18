@@ -44,6 +44,11 @@ fn frozen_units() -> Vec<MigrationUnit> {
     units
 }
 
+/// The highest migration number any layer registered (D-188).
+fn highest_registered() -> u32 {
+    frozen_units().iter().map(|unit| unit.number).max().expect("units")
+}
+
 fn env() -> Env {
     let clock = SharedClock::at(START);
     let commands = commands_with(&clock, frozen_units());
@@ -167,7 +172,7 @@ fn creating_a_vault_writes_one_audit_row_and_returns_the_owner_session_holding_t
     assert_eq!(env.actions(&view), [("VAULT_CREATED".to_owned(), "book:1".to_owned())]);
     // The schema version is the highest registered number, with no backup taken.
     let session = env.commands.session_mut(&view.session_id).unwrap();
-    assert_eq!(session.vault().unwrap().schema_version, 2);
+    assert_eq!(session.vault().unwrap().schema_version, highest_registered());
     assert_eq!(names_in(env.dir.path()), ["New.aurion"], "no backup beside the vault");
     // INV-V03: the created vault holds its lock from creation.
     let held = lock::acquire(&VaultPath(env.path("New.aurion")));
@@ -525,9 +530,10 @@ fn fixture_unit(number: u32, sql: &str) -> MigrationUnit {
 fn a_repeated_migration_number_is_refused_whatever_the_layer() {
     let clock = SharedClock::at(START);
     let mut commands = commands_with(&clock, frozen_units());
-    let again = commands.register_migrations(vec![fixture_unit(2, "CREATE TABLE x (a);")]);
+    let top = highest_registered();
+    let again = commands.register_migrations(vec![fixture_unit(top, "CREATE TABLE x (a);")]);
     assert_eq!(again.expect_err("refused").code(), "DuplicateMigration");
-    assert_eq!(commands.register_migrations(vec![fixture_unit(3, "CREATE TABLE x (a);")]), Ok(3));
+    assert_eq!(commands.register_migrations(vec![fixture_unit(top + 1, "CREATE TABLE x (a);")]), Ok(top + 1));
 }
 
 #[test]
@@ -536,7 +542,10 @@ fn a_vault_newer_than_the_app_is_refused_with_schema_newer_and_stays_unchanged()
     let view = env.create("Test.aurion").session;
     env.close(&view);
     let before = fs::read(env.path("Test.aurion/ledger.db")).unwrap();
-    let mut older_app = commands_with(&env.clock, aurion_l1_ledger::migration_units());
+    let mut older_app = commands_with(
+        &env.clock,
+        aurion_l1_ledger::migration_units().into_iter().filter(|unit| unit.number < highest_registered()).collect(),
+    );
     let path = env.path("Test.aurion").display().to_string();
     let response = older_app.dispatch(CommandRequest {
         session_id: None,
@@ -556,12 +565,13 @@ fn an_older_vault_is_backed_up_then_migrated_in_one_transaction_and_a_fault_appl
 
     // The app now knows two more units, which are test fixtures and no entries of FROZEN.lock.
     let mut units = frozen_units();
-    units.push(fixture_unit(3, "CREATE TABLE fixture_a (x INTEGER);"));
-    units.push(fixture_unit(4, "CREATE TABLE fixture_b (y INTEGER);"));
+    let top = highest_registered();
+    units.push(fixture_unit(top + 1, "CREATE TABLE fixture_a (x INTEGER);"));
+    units.push(fixture_unit(top + 2, "CREATE TABLE fixture_b (y INTEGER);"));
     let lock_text = format!(
         "{}{}",
         aurion_l0_platform::vault_container::FROZEN_LOCK,
-        units[2..].iter().map(|u| format!("{}  fixture/{}.sql\n", u.sha256, u.number)).collect::<String>()
+        units[frozen_units().len()..].iter().map(|u| format!("{}  fixture/{}.sql\n", u.sha256, u.number)).collect::<String>()
     );
     let mut newer_app = commands_with(&env.clock, units);
     newer_app.set_frozen_lock(Some(lock_text));
@@ -575,7 +585,7 @@ fn an_older_vault_is_backed_up_then_migrated_in_one_transaction_and_a_fault_appl
     };
 
     // The second pending unit faults: no migration is applied.
-    newer_app.arm_migration_fault(Some(4));
+    newer_app.arm_migration_fault(Some(top + 2));
     env.clock.advance(1);
     let failed = open(&mut newer_app);
     assert_eq!(failed.result.expect_err("fails").code(), "MigrationFailed");
@@ -587,7 +597,7 @@ fn an_older_vault_is_backed_up_then_migrated_in_one_transaction_and_a_fault_appl
     env.clock.advance(1);
     let opened: SessionView = open(&mut newer_app).result.expect("opens").read().expect("a view");
     let session = newer_app.session_mut(&opened.session_id).unwrap();
-    assert_eq!(session.vault().unwrap().schema_version, 4);
+    assert_eq!(session.vault().unwrap().schema_version, top + 2);
     let tables: i64 = session
         .connection()
         .sqlite()

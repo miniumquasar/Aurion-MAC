@@ -634,12 +634,22 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
         events.iter().all(|e| e.action.as_str() != "SCHEMA_MIGRATED"),
         "create_vault wrote SCHEMA_MIGRATED"
     );
+    // The highest number registered by any layer (D-188).
+    let highest = aurion_l1_ledger::migration_units()
+        .into_iter()
+        .chain(aurion_l4_practice::commands::migration_units())
+        .map(|unit| unit.number)
+        .max()
+        .ok_or("no migration is registered")?;
     let version = bench.fresh.commands.session(&me).and_then(|s| s.vault()).map(|k| k.schema_version);
-    ensure!(version == Some(2), "the created vault's schema version is {version:?}, not 2");
+    ensure!(
+        version == Some(highest),
+        "the created vault's schema version is {version:?}, not the highest registered number {highest}"
+    );
     ensure!(names_in(&root)? == ["Test.aurion"], "create_vault took a backup: {:?}", names_in(&root)?);
 
     // A number registered twice is refused.
-    let duplicate = bench.fresh.commands.register_migrations(vec![fixture_unit(2, "CREATE TABLE d (a);")]);
+    let duplicate = bench.fresh.commands.register_migrations(vec![fixture_unit(highest, "CREATE TABLE d (a);")]);
     ensure!(
         duplicate.as_ref().err().map(CommandError::code) == Some("DuplicateMigration"),
         "a repeated number gives {duplicate:?}"
@@ -652,8 +662,11 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
     let mut older_app = Commands::new();
     older_app.set_clock(Box::new(clock.clone()));
     older_app.set_kdf_profile(KdfProfile::Floor);
+    // An app that knows only the units below the highest one is older than the vault.
     older_app
-        .register_migrations(aurion_l1_ledger::migration_units())
+        .register_migrations(
+            aurion_l1_ledger::migration_units().into_iter().filter(|unit| unit.number < highest).collect(),
+        )
         .map_err(|e| e.to_string())?;
     older_app.register_audit_actions(permissions::audit_action_specs());
     let before = fs::read(test.join("ledger.db")).map_err(|e| e.to_string())?;
@@ -668,15 +681,15 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
     ensure!(lock::acquire(&VaultPath(test.clone())).is_ok(), "the refusal left the vault locked");
 
     // An older vault: an automatic backup, then both units in one transaction; a fault applies none.
-    let unit_a = fixture_unit(3, "CREATE TABLE fixture_a (x INTEGER);");
-    let unit_b = fixture_unit(4, "CREATE TABLE fixture_b (y INTEGER);");
+    let unit_a = fixture_unit(highest + 1, "CREATE TABLE fixture_a (x INTEGER);");
+    let unit_b = fixture_unit(highest + 2, "CREATE TABLE fixture_b (y INTEGER);");
     let lock_text = format!(
         "{FROZEN_LOCK}{}",
         [&unit_a, &unit_b].iter().map(|u| format!("{}  fixture/{}.sql\n", u.sha256, u.number)).collect::<String>()
     );
     bench.fresh.commands.register_migrations(vec![unit_a, unit_b]).map_err(|e| e.to_string())?;
     bench.fresh.commands.set_frozen_lock(Some(lock_text));
-    bench.fresh.commands.arm_migration_fault(Some(4));
+    bench.fresh.commands.arm_migration_fault(Some(highest + 2));
     bench.tick()?;
     let failed = refused("the faulted migration", open_with(&mut bench, &test, passphrase()))?;
     ensure!(failed == "MigrationFailed", "the faulted migration gives {failed}, not MigrationFailed");
@@ -687,8 +700,9 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
     let migrated = open_with(&mut bench, &test, passphrase()).map_err(|e| format!("the clean run: {e}"))?;
     let session = bench.fresh.commands.session(&migrated.session_id).ok_or("no session")?;
     ensure!(
-        session.vault().map(|k| k.schema_version) == Some(4),
-        "the migrated schema version is not 4"
+        session.vault().map(|k| k.schema_version) == Some(highest + 2),
+        "the migrated schema version is not {}",
+        highest + 2
     );
     let tables: i64 = session
         .connection()

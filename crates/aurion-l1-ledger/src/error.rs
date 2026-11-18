@@ -23,6 +23,8 @@ pub enum LedgerError {
     ShapeInvalid,
     /// The draft is posted, so it is no longer a draft.
     NotADraft,
+    /// A control account that refuses this document type (D-47, INV-S10).
+    ControlAccountRule,
     /// The amounts do not sum to zero.
     Unbalanced,
     /// The document is not a manual journal.
@@ -56,6 +58,7 @@ impl LedgerError {
             LedgerError::InvalidFlags => "InvalidFlags",
             LedgerError::ShapeInvalid => "ShapeInvalid",
             LedgerError::NotADraft => "NotADraft",
+            LedgerError::ControlAccountRule => "ControlAccountRule",
             LedgerError::Unbalanced => "Unbalanced",
             LedgerError::NotAManualJournal => "NotAManualJournal",
             LedgerError::AccountInactive => "AccountInactive",

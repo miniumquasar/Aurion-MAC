@@ -19,7 +19,7 @@ use crate::connection::Unit;
 #[cfg(feature = "test-fixtures")]
 use crate::fixtures::FaultPoint;
 use crate::ids::opaque_id;
-use crate::journal::{GENERAL_JOURNAL, JournalId};
+use crate::journal::{GENERAL_JOURNAL, JournalId, SALES_JOURNAL};
 use crate::{Date, LedgerConnection, LedgerError, UtcTimestamp};
 
 opaque_id!(
@@ -68,6 +68,9 @@ impl<'de> Deserialize<'de> for IdempotencyKey {
 pub enum DocumentType {
     /// A manual journal.
     ManualJournal,
+    /// A sales invoice (S04); numbered in journal SJ, posts to the AR control
+    /// account, with tax determination.
+    SalesInvoice,
 }
 
 impl DocumentType {
@@ -75,6 +78,7 @@ impl DocumentType {
     pub fn as_str(self) -> &'static str {
         match self {
             DocumentType::ManualJournal => "manual_journal",
+            DocumentType::SalesInvoice => "sales_invoice",
         }
     }
 }
@@ -86,6 +90,27 @@ impl DocumentType {
 pub struct DocumentDates {
     /// The accounting date.
     pub date: Date,
+    /// The date printed on the document (S04); absent for a manual journal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document_date: Option<Date>,
+    /// The delivery or performance date, when there is one (S04).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supply_date: Option<Date>,
+    /// The payment due date, when there is one (S04).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due_date: Option<Date>,
+}
+
+impl DocumentDates {
+    /// Dates with only the accounting date, as a manual journal has them.
+    pub fn on(date: Date) -> Self {
+        DocumentDates {
+            date,
+            document_date: None,
+            supply_date: None,
+            due_date: None,
+        }
+    }
 }
 
 /// The current date, supplied by the L4 handler from its clock and fixed by
@@ -139,6 +164,105 @@ pub struct PostingLine {
     pub amount_minor: i64,
 }
 
+/// The role of a tax component (D-55). Withheld is reserved and has no code
+/// path before its gate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TaxRole {
+    /// Credit the output tax account.
+    Output,
+    /// Debit the input tax account.
+    InputRecoverable,
+    /// Debit the line's own account (added to cost).
+    InputIrrecoverable,
+    /// Credit the output tax account for reverse charge.
+    ReverseChargeOutput,
+    /// Debit the input tax account for reverse charge.
+    ReverseChargeInput,
+    /// Credit the deferred output tax account.
+    DeferredOutput,
+    /// Debit the deferred input tax account.
+    DeferredInput,
+}
+
+impl TaxRole {
+    const ALL: [TaxRole; 7] = [
+        TaxRole::Output,
+        TaxRole::InputRecoverable,
+        TaxRole::InputIrrecoverable,
+        TaxRole::ReverseChargeOutput,
+        TaxRole::ReverseChargeInput,
+        TaxRole::DeferredOutput,
+        TaxRole::DeferredInput,
+    ];
+
+    /// The stored and canonical name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TaxRole::Output => "output",
+            TaxRole::InputRecoverable => "input_recoverable",
+            TaxRole::InputIrrecoverable => "input_irrecoverable",
+            TaxRole::ReverseChargeOutput => "reverse_charge_output",
+            TaxRole::ReverseChargeInput => "reverse_charge_input",
+            TaxRole::DeferredOutput => "deferred_output",
+            TaxRole::DeferredInput => "deferred_input",
+        }
+    }
+
+    fn from_stored(text: &str) -> Option<TaxRole> {
+        TaxRole::ALL.into_iter().find(|role| role.as_str() == text)
+    }
+}
+
+/// The statutory period a component belongs to, per obligation (opaque text
+/// copies of a cartridge's or the manual obligation code and a period id).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ObligationPeriod {
+    /// The obligation code.
+    pub obligation: String,
+    /// The statutory period.
+    pub period_id: String,
+}
+
+/// One tax component of a line (D-55). L1 stores it and computes none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaxComponent {
+    /// The component's index within its line.
+    pub component_id: i64,
+    /// The role.
+    pub role: TaxRole,
+    /// The tax base, in minor units.
+    #[serde(with = "minor_text")]
+    pub base_minor: i64,
+    /// The tax, in minor units.
+    #[serde(with = "minor_text")]
+    pub tax_minor: i64,
+    /// The rate as decimal text (0.20 is twenty percent).
+    pub rate: String,
+    /// The rule versions the tax was computed under; empty for a manual
+    /// code (D-20).
+    #[serde(default)]
+    pub rule_version_ids: Vec<String>,
+    /// Whether the tax waits on payment (S11).
+    #[serde(default)]
+    pub deferred: bool,
+    /// The statutory periods per obligation; empty before S08.
+    #[serde(default)]
+    pub obligation_periods: Vec<ObligationPeriod>,
+}
+
+/// A tax component and the line it belongs to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LineTaxComponent {
+    /// The index of the line in `DocumentIntent.lines`.
+    pub line_index: i64,
+    /// The component.
+    pub component: TaxComponent,
+}
+
 /// What a commit would post: header, lines and the balanced posting set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -149,6 +273,10 @@ pub struct DocumentIntent {
     pub lines: Vec<IntentLine>,
     /// The postings.
     pub postings: Vec<PostingLine>,
+    /// The tax components of the lines; none for a document with no tax
+    /// determination.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tax_components: Vec<LineTaxComponent>,
 }
 
 /// An intent that passed `validate`, with the journal it posts to. Only
@@ -412,7 +540,7 @@ pub(crate) mod money_form {
 
 impl DocumentType {
     fn from_stored(text: &str) -> Option<DocumentType> {
-        [DocumentType::ManualJournal]
+        [DocumentType::ManualJournal, DocumentType::SalesInvoice]
             .into_iter()
             .find(|document_type| document_type.as_str() == text)
     }
@@ -422,6 +550,7 @@ impl DocumentType {
     fn journal_code(self) -> &'static str {
         match self {
             DocumentType::ManualJournal => GENERAL_JOURNAL,
+            DocumentType::SalesInvoice => SALES_JOURNAL,
         }
     }
 }
@@ -495,6 +624,33 @@ fn check_postings(intent: &DocumentIntent) -> Result<(), LedgerError> {
     } else {
         Err(LedgerError::Unbalanced)
     }
+}
+
+/// The control-account rules of D-47 (INV-S10): an account of control kind AR
+/// accepts only the types that belong to receivables, so a manual journal is
+/// refused on it. Tax control accounts accept every type that exists so far,
+/// a manual journal included. A reversal is not checked: it may touch what its
+/// original touched.
+fn check_control_accounts(connection: &Connection, intent: &DocumentIntent) -> Result<(), LedgerError> {
+    if intent.header.reversal {
+        return Ok(());
+    }
+    let accepts_ar = matches!(intent.header.document_type, DocumentType::SalesInvoice);
+    for posting in &intent.postings {
+        let kind: Option<String> = connection
+            .query_row(
+                "SELECT control_kind FROM l1_account_version WHERE account_id = ?1 \
+                 ORDER BY version DESC LIMIT 1",
+                [posting.account_id.0],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        if kind.as_deref() == Some("ar") && !accepts_ar {
+            return Err(LedgerError::ControlAccountRule);
+        }
+    }
+    Ok(())
 }
 
 /// The combination rules of D-62: origin human requires decision authored
@@ -591,6 +747,9 @@ fn document_payload(
         .integer("number", number)
         .text("document_type", header.document_type.as_str())
         .text("date", header.dates.date.to_string())
+        .optional_text("document_date", header.dates.document_date.map(|d| d.to_string()))
+        .optional_text("supply_date", header.dates.supply_date.map(|d| d.to_string()))
+        .optional_text("due_date", header.dates.due_date.map(|d| d.to_string()))
         .flag("adjustment", header.adjustment)
         .flag("reversal", header.reversal)
         .optional_text(
@@ -634,11 +793,54 @@ fn document_payload(
                 .build()
         })
         .collect();
-    ObjectBuilder::new()
+    let mut payload = ObjectBuilder::new()
         .set("header", header_object)
         .set("lines", Canonical::List(lines))
-        .set("postings", Canonical::List(postings))
-        .build()
+        .set("postings", Canonical::List(postings));
+    // Only a document that has components carries them in its payload, so
+    // the digest of a document with none is the digest it always had.
+    if !intent.tax_components.is_empty() {
+        let components = intent
+            .tax_components
+            .iter()
+            .map(|entry| {
+                let component = &entry.component;
+                ObjectBuilder::new()
+                    .text("document_id", id.clone())
+                    .integer("line_index", entry.line_index)
+                    .integer("component_id", component.component_id)
+                    .text("role", component.role.as_str())
+                    .text("base_minor", component.base_minor.to_string())
+                    .text("tax_minor", component.tax_minor.to_string())
+                    .text("rate", component.rate.clone())
+                    .set(
+                        "rule_version_ids",
+                        Canonical::List(
+                            component.rule_version_ids.iter().cloned().map(Canonical::Text).collect(),
+                        ),
+                    )
+                    .flag("deferred", component.deferred)
+                    .set(
+                        "obligation_periods",
+                        Canonical::List(
+                            component
+                                .obligation_periods
+                                .iter()
+                                .map(|period| {
+                                    ObjectBuilder::new()
+                                        .text("obligation", period.obligation.clone())
+                                        .text("period_id", period.period_id.clone())
+                                        .build()
+                                })
+                                .collect(),
+                        ),
+                    )
+                    .build()
+            })
+            .collect();
+        payload = payload.set("tax_components", Canonical::List(components));
+    }
+    payload.build()
 }
 
 /// Pipeline steps 6 and 7: inserts the document with the next number of
@@ -674,8 +876,10 @@ fn write_document(
     connection.execute(
         "INSERT INTO l1_document (book_id, journal_id, number, document_type, date, \
          adjustment, reversal, reverses_document_id, narrative, origin, source_ref, \
-         decision, approved_by, approved_at, group_ref, guardrails_clear, idempotency_key) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+         decision, approved_by, approved_at, group_ref, guardrails_clear, idempotency_key, \
+         document_date, supply_date, due_date) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
+         ?18, ?19, ?20)",
         params![
             header.book_id.0,
             journal_id.0,
@@ -694,6 +898,9 @@ fn write_document(
             provenance.group_ref,
             provenance.guardrails_clear,
             key.as_str(),
+            header.dates.document_date.map(|d| d.to_string()),
+            header.dates.supply_date.map(|d| d.to_string()),
+            header.dates.due_date.map(|d| d.to_string()),
         ],
     )?;
     let document_id = connection.last_insert_rowid();
@@ -719,6 +926,31 @@ fn write_document(
                 index,
                 posting.account_id.0,
                 posting.amount_minor
+            ],
+        )?;
+    }
+
+    for entry in &intent.tax_components {
+        let component = &entry.component;
+        let rule_versions =
+            serde_json::to_string(&component.rule_version_ids).map_err(|_| LedgerError::ShapeInvalid)?;
+        let periods =
+            serde_json::to_string(&component.obligation_periods).map_err(|_| LedgerError::ShapeInvalid)?;
+        connection.execute(
+            "INSERT INTO l1_tax_component (document_id, line_index, component_id, role, \
+             base_minor, tax_minor, rate, rule_version_ids, deferred, obligation_periods) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                document_id,
+                entry.line_index,
+                component.component_id,
+                component.role.as_str(),
+                component.base_minor,
+                component.tax_minor,
+                component.rate,
+                rule_versions,
+                component.deferred,
+                periods,
             ],
         )?;
     }
@@ -833,6 +1065,7 @@ pub(crate) fn commit_in(
     // its accounts are checked again here, inside the transaction.
     check_accounts(unit.connection, &intent.intent)?;
     check_postings(&intent.intent)?;
+    check_control_accounts(unit.connection, &intent.intent)?;
     check_provenance(provenance)?;
     write_document(
         unit,
@@ -911,6 +1144,20 @@ pub(crate) fn commit_reversal_in(
             amount_minor: negate(posting.amount_minor)?,
         });
     }
+    // The stored components are negated with their stored rule versions;
+    // tax is never recomputed for a reversal (D-43).
+    let mut tax_components = Vec::with_capacity(original.view.intent.tax_components.len());
+    for entry in &original.view.intent.tax_components {
+        let component = &entry.component;
+        tax_components.push(LineTaxComponent {
+            line_index: entry.line_index,
+            component: TaxComponent {
+                base_minor: negate(component.base_minor)?,
+                tax_minor: negate(component.tax_minor)?,
+                ..component.clone()
+            },
+        });
+    }
     let intent = DocumentIntent {
         header: IntentHeader {
             document_type: header.document_type,
@@ -919,6 +1166,7 @@ pub(crate) fn commit_reversal_in(
                 // Before S08 there is no lock date: the original date
                 // applies unless the request names another.
                 date: request.date.unwrap_or(header.dates.date),
+                ..header.dates
             },
             adjustment: header.adjustment,
             reversal: true,
@@ -927,6 +1175,7 @@ pub(crate) fn commit_reversal_in(
         },
         lines,
         postings,
+        tax_components,
     };
     check_postings(&intent)?;
     write_document(
@@ -1043,7 +1292,8 @@ const DOCUMENT_SELECT: &str = "SELECT document.document_id, document.book_id, \
      document.approved_by, document.approved_at, document.group_ref, \
      document.guardrails_clear, \
      (SELECT reversal.document_id FROM l1_document AS reversal \
-      WHERE reversal.reverses_document_id = document.document_id) \
+      WHERE reversal.reverses_document_id = document.document_id), \
+     document.document_date, document.supply_date, document.due_date \
      FROM l1_document AS document JOIN l1_journal AS journal USING (journal_id)";
 
 /// The header columns of one row of [`DOCUMENT_SELECT`], as stored.
@@ -1067,6 +1317,9 @@ struct HeaderRow {
     group_ref: Option<String>,
     guardrails_clear: Option<bool>,
     reversed_by: Option<i64>,
+    document_date: Option<String>,
+    supply_date: Option<String>,
+    due_date: Option<String>,
 }
 
 impl HeaderRow {
@@ -1091,6 +1344,9 @@ impl HeaderRow {
             group_ref: row.get(16)?,
             guardrails_clear: row.get(17)?,
             reversed_by: row.get(18)?,
+            document_date: row.get(19)?,
+            supply_date: row.get(20)?,
+            due_date: row.get(21)?,
         })
     }
 
@@ -1122,12 +1378,45 @@ impl HeaderRow {
             });
         }
 
+        let mut tax_components = Vec::new();
+        let mut statement = connection.prepare(
+            "SELECT line_index, component_id, role, base_minor, tax_minor, rate, \
+             rule_version_ids, deferred, obligation_periods FROM l1_tax_component \
+             WHERE document_id = ?1 ORDER BY line_index, component_id",
+        )?;
+        let mut rows = statement.query([self.document_id])?;
+        while let Some(row) = rows.next()? {
+            let role: String = row.get(2)?;
+            let rule_versions: String = row.get(6)?;
+            let periods: String = row.get(8)?;
+            tax_components.push(LineTaxComponent {
+                line_index: row.get(0)?,
+                component: TaxComponent {
+                    component_id: row.get(1)?,
+                    role: TaxRole::from_stored(&role).ok_or_else(|| corrupt("tax role"))?,
+                    base_minor: row.get(3)?,
+                    tax_minor: row.get(4)?,
+                    rate: row.get(5)?,
+                    rule_version_ids: serde_json::from_str(&rule_versions)
+                        .map_err(|_| corrupt("rule version ids"))?,
+                    deferred: row.get(7)?,
+                    obligation_periods: serde_json::from_str(&periods)
+                        .map_err(|_| corrupt("obligation periods"))?,
+                },
+            });
+        }
+        let parse_date = |text: Option<String>, what: &str| -> Result<Option<Date>, LedgerError> {
+            text.map(|text| text.parse().map_err(|_| corrupt(what))).transpose()
+        };
         let header = IntentHeader {
             document_type: DocumentType::from_stored(&self.document_type)
                 .ok_or_else(|| corrupt("document type"))?,
             book_id: BookId(self.book_id),
             dates: DocumentDates {
                 date: self.date.parse().map_err(|_| corrupt("date"))?,
+                document_date: parse_date(self.document_date, "document date")?,
+                supply_date: parse_date(self.supply_date, "supply date")?,
+                due_date: parse_date(self.due_date, "due date")?,
             },
             adjustment: self.adjustment,
             reversal: self.reversal,
@@ -1155,6 +1444,7 @@ impl HeaderRow {
                     header,
                     lines,
                     postings,
+                    tax_components,
                 },
                 provenance,
                 reversed_by: self.reversed_by.map(DocumentId),
@@ -1220,5 +1510,7 @@ pub use self::statements::{
     StatementCellRef, StatementKind, StatementLine, balance_sheet, drill_down, profit_and_loss,
 };
 
+#[cfg(test)]
+mod invoice_tests;
 #[cfg(test)]
 mod tests;

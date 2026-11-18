@@ -86,9 +86,7 @@ fn save_manual_journal_draft(
 ) -> Result<ManualJournalDraftId, CommandError> {
     let input = ManualJournalInput {
         book_id: session.book_id(),
-        dates: DocumentDates {
-            date: arguments.date,
-        },
+        dates: DocumentDates::on(arguments.date),
         adjustment: arguments.adjustment,
         lines: arguments.lines,
         narrative: arguments.narrative,

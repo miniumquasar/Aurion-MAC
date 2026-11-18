@@ -71,7 +71,7 @@ fn count(test: &TestLedger, table: &str) -> i64 {
 }
 
 #[test]
-fn create_book_makes_one_entity_one_book_and_journal_gj_and_no_audit_row() {
+fn create_book_makes_one_entity_one_book_and_the_journals_gj_and_sj_and_no_audit_row() {
     let mut test = empty_ledger();
     assert_eq!(book(&test.ledger), Err(LedgerError::NotFound));
 
@@ -94,7 +94,13 @@ fn create_book_makes_one_entity_one_book_and_journal_gj_and_no_audit_row() {
         .expect("queries")
         .collect::<Result<_, _>>()
         .expect("reads");
-    assert_eq!(journals, [("GJ".to_owned(), "General".to_owned())]);
+    assert_eq!(
+        journals,
+        [
+            ("GJ".to_owned(), "General".to_owned()),
+            ("SJ".to_owned(), "Sales".to_owned()),
+        ]
+    );
     assert_eq!(count(&test, "l1_audit_event"), 0, "no audit row (D-151)");
 }
 
@@ -111,7 +117,7 @@ fn a_second_book_is_refused_and_creates_nothing() {
     );
     assert_eq!(count(&test, "l1_entity"), 1);
     assert_eq!(count(&test, "l1_book"), 1);
-    assert_eq!(count(&test, "l1_journal"), 1);
+    assert_eq!(count(&test, "l1_journal"), 2);
     assert_eq!(
         book(&test.ledger).expect("the book").base_currency.alpha3(),
         "GBP"

@@ -142,7 +142,7 @@ impl ChartLedger {
     ) -> ManualJournalInput {
         ManualJournalInput {
             book_id: self.book_id,
-            dates: DocumentDates { date: date(on) },
+            dates: DocumentDates::on(date(on)),
             adjustment: false,
             lines: lines
                 .iter()

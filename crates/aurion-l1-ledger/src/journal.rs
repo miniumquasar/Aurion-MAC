@@ -32,6 +32,9 @@ opaque_id!(
 /// The code of the general journal, which `create_book` seeds.
 pub const GENERAL_JOURNAL: &str = "GJ";
 
+/// The code of the journal that SalesInvoice documents are numbered in (S04).
+pub const SALES_JOURNAL: &str = "SJ";
+
 /// One line of a manual journal. The amount is signed text in the book's
 /// base currency: positive is debit, negative is credit (D-39).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -289,6 +292,7 @@ fn build_in(
         },
         lines,
         postings,
+        tax_components: Vec::new(),
     })
 }
 
@@ -333,6 +337,9 @@ pub fn reverse_manual_journal(
         // layer that builds its intent reverses it.
         match original.view.intent.header.document_type {
             DocumentType::ManualJournal => {}
+            // A sales invoice is reversed by L2 `documents`, which builds its
+            // intent; this function reverses manual journals only.
+            DocumentType::SalesInvoice => return Err(LedgerError::NotAManualJournal),
         }
         let request = ReversalRequest {
             document_id,

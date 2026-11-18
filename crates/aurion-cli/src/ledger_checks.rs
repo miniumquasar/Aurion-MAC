@@ -318,7 +318,7 @@ impl Bench {
         }
         Ok(ManualJournalInput {
             book_id: self.fresh.session.book_id,
-            dates: DocumentDates { date: date(on)? },
+            dates: DocumentDates::on(date(on)?),
             adjustment: false,
             lines: inputs,
             narrative: narrative.to_owned(),
@@ -514,15 +514,14 @@ pub fn inv_l01(_slice: Slice) -> Result<(), String> {
         header: IntentHeader {
             document_type: DocumentType::ManualJournal,
             book_id: bench.fresh.session.book_id,
-            dates: DocumentDates {
-                date: date("2030-01-15")?,
-            },
+            dates: DocumentDates::on(date("2030-01-15")?),
             adjustment: false,
             reversal: false,
             reverses_document_id: None,
             narrative: "INV-L01".to_owned(),
         },
         lines: vec![line(rent, 10000), line(cash, -9999)],
+        tax_components: Vec::new(),
         postings: vec![
             PostingLine {
                 account_id: rent,

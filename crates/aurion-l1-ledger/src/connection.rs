@@ -25,11 +25,18 @@ pub struct Migration {
 }
 
 /// The migrations that L1 owns, in order.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    number: 1,
-    name: "0001_l1",
-    sql: include_str!("../migrations/0001_l1.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        number: 1,
+        name: "0001_l1",
+        sql: include_str!("../migrations/0001_l1.sql"),
+    },
+    Migration {
+        number: 3,
+        name: "0003_l1_s04",
+        sql: include_str!("../migrations/0003_l1_s04.sql"),
+    },
+];
 
 /// The migrations of L1 as units for `l0.vault_container.migrate`: opaque
 /// statements, numbered globally, hashed over the text of the migration file
@@ -294,7 +301,7 @@ mod tests {
                 |row| row.get(0),
             )
             .expect("counts");
-        assert_eq!(tables, 10);
+        assert_eq!(tables, 11);
         let other: i64 = test
             .ledger
             .connection
@@ -322,18 +329,22 @@ mod tests {
             .expect("queries")
             .collect::<Result<_, _>>()
             .expect("reads");
-        assert_eq!(rows.len(), 10);
+        assert_eq!(rows.len(), 11);
         for (name, strict) in rows {
             assert_eq!(strict, 1, "{name} is STRICT");
         }
     }
 
     #[test]
-    fn the_migrations_are_numbered_from_one_without_a_gap() {
-        for (index, migration) in MIGRATIONS.iter().enumerate() {
-            assert_eq!(migration.number as usize, index + 1);
-        }
+    fn the_migrations_of_l1_are_numbered_in_increasing_order_from_one() {
+        // Unit numbers are global across layers (D-188): L1's are 1 and 3,
+        // L4's is 2, so L1's own numbers are increasing but not contiguous.
+        assert_eq!(MIGRATIONS[0].number, 1);
         assert_eq!(MIGRATIONS[0].name, "0001_l1");
+        for pair in MIGRATIONS.windows(2) {
+            assert!(pair[0].number < pair[1].number);
+        }
+        assert_eq!(MIGRATIONS[1].name, "0003_l1_s04");
     }
 
     #[test]

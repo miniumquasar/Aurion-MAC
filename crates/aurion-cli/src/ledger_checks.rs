@@ -103,21 +103,21 @@ const CURRENT_DATE: &str = "2030-12-31";
 /// The first instant of a check's clock: on the current date.
 const START: &str = "2030-12-31T09:00:00Z";
 
-fn date(text: &str) -> Result<Date, String> {
+pub(crate) fn date(text: &str) -> Result<Date, String> {
     text.parse()
         .map_err(|error| format!("{text} is not a date: {error}"))
 }
 
-fn current() -> Result<CurrentDate, String> {
+pub(crate) fn current() -> Result<CurrentDate, String> {
     date(CURRENT_DATE).map(CurrentDate)
 }
 
-fn key(text: &str) -> Result<IdempotencyKey, String> {
+pub(crate) fn key(text: &str) -> Result<IdempotencyKey, String> {
     IdempotencyKey::new(text).map_err(|error| format!("{text} is not a key: {error}"))
 }
 
 /// An id as the integer the schema stores.
-fn raw_id(id: impl Display) -> Result<i64, String> {
+pub(crate) fn raw_id(id: impl Display) -> Result<i64, String> {
     let text = id.to_string();
     text.parse()
         .map_err(|_| format!("the id {text} is not a whole number"))
@@ -140,13 +140,13 @@ fn shown_command<T>(result: &Result<T, CommandError>) -> String {
 }
 
 /// The refusal text of the abort triggers on an insert-only table.
-const INSERT_ONLY: &str = "insert-only";
+pub(crate) const INSERT_ONLY: &str = "insert-only";
 
 /// Runs raw SQL that an abort trigger of the schema must refuse with
 /// `refusal` in its text (SQLITE_CONSTRAINT_TRIGGER). Success, and any
 /// other failure, is a cause: a foreign-key or unique error would also
 /// stop the statement, but it proves nothing about the trigger.
-fn must_abort(raw: &Connection, sql: &str, refusal: &str) -> Result<(), String> {
+pub(crate) fn must_abort(raw: &Connection, sql: &str, refusal: &str) -> Result<(), String> {
     match raw.execute(sql, []) {
         Ok(changed) => Err(format!(
             "raw SQL is not refused ({changed} rows changed): {sql}"
@@ -165,7 +165,7 @@ fn must_abort(raw: &Connection, sql: &str, refusal: &str) -> Result<(), String> 
 
 /// Every row that `sql` selects, as text, to compare a record before and
 /// after an act.
-fn dump(raw: &Connection, sql: &str) -> Result<String, String> {
+pub(crate) fn dump(raw: &Connection, sql: &str) -> Result<String, String> {
     let failed = |error: rusqlite::Error| format!("{sql}: {error}");
     let mut statement = raw.prepare(sql).map_err(failed)?;
     let columns = statement.column_count();
@@ -299,7 +299,7 @@ impl Bench {
     }
 
     /// A manual journal of GBP lines given as code and decimal text.
-    fn input(
+    pub(crate) fn input(
         &self,
         on: &str,
         lines: &[(&str, &str)],
@@ -449,7 +449,7 @@ impl Bench {
             .map_err(|error| format!("the posted documents: {error}"))
     }
 
-    fn document(&mut self, document: DocumentId) -> Result<DocumentView, String> {
+    pub(crate) fn document(&mut self, document: DocumentId) -> Result<DocumentView, String> {
         self.documents()?
             .into_iter()
             .find(|view| view.document_id == document)
@@ -476,7 +476,7 @@ impl Bench {
     }
 
     /// The postings of a document as (code, amount) in stored order.
-    fn postings_of(&self, view: &DocumentView) -> Vec<(String, i64)> {
+    pub(crate) fn postings_of(&self, view: &DocumentView) -> Vec<(String, i64)> {
         view.intent
             .postings
             .iter()
@@ -1348,6 +1348,10 @@ pub fn inv_l16(slice: Slice) -> Result<(), String> {
     // From S03: the setup answers and the vault settings.
     if Slice::parse("S03").is_some_and(|s03| slice >= s03) {
         vault_setting_cases(&mut bench)?;
+    }
+    // From S04: contacts and tax codes.
+    if Slice::parse("S04").is_some_and(|s04| slice >= s04) {
+        crate::sales_checks::master_data_cases()?;
     }
     Ok(())
 }

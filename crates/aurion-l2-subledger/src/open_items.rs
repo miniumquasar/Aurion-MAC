@@ -141,3 +141,44 @@ pub fn list_open_items(
     }
     Ok(items)
 }
+
+/// What INV-S02 compares: the balance of the AR control accounts and the sum of
+/// the open receivable items, both in minor units of the base currency.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ArControl {
+    /// The signed balance of every account that carries the AR control flag.
+    pub control_minor: i64,
+    /// The sum of the open amounts of the open receivable items.
+    pub open_items_minor: i64,
+}
+
+impl ArControl {
+    /// The AR control account equals the open items (INV-S02).
+    #[must_use]
+    pub fn matches(self) -> bool {
+        self.control_minor == self.open_items_minor
+    }
+}
+
+/// `l2.open_items.ar_control`: the two figures INV-S02 compares, read through
+/// the kernel's trial balance and `list_open_items`. Writes nothing.
+pub fn ar_control(ledger: &(impl LedgerRead + ?Sized)) -> Result<ArControl, DocumentError> {
+    use aurion_l1_ledger::posting::{PeriodSelector, trial_balance};
+    let book = chart::book(ledger)?;
+    let ar: Vec<_> = chart::list_accounts(ledger, &ChartFilter::default())?
+        .into_iter()
+        .filter(|account| account.flags.contains(&AccountFlag::ControlAr))
+        .map(|account| account.account_id)
+        .collect();
+    let start = Date::from_ymd(1, 1, 1).ok_or(aurion_l1_ledger::LedgerError::ShapeInvalid)?;
+    let end = Date::from_ymd(9999, 12, 31).ok_or(aurion_l1_ledger::LedgerError::ShapeInvalid)?;
+    let selector = PeriodSelector::Range(aurion_l1_ledger::posting::DateRange { start, end });
+    let balance = trial_balance(ledger, book.book_id, &selector)?;
+    let control_minor = balance.rows.iter().filter(|row| ar.contains(&row.account_id)).map(|row| row.balance.minor).sum();
+    let items = list_open_items(ledger, &OpenItemQuery { side: OpenItemSide::Receivable, contact_id: None })?;
+    let mut open_items_minor = 0_i64;
+    for item in items {
+        open_items_minor += aurion_money::parse(&item.open)?.minor;
+    }
+    Ok(ArControl { control_minor, open_items_minor })
+}

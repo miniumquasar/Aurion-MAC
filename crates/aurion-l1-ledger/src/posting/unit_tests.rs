@@ -236,7 +236,7 @@ mod faults {
             chart.test.ledger.arm(point);
             let failed = two_steps(&mut chart, &first, &second);
             assert!(
-                matches!(failed, Err(LedgerError::StorageFailed(_))),
+                matches!(failed, Err(LedgerError::UnitRefused(_))),
                 "{point:?}: {failed:?}"
             );
             assert_eq!(chart.count("l1_document"), 0, "{point:?}");

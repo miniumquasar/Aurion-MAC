@@ -12,6 +12,8 @@ pub mod harness;
 pub mod ledger_checks;
 pub mod paths;
 pub mod registry;
+#[cfg(feature = "test-fixtures")]
+pub mod sales_checks;
 pub mod script;
 pub mod selfcheck;
 pub mod test_data;

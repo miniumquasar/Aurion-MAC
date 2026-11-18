@@ -1244,11 +1244,11 @@ pub fn commit_reversal(
 /// Errors: `NotFound` for an unknown book; `Overflow` when a sum leaves the
 /// range.
 pub fn trial_balance(
-    ledger: &LedgerConnection,
+    ledger: &(impl LedgerRead + ?Sized),
     book_id: BookId,
     selector: &PeriodSelector,
 ) -> Result<TrialBalance, LedgerError> {
-    let connection = &ledger.connection;
+    let connection = ledger.read_sql();
     let book = chart::book_in(connection)?
         .filter(|book| book.book_id == book_id)
         .ok_or(LedgerError::NotFound)?;

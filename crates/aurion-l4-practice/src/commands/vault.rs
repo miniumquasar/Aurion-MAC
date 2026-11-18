@@ -270,9 +270,10 @@ fn whole_ledger() -> Result<PeriodSelector, CommandError> {
 }
 
 /// The checks of open and restore (D-186): the trial balance is zero over
-/// every posting, and the audit chain verifies. The checks of AR and AP
-/// control and of attachment hashes are due from the schema versions that
-/// hold their migrations (D-117): none exists at S03, so they are skipped.
+/// every posting, and the audit chain verifies. The AR control check is due
+/// from the schema version that holds the first `l2_` migration (S04, D-117);
+/// the AP control and attachment hash checks are due from later migrations and
+/// are skipped until then.
 fn ledger_checks(
     ledger: &LedgerConnection,
     book_id: BookId,
@@ -285,6 +286,22 @@ fn ledger_checks(
     if !chain.ok {
         return Err(other("ChainBroken"));
     }
+    let has_receivables = ledger
+        .sqlite()
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'l2_document_contact'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .map_err(|error| CommandError::Ledger(error.into()))?
+        > 0;
+    if has_receivables
+        && !aurion_l2_subledger::open_items::ar_control(ledger)
+            .map_err(CommandError::from)?
+            .matches()
+    {
+        return Err(other("LedgerCheckFailed"));
+    }
     let view = |name: &str, outcome: &str| LedgerCheckView {
         name: name.to_owned(),
         outcome: outcome.to_owned(),
@@ -294,7 +311,7 @@ fn ledger_checks(
         view("quick_check", "passed"),
         view("trial_balance_zero", "passed"),
         view("audit_chain", "passed"),
-        view("ar_control_equals_open_items", "skipped"),
+        view("ar_control_equals_open_items", if has_receivables { "passed" } else { "skipped" }),
         view("ap_control_equals_open_items", "skipped"),
         view("attachment_hashes", "skipped"),
     ])

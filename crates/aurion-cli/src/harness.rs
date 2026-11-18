@@ -92,7 +92,11 @@ const LEDGER_AND_VAULT: [Binding;
     crate::vault_checks::BINDINGS,
 );
 #[cfg(feature = "test-fixtures")]
-const LEDGER_BINDINGS: &[Binding] = &LEDGER_AND_VAULT;
+const LEDGER_VAULT_SALES: [Binding;
+    LEDGER_AND_VAULT.len() + crate::sales_checks::BINDINGS.len()] =
+    joined(&LEDGER_AND_VAULT, crate::sales_checks::BINDINGS);
+#[cfg(feature = "test-fixtures")]
+const LEDGER_BINDINGS: &[Binding] = &LEDGER_VAULT_SALES;
 #[cfg(not(feature = "test-fixtures"))]
 const LEDGER_BINDINGS: &[Binding] = &[];
 

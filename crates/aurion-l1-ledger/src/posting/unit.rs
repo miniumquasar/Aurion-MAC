@@ -108,7 +108,9 @@ impl UnitHandle<'_, '_> {
     pub fn step_done(&mut self) -> Result<(), LedgerError> {
         self.steps += 1;
         #[cfg(feature = "test-fixtures")]
-        self.unit.fault(FaultPoint::UnitAfterStep(self.steps))?;
+        self.unit
+            .fault(FaultPoint::UnitAfterStep(self.steps))
+            .map_err(|_| fault_refusal(format!("unit.after_step({})", self.steps)))?;
         Ok(())
     }
 
@@ -161,6 +163,13 @@ impl LedgerRead for UnitHandle<'_, '_> {
     fn read_sql(&self) -> &Connection {
         self.sql()
     }
+}
+
+/// A fixture fault inside a unit is a refusal that names the fault point as the
+/// blocker (INV-L17).
+#[cfg(feature = "test-fixtures")]
+fn fault_refusal(point: String) -> LedgerError {
+    LedgerError::UnitRefused(vec![Blocker { object_ref: point, code: "FaultInjected".to_owned() }])
 }
 
 /// The authorizer: a write to a table whose name does not begin with the
@@ -231,7 +240,10 @@ pub fn with_unit<T, E: From<LedgerError>>(
             }
         };
         #[cfg(feature = "test-fixtures")]
-        handle.unit.fault(FaultPoint::UnitFinal)?;
+        handle
+            .unit
+            .fault(FaultPoint::UnitFinal)
+            .map_err(|_| fault_refusal("unit.final".to_owned()))?;
         Ok(value)
     });
     // The authorizer belongs to the unit only.

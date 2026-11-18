@@ -558,7 +558,7 @@ fn damage_restore_and_accept_bring_the_books_back_and_keep_the_old_vault() {
         restored
             .checks
             .iter()
-            .any(|c| c.name == "ar_control_equals_open_items" && c.outcome == "skipped")
+            .any(|c| c.name == "ar_control_equals_open_items" && c.outcome == "passed")
     );
     // The damaged Test.aurion is not touched; the copy holds T1 and tail H1.
     assert!(fs::read(&ledger).unwrap().len() >= 8192);

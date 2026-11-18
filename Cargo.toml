@@ -2,6 +2,8 @@
 resolver = "3"
 members = [
     "crates/aurion-money",
+    "crates/aurion-sys-volume",
+    "crates/aurion-l0-platform",
     "crates/aurion-l1-ledger",
     "crates/aurion-l4-practice",
     "crates/aurion-cli",
@@ -15,16 +17,23 @@ rust-version = "1.99.1"
 
 [workspace.dependencies]
 aurion-cli = { path = "crates/aurion-cli", default-features = false }
+aurion-l0-platform = { path = "crates/aurion-l0-platform" }
 aurion-l1-ledger = { path = "crates/aurion-l1-ledger" }
+aurion-sys-volume = { path = "crates/aurion-sys-volume" }
 aurion-l4-practice = { path = "crates/aurion-l4-practice" }
 aurion-money = { path = "crates/aurion-money" }
+aes-gcm = "=0.11.1"
+argon2 = "=0.6.0"
 cargo_metadata = "=0.23.1"
+getrandom = "=0.4.3"
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 rusqlite = { version = "=0.42.0", default-features = false, features = ["bundled-sqlcipher"] }
+rustix = { version = "=1.1.6", default-features = false, features = ["fs", "std"] }
 rust_decimal = "=1.43.0"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 sha2 = "=0.11.1"
+tar = { version = "=0.4.46", default-features = false }
 tauri = "=2.12.5"
 tauri-build = "=2.7.4"
 tempfile = "=3.27.0"

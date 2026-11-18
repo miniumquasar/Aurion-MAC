@@ -1,0 +1,26 @@
+[package]
+name = "aurion-l0-platform"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Fault points for scripts and selfcheck (`restore.swap`, `migration.unit(n)`).
+# A release build never enables it.
+test-fixtures = []
+
+[dependencies]
+aes-gcm = { workspace = true }
+argon2 = { workspace = true }
+aurion-sys-volume = { workspace = true }
+getrandom = { workspace = true }
+rusqlite = { workspace = true }
+sha2 = { workspace = true }
+tar = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

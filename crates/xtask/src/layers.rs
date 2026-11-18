@@ -14,6 +14,9 @@ const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Group {
     Money,
+    /// `aurion-sys-volume`: the one crate allowed `unsafe` code (owner
+    /// decision of 2026-11-18); only L0, the app and the cli may use it.
+    Sys,
     L0,
     L1,
     L2,
@@ -47,6 +50,7 @@ fn group_of(name: &str) -> Option<Group> {
     ];
     match name {
         "aurion-money" => Some(Group::Money),
+        "aurion-sys-volume" => Some(Group::Sys),
         "aurion-l0-platform" => Some(Group::L0),
         "aurion-l1-ledger" => Some(Group::L1),
         "aurion-l2-subledger" => Some(Group::L2),
@@ -66,9 +70,10 @@ fn group_of(name: &str) -> Option<Group> {
 
 /// Whether a package of group `from` may depend on a package of group `to`.
 fn allowed(from: Group, to: Group) -> bool {
-    use Group::{App, Cart, CartApi, Cli, L0, L1, L2, L3, L4, L5, L6, L7, Money, Xtask};
+    use Group::{App, Cart, CartApi, Cli, L0, L1, L2, L3, L4, L5, L6, L7, Money, Sys, Xtask};
     match from {
-        Money | L0 | Xtask => false,
+        Money | Sys | Xtask => false,
+        L0 => matches!(to, Sys),
         L1 => matches!(to, Money | L0),
         L2 => matches!(to, Money | L1),
         CartApi => matches!(to, Money),
@@ -334,9 +339,34 @@ mod tests {
     }
 
     #[test]
+    fn only_l0_the_app_and_the_cli_may_use_the_unsafe_crate() {
+        for from in [Group::L0, Group::App, Group::Cli] {
+            assert!(allowed(from, Group::Sys), "{from:?} -> Sys");
+        }
+        for from in [
+            Group::Money,
+            Group::L1,
+            Group::L2,
+            Group::CartApi,
+            Group::L3,
+            Group::Cart,
+            Group::L4,
+            Group::L5,
+            Group::L6,
+            Group::L7,
+            Group::Xtask,
+        ] {
+            assert!(!allowed(from, Group::Sys), "{from:?} -> Sys");
+        }
+        assert!(!allowed(Group::Sys, Group::L0), "Sys -> L0");
+        assert!(!allowed(Group::Sys, Group::Money), "Sys -> Money");
+    }
+
+    #[test]
     fn every_crate_of_the_architecture_file_has_its_group() {
         let named = [
             ("aurion-money", Group::Money),
+            ("aurion-sys-volume", Group::Sys),
             ("aurion-l0-platform", Group::L0),
             ("aurion-l1-ledger", Group::L1),
             ("aurion-l2-subledger", Group::L2),

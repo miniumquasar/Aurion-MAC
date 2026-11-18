@@ -13,6 +13,7 @@
 pub mod backup;
 pub mod crypto;
 pub mod lock;
+pub mod path_rule;
 pub mod vault_container;
 
 use std::path::PathBuf;

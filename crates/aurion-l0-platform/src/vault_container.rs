@@ -54,8 +54,8 @@ pub struct MigrationUnit {
 }
 
 /// `l0.vault_container.check_path`: applies the path rule, writes nothing.
-pub fn check_path(_path: &VaultPath) -> Result<(), L0Error> {
-    Err(L0Error::NotYetBuilt)
+pub fn check_path(path: &VaultPath) -> Result<(), L0Error> {
+    crate::path_rule::check(path, &crate::path_rule::RuleData::standard(), &crate::path_rule::LocationFacts::read(&path.0))
 }
 
 /// `l0.vault_container.create`.

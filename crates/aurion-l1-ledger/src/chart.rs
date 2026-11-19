@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::audit::{self, AuditAction, AuditEventDraft, HumanActor, MasterDataReceipt};
 use crate::canonical::{Canonical, ObjectBuilder};
 use crate::ids::opaque_id;
-use crate::journal::{GENERAL_JOURNAL, SALES_JOURNAL};
+use crate::journal::{GENERAL_JOURNAL, PURCHASE_JOURNAL, SALES_JOURNAL};
 use crate::posting::BookId;
 use crate::{LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 
@@ -483,6 +483,10 @@ pub fn create_book(
     transaction.execute(
         "INSERT INTO l1_journal (book_id, code, name) VALUES (?1, ?2, 'Sales')",
         params![book_id, SALES_JOURNAL],
+    )?;
+    transaction.execute(
+        "INSERT INTO l1_journal (book_id, code, name) VALUES (?1, ?2, 'Purchases')",
+        params![book_id, PURCHASE_JOURNAL],
     )?;
     transaction.commit()?;
     Ok(BookId(book_id))

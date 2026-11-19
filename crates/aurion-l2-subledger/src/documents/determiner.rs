@@ -9,7 +9,7 @@ use aurion_l1_ledger::chart::AccountId;
 use aurion_l1_ledger::posting::{
     DocumentDates, DocumentType, ObligationPeriod, TaxComponent, TaxRole,
 };
-use aurion_money::{Decimal, Money, RoundingMode};
+use aurion_money::{Decimal, Money, RoundingMode, allocate};
 
 use super::tax::{FlatRate, LineAmount, PriceMode, RoundingLevel, TaxError, tax_for_lines};
 use crate::ids::TaxCodeId;
@@ -27,6 +27,10 @@ pub struct TaxCodeRef {
     pub level: RoundingLevel,
     /// The account the Output component credits.
     pub output_account: AccountId,
+    /// The account the InputRecoverable component debits.
+    pub input_account: AccountId,
+    /// The share of input tax that is recoverable, in percent.
+    pub recoverable_percent: Decimal,
     /// The code is Retired.
     pub retired: bool,
 }
@@ -43,12 +47,24 @@ pub struct TaxRequestLine {
 /// What the determiner is asked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaxRequest {
+    /// The document type: it decides which roles the tax is split into.
+    pub document_type: DocumentType,
     /// The price mode of the document.
     pub price_mode: PriceMode,
     /// The lines.
     pub lines: Vec<TaxRequestLine>,
     /// The document's dates; only a cartridge interprets them.
     pub dates: DocumentDates,
+}
+
+/// One component of a line's tax and the account it posts to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineComponent {
+    /// The component (its role says which side it posts to).
+    pub component: TaxComponent,
+    /// The account the component posts to; `None` means the line's own account
+    /// (InputIrrecoverable: the tax is added to the line's cost).
+    pub account: Option<AccountId>,
 }
 
 /// The tax of one line.
@@ -60,10 +76,10 @@ pub struct LineTaxResult {
     pub tax: Money,
     /// Net plus tax.
     pub gross: Money,
-    /// The component (role Output, no rule versions for a manual code).
-    pub component: TaxComponent,
-    /// The account the component credits.
-    pub output_account: AccountId,
+    /// The components: one Output for a sales document; for a purchase
+    /// document the InputRecoverable and the InputIrrecoverable part, each
+    /// present when its weight is above zero. They sum to `tax`.
+    pub components: Vec<LineComponent>,
 }
 
 /// What the determiner answers.
@@ -149,9 +165,18 @@ pub trait TaxDeterminer {
     ) -> Result<Vec<ObligationPeriod>, DeterminerError>;
 }
 
-/// `l2.documents.manual_tax_for_document`: one flat-rate Output component per
-/// line, rounded with the code's own mode at the code's level.
+/// `l2.documents.manual_tax_for_document`: one flat-rate component per line for a
+/// sales document (role Output), and for a purchase document the line's tax,
+/// rounded with the code's own mode at the code's level, split between
+/// InputRecoverable and InputIrrecoverable by `l1.money.allocate` with weights
+/// [recoverable percent, 100 - recoverable percent] in that order (D-156).
 pub fn manual_tax_for_document(request: &TaxRequest) -> Result<TaxResult, DeterminerError> {
+    if !matches!(
+        request.document_type,
+        DocumentType::SalesInvoice | DocumentType::PurchaseBill
+    ) {
+        return Err(DeterminerError::UnsupportedTreatment);
+    }
     let mut codes: Vec<TaxCodeRef> = Vec::new();
     let mut lines = Vec::with_capacity(request.lines.len());
     for line in &request.lines {
@@ -182,27 +207,50 @@ pub fn manual_tax_for_document(request: &TaxRequest) -> Result<TaxResult, Determ
         })
         .collect();
     let taxes = tax_for_lines(&flat, &lines, request.price_mode)?;
-    let results = request
-        .lines
-        .iter()
-        .zip(taxes)
-        .map(|(line, tax)| LineTaxResult {
+    let mut results = Vec::with_capacity(taxes.len());
+    for (line, tax) in request.lines.iter().zip(taxes) {
+        let component = |id: i64, role: TaxRole, amount: Money| TaxComponent {
+            component_id: id,
+            role,
+            base_minor: tax.net.minor,
+            tax_minor: amount.minor,
+            rate: line.code.rate.to_string(),
+            rule_version_ids: Vec::new(),
+            deferred: false,
+            obligation_periods: Vec::new(),
+        };
+        let components = match request.document_type {
+            DocumentType::PurchaseBill => {
+                let recoverable = line.code.recoverable_percent;
+                let rest = Decimal::from(100_i64) - recoverable;
+                let parts = allocate(tax.tax, &[recoverable, rest]).map_err(TaxError::from)?;
+                let mut out = Vec::new();
+                if recoverable > Decimal::ZERO {
+                    out.push(LineComponent {
+                        component: component(0, TaxRole::InputRecoverable, parts[0]),
+                        account: Some(line.code.input_account),
+                    });
+                }
+                if rest > Decimal::ZERO {
+                    out.push(LineComponent {
+                        component: component(1, TaxRole::InputIrrecoverable, parts[1]),
+                        account: None,
+                    });
+                }
+                out
+            }
+            _ => vec![LineComponent {
+                component: component(0, TaxRole::Output, tax.tax),
+                account: Some(line.code.output_account),
+            }],
+        };
+        results.push(LineTaxResult {
             net: tax.net,
             tax: tax.tax,
             gross: tax.gross,
-            component: TaxComponent {
-                component_id: 0,
-                role: TaxRole::Output,
-                base_minor: tax.net.minor,
-                tax_minor: tax.tax.minor,
-                rate: line.code.rate.to_string(),
-                rule_version_ids: Vec::new(),
-                deferred: false,
-                obligation_periods: Vec::new(),
-            },
-            output_account: line.code.output_account,
-        })
-        .collect();
+            components,
+        });
+    }
     Ok(TaxResult {
         lines: results,
         pin_set_id: None,

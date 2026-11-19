@@ -218,7 +218,7 @@ fn restore(
 // ---- INV-V01 -----------------------------------------------------------------
 
 /// INV-V01: backup, damage, restore; the balances match.
-pub fn inv_v01(_slice: Slice) -> Result<(), String> {
+pub fn inv_v01(slice: Slice) -> Result<(), String> {
     let mut bench = Bench::with_ch()?;
     post_js(&mut bench)?;
     let me = own_session(&bench);
@@ -275,12 +275,21 @@ pub fn inv_v01(_slice: Slice) -> Result<(), String> {
         restored.destination
     );
     ensure!(restored.verification.ok, "the backup does not verify");
-    for due in [
+    // The AR control check is due from S04 and the AP control check from S05:
+    // each when the copy's schema holds the migration named for it (D-117).
+    let mut due_checks = vec![
         "schema_version",
         "quick_check",
         "trial_balance_zero",
         "audit_chain",
-    ] {
+    ];
+    if Slice::parse("S04").is_some_and(|s04| slice >= s04) {
+        due_checks.push("ar_control_equals_open_items");
+    }
+    if Slice::parse("S05").is_some_and(|s05| slice >= s05) {
+        due_checks.push("ap_control_equals_open_items");
+    }
+    for due in due_checks {
         ensure!(
             restored
                 .checks
@@ -1149,6 +1158,7 @@ mod tests {
     fn inv_v01_passes() {
         let _serial = one_at_a_time();
         inv_v01(slice()).expect("INV-V01");
+        inv_v01(Slice::parse("S05").expect("a slice")).expect("INV-V01 with the AR and AP checks");
     }
 
     #[test]

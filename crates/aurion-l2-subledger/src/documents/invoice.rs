@@ -105,6 +105,14 @@ pub struct BuiltIntent {
     pub preview: DocumentPreview,
 }
 
+/// The document types the pipeline of D-54 builds so far.
+fn is_supported(document_type: DocumentType) -> bool {
+    matches!(
+        document_type,
+        DocumentType::SalesInvoice | DocumentType::PurchaseBill
+    )
+}
+
 fn money_text(money: Money) -> MoneyText {
     let exponent = usize::from(money.currency.exponent());
     let digits = money.minor.unsigned_abs().to_string();
@@ -153,7 +161,7 @@ pub fn save_draft(
     input: &DocumentDraftInput,
     actor: &HumanActor,
 ) -> Result<DraftId, DocumentError> {
-    if input.document_type != DocumentType::SalesInvoice {
+    if !is_supported(input.document_type) {
         return Err(DocumentError::TypeNotYetAvailable);
     }
     let book = book_id(ledger)?;
@@ -224,16 +232,27 @@ fn tax_code_ref(
     ledger: &(impl LedgerRead + ?Sized),
     id: TaxCodeId,
 ) -> Result<TaxCodeRef, DocumentError> {
-    let row: Option<(String, i64, String, String, String)> = ledger
+    type Row = (String, i64, String, String, String, i64, String);
+    let row: Option<Row> = ledger
         .read_sql()
         .query_row(
-            "SELECT rate, output_account_id, rounding_mode, rounding_level, state FROM l2_tax_code_version \
-             WHERE tax_code_id = ?1 ORDER BY version DESC LIMIT 1",
+            "SELECT rate, output_account_id, rounding_mode, rounding_level, state, input_account_id, recoverable_percent FROM l2_tax_code_version WHERE tax_code_id = ?1 ORDER BY version DESC LIMIT 1",
             [id.raw()],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                    row.get(6)?,
+                ))
+            },
         )
         .optional()?;
-    let (rate, output, mode, level, state) = row.ok_or(LedgerError::NotFound)?;
+    let (rate, output, mode, level, state, input, recoverable) =
+        row.ok_or(LedgerError::NotFound)?;
     Ok(TaxCodeRef {
         tax_code_id: id,
         rate: rate.parse::<Decimal>().map_err(|_| corrupt("rate"))?,
@@ -242,6 +261,10 @@ fn tax_code_ref(
             .to_money(),
         level: level_from_stored(&level).ok_or_else(|| corrupt("rounding level"))?,
         output_account: output.to_string().parse()?,
+        input_account: input.to_string().parse()?,
+        recoverable_percent: recoverable
+            .parse::<Decimal>()
+            .map_err(|_| corrupt("recoverable percent"))?,
         retired: TaxCodeState::from_stored(&state).ok_or_else(|| corrupt("tax code state"))?
             == TaxCodeState::Retired,
     })
@@ -264,10 +287,11 @@ pub fn build_intent(
     if posted.is_some() {
         return Err(LedgerError::NotADraft.into());
     }
-    if input.document_type != DocumentType::SalesInvoice {
+    if !is_supported(input.document_type) {
         return Err(DocumentError::TypeNotYetAvailable);
     }
-    // D-178: a SalesInvoice names an Active contact.
+    let document_type = input.document_type;
+    // D-178: a SalesInvoice or a PurchaseBill names an Active contact.
     let contact = input.contact_id.ok_or(LedgerError::ShapeInvalid)?;
     let state: Option<String> = ledger
         .read_sql()
@@ -286,12 +310,19 @@ pub fn build_intent(
     }
     let book = chart::book(ledger)?;
     let base = book.base_currency;
-    let ar: Vec<AccountId> = chart::list_accounts(ledger, &ChartFilter::default())?
+    // The contact side: the book's one active account of the control kind of
+    // the document type (AR for a sale, AP for a purchase); none is ShapeInvalid.
+    let control_flag = if document_type == DocumentType::PurchaseBill {
+        AccountFlag::ControlAp
+    } else {
+        AccountFlag::ControlAr
+    };
+    let controls: Vec<AccountId> = chart::list_accounts(ledger, &ChartFilter::default())?
         .into_iter()
-        .filter(|account| account.active && account.flags.contains(&AccountFlag::ControlAr))
+        .filter(|account| account.active && account.flags.contains(&control_flag))
         .map(|account| account.account_id)
         .collect();
-    let [ar_account] = ar.as_slice() else {
+    let [control_account] = controls.as_slice() else {
         return Err(LedgerError::ShapeInvalid.into());
     };
 
@@ -315,6 +346,7 @@ pub fn build_intent(
         ..input.dates
     };
     let result = determiner.tax_for_document(&TaxRequest {
+        document_type,
         price_mode: input.price_mode,
         lines: request_lines,
         dates,
@@ -326,11 +358,9 @@ pub fn build_intent(
         currency: base,
     };
     let (mut net_total, mut tax_total, mut gross_total) = (zero, zero, zero);
+    let purchase = document_type == DocumentType::PurchaseBill;
     let mut lines = Vec::new();
-    let mut postings = vec![PostingLine {
-        account_id: *ar_account,
-        amount_minor: 0,
-    }];
+    let mut postings = Vec::new();
     let mut components = Vec::new();
     let mut preview_lines = Vec::new();
     for (index, (line, outcome)) in input.lines.iter().zip(&result.lines).enumerate() {
@@ -338,29 +368,45 @@ pub fn build_intent(
         net_total = sum(net_total, outcome.net)?;
         tax_total = sum(tax_total, outcome.tax)?;
         gross_total = sum(gross_total, outcome.gross)?;
+        // A sale credits the line's net; a purchase debits it, with the
+        // irrecoverable part of the tax added to the line's cost.
+        let sign: i64 = if purchase { 1 } else { -1 };
+        let overflow = || LedgerError::Money(aurion_money::MoneyError::Overflow);
+        let net = outcome.net.minor.checked_mul(sign).ok_or_else(overflow)?;
         lines.push(IntentLine {
             account_id: line.account_id,
-            amount_minor: outcome
-                .net
-                .minor
-                .checked_neg()
-                .ok_or(LedgerError::Money(aurion_money::MoneyError::Overflow))?,
+            amount_minor: net,
             narrative: (!line.description.is_empty()).then(|| line.description.clone()),
         });
-        postings.push(PostingLine {
-            account_id: line.account_id,
-            amount_minor: -outcome.net.minor,
-        });
-        if outcome.tax.minor != 0 {
-            postings.push(PostingLine {
-                account_id: outcome.output_account,
-                amount_minor: -outcome.tax.minor,
+        let mut own = net;
+        let mut tax_postings = Vec::new();
+        for entry in &outcome.components {
+            let tax = entry
+                .component
+                .tax_minor
+                .checked_mul(sign)
+                .ok_or_else(overflow)?;
+            match entry.account {
+                Some(account) => {
+                    if tax != 0 {
+                        tax_postings.push(PostingLine {
+                            account_id: account,
+                            amount_minor: tax,
+                        });
+                    }
+                }
+                None => own = own.checked_add(tax).ok_or_else(overflow)?,
+            }
+            components.push(LineTaxComponent {
+                line_index,
+                component: entry.component.clone(),
             });
         }
-        components.push(LineTaxComponent {
-            line_index,
-            component: outcome.component.clone(),
+        postings.push(PostingLine {
+            account_id: line.account_id,
+            amount_minor: own,
         });
+        postings.extend(tax_postings);
         preview_lines.push(PreviewLine {
             line_index,
             net: money_text(outcome.net),
@@ -368,11 +414,24 @@ pub fn build_intent(
             gross: money_text(outcome.gross),
         });
     }
-    postings[0].amount_minor = gross_total.minor;
+    // The contact side carries the gross: debited for a sale, credited for a purchase.
+    let contact_side = PostingLine {
+        account_id: *control_account,
+        amount_minor: if purchase {
+            -gross_total.minor
+        } else {
+            gross_total.minor
+        },
+    };
+    if purchase {
+        postings.push(contact_side);
+    } else {
+        postings.insert(0, contact_side);
+    }
 
     let intent = DocumentIntent {
         header: IntentHeader {
-            document_type: DocumentType::SalesInvoice,
+            document_type,
             book_id: book.book_id,
             dates,
             adjustment: false,
@@ -498,7 +557,8 @@ pub fn reverse_in(
         return Ok(receipt);
     }
     let original = find_document(unit, document)?;
-    if original.intent.header.document_type != DocumentType::SalesInvoice {
+    let document_type = original.intent.header.document_type;
+    if !is_supported(document_type) {
         return Err(LedgerError::ShapeInvalid.into());
     }
     // The statutory periods of the reversal come from the determiner (empty
@@ -508,7 +568,7 @@ pub fn reverse_in(
         ..original.intent.header.dates
     };
     determiner.statutory_period_for(&PeriodRequest {
-        document_type: DocumentType::SalesInvoice,
+        document_type,
         dates,
         reference_date: None,
         cause: PeriodCause::Reversal,

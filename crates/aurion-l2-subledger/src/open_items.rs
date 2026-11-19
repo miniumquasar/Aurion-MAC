@@ -16,12 +16,41 @@ use serde::{Deserialize, Serialize};
 use crate::DocumentError;
 use crate::ids::ContactId;
 
-/// Which side of the ledger a query reads. Payables arrive in S05.
+/// Which side of the ledger a query reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OpenItemSide {
     /// Amounts customers owe.
     Receivable,
+    /// Amounts owed to suppliers (S05).
+    Payable,
+}
+
+impl OpenItemSide {
+    /// The control kind of the side's control account.
+    fn flag(self) -> AccountFlag {
+        match self {
+            OpenItemSide::Receivable => AccountFlag::ControlAr,
+            OpenItemSide::Payable => AccountFlag::ControlAp,
+        }
+    }
+
+    /// The document type whose documents are the side's open items.
+    fn document_type(self) -> DocumentType {
+        match self {
+            OpenItemSide::Receivable => DocumentType::SalesInvoice,
+            OpenItemSide::Payable => DocumentType::PurchaseBill,
+        }
+    }
+
+    /// The sign that turns a posting to the control account into the amount
+    /// open: a receivable is a debit, a payable a credit.
+    fn sign(self) -> i64 {
+        match self {
+            OpenItemSide::Receivable => 1,
+            OpenItemSide::Payable => -1,
+        }
+    }
 }
 
 /// The question `list_open_items` answers.
@@ -66,14 +95,14 @@ pub fn list_open_items(
     let book = chart::book(ledger)?;
     let ar: Vec<_> = chart::list_accounts(ledger, &ChartFilter::default())?
         .into_iter()
-        .filter(|account| account.flags.contains(&AccountFlag::ControlAr))
+        .filter(|account| account.flags.contains(&query.side.flag()))
         .map(|account| account.account_id)
         .collect();
     let documents = list_documents(
         ledger,
         &DocumentFilter {
             book_id: book.book_id,
-            document_type: Some(DocumentType::SalesInvoice),
+            document_type: Some(query.side.document_type()),
             journal_code: None,
             range: None,
         },
@@ -126,7 +155,7 @@ pub fn list_open_items(
             .postings
             .iter()
             .filter(|posting| ar.contains(&posting.account_id))
-            .map(|posting| posting.amount_minor)
+            .map(|posting| posting.amount_minor * query.side.sign())
             .sum();
         items.push(OpenItem {
             document_id: document.document_id,
@@ -160,25 +189,58 @@ impl ArControl {
     }
 }
 
+/// The control figures of the payables side (INV-S03): the amount the AP control
+/// accounts say is owed (their credit balance, as a positive figure) and the sum
+/// of the open payable items. The type is the receivable one: both sides compare
+/// an amount owed with the open items.
+pub type ApControl = ArControl;
+
 /// `l2.open_items.ar_control`: the two figures INV-S02 compares, read through
 /// the kernel's trial balance and `list_open_items`. Writes nothing.
 pub fn ar_control(ledger: &(impl LedgerRead + ?Sized)) -> Result<ArControl, DocumentError> {
+    control_figures(ledger, OpenItemSide::Receivable)
+}
+
+/// `l2.open_items.ap_control`: the two figures INV-S03 compares. `control_minor`
+/// is the credit balance of the AP control accounts as a positive amount owed.
+pub fn ap_control(ledger: &(impl LedgerRead + ?Sized)) -> Result<ApControl, DocumentError> {
+    control_figures(ledger, OpenItemSide::Payable)
+}
+
+fn control_figures(
+    ledger: &(impl LedgerRead + ?Sized),
+    side: OpenItemSide,
+) -> Result<ArControl, DocumentError> {
     use aurion_l1_ledger::posting::{PeriodSelector, trial_balance};
     let book = chart::book(ledger)?;
     let ar: Vec<_> = chart::list_accounts(ledger, &ChartFilter::default())?
         .into_iter()
-        .filter(|account| account.flags.contains(&AccountFlag::ControlAr))
+        .filter(|account| account.flags.contains(&side.flag()))
         .map(|account| account.account_id)
         .collect();
     let start = Date::from_ymd(1, 1, 1).ok_or(aurion_l1_ledger::LedgerError::ShapeInvalid)?;
     let end = Date::from_ymd(9999, 12, 31).ok_or(aurion_l1_ledger::LedgerError::ShapeInvalid)?;
     let selector = PeriodSelector::Range(aurion_l1_ledger::posting::DateRange { start, end });
     let balance = trial_balance(ledger, book.book_id, &selector)?;
-    let control_minor = balance.rows.iter().filter(|row| ar.contains(&row.account_id)).map(|row| row.balance.minor).sum();
-    let items = list_open_items(ledger, &OpenItemQuery { side: OpenItemSide::Receivable, contact_id: None })?;
+    let control_minor: i64 = balance
+        .rows
+        .iter()
+        .filter(|row| ar.contains(&row.account_id))
+        .map(|row| row.balance.minor * side.sign())
+        .sum();
+    let items = list_open_items(
+        ledger,
+        &OpenItemQuery {
+            side,
+            contact_id: None,
+        },
+    )?;
     let mut open_items_minor = 0_i64;
     for item in items {
         open_items_minor += aurion_money::parse(&item.open)?.minor;
     }
-    Ok(ArControl { control_minor, open_items_minor })
+    Ok(ArControl {
+        control_minor,
+        open_items_minor,
+    })
 }

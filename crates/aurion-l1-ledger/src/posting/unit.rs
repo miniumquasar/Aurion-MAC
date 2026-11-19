@@ -169,7 +169,10 @@ impl LedgerRead for UnitHandle<'_, '_> {
 /// blocker (INV-L17).
 #[cfg(feature = "test-fixtures")]
 fn fault_refusal(point: String) -> LedgerError {
-    LedgerError::UnitRefused(vec![Blocker { object_ref: point, code: "FaultInjected".to_owned() }])
+    LedgerError::UnitRefused(vec![Blocker {
+        object_ref: point,
+        code: "FaultInjected".to_owned(),
+    }])
 }
 
 /// The authorizer: a write to a table whose name does not begin with the

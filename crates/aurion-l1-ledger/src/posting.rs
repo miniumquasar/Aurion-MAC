@@ -19,7 +19,7 @@ use crate::connection::{LedgerRead, Unit};
 #[cfg(feature = "test-fixtures")]
 use crate::fixtures::FaultPoint;
 use crate::ids::opaque_id;
-use crate::journal::{GENERAL_JOURNAL, JournalId, SALES_JOURNAL};
+use crate::journal::{GENERAL_JOURNAL, JournalId, PURCHASE_JOURNAL, SALES_JOURNAL};
 use crate::{Date, LedgerConnection, LedgerError, UtcTimestamp};
 
 opaque_id!(
@@ -71,6 +71,9 @@ pub enum DocumentType {
     /// A sales invoice (S04); numbered in journal SJ, posts to the AR control
     /// account, with tax determination.
     SalesInvoice,
+    /// A supplier bill (S05); numbered in journal PJ, posts to the AP control
+    /// account, with tax determination.
+    PurchaseBill,
 }
 
 impl DocumentType {
@@ -79,6 +82,7 @@ impl DocumentType {
         match self {
             DocumentType::ManualJournal => "manual_journal",
             DocumentType::SalesInvoice => "sales_invoice",
+            DocumentType::PurchaseBill => "purchase_bill",
         }
     }
 }
@@ -99,6 +103,9 @@ pub struct DocumentDates {
     /// The payment due date, when there is one (S04).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_date: Option<Date>,
+    /// The day the document was held, for purchase documents (S05).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub received_date: Option<Date>,
 }
 
 impl DocumentDates {
@@ -109,6 +116,7 @@ impl DocumentDates {
             document_date: None,
             supply_date: None,
             due_date: None,
+            received_date: None,
         }
     }
 }
@@ -540,9 +548,13 @@ pub(crate) mod money_form {
 
 impl DocumentType {
     fn from_stored(text: &str) -> Option<DocumentType> {
-        [DocumentType::ManualJournal, DocumentType::SalesInvoice]
-            .into_iter()
-            .find(|document_type| document_type.as_str() == text)
+        [
+            DocumentType::ManualJournal,
+            DocumentType::SalesInvoice,
+            DocumentType::PurchaseBill,
+        ]
+        .into_iter()
+        .find(|document_type| document_type.as_str() == text)
     }
 
     /// The code of the journal that documents of this type are numbered in
@@ -551,6 +563,7 @@ impl DocumentType {
         match self {
             DocumentType::ManualJournal => GENERAL_JOURNAL,
             DocumentType::SalesInvoice => SALES_JOURNAL,
+            DocumentType::PurchaseBill => PURCHASE_JOURNAL,
         }
     }
 }
@@ -627,8 +640,9 @@ fn check_postings(intent: &DocumentIntent) -> Result<(), LedgerError> {
 }
 
 /// The control-account rules of D-47 (INV-S10): an account of control kind AR
-/// accepts only the types that belong to receivables, so a manual journal is
-/// refused on it. Tax control accounts accept every type that exists so far,
+/// accepts only the types that belong to receivables, and one of control kind
+/// AP only the types that belong to payables, so a manual journal is refused
+/// on either. Tax control accounts accept every type that exists so far,
 /// a manual journal included. A reversal is not checked: it may touch what its
 /// original touched.
 fn check_control_accounts(
@@ -639,6 +653,7 @@ fn check_control_accounts(
         return Ok(());
     }
     let accepts_ar = matches!(intent.header.document_type, DocumentType::SalesInvoice);
+    let accepts_ap = matches!(intent.header.document_type, DocumentType::PurchaseBill);
     for posting in &intent.postings {
         let kind: Option<String> = connection
             .query_row(
@@ -649,7 +664,9 @@ fn check_control_accounts(
             )
             .optional()?
             .flatten();
-        if kind.as_deref() == Some("ar") && !accepts_ar {
+        if (kind.as_deref() == Some("ar") && !accepts_ar)
+            || (kind.as_deref() == Some("ap") && !accepts_ap)
+        {
             return Err(LedgerError::ControlAccountRule);
         }
     }
@@ -770,6 +787,10 @@ fn document_payload(
             header.dates.supply_date.map(|d| d.to_string()),
         )
         .optional_text("due_date", header.dates.due_date.map(|d| d.to_string()))
+        .optional_text(
+            "received_date",
+            header.dates.received_date.map(|d| d.to_string()),
+        )
         .flag("adjustment", header.adjustment)
         .flag("reversal", header.reversal)
         .optional_text(
@@ -902,9 +923,9 @@ fn write_document(
         "INSERT INTO l1_document (book_id, journal_id, number, document_type, date, \
          adjustment, reversal, reverses_document_id, narrative, origin, source_ref, \
          decision, approved_by, approved_at, group_ref, guardrails_clear, idempotency_key, \
-         document_date, supply_date, due_date) \
+         document_date, supply_date, due_date, received_date) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
-         ?18, ?19, ?20)",
+         ?18, ?19, ?20, ?21)",
         params![
             header.book_id.0,
             journal_id.0,
@@ -926,6 +947,7 @@ fn write_document(
             header.dates.document_date.map(|d| d.to_string()),
             header.dates.supply_date.map(|d| d.to_string()),
             header.dates.due_date.map(|d| d.to_string()),
+            header.dates.received_date.map(|d| d.to_string()),
         ],
     )?;
     let document_id = connection.last_insert_rowid();
@@ -1318,7 +1340,8 @@ const DOCUMENT_SELECT: &str = "SELECT document.document_id, document.book_id, \
      document.guardrails_clear, \
      (SELECT reversal.document_id FROM l1_document AS reversal \
       WHERE reversal.reverses_document_id = document.document_id), \
-     document.document_date, document.supply_date, document.due_date \
+     document.document_date, document.supply_date, document.due_date, \
+     document.received_date \
      FROM l1_document AS document JOIN l1_journal AS journal USING (journal_id)";
 
 /// The header columns of one row of [`DOCUMENT_SELECT`], as stored.
@@ -1345,6 +1368,7 @@ struct HeaderRow {
     document_date: Option<String>,
     supply_date: Option<String>,
     due_date: Option<String>,
+    received_date: Option<String>,
 }
 
 impl HeaderRow {
@@ -1372,6 +1396,7 @@ impl HeaderRow {
             document_date: row.get(19)?,
             supply_date: row.get(20)?,
             due_date: row.get(21)?,
+            received_date: row.get(22)?,
         })
     }
 
@@ -1443,6 +1468,7 @@ impl HeaderRow {
                 document_date: parse_date(self.document_date, "document date")?,
                 supply_date: parse_date(self.supply_date, "supply date")?,
                 due_date: parse_date(self.due_date, "due date")?,
+                received_date: parse_date(self.received_date, "received date")?,
             },
             adjustment: self.adjustment,
             reversal: self.reversal,

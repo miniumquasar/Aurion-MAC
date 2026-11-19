@@ -2,3 +2,4 @@
 bb47b9e53a651d427fcf349aff0c3635dbdf1062c01a5ba3d213823b72e41125  crates/aurion-l4-practice/migrations/0002_l4.sql
 b7ac58a498184f2704a2acc01c69ffc275687ba6fe5b1f0b1af2f54e2f2ba066  crates/aurion-l1-ledger/migrations/0003_l1_s04.sql
 049274b5b0cf80e24365592720d1143af2f5629ed7122ff0c006f65935571339  crates/aurion-l2-subledger/migrations/0004_l2.sql
+b5b4ed613f46aa68f0916ecabf04d299dd5e6029d8221b199bdc4b20ac9e023c  crates/aurion-l1-ledger/migrations/0005_l1_s05.sql

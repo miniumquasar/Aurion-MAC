@@ -17,8 +17,8 @@
   "restore": {
     "staging": "Test.aurion.restoring-20300202T090000Z",
     "verified": true,
-    "passed": ["schema_version", "quick_check", "trial_balance_zero", "audit_chain", "ar_control_equals_open_items"],
-    "skipped": ["ap_control_equals_open_items", "attachment_hashes"],
+    "passed": ["schema_version", "quick_check", "trial_balance_zero", "audit_chain", "ar_control_equals_open_items", "ap_control_equals_open_items"],
+    "skipped": ["attachment_hashes"],
     "trial_balance": {
       "rows": [["1010", "800000"], ["3000", "-500000"], ["4000", "-300000"], ["6000", "0"]],
       "total": "0"

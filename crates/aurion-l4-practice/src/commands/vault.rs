@@ -302,6 +302,24 @@ fn ledger_checks(
     {
         return Err(other("LedgerCheckFailed"));
     }
+    // The AP control check is due from the schema version that holds the S05
+    // migration, which adds the received date to the document header (D-117).
+    let has_payables = ledger
+        .sqlite()
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('l1_document') WHERE name = 'received_date'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .map_err(|error| CommandError::Ledger(error.into()))?
+        > 0;
+    if has_payables
+        && !aurion_l2_subledger::open_items::ap_control(ledger)
+            .map_err(CommandError::from)?
+            .matches()
+    {
+        return Err(other("LedgerCheckFailed"));
+    }
     let view = |name: &str, outcome: &str| LedgerCheckView {
         name: name.to_owned(),
         outcome: outcome.to_owned(),
@@ -311,8 +329,14 @@ fn ledger_checks(
         view("quick_check", "passed"),
         view("trial_balance_zero", "passed"),
         view("audit_chain", "passed"),
-        view("ar_control_equals_open_items", if has_receivables { "passed" } else { "skipped" }),
-        view("ap_control_equals_open_items", "skipped"),
+        view(
+            "ar_control_equals_open_items",
+            if has_receivables { "passed" } else { "skipped" },
+        ),
+        view(
+            "ap_control_equals_open_items",
+            if has_payables { "passed" } else { "skipped" },
+        ),
         view("attachment_hashes", "skipped"),
     ])
 }

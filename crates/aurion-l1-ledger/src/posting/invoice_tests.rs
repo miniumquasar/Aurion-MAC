@@ -46,6 +46,7 @@ fn invoice(chart: &ChartLedger, net: i64, tax: i64) -> DocumentIntent {
                 document_date: Some(date("2030-01-31")),
                 supply_date: Some(date("2030-01-30")),
                 due_date: Some(date("2030-03-02")),
+                received_date: None,
             },
             adjustment: false,
             reversal: false,

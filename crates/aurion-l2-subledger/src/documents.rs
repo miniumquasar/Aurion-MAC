@@ -4,12 +4,14 @@
 mod determiner;
 mod invoice;
 mod master;
+#[cfg(test)]
+mod purchase_tests;
 mod tax;
 mod types;
 
 pub use self::determiner::{
-    DeterminerError, LineTaxResult, ManualTaxDeterminer, PeriodCause, PeriodRequest, TaxCodeRef,
-    TaxDeterminer, TaxRequest, TaxRequestLine, TaxResult, manual_statutory_period_for,
+    DeterminerError, LineComponent, LineTaxResult, ManualTaxDeterminer, PeriodCause, PeriodRequest,
+    TaxCodeRef, TaxDeterminer, TaxRequest, TaxRequestLine, TaxResult, manual_statutory_period_for,
     manual_tax_for_document,
 };
 pub use self::invoice::{

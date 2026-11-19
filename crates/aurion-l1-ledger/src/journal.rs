@@ -35,6 +35,9 @@ pub const GENERAL_JOURNAL: &str = "GJ";
 /// The code of the journal that SalesInvoice documents are numbered in (S04).
 pub const SALES_JOURNAL: &str = "SJ";
 
+/// The code of the journal that PurchaseBill documents are numbered in (S05).
+pub const PURCHASE_JOURNAL: &str = "PJ";
+
 /// One line of a manual journal. The amount is signed text in the book's
 /// base currency: positive is debit, negative is credit (D-39).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -339,7 +342,9 @@ pub fn reverse_manual_journal(
             DocumentType::ManualJournal => {}
             // A sales invoice is reversed by L2 `documents`, which builds its
             // intent; this function reverses manual journals only.
-            DocumentType::SalesInvoice => return Err(LedgerError::NotAManualJournal),
+            DocumentType::SalesInvoice | DocumentType::PurchaseBill => {
+                return Err(LedgerError::NotAManualJournal);
+            }
         }
         let request = ReversalRequest {
             document_id,

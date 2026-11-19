@@ -116,6 +116,28 @@ pub enum PriceMode {
     Inclusive,
 }
 
+/// The document types a draft can be. A purchase bill enters at S05.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum DocumentKind {
+    /// A sales invoice: posts to the AR control account.
+    SalesInvoice,
+    /// A supplier bill: posts to the AP control account.
+    PurchaseBill,
+}
+
+/// Which side the open items are read for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum OpenItemSideKind {
+    /// Amounts customers owe.
+    Receivable,
+    /// Amounts owed to suppliers.
+    Payable,
+}
+
 /// The arguments of `save_contact`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
@@ -322,7 +344,9 @@ pub struct SaveDocumentDraftRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub draft_id: Option<String>,
-    /// The contact; a sales invoice without one is refused at preview.
+    /// The document type.
+    pub document_type: DocumentKind,
+    /// The contact (customer or supplier); a document without one is refused at preview.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub contact_id: Option<String>,
@@ -340,6 +364,10 @@ pub struct SaveDocumentDraftRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub due_date: Option<String>,
+    /// The day a purchase document was held.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub received_date: Option<String>,
     /// Whether the line amounts are net or gross.
     pub price_mode: PriceMode,
     /// The narrative.
@@ -374,7 +402,10 @@ impl SaveDocumentDraftRequest {
         Ok(SaveDocumentDraftArgs {
             draft: DocumentDraftInput {
                 draft_id: self.draft_id.as_deref().map(parse::<DraftId>).transpose()?,
-                document_type: DocumentType::SalesInvoice,
+                document_type: match self.document_type {
+                    DocumentKind::SalesInvoice => DocumentType::SalesInvoice,
+                    DocumentKind::PurchaseBill => DocumentType::PurchaseBill,
+                },
                 contact_id: self
                     .contact_id
                     .as_deref()
@@ -386,6 +417,7 @@ impl SaveDocumentDraftRequest {
                     document_date: optional_date(&self.document_date)?,
                     supply_date: optional_date(&self.supply_date)?,
                     due_date: optional_date(&self.due_date)?,
+                    received_date: optional_date(&self.received_date)?,
                 },
                 price_mode: by_name(&self.price_mode)?,
                 narrative: self.narrative,
@@ -520,6 +552,10 @@ impl ReverseDocumentRequest {
 #[serde(deny_unknown_fields)]
 #[ts(export)]
 pub struct ListOpenItemsRequest {
+    /// The side; receivables when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub side: Option<OpenItemSideKind>,
     /// Only the items of this contact.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -531,7 +567,10 @@ impl ListOpenItemsRequest {
     pub fn into_args(self) -> Result<ListOpenItemsArgs, CommandFailure> {
         Ok(ListOpenItemsArgs {
             query: OpenItemQuery {
-                side: OpenItemSide::Receivable,
+                side: match self.side {
+                    Some(OpenItemSideKind::Payable) => OpenItemSide::Payable,
+                    _ => OpenItemSide::Receivable,
+                },
                 contact_id: self
                     .contact_id
                     .as_deref()

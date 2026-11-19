@@ -1162,56 +1162,6 @@ pub fn master_data_cases() -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn s04() -> Slice {
-        Slice::parse("S04").expect("a slice")
-    }
-
-    #[test]
-    fn inv_s02_ar_control_equals_open_items() {
-        inv_s02(s04()).expect("INV-S02");
-    }
-
-    #[test]
-    fn inv_s10_control_accounts_reject_manual_journals() {
-        inv_s10(s04()).expect("INV-S10");
-        inv_s10(Slice::parse("S05").expect("a slice")).expect("INV-S10 with AP");
-    }
-
-    #[test]
-    fn inv_s03_ap_control_equals_open_items() {
-        inv_s03(Slice::parse("S05").expect("a slice")).expect("INV-S03");
-    }
-
-    #[test]
-    fn inv_l09_document_numbers_are_gapless() {
-        inv_l09(s04()).expect("INV-L09");
-    }
-
-    #[test]
-    fn inv_a05_layer_writes_only_its_own_tables() {
-        inv_a05(s04()).expect("INV-A05");
-    }
-
-    #[test]
-    fn inv_l17_unit_of_work_is_all_or_nothing() {
-        inv_l17(s04()).expect("INV-L17");
-    }
-
-    #[test]
-    fn inv_s01_tax_inclusive_and_exclusive_match_in_minor_units() {
-        inv_s01(Slice::parse("S05").expect("a slice")).expect("INV-S01 with bills");
-    }
-
-    #[test]
-    fn inv_l16_master_data_cases_of_s04() {
-        master_data_cases().expect("INV-L16 from S04");
-    }
-}
-
 // ---- S05: supplier bills --------------------------------------------------------
 
 impl Sales {
@@ -1424,6 +1374,9 @@ pub fn inv_s03(_slice: Slice) -> Result<(), String> {
     sales.after_commit()
 }
 
+/// What a bill line came to: net, tax, gross and the tax of each component by id.
+type BillLine = (Money, Money, Money, Vec<(i64, i64)>);
+
 /// The sweep of INV-S01 on bills: for every net from 1 to 20000 the exclusive bill
 /// and its inclusive twin agree in net, tax, gross and in the amount of each
 /// component, for T20 (all recoverable), T20N (none recoverable) and T20H
@@ -1455,19 +1408,32 @@ fn bill_sweep() -> Result<(), String> {
                     recoverable_percent: recoverable,
                     retired: false,
                 };
-                let ask = |price_mode: PriceMode, amounts: &[Money]| -> Result<Vec<(Money, Money, Money, Vec<(i64, i64)>)>, String> {
+                let ask = |price_mode: PriceMode,
+                           amounts: &[Money]|
+                 -> Result<Vec<BillLine>, String> {
                     let request = TaxRequest {
                         document_type: DocumentType::PurchaseBill,
                         price_mode,
-                        lines: amounts.iter().map(|amount| TaxRequestLine { amount: *amount, code }).collect(),
+                        lines: amounts
+                            .iter()
+                            .map(|amount| TaxRequestLine {
+                                amount: *amount,
+                                code,
+                            })
+                            .collect(),
                         dates: DocumentDates::on(date("2030-02-03").map_err(|e| e.to_string())?),
                     };
-                    let result = manual_tax_for_document(&request).map_err(|error| format!("{name} {mode:?} {level:?}: {error:?}"))?;
+                    let result = manual_tax_for_document(&request)
+                        .map_err(|error| format!("{name} {mode:?} {level:?}: {error:?}"))?;
                     Ok(result
                         .lines
                         .iter()
                         .map(|line| {
-                            let parts = line.components.iter().map(|c| (c.component.component_id, c.component.tax_minor)).collect();
+                            let parts = line
+                                .components
+                                .iter()
+                                .map(|c| (c.component.component_id, c.component.tax_minor))
+                                .collect();
                             (line.net, line.tax, line.gross, parts)
                         })
                         .collect())
@@ -1498,8 +1464,9 @@ fn bill_sweep() -> Result<(), String> {
     Ok(())
 }
 
-/// One named bill case: the exclusive bill and its inclusive twin are posted and
+/// One named bill case (it takes the data of the case as separate arguments): the exclusive bill and its inclusive twin are posted and
 /// must have equal postings and components, with the expected tax per component.
+#[allow(clippy::too_many_arguments)]
 fn named_bill_pair(
     sales: &mut Sales,
     name: &str,
@@ -1631,4 +1598,54 @@ fn bill_named_cases() -> Result<(), String> {
         &[101, 100],
         1204,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn s04() -> Slice {
+        Slice::parse("S04").expect("a slice")
+    }
+
+    #[test]
+    fn inv_s02_ar_control_equals_open_items() {
+        inv_s02(s04()).expect("INV-S02");
+    }
+
+    #[test]
+    fn inv_s10_control_accounts_reject_manual_journals() {
+        inv_s10(s04()).expect("INV-S10");
+        inv_s10(Slice::parse("S05").expect("a slice")).expect("INV-S10 with AP");
+    }
+
+    #[test]
+    fn inv_s03_ap_control_equals_open_items() {
+        inv_s03(Slice::parse("S05").expect("a slice")).expect("INV-S03");
+    }
+
+    #[test]
+    fn inv_l09_document_numbers_are_gapless() {
+        inv_l09(s04()).expect("INV-L09");
+    }
+
+    #[test]
+    fn inv_a05_layer_writes_only_its_own_tables() {
+        inv_a05(s04()).expect("INV-A05");
+    }
+
+    #[test]
+    fn inv_l17_unit_of_work_is_all_or_nothing() {
+        inv_l17(s04()).expect("INV-L17");
+    }
+
+    #[test]
+    fn inv_s01_tax_inclusive_and_exclusive_match_in_minor_units() {
+        inv_s01(Slice::parse("S05").expect("a slice")).expect("INV-S01 with bills");
+    }
+
+    #[test]
+    fn inv_l16_master_data_cases_of_s04() {
+        master_data_cases().expect("INV-L16 from S04");
+    }
 }

@@ -91,7 +91,7 @@ const MESSAGES: Record<string, string> = {
   TaxCodeRetired: "A tax code on a line is retired. Choose an active code.",
   AccountNotTaxControl: "The output and input tax accounts must be accounts with the Tax control flag.",
   TypeNotYetAvailable: "This kind of document is not available yet.",
-  ControlAccountRule: "The receivables control account takes sales invoices only, not a manual journal.",
+  ControlAccountRule: "A receivables or payables control account takes its own documents only (sales invoices or supplier bills), not a manual journal.",
   RoundingNotChosen: "Choose the rounding mode and the rounding level; a tax code has no default.",
   PreviewFirst: "Save and preview the invoice first; only the draft that is shown can be posted.",
   UnitRefused: "The posting was stopped as a whole; nothing was written.",

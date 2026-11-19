@@ -82,7 +82,7 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
     if (accountReply.ok) {
       setIncomeAccounts(accountReply.value.filter((account) => account.type === "income" && account.active));
     }
-    const itemReply = await send({ command: "list_open_items", args: {} }, "open_item_list");
+    const itemReply = await send({ command: "list_open_items", args: { side: "receivable" } }, "open_item_list");
     if (itemReply.ok) {
       setItems(itemReply.value);
     } else {
@@ -144,6 +144,7 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
           command: "save_document_draft",
           args: {
             draft_id: draftId,
+            document_type: "sales_invoice",
             contact_id: entry.contactId === "" ? undefined : entry.contactId,
             date: entry.date,
             document_date: entry.documentDate === "" ? undefined : entry.documentDate,

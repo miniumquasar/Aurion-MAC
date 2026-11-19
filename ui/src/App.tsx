@@ -6,11 +6,13 @@ import { CreateVaultScreen } from "./CreateVaultScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
 import { JournalScreen } from "./JournalScreen";
 import { OpenVaultScreen } from "./OpenVaultScreen";
+import { PayablesScreen } from "./PayablesScreen";
 import { PostingListScreen } from "./PostingListScreen";
 import { SalesInvoiceScreen } from "./SalesInvoiceScreen";
 import { SelfcheckScreen } from "./SelfcheckScreen";
 import { useAppState } from "./session";
 import { StatementScreen } from "./StatementScreen";
+import { SupplierBillScreen } from "./SupplierBillScreen";
 import { TaxCodesScreen } from "./TaxCodesScreen";
 import { TrialBalanceScreen } from "./TrialBalanceScreen";
 import { VaultScreen } from "./VaultScreen";
@@ -21,6 +23,8 @@ export type Screen =
   | "contacts"
   | "tax_codes"
   | "sales_invoice"
+  | "supplier_bill"
+  | "payables"
   | "trial_balance"
   | "profit_and_loss"
   | "balance_sheet"
@@ -52,6 +56,8 @@ const LEDGER_SCREENS: Entry[] = [
   { screen: "contacts", label: "Contacts", key: "C" },
   { screen: "tax_codes", label: "Tax codes", key: "T" },
   { screen: "sales_invoice", label: "Sales invoice", key: "I" },
+  { screen: "supplier_bill", label: "Supplier bill", key: "B" },
+  { screen: "payables", label: "Payables", key: "P" },
   { screen: "trial_balance", label: "Trial balance", key: "3" },
   { screen: "profit_and_loss", label: "Profit and loss", key: "5" },
   { screen: "balance_sheet", label: "Balance sheet", key: "6" },
@@ -65,9 +71,9 @@ const COMMON_SCREENS: Entry[] = [
   { screen: "selfcheck", label: "Self-check", key: "4" },
 ];
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "trial_balance", "profit_and_loss", "balance_sheet", "postings"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "trial_balance", "profit_and_loss", "balance_sheet", "postings"];
 
-// Alt+1 to Alt+9, Alt+C, Alt+T and Alt+I by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B and Alt+P by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -82,6 +88,8 @@ const BY_KEY_CODE: Record<string, Screen> = {
   KeyC: "contacts",
   KeyT: "tax_codes",
   KeyI: "sales_invoice",
+  KeyB: "supplier_bill",
+  KeyP: "payables",
 };
 
 export function titleId(screen: Screen): string {
@@ -199,6 +207,8 @@ export function App() {
           <ContactsScreen active={screen === "contacts"} titleId={titleId("contacts")} />
           <TaxCodesScreen active={screen === "tax_codes"} titleId={titleId("tax_codes")} />
           <SalesInvoiceScreen active={screen === "sales_invoice"} titleId={titleId("sales_invoice")} />
+          <SupplierBillScreen active={screen === "supplier_bill"} titleId={titleId("supplier_bill")} />
+          <PayablesScreen active={screen === "payables"} titleId={titleId("payables")} />
           <TrialBalanceScreen active={screen === "trial_balance"} titleId={titleId("trial_balance")} onDrill={openDrill} />
           <StatementScreen
             kind="profit_and_loss"

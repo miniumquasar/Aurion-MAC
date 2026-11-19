@@ -1,0 +1,35 @@
+{
+  "script": "s05-bills",
+  "previews": [
+    {"step": "bill 1: exclusive, recoverable 20%", "lines": ["100.00 +20.00 =120.00"], "net": "100.00", "tax": "20.00", "gross": "120.00"},
+    {"step": "bill 2: inclusive, recoverable 20%", "lines": ["49.99 +10.00 =59.99"], "net": "49.99", "tax": "10.00", "gross": "59.99"},
+    {"step": "bill 3: exclusive, irrecoverable 20%", "lines": ["50.00 +10.00 =60.00"], "net": "50.00", "tax": "10.00", "gross": "60.00"},
+    {"step": "bill 4: inclusive, irrecoverable 20%", "lines": ["10.28 +2.06 =12.34"], "net": "10.28", "tax": "2.06", "gross": "12.34"}
+  ],
+  "posts": [
+    {"step": "bill 1", "journal_code": "PJ", "number": 1, "replayed": false},
+    {"step": "bill 2", "journal_code": "PJ", "number": 2, "replayed": false},
+    {"step": "bill 3", "journal_code": "PJ", "number": 3, "replayed": false},
+    {"step": "bill 4, after the refused bill", "journal_code": "PJ", "number": 4, "replayed": false},
+    {"step": "reversal of bill 2", "journal_code": "PJ", "number": 5, "replayed": false}
+  ],
+  "refusals": {
+    "bill_without_supplier": "ShapeInvalid",
+    "manual_journal_to_ap_control": "ControlAccountRule"
+  },
+  "components": [
+    {"bill": 1, "roles": ["input_recoverable 10000 2000"]},
+    {"bill": 3, "roles": ["input_irrecoverable 5000 1000"]}
+  ],
+  "balances_after_four_bills_minor": {"2000": "-25233", "2200": "3000", "5000": "16000", "6000": "6233"},
+  "balances_after_the_reversal_minor": {"2000": "-19234", "2200": "2000", "5000": "16000", "6000": "1234"},
+  "open_items": [
+    {"number": 1, "supplier": "Supplier One", "due": "2030-03-01", "original": "120.00", "open": "120.00"},
+    {"number": 3, "supplier": "Supplier Two", "due": "none", "original": "60.00", "open": "60.00"},
+    {"number": 4, "supplier": "Supplier Two", "due": "none", "original": "12.34", "open": "12.34"}
+  ],
+  "open_items_of_supplier_two": [3, 4],
+  "open_items_total_minor": "19234",
+  "ap_control_equals_open_items": true,
+  "trial_balance_total": "0"
+}

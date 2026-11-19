@@ -52,6 +52,7 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s03-vault-roundtrip" => Some(compare(GOLDEN_S03_ROUNDTRIP, s03_vault_roundtrip)),
         "s03-crash" => Some(compare(GOLDEN_S03_CRASH, s03_crash)),
         "s04-sales" => Some(compare(GOLDEN_S04, s04::s04_sales)),
+        "s05-bills" => Some(compare(GOLDEN_S05, s05::s05_bills)),
         _ => None,
     }
 }
@@ -78,6 +79,12 @@ const GOLDEN_S03_CRASH: &str = include_str!("../golden/s03-crash.json");
 const GOLDEN_S04: &str = include_str!("../golden/s04-sales.json");
 
 mod s04;
+mod s05;
+
+/// The golden file of `s05-bills`, worked by hand from the tax rules of D-56 and
+/// D-156 and the posting rules of the supplier bill (never from the program's
+/// output).
+const GOLDEN_S05: &str = include_str!("../golden/s05-bills.json");
 
 /// Runs `scenario` and compares what it built with `golden`. A scenario
 /// that stops early is reported with its cause, and only the parts it
@@ -1311,6 +1318,11 @@ mod tests {
     #[test]
     fn s04_sales_matches_its_golden_file() {
         assert_eq!(run("s04-sales"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn s05_bills_matches_its_golden_file() {
+        assert_eq!(run("s05-bills"), Some(Vec::new()));
     }
 
     #[test]

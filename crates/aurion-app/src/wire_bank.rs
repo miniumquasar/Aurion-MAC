@@ -118,57 +118,74 @@ pub enum ImportModeKind {
 pub struct CsvMappingRequest {
     /// Whether the first row is a header.
     pub has_header: bool,
-    /// The date column, from 0.
-    pub date_column: u32,
+    /// The date column, counted from 1 as in a spreadsheet, as text.
+    pub date_column: String,
     /// How dates are written.
     pub date_format: DateFormatKind,
-    /// The description column, from 0.
-    pub description_column: u32,
-    /// The reference column, from 0, when the file has one.
+    /// The description column, from 1, as text.
+    pub description_column: String,
+    /// The reference column, from 1, as text, when the file has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub reference_column: Option<u32>,
+    pub reference_column: Option<String>,
     /// How amounts are written.
     pub decimal_separator: DecimalSeparatorKind,
     /// One signed column, or two.
     pub amount_kind: AmountKind,
-    /// The signed amount column (`signed`).
+    /// The signed amount column, from 1 (`signed`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub signed_column: Option<u32>,
+    pub signed_column: Option<String>,
     /// What a positive number means (`signed`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub sign: Option<SignKind>,
-    /// The money-in column (`in_out`).
+    /// The money-in column, from 1 (`in_out`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub money_in_column: Option<u32>,
-    /// The money-out column (`in_out`).
+    pub money_in_column: Option<String>,
+    /// The money-out column, from 1 (`in_out`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub money_out_column: Option<u32>,
+    pub money_out_column: Option<String>,
+}
+
+/// A column as a person counts it, from 1, as the channel counts it, from 0.
+fn column(text: &str) -> Result<u32, CommandFailure> {
+    text.trim()
+        .parse::<u32>()
+        .ok()
+        .and_then(|number| number.checked_sub(1))
+        .ok_or_else(failure)
+}
+
+fn optional_column(text: &Option<String>) -> Result<Option<u32>, CommandFailure> {
+    text.as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(column)
+        .transpose()
 }
 
 impl CsvMappingRequest {
     fn into_mapping(self) -> Result<CsvMapping, CommandFailure> {
         let amount = match self.amount_kind {
             AmountKind::Signed => AmountColumns::Signed {
-                column: self.signed_column.ok_or_else(failure)?,
+                column: optional_column(&self.signed_column)?.ok_or_else(failure)?,
                 sign: by_name::<_, SignConvention>(&self.sign.ok_or_else(failure)?)?,
             },
             AmountKind::InOut => AmountColumns::InOut {
-                money_in: self.money_in_column.ok_or_else(failure)?,
-                money_out: self.money_out_column.ok_or_else(failure)?,
+                money_in: optional_column(&self.money_in_column)?.ok_or_else(failure)?,
+                money_out: optional_column(&self.money_out_column)?.ok_or_else(failure)?,
             },
         };
         Ok(CsvMapping {
             has_header: self.has_header,
-            date_column: self.date_column,
+            date_column: column(&self.date_column)?,
             date_format: by_name::<_, DateFormat>(&self.date_format)?,
             amount,
-            description_column: self.description_column,
-            reference_column: self.reference_column,
+            description_column: column(&self.description_column)?,
+            reference_column: optional_column(&self.reference_column)?,
             decimal_separator: by_name::<_, DecimalSeparator>(&self.decimal_separator)?,
         })
     }

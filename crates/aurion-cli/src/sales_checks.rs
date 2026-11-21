@@ -76,6 +76,18 @@ pub const BINDINGS: &[Binding] = &[
         check: inv_s06,
     },
     Binding {
+        id: "INV-S07",
+        check: crate::bank_checks::inv_s07,
+    },
+    Binding {
+        id: "INV-S08",
+        check: crate::bank_checks::inv_s08,
+    },
+    Binding {
+        id: "INV-S09",
+        check: crate::bank_checks::inv_s09,
+    },
+    Binding {
         id: "INV-S10",
         check: inv_s10,
     },
@@ -504,6 +516,10 @@ pub fn inv_s10(slice: Slice) -> Result<(), String> {
             "PB-1 does not post to 2000: {postings:?}"
         );
     }
+    // From S07: a manual journal on the Bank control account is refused too.
+    if Slice::parse("S07").is_some_and(|s07| slice >= s07) {
+        crate::bank_checks::s10_bank_case()?;
+    }
     Ok(())
 }
 
@@ -801,6 +817,10 @@ pub fn inv_l17(slice: Slice) -> Result<(), String> {
     // From S06: the same unit with the allocation as its first step.
     if Slice::parse("S06").is_some_and(|s06| slice >= s06) {
         allocation_unit_cases()?;
+    }
+    // From S07: the unit of `code_statement_line`, failed at the match-row insert.
+    if Slice::parse("S07").is_some_and(|s07| slice >= s07) {
+        crate::bank_checks::coding_unit_cases()?;
     }
     Ok(())
 }

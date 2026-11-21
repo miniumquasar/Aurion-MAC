@@ -5,6 +5,7 @@
 //! same code. The `selfcheck` types are `l4.commands` types (D-144).
 #![forbid(unsafe_code)]
 
+pub mod bank_checks;
 pub mod cli;
 pub mod compose;
 pub mod harness;

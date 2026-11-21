@@ -13,6 +13,9 @@ const KIND_LABEL: Record<OpenItemRecord["document_type"], string> = {
   purchase_bill: "Bill",
   customer_receipt: "Receipt",
   supplier_payment: "Payment",
+  bank_spend: "Bank spend",
+  bank_receive: "Bank receipt",
+  bank_transfer: "Bank transfer",
 };
 
 // The Receivables screen: every open receivable and every receipt that is not

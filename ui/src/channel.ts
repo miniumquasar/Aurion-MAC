@@ -91,7 +91,7 @@ const MESSAGES: Record<string, string> = {
   TaxCodeRetired: "A tax code on a line is retired. Choose an active code.",
   AccountNotTaxControl: "The output and input tax accounts must be accounts with the Tax control flag.",
   TypeNotYetAvailable: "This kind of document is not available yet.",
-  ControlAccountRule: "A receivables or payables control account takes its own documents only (sales invoices or supplier bills), not a manual journal.",
+  ControlAccountRule: "A receivables, payables or bank control account takes its own documents only (invoices, bills, receipts, payments and bank documents), not a manual journal.",
   RoundingNotChosen: "Choose the rounding mode and the rounding level; a tax code has no default.",
   PreviewFirst: "Save and preview the invoice first; only the draft that is shown can be posted.",
   UnitRefused: "The posting was stopped as a whole; nothing was written.",
@@ -99,6 +99,16 @@ const MESSAGES: Record<string, string> = {
   SideMismatch: "A receipt can be allocated to an invoice, and a payment to a bill, and no other pairing is allowed.",
   AlreadyUnallocated: "This allocation was already cancelled.",
   LiveAllocations: "This document has allocations. Un-allocate them first, then reverse it.",
+  AccountNotBank: "The account is not a bank account. Choose an account with the Bank control flag.",
+  AlreadyMatched: "A statement line or ledger item in this match is matched already. Remove that match first.",
+  AmountMismatch: "The statement lines and the ledger items of a match must add up to the same amount.",
+  NotMatched: "There is no live match to remove: it is unknown or was removed already.",
+  ReconciliationFinalised: "A finalised reconciliation recorded this match. A finalised reconciliation is never changed.",
+  AlreadyFinalised: "This reconciliation is finalised already.",
+  EquationFails: "The ledger balance, less the ledger items not yet matched, is not the balance on the statement. Match more lines, or check the balance you typed.",
+  LineAlreadyMatched: "This statement line is matched already.",
+  CsvUnreadable: "The file could not be read as text, or a quoted cell is not closed.",
+  MappingInvalid: "Each column in the mapping must be a different column.",
 };
 
 export function messageFor(code: string): string {

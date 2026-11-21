@@ -1,0 +1,28 @@
+{
+  "script": "s07-bank",
+  "documents": [
+    {"step": "bank receive BR-1, 2030-02-02, 3000.00 at T0", "journal_code": "BK-1000", "number": 1, "postings": [["1000", "300000"], ["4000", "-300000"]]},
+    {"step": "bank spend BS-1, 2030-02-10, 450.00 at T0", "journal_code": "BK-1000", "number": 2, "postings": [["6000", "45000"], ["1000", "-45000"]]},
+    {"step": "bank transfer 1000 to 1001, 2030-02-20, 100.00", "journal_code": "BK-1000", "number": 3, "postings": [["1001", "10000"], ["1000", "-10000"]]},
+    {"step": "bank spend BS-2, 2030-02-27, 200.00 at T0", "journal_code": "BK-1000", "number": 4, "postings": [["6000", "20000"], ["1000", "-20000"]]}
+  ],
+  "steps": [
+    {"step": "manual journal Dr 1000 100.00, Cr 1010 100.00", "result": "ControlAccountRule"},
+    {"step": "transfer from 1000 to 1000", "result": "ShapeInvalid"},
+    {"step": "preview bank-s07.csv", "new": 3, "duplicates": 0, "stored_lines": 0},
+    {"step": "commit bank-s07.csv", "new": 3, "duplicates": 0, "stored_lines": 3},
+    {"step": "commit bank-s07.csv again", "new": 0, "duplicates": 3, "stored_lines": 3},
+    {"step": "candidates for the +3000.00 line", "count": 1, "journal_code": "BK-1000", "number": 1},
+    {"step": "candidates for the -450.00 line", "count": 1, "journal_code": "BK-1000", "number": 2},
+    {"step": "candidates for the -12.00 line", "count": 0},
+    {"step": "confirm the +3000.00 line with BR-1", "result": "ok", "match_rows": 1},
+    {"step": "confirm the -450.00 line with BS-1", "result": "ok", "match_rows": 2},
+    {"step": "code the -12.00 line to 6000 at T20, tax-inclusive", "result": "ok", "journal_code": "BK-1000", "number": 5, "postings": [["6000", "1000"], ["2200", "200"], ["1000", "-1200"]], "match_rows": 3, "unmatched_lines": 0},
+    {"step": "save the reconciliation of 2030-02-28 typed 2500.00", "state": "draft", "ledger_balance": "2238.00", "unreconciled_total": "-300.00", "statement_balance": "2500.00", "difference": "38.00"},
+    {"step": "finalise typed 2500.00", "result": "EquationFails", "finalised": 0},
+    {"step": "save the reconciliation of 2030-02-28 typed 2538.00", "state": "draft", "ledger_balance": "2238.00", "unreconciled_total": "-300.00", "statement_balance": "2538.00", "difference": "0.00"},
+    {"step": "finalise typed 2538.00", "result": "ok", "state": "finalised", "finalised": 1}
+  ],
+  "audit": {"IMPORT_COMMITTED": 1, "MATCH_MADE": 3, "RECONCILIATION_FINALISED": 1},
+  "trial_balance_total": "0"
+}

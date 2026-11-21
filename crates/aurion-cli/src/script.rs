@@ -43,6 +43,7 @@ pub const SCRIPTS: &[&str] = &[
     "s04-sales",
     "s05-bills",
     "s06-settle",
+    "s07-bank",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -56,6 +57,7 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s04-sales" => Some(compare(GOLDEN_S04, s04::s04_sales)),
         "s05-bills" => Some(compare(GOLDEN_S05, s05::s05_bills)),
         "s06-settle" => Some(compare(GOLDEN_S06, s06::s06_settle)),
+        "s07-bank" => Some(compare(GOLDEN_S07, s07::s07_bank)),
         _ => None,
     }
 }
@@ -84,10 +86,16 @@ const GOLDEN_S04: &str = include_str!("../golden/s04-sales.json");
 mod s04;
 mod s05;
 mod s06;
+mod s07;
 
 /// The golden file of `s06-settle`, worked by hand from the allocation rules of
 /// D-58 and the aged buckets of D-179 (never from the program's output).
 const GOLDEN_S06: &str = include_str!("../golden/s06-settle.json");
+
+/// The golden file of `s07-bank`, worked by hand from the bank document rules
+/// of D-178, the statement-line rules of D-155 and the reconciliation equation
+/// of D-59 (never from the program's output).
+const GOLDEN_S07: &str = include_str!("../golden/s07-bank.json");
 
 /// The golden file of `s05-bills`, worked by hand from the tax rules of D-56 and
 /// D-156 and the posting rules of the supplier bill (never from the program's
@@ -1283,7 +1291,8 @@ mod tests {
                 "s03-crash",
                 "s04-sales",
                 "s05-bills",
-                "s06-settle"
+                "s06-settle",
+                "s07-bank"
             ]
         );
     }
@@ -1338,6 +1347,11 @@ mod tests {
     #[test]
     fn s06_settle_matches_its_golden_file() {
         assert_eq!(run("s06-settle"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn s07_bank_matches_its_golden_file() {
+        assert_eq!(run("s07-bank"), Some(Vec::new()));
     }
 
     #[test]

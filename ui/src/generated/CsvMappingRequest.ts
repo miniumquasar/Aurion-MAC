@@ -13,21 +13,21 @@ export type CsvMappingRequest = {
  */
 has_header: boolean, 
 /**
- * The date column, from 0.
+ * The date column, counted from 1 as in a spreadsheet, as text.
  */
-date_column: number, 
+date_column: string, 
 /**
  * How dates are written.
  */
 date_format: DateFormatKind, 
 /**
- * The description column, from 0.
+ * The description column, from 1, as text.
  */
-description_column: number, 
+description_column: string, 
 /**
- * The reference column, from 0, when the file has one.
+ * The reference column, from 1, as text, when the file has one.
  */
-reference_column?: number, 
+reference_column?: string, 
 /**
  * How amounts are written.
  */
@@ -37,18 +37,18 @@ decimal_separator: DecimalSeparatorKind,
  */
 amount_kind: AmountKind, 
 /**
- * The signed amount column (`signed`).
+ * The signed amount column, from 1 (`signed`).
  */
-signed_column?: number, 
+signed_column?: string, 
 /**
  * What a positive number means (`signed`).
  */
 sign?: SignKind, 
 /**
- * The money-in column (`in_out`).
+ * The money-in column, from 1 (`in_out`).
  */
-money_in_column?: number, 
+money_in_column?: string, 
 /**
- * The money-out column (`in_out`).
+ * The money-out column, from 1 (`in_out`).
  */
-money_out_column?: number, };
+money_out_column?: string, };

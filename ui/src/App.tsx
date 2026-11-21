@@ -2,6 +2,9 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 
 import { AccountsScreen } from "./AccountsScreen";
 import { AgedListScreen } from "./AgedListScreen";
+import { BankDocumentScreen } from "./BankDocumentScreen";
+import { BankImportScreen } from "./BankImportScreen";
+import { BankTransferScreen } from "./BankTransferScreen";
 import { ContactsScreen } from "./ContactsScreen";
 import { CreateVaultScreen } from "./CreateVaultScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
@@ -9,6 +12,7 @@ import { JournalScreen } from "./JournalScreen";
 import { OpenVaultScreen } from "./OpenVaultScreen";
 import { PayablesScreen } from "./PayablesScreen";
 import { PostingListScreen } from "./PostingListScreen";
+import { ReconcileScreen } from "./ReconcileScreen";
 import { ReceiptScreen } from "./ReceiptScreen";
 import { ReceivablesScreen } from "./ReceivablesScreen";
 import { SalesInvoiceScreen } from "./SalesInvoiceScreen";
@@ -32,6 +36,10 @@ export type Screen =
   | "receivables"
   | "aged_receivables"
   | "aged_payables"
+  | "bank_document"
+  | "bank_transfer"
+  | "bank_import"
+  | "reconcile"
   | "trial_balance"
   | "profit_and_loss"
   | "balance_sheet"
@@ -69,6 +77,10 @@ const LEDGER_SCREENS: Entry[] = [
   { screen: "receivables", label: "Receivables", key: "V" },
   { screen: "aged_receivables", label: "Aged receivables", key: "A" },
   { screen: "aged_payables", label: "Aged payables", key: "D" },
+  { screen: "bank_document", label: "Bank spend and receive", key: "K" },
+  { screen: "bank_transfer", label: "Bank transfer", key: "F" },
+  { screen: "bank_import", label: "Bank import", key: "M" },
+  { screen: "reconcile", label: "Reconcile", key: "E" },
   { screen: "trial_balance", label: "Trial balance", key: "3" },
   { screen: "profit_and_loss", label: "Profit and loss", key: "5" },
   { screen: "balance_sheet", label: "Balance sheet", key: "6" },
@@ -82,9 +94,9 @@ const COMMON_SCREENS: Entry[] = [
   { screen: "selfcheck", label: "Self-check", key: "4" },
 ];
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "trial_balance", "profit_and_loss", "balance_sheet", "postings"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "reconcile", "trial_balance", "profit_and_loss", "balance_sheet", "postings"];
 
-// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A and Alt+D by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M and Alt+E by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -105,6 +117,10 @@ const BY_KEY_CODE: Record<string, Screen> = {
   KeyV: "receivables",
   KeyA: "aged_receivables",
   KeyD: "aged_payables",
+  KeyK: "bank_document",
+  KeyF: "bank_transfer",
+  KeyM: "bank_import",
+  KeyE: "reconcile",
 };
 
 export function titleId(screen: Screen): string {
@@ -240,6 +256,10 @@ export function App() {
             titleId={titleId("aged_payables")}
             onDrill={openDrill}
           />
+          <BankDocumentScreen active={screen === "bank_document"} titleId={titleId("bank_document")} />
+          <BankTransferScreen active={screen === "bank_transfer"} titleId={titleId("bank_transfer")} />
+          <BankImportScreen active={screen === "bank_import"} titleId={titleId("bank_import")} />
+          <ReconcileScreen active={screen === "reconcile"} titleId={titleId("reconcile")} />
           <TrialBalanceScreen active={screen === "trial_balance"} titleId={titleId("trial_balance")} onDrill={openDrill} />
           <StatementScreen
             kind="profit_and_loss"

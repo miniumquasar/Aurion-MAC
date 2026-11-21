@@ -10,8 +10,10 @@
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.4",
+    "metal-fx": "^2.0.11",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "thinking-orbs": "^0.3.2"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.4",

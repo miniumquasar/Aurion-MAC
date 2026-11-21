@@ -44,6 +44,8 @@ pub const SCRIPTS: &[&str] = &[
     "s05-bills",
     "s06-settle",
     "s07-bank",
+    "s08-toy-year",
+    "s08-strict-policy",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -58,6 +60,8 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s05-bills" => Some(compare(GOLDEN_S05, s05::s05_bills)),
         "s06-settle" => Some(compare(GOLDEN_S06, s06::s06_settle)),
         "s07-bank" => Some(compare(GOLDEN_S07, s07::s07_bank)),
+        "s08-toy-year" => Some(compare(GOLDEN_S08_TOY, s08::s08_toy_year)),
+        "s08-strict-policy" => Some(compare(GOLDEN_S08_STRICT, s08::s08_strict_policy)),
         _ => None,
     }
 }
@@ -87,6 +91,7 @@ mod s04;
 mod s05;
 mod s06;
 mod s07;
+mod s08;
 
 /// The golden file of `s06-settle`, worked by hand from the allocation rules of
 /// D-58 and the aged buckets of D-179 (never from the program's output).
@@ -96,6 +101,15 @@ const GOLDEN_S06: &str = include_str!("../golden/s06-settle.json");
 /// of D-178, the statement-line rules of D-155 and the reconciliation equation
 /// of D-59 (never from the program's output).
 const GOLDEN_S07: &str = include_str!("../golden/s07-bank.json");
+
+/// The golden file of `s08-toy-year`, worked by hand from the toy year of S01, the
+/// year-end close of D-171 and the reopening by reversal of D-172 (never from the
+/// program's output).
+const GOLDEN_S08_TOY: &str = include_str!("../golden/s08-toy-year.json");
+
+/// The golden file of `s08-strict-policy`, worked by hand from the strict policy of
+/// INV-L15 and the tightening-only rule of D-187 (never from the program's output).
+const GOLDEN_S08_STRICT: &str = include_str!("../golden/s08-strict-policy.json");
 
 /// The golden file of `s05-bills`, worked by hand from the tax rules of D-56 and
 /// D-156 and the posting rules of the supplier bill (never from the program's
@@ -1296,7 +1310,9 @@ mod tests {
                 "s04-sales",
                 "s05-bills",
                 "s06-settle",
-                "s07-bank"
+                "s07-bank",
+                "s08-toy-year",
+                "s08-strict-policy"
             ]
         );
     }
@@ -1356,6 +1372,17 @@ mod tests {
     #[test]
     fn s07_bank_matches_its_golden_file() {
         assert_eq!(run("s07-bank"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn s08_toy_year_matches_its_golden_file() {
+        assert_eq!(run("s08-toy-year"), Some(Vec::new()));
+    }
+
+    #[cfg(feature = "test-fixtures")]
+    #[test]
+    fn s08_strict_policy_matches_its_golden_file() {
+        assert_eq!(run("s08-strict-policy"), Some(Vec::new()));
     }
 
     #[test]

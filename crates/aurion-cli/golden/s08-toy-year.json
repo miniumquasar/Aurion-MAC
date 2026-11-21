@@ -1,0 +1,37 @@
+{
+  "script": "s08-toy-year",
+  "documents": [
+    {"step": "post J1", "journal_code": "GJ", "number": 1, "postings": [["1010", "500000"], ["3000", "-500000"]]},
+    {"step": "post J2", "journal_code": "GJ", "number": 2, "postings": [["1010", "-120000"], ["6000", "120000"]]},
+    {"step": "post J3", "journal_code": "GJ", "number": 3, "postings": [["1010", "300000"], ["4000", "-300000"]]},
+    {"step": "close 2030", "journal_code": "CL", "number": 1, "postings": [["3100", "-180000"], ["4000", "300000"], ["6000", "-120000"]]},
+    {"step": "reopen 2030 by reversal", "journal_code": "CL", "number": 2, "postings": [["3100", "180000"], ["4000", "-300000"], ["6000", "120000"]]},
+    {"step": "close 2030 again", "journal_code": "CL", "number": 3, "postings": [["3100", "-180000"], ["4000", "300000"], ["6000", "-120000"]]}
+  ],
+  "steps": [
+    {"step": "create the fiscal year 2030", "result": "ok"},
+    {"step": "create a second year from 2030-07-01", "result": "OverlapsYear"},
+    {"step": "profit and loss of the slice 2030-01-10 to 2030-01-31", "income": ["-300000", "3000.00"], "expense": ["120000", "1200.00"], "result": ["-180000", "1800.00"]},
+    {"step": "finalise the statutory period 2030-Q1", "finalised": true},
+    {"step": "lock 2030-01-31", "result": "ok", "lock_date": "2030-01-31"},
+    {"step": "post a journal dated 2030-01-31", "result": "DateLocked"},
+    {"step": "move the lock back to 2029-12-31 with no reason", "result": "ReasonRequired"},
+    {"step": "move the lock back to 2029-12-31 with a reason", "result": "ok", "lock_date": "2029-12-31"},
+    {"step": "build the year-end close of 2030", "date": "2030-12-31", "adjustment": false, "lines": [["3100", "-1800.00"], ["4000", "3000.00"], ["6000", "-1200.00"]]},
+    {"step": "after the close", "lock_date": "2030-12-31"},
+    {"step": "post a journal dated 2030-12-31 after the close", "result": "DateLocked"},
+    {"step": "profit and loss of 2030 after the close", "result": ["-180000", "1800.00"]},
+    {"step": "balance sheet as at 2030-12-31", "current_earnings_line": false, "assets": ["680000", "6800.00"], "liabilities": ["0", "0.00"], "equity": ["-680000", "6800.00"]},
+    {"step": "after the reopen", "lock_date": "2030-12-30"},
+    {"step": "after the second close", "lock_date": "2030-12-31"}
+  ],
+  "audit": {
+    "DOCUMENT_POSTED": 5,
+    "DOCUMENT_REVERSED": 1,
+    "LOCK_DATE_MOVED": 5,
+    "YEAR_CLOSED": 2,
+    "YEAR_REOPENED": 1
+  },
+  "closing_journal_documents": 3,
+  "trial_balance_total": "0"
+}

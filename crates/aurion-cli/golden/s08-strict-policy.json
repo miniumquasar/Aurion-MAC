@@ -1,0 +1,23 @@
+{
+  "script": "s08-strict-policy",
+  "steps": [
+    {"step": "create the fiscal year 2030", "result": "ok"},
+    {"step": "create 2031 with an adjustment period", "result": "AdjustmentPeriodNotAllowed"},
+    {"step": "create an 18-month year from 2031-01-01", "result": "YearTooLong"},
+    {"step": "post an adjustment journal dated 2030-12-31", "result": "NoAdjustmentPeriod"},
+    {"step": "on 2030-03-05 post a journal dated 2030-01-15", "result": "BackPostingRefused"},
+    {"step": "on 2030-03-05 post a journal dated 2030-02-15", "result": "ok"},
+    {"step": "lock 2030-02-28", "result": "ok", "lock_date": "2030-02-28"},
+    {"step": "move the lock back to 2030-01-31", "result": "MoveBackNotAllowed", "lock_date": "2030-02-28"},
+    {"step": "close 2030", "journal_code": "CL", "number": 1, "lock_date": "2030-12-31"},
+    {"step": "reopen 2030", "result": "ReopenNotAllowed", "lock_date": "2030-12-31"},
+    {"step": "apply a policy that allows reopening", "result": "RelaxationRefused", "policy_unchanged": true},
+    {"step": "apply a policy with a 6-month limit", "result": "ok", "max_year_months": 6}
+  ],
+  "audit": {
+    "POLICY_CHANGED": 2,
+    "YEAR_CLOSED": 1,
+    "YEAR_REOPENED": 0
+  },
+  "trial_balance_total": "0"
+}

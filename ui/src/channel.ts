@@ -95,6 +95,10 @@ const MESSAGES: Record<string, string> = {
   RoundingNotChosen: "Choose the rounding mode and the rounding level; a tax code has no default.",
   PreviewFirst: "Save and preview the invoice first; only the draft that is shown can be posted.",
   UnitRefused: "The posting was stopped as a whole; nothing was written.",
+  ExceedsOpenAmount: "The amount is more than what is still open on the receipt or payment, or on the invoice or bill.",
+  SideMismatch: "A receipt can be allocated to an invoice, and a payment to a bill, and no other pairing is allowed.",
+  AlreadyUnallocated: "This allocation was already cancelled.",
+  LiveAllocations: "This document has allocations. Un-allocate them first, then reverse it.",
 };
 
 export function messageFor(code: string): string {

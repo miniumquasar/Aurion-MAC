@@ -65,3 +65,7 @@ l2_id!(
     /// A document draft.
     DraftId
 );
+l2_id!(
+    /// An allocation row (S06).
+    AllocationId
+);

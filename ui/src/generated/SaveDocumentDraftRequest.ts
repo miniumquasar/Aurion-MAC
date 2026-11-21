@@ -40,6 +40,10 @@ due_date?: string,
  */
 received_date?: string, 
 /**
+ * The bank account of a receipt or payment.
+ */
+bank_account?: string, 
+/**
  * Whether the line amounts are net or gross.
  */
 price_mode: PriceMode, 

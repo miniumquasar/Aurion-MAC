@@ -99,6 +99,8 @@ pub(crate) fn bench() -> Bench {
         connection.execute_batch(sql).expect("an L2 migration");
     }
     let mut ledger = LedgerConnection::new(connection).expect("a ledger");
+    aurion_l1_ledger::audit::register_actions(&mut ledger, &crate::audit_action_specs())
+        .expect("registers");
     let actor = test_actor();
     let spec = BookSpec {
         entity_name: "AURION development".to_owned(),
@@ -146,6 +148,25 @@ impl Bench {
             seconds / 60 % 60,
             seconds % 60
         ))
+    }
+
+    /// Every row that `sql` selects, as text, to compare a record before and after.
+    pub(crate) fn raw_dump(&self, sql: &str) -> String {
+        let mut statement = self.ledger.sqlite().prepare(sql).expect("prepares");
+        let columns = statement.column_count();
+        let rows = statement
+            .query_map([], |row| {
+                let mut text = String::new();
+                for index in 0..columns {
+                    let value: rusqlite::types::Value = row.get(index)?;
+                    text.push_str(&format!("{value:?}|"));
+                }
+                Ok(text)
+            })
+            .expect("queries");
+        rows.map(|row| row.expect("reads"))
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     pub(crate) fn count(&self, table: &str) -> i64 {

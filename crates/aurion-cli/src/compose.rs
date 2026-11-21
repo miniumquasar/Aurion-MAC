@@ -54,7 +54,7 @@ pub fn compose(
     app_dir: &Path,
 ) -> Result<Composition, String> {
     let mut ledger = open_ledger(ledger_file)?;
-    audit::register_actions(&mut ledger, &permissions::audit_action_specs())
+    audit::register_actions(&mut ledger, &permissions::registered_audit_action_specs())
         .map_err(|error| format!("the audit codes of L4 cannot be registered: {error}"))?;
 
     match chart::book(&ledger) {
@@ -114,7 +114,7 @@ pub fn vault_commands(
             .register_migrations(units)
             .map_err(|error| format!("the migrations cannot be registered: {error}"))?;
     }
-    commands.register_audit_actions(permissions::audit_action_specs());
+    commands.register_audit_actions(permissions::registered_audit_action_specs());
     commands::register_ledger_commands(&mut commands)
         .map_err(|error| format!("the ledger commands cannot be registered: {error}"))?;
     let (handler, _causes) = SelfcheckHandler::new(app_dir);

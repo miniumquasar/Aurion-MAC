@@ -12,4 +12,8 @@ side?: OpenItemSideKind,
 /**
  * Only the items of this contact.
  */
-contact_id?: string, };
+contact_id?: string, 
+/**
+ * The date the items are as at; today's books when absent.
+ */
+as_of?: string, };

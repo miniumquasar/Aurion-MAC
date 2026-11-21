@@ -40,6 +40,12 @@ impl Date {
     pub fn day(self) -> u8 {
         self.0.day()
     }
+
+    /// The number of days from `earlier` to this date: positive when this date is
+    /// later, negative when it is earlier, 0 for the same date.
+    pub fn days_since(self, earlier: Date) -> i64 {
+        i64::from(self.0.to_julian_day()) - i64::from(earlier.0.to_julian_day())
+    }
 }
 
 /// The digits of `text` as a number, when `text` is exactly `width` ASCII

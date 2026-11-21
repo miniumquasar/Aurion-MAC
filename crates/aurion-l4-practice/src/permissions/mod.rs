@@ -20,7 +20,7 @@ use crate::commands::{CommandError, CommandName};
 
 mod vault;
 
-pub use self::vault::{SetupAnswers, VaultSettingChange, save_vault_setting};
+pub use self::vault::{SetupAnswers, VaultSettingChange, save_vault_setting, vault_setting};
 pub(crate) use self::vault::{
     authenticate_vault, bind_owner, creation_actor, record, record_as, store_first_setup_answers,
 };
@@ -183,6 +183,15 @@ pub fn audit_action_specs() -> Vec<AuditActionSpec> {
         declared_by: "aurion-l4-practice".to_owned(),
     })
     .collect()
+}
+
+/// Every audit code a layer below the composition root declares: the codes of L4
+/// and of L2. The composition root registers them in one call at start-up (D-189).
+pub fn registered_audit_action_specs() -> Vec<AuditActionSpec> {
+    audit_action_specs()
+        .into_iter()
+        .chain(aurion_l2_subledger::audit_action_specs())
+        .collect()
 }
 
 /// Creates the one entity and book of a new development file as the

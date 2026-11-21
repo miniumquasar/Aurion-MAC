@@ -1048,7 +1048,7 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
                 .collect(),
         )
         .map_err(|e| e.to_string())?;
-    older_app.register_audit_actions(permissions::audit_action_specs());
+    older_app.register_audit_actions(permissions::registered_audit_action_specs());
     let before = fs::read(test.join("ledger.db")).map_err(|e| e.to_string())?;
     let response = older_app.dispatch(CommandRequest {
         session_id: None,

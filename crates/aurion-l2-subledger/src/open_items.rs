@@ -1,20 +1,36 @@
-//! L2 `open_items`: the receivable open items of posted SalesInvoices (S04).
+//! L2 `open_items`: the open items of the receivable and payable sides, the
+//! allocation of payments to them, and the aged lists (S04 to S06).
 //!
-//! An open item is derived, never stored: a posted invoice that is not a
-//! reversal and has not been reversed, with the gross it debited to the AR
-//! control account. A stored total would be a second source of truth (INV-S02).
-//! Receipts and allocations arrive in S06.
+//! An open item is derived, never stored: a posted document that is not a
+//! reversal and has not been reversed, with the amount it moved on the side's
+//! control account and the live allocations written against it. Invoices and
+//! bills are positive; a receipt or a payment that is not fully allocated is a
+//! negative item, so the items of a side always add up to its control account
+//! (INV-S02, INV-S03). A stored total would be a second source of truth.
 
-use aurion_l1_ledger::Date;
-use aurion_l1_ledger::LedgerRead;
+mod aged;
+mod allocation;
+#[cfg(test)]
+mod settle_tests;
+
+use std::collections::{BTreeMap, BTreeSet};
+
 use aurion_l1_ledger::chart::{self, AccountFlag, ChartFilter};
-use aurion_l1_ledger::posting::{DocumentFilter, DocumentId, DocumentType, list_documents};
-use aurion_money::MoneyText;
+use aurion_l1_ledger::posting::{
+    DocumentFilter, DocumentId, DocumentType, DocumentView, list_documents,
+};
+use aurion_l1_ledger::{Date, LedgerError, LedgerRead};
+use aurion_money::{CurrencyCode, MoneyText};
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 
 use crate::DocumentError;
 use crate::ids::ContactId;
+
+pub use self::aged::{AgedBuckets, AgedItem, AgedList, AgedListQuery, AgedRow, aged_list};
+pub use self::allocation::{
+    AllocationInput, AllocationReceipt, allocate, allocate_in, unallocate, unallocate_in,
+};
 
 /// Which side of the ledger a query reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,24 +44,32 @@ pub enum OpenItemSide {
 
 impl OpenItemSide {
     /// The control kind of the side's control account.
-    fn flag(self) -> AccountFlag {
+    pub(crate) fn flag(self) -> AccountFlag {
         match self {
             OpenItemSide::Receivable => AccountFlag::ControlAr,
             OpenItemSide::Payable => AccountFlag::ControlAp,
         }
     }
 
-    /// The document type whose documents are the side's open items.
-    fn document_type(self) -> DocumentType {
+    /// The document type of the side's invoices or bills.
+    pub(crate) fn document_type(self) -> DocumentType {
         match self {
             OpenItemSide::Receivable => DocumentType::SalesInvoice,
             OpenItemSide::Payable => DocumentType::PurchaseBill,
         }
     }
 
+    /// The document type of the side's receipts or payments.
+    pub(crate) fn payment_type(self) -> DocumentType {
+        match self {
+            OpenItemSide::Receivable => DocumentType::CustomerReceipt,
+            OpenItemSide::Payable => DocumentType::SupplierPayment,
+        }
+    }
+
     /// The sign that turns a posting to the control account into the amount
     /// open: a receivable is a debit, a payable a credit.
-    fn sign(self) -> i64 {
+    pub(crate) fn sign(self) -> i64 {
         match self {
             OpenItemSide::Receivable => 1,
             OpenItemSide::Payable => -1,
@@ -62,13 +86,19 @@ pub struct OpenItemQuery {
     /// Only the items of this contact.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contact_id: Option<ContactId>,
+    /// The date the items are as at; today's books when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub as_of: Option<Date>,
 }
 
-/// One open receivable.
+/// One open item: an invoice or bill that is still owed, or a receipt or
+/// payment that is not fully allocated.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenItem {
-    /// The invoice.
+    /// The document.
     pub document_id: DocumentId,
+    /// Its type.
+    pub document_type: DocumentType,
     /// The journal it is numbered in.
     pub journal_code: String,
     /// Its number.
@@ -80,62 +110,172 @@ pub struct OpenItem {
     /// The due date, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_date: Option<Date>,
-    /// What the invoice debited to the AR control account.
+    /// What the document moved on the control account: positive for an invoice
+    /// or bill, negative for a receipt or payment.
     pub original: MoneyText,
-    /// What is still open: the original until a receipt is allocated (S06).
+    /// What is still open, with the same sign.
     pub open: MoneyText,
 }
 
-/// `l2.open_items.list_open_items`: the open receivables, in journal and
-/// number order. Writes nothing.
-pub fn list_open_items(
+/// A posted document with its contact and its open amount, in minor units.
+pub(crate) struct OpenDocument {
+    pub(crate) view: DocumentView,
+    pub(crate) contact: ContactId,
+    /// Signed: invoices and bills positive, receipts and payments negative.
+    pub(crate) original: i64,
+    /// Signed like `original`.
+    pub(crate) open: i64,
+}
+
+/// A stored allocation row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AllocationRow {
+    pub(crate) id: i64,
+    pub(crate) from: i64,
+    pub(crate) to: i64,
+    pub(crate) amount: i64,
+    pub(crate) date: Date,
+    pub(crate) cancels: Option<i64>,
+}
+
+pub(crate) fn raw(id: impl std::fmt::Display) -> Result<i64, LedgerError> {
+    id.to_string()
+        .parse()
+        .map_err(|_| LedgerError::ShapeInvalid)
+}
+
+/// An amount in minor units as display text at the currency's exponent.
+pub(crate) fn minor_text(minor: i64, currency: CurrencyCode) -> MoneyText {
+    let exponent = usize::from(currency.exponent());
+    let digits = minor.unsigned_abs().to_string();
+    let body = if exponent == 0 {
+        digits
+    } else {
+        let padded = if digits.len() <= exponent {
+            format!("{}{digits}", "0".repeat(exponent + 1 - digits.len()))
+        } else {
+            digits
+        };
+        let (whole, fraction) = padded.split_at(padded.len() - exponent);
+        format!("{whole}.{fraction}")
+    };
+    MoneyText {
+        text: if minor < 0 { format!("-{body}") } else { body },
+        currency: currency.alpha3().to_owned(),
+    }
+}
+
+/// Every allocation row, in id order.
+pub(crate) fn allocation_rows(
     ledger: &(impl LedgerRead + ?Sized),
-    query: &OpenItemQuery,
-) -> Result<Vec<OpenItem>, DocumentError> {
+) -> Result<Vec<AllocationRow>, DocumentError> {
+    let mut statement = ledger.read_sql().prepare(
+        "SELECT allocation_id, from_document_id, to_document_id, amount_minor, date, cancels_allocation_id \
+         FROM l2_allocation ORDER BY allocation_id",
+    )?;
+    let rows = statement.query_map([], |row| {
+        Ok((
+            row.get::<_, i64>(0)?,
+            row.get::<_, i64>(1)?,
+            row.get::<_, i64>(2)?,
+            row.get::<_, i64>(3)?,
+            row.get::<_, String>(4)?,
+            row.get::<_, Option<i64>>(5)?,
+        ))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (id, from, to, amount, date, cancels) = row?;
+        let date = date.parse().map_err(|_| {
+            LedgerError::StorageFailed("an l2_ table holds an unreadable date".to_owned())
+        })?;
+        out.push(AllocationRow {
+            id,
+            from,
+            to,
+            amount,
+            date,
+            cancels,
+        });
+    }
+    Ok(out)
+}
+
+/// The live allocations as at `as_of` (all of them when absent): a row counts when
+/// it is dated on or before `as_of` and no un-allocation dated on or before
+/// `as_of` cancels it. The un-allocation rows themselves never count.
+pub(crate) fn live_allocations(rows: &[AllocationRow], as_of: Option<Date>) -> Vec<&AllocationRow> {
+    let within = |date: Date| as_of.is_none_or(|limit| date <= limit);
+    let cancelled: BTreeSet<i64> = rows
+        .iter()
+        .filter(|row| within(row.date))
+        .filter_map(|row| row.cancels)
+        .collect();
+    rows.iter()
+        .filter(|row| row.cancels.is_none() && within(row.date) && !cancelled.contains(&row.id))
+        .collect()
+}
+
+/// The posted documents of a side with their contact and open amount, as at
+/// `as_of` (the whole book when absent), in journal and number order. A document
+/// whose open amount is zero is left out.
+pub(crate) fn open_documents(
+    ledger: &(impl LedgerRead + ?Sized),
+    side: OpenItemSide,
+    as_of: Option<Date>,
+) -> Result<Vec<OpenDocument>, DocumentError> {
     let book = chart::book(ledger)?;
-    let ar: Vec<_> = chart::list_accounts(ledger, &ChartFilter::default())?
+    let control: Vec<_> = chart::list_accounts(ledger, &ChartFilter::default())?
         .into_iter()
-        .filter(|account| account.flags.contains(&query.side.flag()))
+        .filter(|account| account.flags.contains(&side.flag()))
         .map(|account| account.account_id)
         .collect();
     let documents = list_documents(
         ledger,
         &DocumentFilter {
             book_id: book.book_id,
-            document_type: Some(query.side.document_type()),
+            document_type: None,
             journal_code: None,
             range: None,
         },
     )?;
-    let exponent = usize::from(book.base_currency.exponent());
-    let text = |minor: i64| {
-        let digits = minor.unsigned_abs().to_string();
-        let body = if exponent == 0 {
-            digits
-        } else {
-            let padded = if digits.len() <= exponent {
-                format!("{}{digits}", "0".repeat(exponent + 1 - digits.len()))
-            } else {
-                digits
-            };
-            let (whole, fraction) = padded.split_at(padded.len() - exponent);
-            format!("{whole}.{fraction}")
-        };
-        MoneyText {
-            text: if minor < 0 { format!("-{body}") } else { body },
-            currency: book.base_currency.alpha3().to_owned(),
-        }
-    };
-    let mut items = Vec::new();
+    // The date each reversal is dated, to know whether a document was already
+    // reversed at `as_of`.
+    let reversal_dates: BTreeMap<DocumentId, Date> = documents
+        .iter()
+        .filter(|document| document.intent.header.reversal)
+        .map(|document| (document.document_id, document.intent.header.dates.date))
+        .collect();
+    let rows = allocation_rows(ledger)?;
+    let live = live_allocations(&rows, as_of);
+    let mut to_total: BTreeMap<i64, i64> = BTreeMap::new();
+    let mut from_total: BTreeMap<i64, i64> = BTreeMap::new();
+    for row in live {
+        *to_total.entry(row.to).or_default() += row.amount;
+        *from_total.entry(row.from).or_default() += row.amount;
+    }
+    let mut out = Vec::new();
     for document in documents {
-        if document.intent.header.reversal || document.reversed_by.is_some() {
+        let kind = document.intent.header.document_type;
+        let is_invoice = kind == side.document_type();
+        let is_payment = kind == side.payment_type();
+        if !(is_invoice || is_payment) || document.intent.header.reversal {
             continue;
         }
-        let id: i64 = document
-            .document_id
-            .to_string()
-            .parse()
-            .map_err(|_| aurion_l1_ledger::LedgerError::ShapeInvalid)?;
+        if as_of.is_some_and(|limit| document.intent.header.dates.date > limit) {
+            continue;
+        }
+        let reversed = document.reversed_by.is_some_and(|reversal| {
+            as_of.is_none_or(|limit| {
+                reversal_dates
+                    .get(&reversal)
+                    .is_none_or(|date| *date <= limit)
+            })
+        });
+        if reversed {
+            continue;
+        }
+        let id = raw(document.document_id)?;
         let contact: Option<i64> = ledger
             .read_sql()
             .query_row(
@@ -147,25 +287,55 @@ pub fn list_open_items(
         let Some(contact) = contact.map(ContactId::from_row) else {
             continue;
         };
-        if query.contact_id.is_some_and(|wanted| wanted != contact) {
-            continue;
-        }
-        let owed: i64 = document
+        let original: i64 = document
             .intent
             .postings
             .iter()
-            .filter(|posting| ar.contains(&posting.account_id))
-            .map(|posting| posting.amount_minor * query.side.sign())
+            .filter(|posting| control.contains(&posting.account_id))
+            .map(|posting| posting.amount_minor * side.sign())
             .sum();
+        let open = if is_invoice {
+            original - to_total.get(&id).copied().unwrap_or(0)
+        } else {
+            original + from_total.get(&id).copied().unwrap_or(0)
+        };
+        if open != 0 {
+            out.push(OpenDocument {
+                view: document,
+                contact,
+                original,
+                open,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// `l2.open_items.list_open_items`: the open items of a side, in journal and
+/// number order. Writes nothing.
+pub fn list_open_items(
+    ledger: &(impl LedgerRead + ?Sized),
+    query: &OpenItemQuery,
+) -> Result<Vec<OpenItem>, DocumentError> {
+    let currency = chart::book(ledger)?.base_currency;
+    let mut items = Vec::new();
+    for document in open_documents(ledger, query.side, query.as_of)? {
+        if query
+            .contact_id
+            .is_some_and(|wanted| wanted != document.contact)
+        {
+            continue;
+        }
         items.push(OpenItem {
-            document_id: document.document_id,
-            journal_code: document.journal_code,
-            number: document.number,
-            contact_id: contact,
-            date: document.intent.header.dates.date,
-            due_date: document.intent.header.dates.due_date,
-            original: text(owed),
-            open: text(owed),
+            document_id: document.view.document_id,
+            document_type: document.view.intent.header.document_type,
+            journal_code: document.view.journal_code.clone(),
+            number: document.view.number,
+            contact_id: document.contact,
+            date: document.view.intent.header.dates.date,
+            due_date: document.view.intent.header.dates.due_date,
+            original: minor_text(document.original, currency),
+            open: minor_text(document.open, currency),
         });
     }
     Ok(items)
@@ -175,14 +345,14 @@ pub fn list_open_items(
 /// the open receivable items, both in minor units of the base currency.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ArControl {
-    /// The signed balance of every account that carries the AR control flag.
+    /// The balance of the side's control accounts, as an amount owed.
     pub control_minor: i64,
-    /// The sum of the open amounts of the open receivable items.
+    /// The sum of the open amounts of the side's open items.
     pub open_items_minor: i64,
 }
 
 impl ArControl {
-    /// The AR control account equals the open items (INV-S02).
+    /// The control account equals the open items (INV-S02, INV-S03).
     #[must_use]
     pub fn matches(self) -> bool {
         self.control_minor == self.open_items_minor
@@ -211,36 +381,45 @@ fn control_figures(
     ledger: &(impl LedgerRead + ?Sized),
     side: OpenItemSide,
 ) -> Result<ArControl, DocumentError> {
-    use aurion_l1_ledger::posting::{PeriodSelector, trial_balance};
-    let book = chart::book(ledger)?;
-    let ar: Vec<_> = chart::list_accounts(ledger, &ChartFilter::default())?
-        .into_iter()
-        .filter(|account| account.flags.contains(&side.flag()))
-        .map(|account| account.account_id)
-        .collect();
-    let start = Date::from_ymd(1, 1, 1).ok_or(aurion_l1_ledger::LedgerError::ShapeInvalid)?;
-    let end = Date::from_ymd(9999, 12, 31).ok_or(aurion_l1_ledger::LedgerError::ShapeInvalid)?;
-    let selector = PeriodSelector::Range(aurion_l1_ledger::posting::DateRange { start, end });
-    let balance = trial_balance(ledger, book.book_id, &selector)?;
-    let control_minor: i64 = balance
-        .rows
+    let control_minor = control_balance(ledger, side, None)?;
+    let open_items_minor = open_documents(ledger, side, None)?
         .iter()
-        .filter(|row| ar.contains(&row.account_id))
-        .map(|row| row.balance.minor * side.sign())
+        .map(|document| document.open)
         .sum();
-    let items = list_open_items(
-        ledger,
-        &OpenItemQuery {
-            side,
-            contact_id: None,
-        },
-    )?;
-    let mut open_items_minor = 0_i64;
-    for item in items {
-        open_items_minor += aurion_money::parse(&item.open)?.minor;
-    }
     Ok(ArControl {
         control_minor,
         open_items_minor,
     })
+}
+
+/// The balance of the side's control accounts as at `as_of` (all dates when
+/// absent), as an amount owed: positive for receivables and for payables.
+pub(crate) fn control_balance(
+    ledger: &(impl LedgerRead + ?Sized),
+    side: OpenItemSide,
+    as_of: Option<Date>,
+) -> Result<i64, DocumentError> {
+    use aurion_l1_ledger::posting::{DateRange, PeriodSelector, trial_balance};
+    let book = chart::book(ledger)?;
+    let control: Vec<_> = chart::list_accounts(ledger, &ChartFilter::default())?
+        .into_iter()
+        .filter(|account| account.flags.contains(&side.flag()))
+        .map(|account| account.account_id)
+        .collect();
+    let start = Date::from_ymd(1, 1, 1).ok_or(LedgerError::ShapeInvalid)?;
+    let end = match as_of {
+        Some(date) => date,
+        None => Date::from_ymd(9999, 12, 31).ok_or(LedgerError::ShapeInvalid)?,
+    };
+    let balance = trial_balance(
+        ledger,
+        book.book_id,
+        &PeriodSelector::Range(DateRange { start, end }),
+    )?;
+    Ok(balance
+        .rows
+        .iter()
+        .filter(|row| control.contains(&row.account_id))
+        .map(|row| row.balance.minor * side.sign())
+        .sum())
 }

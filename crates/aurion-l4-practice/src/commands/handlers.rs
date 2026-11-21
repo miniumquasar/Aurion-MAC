@@ -22,14 +22,17 @@ use aurion_l2_subledger::documents::{
     self, ContactView, DocumentPreview, ManualTaxDeterminer, TaxCodeView,
 };
 use aurion_l2_subledger::ids::DraftId;
-use aurion_l2_subledger::open_items::{self, OpenItem};
+use aurion_l2_subledger::open_items::{
+    self, AgedBuckets, AgedList, AgedListQuery, AllocationReceipt, OpenItem,
+};
 
 use super::args::{
-    BalanceSheetArgs, DrillDownArgs, ListAccountsArgs, ListContactsArgs, ListDocumentsArgs,
-    ListManualJournalDraftsArgs, ListOpenItemsArgs, ListTaxCodesArgs, PostDocumentArgs,
-    PostManualJournalArgs, PreviewDocumentArgs, ProfitAndLossArgs, ReverseDocumentArgs,
-    ReverseManualJournalArgs, SaveAccountArgs, SaveContactArgs, SaveDocumentDraftArgs,
-    SaveManualJournalDraftArgs, SaveTaxCodeArgs, TrialBalanceArgs,
+    AgedListArgs, AllocateArgs, BalanceSheetArgs, DrillDownArgs, ListAccountsArgs,
+    ListContactsArgs, ListDocumentsArgs, ListManualJournalDraftsArgs, ListOpenItemsArgs,
+    ListTaxCodesArgs, PostDocumentArgs, PostManualJournalArgs, PreviewDocumentArgs,
+    ProfitAndLossArgs, ReverseDocumentArgs, ReverseManualJournalArgs, SaveAccountArgs,
+    SaveContactArgs, SaveDocumentDraftArgs, SaveManualJournalDraftArgs, SaveTaxCodeArgs,
+    TrialBalanceArgs, UnallocateArgs,
 };
 use super::{
     Clock, CommandError, CommandHandler, CommandName, CommandOutcome, CommandPayload, CommandSpec,
@@ -334,6 +337,55 @@ fn list_open_items(
     )?)
 }
 
+fn allocate(
+    session: &mut Session,
+    arguments: AllocateArgs,
+    clock: &dyn Clock,
+) -> Result<AllocationReceipt, CommandError> {
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    Ok(open_items::allocate(
+        ledger,
+        &arguments.allocation,
+        actor,
+        &arguments.idempotency_key,
+        utc,
+    )?)
+}
+
+fn unallocate(
+    session: &mut Session,
+    arguments: UnallocateArgs,
+    clock: &dyn Clock,
+) -> Result<AllocationReceipt, CommandError> {
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    Ok(open_items::unallocate(
+        ledger,
+        arguments.allocation_id,
+        actor,
+        &arguments.idempotency_key,
+        utc,
+    )?)
+}
+
+fn aged_list(
+    session: &mut Session,
+    arguments: AgedListArgs,
+    _clock: &dyn Clock,
+) -> Result<AgedList, CommandError> {
+    // The buckets are the vault setting; the kernel is handed them (D-179).
+    let stored = crate::permissions::vault_setting(session, "aged_buckets")?;
+    let buckets = AgedBuckets::parse(stored.as_deref().unwrap_or(AgedBuckets::DEFAULT))?;
+    let query = AgedListQuery {
+        side: arguments.side,
+        as_of: arguments.as_of,
+        buckets,
+        contact_id: arguments.contact_id,
+    };
+    Ok(open_items::aged_list(session.connection(), &query)?)
+}
+
 /// Registers one offline command that runs in a session.
 fn add<A, R>(
     commands: &mut Commands,
@@ -359,7 +411,7 @@ where
 /// Registers every S01 and S02 handler of L4. When one of the commands already has
 /// a handler nothing is registered.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
-    const OWNED: [CommandName; 20] = [
+    const OWNED: [CommandName; 23] = [
         CommandName::SaveAccount,
         CommandName::ListAccounts,
         CommandName::SaveManualJournalDraft,
@@ -380,6 +432,9 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::PostDocument,
         CommandName::ReverseDocument,
         CommandName::ListOpenItems,
+        CommandName::Allocate,
+        CommandName::Unallocate,
+        CommandName::AgedList,
     ];
     if OWNED.iter().any(|name| commands.is_registered(*name)) {
         return Err(CommandError::DuplicateCommand);
@@ -453,5 +508,8 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::ListOpenItems,
         READERS,
         list_open_items,
-    )
+    )?;
+    add(commands, CommandName::Allocate, WRITERS, allocate)?;
+    add(commands, CommandName::Unallocate, WRITERS, unallocate)?;
+    add(commands, CommandName::AgedList, READERS, aged_list)
 }

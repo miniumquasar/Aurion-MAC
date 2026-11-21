@@ -211,6 +211,7 @@ impl Sales {
             })
             .collect();
         let input = DocumentDraftInput {
+            bank_account: None,
             draft_id: None,
             document_type: DocumentType::SalesInvoice,
             contact_id: who,
@@ -311,6 +312,7 @@ impl Sales {
 
     fn open_items(&mut self, who: Option<ContactId>) -> Result<Vec<(i64, i64)>, String> {
         let query = OpenItemQuery {
+            as_of: None,
             side: OpenItemSide::Receivable,
             contact_id: who,
         };
@@ -1206,6 +1208,7 @@ impl Sales {
         let mut dates = DocumentDates::on(date(on)?);
         dates.received_date = Some(date(on)?);
         let input = DocumentDraftInput {
+            bank_account: None,
             draft_id: None,
             document_type: DocumentType::PurchaseBill,
             contact_id: who,
@@ -1225,6 +1228,7 @@ impl Sales {
 
     fn payables(&mut self, who: Option<ContactId>) -> Result<Vec<(i64, i64)>, String> {
         let query = OpenItemQuery {
+            as_of: None,
             side: OpenItemSide::Payable,
             contact_id: who,
         };

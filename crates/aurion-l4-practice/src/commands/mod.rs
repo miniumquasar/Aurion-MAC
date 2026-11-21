@@ -96,6 +96,12 @@ pub enum CommandName {
     ReverseDocument,
     /// Lists open receivable items (S04).
     ListOpenItems,
+    /// Allocates part of a receipt or payment to an invoice or bill (S06).
+    Allocate,
+    /// Cancels an allocation with a new row (S06).
+    Unallocate,
+    /// Reads an aged list of one side as at a date (S06).
+    AgedList,
 }
 
 impl CommandName {
@@ -129,6 +135,9 @@ impl CommandName {
         CommandName::PostDocument,
         CommandName::ReverseDocument,
         CommandName::ListOpenItems,
+        CommandName::Allocate,
+        CommandName::Unallocate,
+        CommandName::AgedList,
     ];
 
     /// The name as it is written on the channel.
@@ -162,6 +171,9 @@ impl CommandName {
             CommandName::PostDocument => "post_document",
             CommandName::ReverseDocument => "reverse_document",
             CommandName::ListOpenItems => "list_open_items",
+            CommandName::Allocate => "allocate",
+            CommandName::Unallocate => "unallocate",
+            CommandName::AgedList => "aged_list",
         }
     }
 
@@ -174,7 +186,7 @@ impl CommandName {
             CommandName::ReverseManualJournal | CommandName::ReverseDocument => {
                 Some(PostedDocumentUse::Reverse)
             }
-            CommandName::DrillDown => Some(PostedDocumentUse::Read),
+            CommandName::DrillDown | CommandName::Allocate => Some(PostedDocumentUse::Read),
             CommandName::Selfcheck
             | CommandName::SaveAccount
             | CommandName::ListAccounts
@@ -199,7 +211,9 @@ impl CommandName {
             | CommandName::SaveDocumentDraft
             | CommandName::PreviewDocument
             | CommandName::PostDocument
-            | CommandName::ListOpenItems => None,
+            | CommandName::ListOpenItems
+            | CommandName::Unallocate
+            | CommandName::AgedList => None,
         }
     }
 }

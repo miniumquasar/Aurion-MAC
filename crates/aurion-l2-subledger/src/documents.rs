@@ -18,6 +18,7 @@ pub use self::invoice::{
     BuiltIntent, DocumentDraftInput, DocumentPreview, DraftLine, PreviewLine, build_intent, post,
     post_in, preview_document, reverse, reverse_in, save_draft,
 };
+pub(crate) use self::master::digest_of;
 pub use self::master::{list_contacts, list_tax_codes, save_contact, save_tax_code};
 pub use self::tax::{
     FlatRate, LineAmount, LineTax, PriceMode, RoundingLevel, TaxError, tax_for_lines,

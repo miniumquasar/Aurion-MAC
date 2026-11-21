@@ -95,6 +95,7 @@ fn bill_draft(
     let mut dates = DocumentDates::on(date("2030-02-03"));
     dates.received_date = Some(date("2030-02-04"));
     let input = DocumentDraftInput {
+        bank_account: None,
         draft_id: None,
         document_type: DocumentType::PurchaseBill,
         contact_id: who,
@@ -256,6 +257,7 @@ fn the_pd_set_posts_recoverable_and_irrecoverable_bills_to_ap() {
     let items = list_open_items(
         &b.ledger,
         &OpenItemQuery {
+            as_of: None,
             side: OpenItemSide::Payable,
             contact_id: None,
         },
@@ -384,6 +386,7 @@ fn a_reversal_negates_the_components_and_closes_the_payable() {
         list_open_items(
             &b.ledger,
             &OpenItemQuery {
+                as_of: None,
                 side: OpenItemSide::Payable,
                 contact_id: None
             }
@@ -451,6 +454,7 @@ fn a_retired_code_and_a_foreign_currency_refuse_a_bill() {
     let t20 = code(&mut b, "T20", "0.20", RoundingLevel::Line, "100");
     let draft = bill_draft(&mut b, Some(v1), PriceMode::Exclusive, t20, &["10.00"]);
     let mut stored = super::invoice::DocumentDraftInput {
+        bank_account: None,
         draft_id: Some(draft),
         document_type: DocumentType::PurchaseBill,
         contact_id: Some(v1),

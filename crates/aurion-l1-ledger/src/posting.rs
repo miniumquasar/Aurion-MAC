@@ -19,7 +19,9 @@ use crate::connection::{LedgerRead, Unit};
 #[cfg(feature = "test-fixtures")]
 use crate::fixtures::FaultPoint;
 use crate::ids::opaque_id;
-use crate::journal::{GENERAL_JOURNAL, JournalId, PURCHASE_JOURNAL, SALES_JOURNAL};
+use crate::journal::{
+    BANK_JOURNAL_PREFIX, GENERAL_JOURNAL, JournalId, PURCHASE_JOURNAL, SALES_JOURNAL,
+};
 use crate::{Date, LedgerConnection, LedgerError, UtcTimestamp};
 
 opaque_id!(
@@ -74,6 +76,12 @@ pub enum DocumentType {
     /// A supplier bill (S05); numbered in journal PJ, posts to the AP control
     /// account, with tax determination.
     PurchaseBill,
+    /// Money received from a customer (S06): debits a bank account, credits the
+    /// AR control account; numbered in the journal of its bank account.
+    CustomerReceipt,
+    /// Money paid to a supplier (S06): debits the AP control account, credits a
+    /// bank account; numbered in the journal of its bank account.
+    SupplierPayment,
 }
 
 impl DocumentType {
@@ -83,6 +91,8 @@ impl DocumentType {
             DocumentType::ManualJournal => "manual_journal",
             DocumentType::SalesInvoice => "sales_invoice",
             DocumentType::PurchaseBill => "purchase_bill",
+            DocumentType::CustomerReceipt => "customer_receipt",
+            DocumentType::SupplierPayment => "supplier_payment",
         }
     }
 }
@@ -552,6 +562,8 @@ impl DocumentType {
             DocumentType::ManualJournal,
             DocumentType::SalesInvoice,
             DocumentType::PurchaseBill,
+            DocumentType::CustomerReceipt,
+            DocumentType::SupplierPayment,
         ]
         .into_iter()
         .find(|document_type| document_type.as_str() == text)
@@ -559,11 +571,15 @@ impl DocumentType {
 
     /// The code of the journal that documents of this type are numbered in
     /// (the fixed mapping of L1 `journal`).
-    fn journal_code(self) -> &'static str {
+    ///
+    /// A receipt or a payment has no fixed journal: it is numbered in the journal
+    /// of its bank account, which `journal_for` finds.
+    fn journal_code(self) -> Option<&'static str> {
         match self {
-            DocumentType::ManualJournal => GENERAL_JOURNAL,
-            DocumentType::SalesInvoice => SALES_JOURNAL,
-            DocumentType::PurchaseBill => PURCHASE_JOURNAL,
+            DocumentType::ManualJournal => Some(GENERAL_JOURNAL),
+            DocumentType::SalesInvoice => Some(SALES_JOURNAL),
+            DocumentType::PurchaseBill => Some(PURCHASE_JOURNAL),
+            DocumentType::CustomerReceipt | DocumentType::SupplierPayment => None,
         }
     }
 }
@@ -652,8 +668,14 @@ fn check_control_accounts(
     if intent.header.reversal {
         return Ok(());
     }
-    let accepts_ar = matches!(intent.header.document_type, DocumentType::SalesInvoice);
-    let accepts_ap = matches!(intent.header.document_type, DocumentType::PurchaseBill);
+    let accepts_ar = matches!(
+        intent.header.document_type,
+        DocumentType::SalesInvoice | DocumentType::CustomerReceipt
+    );
+    let accepts_ap = matches!(
+        intent.header.document_type,
+        DocumentType::PurchaseBill | DocumentType::SupplierPayment
+    );
     for posting in &intent.postings {
         let kind: Option<String> = connection
             .query_row(
@@ -1048,6 +1070,32 @@ fn check_accounts(connection: &Connection, intent: &DocumentIntent) -> Result<()
 }
 
 /// `validate` on a connection inside or outside a transaction.
+/// The code of the journal the intent is numbered in: the fixed journal of its
+/// type, or, for a receipt or a payment, `BK-<code>` of the one bank account
+/// among its postings (`ShapeInvalid` when there is none or more than one).
+fn journal_for(connection: &Connection, intent: &DocumentIntent) -> Result<String, LedgerError> {
+    if let Some(code) = intent.header.document_type.journal_code() {
+        return Ok(code.to_owned());
+    }
+    let mut banks = Vec::new();
+    for posting in &intent.postings {
+        let bank: Option<String> = connection
+            .query_row(
+                "SELECT code FROM l1_account_version WHERE account_id = ?1 AND control_kind = 'bank' ORDER BY version DESC LIMIT 1",
+                [posting.account_id.0],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(code) = bank.filter(|code| !banks.contains(code)) {
+            banks.push(code);
+        }
+    }
+    match banks.as_slice() {
+        [code] => Ok(format!("{BANK_JOURNAL_PREFIX}{code}")),
+        _ => Err(LedgerError::ShapeInvalid),
+    }
+}
+
 pub(crate) fn validate_in(
     connection: &Connection,
     intent: DocumentIntent,
@@ -1066,10 +1114,11 @@ pub(crate) fn validate_in(
         return Err(LedgerError::ShapeInvalid);
     }
     check_accounts(connection, &intent)?;
+    let journal = journal_for(connection, &intent)?;
     let journal_id: i64 = connection
         .query_row(
             "SELECT journal_id FROM l1_journal WHERE book_id = ?1 AND code = ?2",
-            params![header.book_id.0, header.document_type.journal_code()],
+            params![header.book_id.0, journal],
             |row| row.get(0),
         )
         .optional()?

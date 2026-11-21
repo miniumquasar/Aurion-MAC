@@ -326,3 +326,20 @@ pub fn save_vault_setting(
         })
     })
 }
+
+/// The current value of a vault setting in its stored form, or `None` when no
+/// version of it has been saved (the PRODUCT default then applies).
+///
+/// Errors: `StorageFailed` when the vault cannot be read.
+pub fn vault_setting(session: &Session, key: &str) -> Result<Option<String>, CommandError> {
+    session
+        .connection()
+        .sqlite()
+        .query_row(
+            "SELECT value FROM l4_vault_setting_version WHERE setting_key = ?1 ORDER BY version DESC LIMIT 1",
+            [key],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| CommandError::Ledger(LedgerError::from(error)))
+}

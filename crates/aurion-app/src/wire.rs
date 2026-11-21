@@ -25,7 +25,7 @@ use aurion_l1_ledger::posting::{
 };
 use aurion_l2_subledger::documents::{ContactView, DocumentPreview, TaxCodeView};
 use aurion_l2_subledger::ids::DraftId;
-use aurion_l2_subledger::open_items::OpenItem;
+use aurion_l2_subledger::open_items::{AgedList, AllocationReceipt, OpenItem};
 use aurion_l4_practice::commands::args::{
     BalanceSheetArgs, DrillDownArgs, ListAccountsArgs, ListDocumentsArgs,
     ListManualJournalDraftsArgs, PostManualJournalArgs, ProfitAndLossArgs,
@@ -45,9 +45,11 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::wire_documents::{
-    ContactRecord, ListContactsRequest, ListOpenItemsRequest, ListTaxCodesRequest, OpenItemRecord,
+    AgedListRecord, AgedListRequest, AllocateRequest, AllocationReceiptRecord, ContactRecord,
+    ListContactsRequest, ListOpenItemsRequest, ListTaxCodesRequest, OpenItemRecord,
     PostDocumentRequest, PreviewDocumentRequest, PreviewRecord, ReverseDocumentRequest,
     SaveContactRequest, SaveDocumentDraftRequest, SaveTaxCodeRequest, TaxCodeRecord,
+    UnallocateRequest,
 };
 
 /// The error the UI receives: the code of the blueprint, such as
@@ -148,8 +150,14 @@ pub enum CommandArgs {
     PostDocument(PostDocumentRequest),
     /// Reverses a posted document.
     ReverseDocument(ReverseDocumentRequest),
-    /// Lists the open receivables.
+    /// Lists the open items of a side.
     ListOpenItems(ListOpenItemsRequest),
+    /// Allocates part of a receipt or payment to an invoice or bill.
+    Allocate(AllocateRequest),
+    /// Cancels an allocation.
+    Unallocate(UnallocateRequest),
+    /// Reads an aged list.
+    AgedList(AgedListRequest),
 }
 
 /// The answer of the channel, one variant per result type. Posting and
@@ -198,6 +206,10 @@ pub enum CommandResult {
     DocumentPreview(PreviewRecord),
     /// The answer of `list_open_items`, in journal and number order.
     OpenItemList(Vec<OpenItemRecord>),
+    /// The answer of `allocate` and `unallocate`.
+    AllocationReceipt(AllocationReceiptRecord),
+    /// The answer of `aged_list`.
+    AgedList(AgedListRecord),
 }
 
 /// The five account types.
@@ -1221,6 +1233,9 @@ impl CommandArgs {
             CommandArgs::PostDocument(_) => CommandName::PostDocument,
             CommandArgs::ReverseDocument(_) => CommandName::ReverseDocument,
             CommandArgs::ListOpenItems(_) => CommandName::ListOpenItems,
+            CommandArgs::Allocate(_) => CommandName::Allocate,
+            CommandArgs::Unallocate(_) => CommandName::Unallocate,
+            CommandArgs::AgedList(_) => CommandName::AgedList,
         }
     }
 
@@ -1287,6 +1302,9 @@ impl CommandArgs {
             CommandArgs::PostDocument(request) => payload(&request.into_args()?)?,
             CommandArgs::ReverseDocument(request) => payload(&request.into_args()?)?,
             CommandArgs::ListOpenItems(request) => payload(&request.into_args()?)?,
+            CommandArgs::Allocate(request) => payload(&request.into_args()?)?,
+            CommandArgs::Unallocate(request) => payload(&request.into_args()?)?,
+            CommandArgs::AgedList(request) => payload(&request.into_args()?)?,
         };
         Ok(CommandRequest {
             session_id,
@@ -1391,6 +1409,12 @@ impl CommandResult {
                     .map(OpenItemRecord::try_from)
                     .collect::<Result<Vec<_>, _>>()?,
             ),
+            CommandName::Allocate | CommandName::Unallocate => {
+                CommandResult::AllocationReceipt(read::<AllocationReceipt>(outcome)?.try_into()?)
+            }
+            CommandName::AgedList => {
+                CommandResult::AgedList(read::<AgedList>(outcome)?.try_into()?)
+            }
         })
     }
 }

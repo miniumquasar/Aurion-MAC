@@ -16,11 +16,14 @@ use aurion_l2_subledger::documents::{
     ContactInput, ContactView, DocumentDraftInput, DocumentPreview, DraftLine, TaxCodeInput,
     TaxCodeView,
 };
-use aurion_l2_subledger::ids::{ContactId, DraftId, TaxCodeId};
-use aurion_l2_subledger::open_items::{OpenItem, OpenItemQuery, OpenItemSide};
+use aurion_l2_subledger::ids::{AllocationId, ContactId, DraftId, TaxCodeId};
+use aurion_l2_subledger::open_items::{
+    AgedList, AllocationInput, AllocationReceipt, OpenItem, OpenItemQuery, OpenItemSide,
+};
 use aurion_l4_practice::commands::args::{
-    ListContactsArgs, ListOpenItemsArgs, ListTaxCodesArgs, PostDocumentArgs, PreviewDocumentArgs,
-    ReverseDocumentArgs, SaveContactArgs, SaveDocumentDraftArgs, SaveTaxCodeArgs,
+    AgedListArgs, AllocateArgs, ListContactsArgs, ListOpenItemsArgs, ListTaxCodesArgs,
+    PostDocumentArgs, PreviewDocumentArgs, ReverseDocumentArgs, SaveContactArgs,
+    SaveDocumentDraftArgs, SaveTaxCodeArgs, UnallocateArgs,
 };
 use aurion_money::MoneyText;
 use serde::{Deserialize, Serialize};
@@ -125,6 +128,10 @@ pub enum DocumentKind {
     SalesInvoice,
     /// A supplier bill: posts to the AP control account.
     PurchaseBill,
+    /// Money received from a customer: debits a bank account, credits AR.
+    CustomerReceipt,
+    /// Money paid to a supplier: debits AP, credits a bank account.
+    SupplierPayment,
 }
 
 /// Which side the open items are read for.
@@ -368,6 +375,10 @@ pub struct SaveDocumentDraftRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub received_date: Option<String>,
+    /// The bank account of a receipt or payment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub bank_account: Option<String>,
     /// Whether the line amounts are net or gross.
     pub price_mode: PriceMode,
     /// The narrative.
@@ -401,10 +412,18 @@ impl SaveDocumentDraftRequest {
             .collect::<Result<Vec<_>, CommandFailure>>()?;
         Ok(SaveDocumentDraftArgs {
             draft: DocumentDraftInput {
+                bank_account: self
+                    .bank_account
+                    .as_deref()
+                    .filter(|id| !id.is_empty())
+                    .map(parse::<AccountId>)
+                    .transpose()?,
                 draft_id: self.draft_id.as_deref().map(parse::<DraftId>).transpose()?,
                 document_type: match self.document_type {
                     DocumentKind::SalesInvoice => DocumentType::SalesInvoice,
                     DocumentKind::PurchaseBill => DocumentType::PurchaseBill,
+                    DocumentKind::CustomerReceipt => DocumentType::CustomerReceipt,
+                    DocumentKind::SupplierPayment => DocumentType::SupplierPayment,
                 },
                 contact_id: self
                     .contact_id
@@ -560,6 +579,10 @@ pub struct ListOpenItemsRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub contact_id: Option<String>,
+    /// The date the items are as at; today's books when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub as_of: Option<String>,
 }
 
 impl ListOpenItemsRequest {
@@ -567,6 +590,7 @@ impl ListOpenItemsRequest {
     pub fn into_args(self) -> Result<ListOpenItemsArgs, CommandFailure> {
         Ok(ListOpenItemsArgs {
             query: OpenItemQuery {
+                as_of: optional_date(&self.as_of)?,
                 side: match self.side {
                     Some(OpenItemSideKind::Payable) => OpenItemSide::Payable,
                     _ => OpenItemSide::Receivable,
@@ -586,8 +610,10 @@ impl ListOpenItemsRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct OpenItemRecord {
-    /// The invoice.
+    /// The document.
     pub document_id: String,
+    /// Its type.
+    pub document_type: DocumentKind,
     /// The journal it is numbered in.
     pub journal_code: String,
     /// Its number.
@@ -612,6 +638,7 @@ impl TryFrom<OpenItem> for OpenItemRecord {
     fn try_from(item: OpenItem) -> Result<Self, CommandFailure> {
         Ok(OpenItemRecord {
             document_id: item.document_id.to_string(),
+            document_type: by_name(&item.document_type)?,
             journal_code: item.journal_code,
             number: counter(item.number)?,
             contact_id: item.contact_id.to_string(),
@@ -619,6 +646,215 @@ impl TryFrom<OpenItem> for OpenItemRecord {
             due_date: item.due_date.map(|date| date.to_string()),
             original: item.original.text,
             open: item.open.text,
+        })
+    }
+}
+
+/// The arguments of `allocate`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct AllocateRequest {
+    /// The receipt or payment.
+    pub from: String,
+    /// The invoice or bill.
+    pub to: String,
+    /// The amount as text.
+    pub amount: String,
+    /// The date of the allocation.
+    pub date: String,
+    /// The key the UI made for this call.
+    pub idempotency_key: String,
+}
+
+impl AllocateRequest {
+    /// The L4 argument struct.
+    pub fn into_args(self) -> Result<AllocateArgs, CommandFailure> {
+        Ok(AllocateArgs {
+            allocation: AllocationInput {
+                from: parse::<DocumentId>(&self.from)?,
+                to: parse::<DocumentId>(&self.to)?,
+                amount: MoneyText {
+                    text: self.amount,
+                    currency: DEVELOPMENT_CURRENCY.to_owned(),
+                },
+                date: parse(&self.date)?,
+            },
+            idempotency_key: IdempotencyKey::new(self.idempotency_key).map_err(|_| failure())?,
+        })
+    }
+}
+
+/// The arguments of `unallocate`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct UnallocateRequest {
+    /// The allocation to cancel.
+    pub allocation_id: String,
+    /// The key the UI made for this call.
+    pub idempotency_key: String,
+}
+
+impl UnallocateRequest {
+    /// The L4 argument struct.
+    pub fn into_args(self) -> Result<UnallocateArgs, CommandFailure> {
+        Ok(UnallocateArgs {
+            allocation_id: parse::<AllocationId>(&self.allocation_id)?,
+            idempotency_key: IdempotencyKey::new(self.idempotency_key).map_err(|_| failure())?,
+        })
+    }
+}
+
+/// What an allocation or un-allocation returns.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AllocationReceiptRecord {
+    /// The row that was written.
+    pub allocation_id: String,
+    /// The sequence number of its audit row.
+    pub audit_seq: u32,
+}
+
+impl TryFrom<AllocationReceipt> for AllocationReceiptRecord {
+    type Error = CommandFailure;
+
+    fn try_from(receipt: AllocationReceipt) -> Result<Self, CommandFailure> {
+        Ok(AllocationReceiptRecord {
+            allocation_id: receipt.allocation_id.to_string(),
+            audit_seq: counter(receipt.audit_seq)?,
+        })
+    }
+}
+
+/// The arguments of `aged_list`. The buckets are the vault setting `aged_buckets`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct AgedListRequest {
+    /// The side.
+    pub side: OpenItemSideKind,
+    /// The date the list is as at.
+    pub as_of: String,
+    /// Only the items of this contact.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub contact_id: Option<String>,
+}
+
+impl AgedListRequest {
+    /// The L4 argument struct.
+    pub fn into_args(self) -> Result<AgedListArgs, CommandFailure> {
+        Ok(AgedListArgs {
+            side: match self.side {
+                OpenItemSideKind::Payable => OpenItemSide::Payable,
+                OpenItemSideKind::Receivable => OpenItemSide::Receivable,
+            },
+            as_of: parse(&self.as_of)?,
+            contact_id: self
+                .contact_id
+                .as_deref()
+                .filter(|id| !id.is_empty())
+                .map(parse::<ContactId>)
+                .transpose()?,
+        })
+    }
+}
+
+/// One item of an aged list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AgedItemRecord {
+    /// The document, to drill to.
+    pub document_id: String,
+    /// The journal it is numbered in.
+    pub journal_code: String,
+    /// Its number.
+    pub number: u32,
+    /// The contact.
+    pub contact_id: String,
+    /// The accounting date.
+    pub date: String,
+    /// The due date, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub due_date: Option<String>,
+    /// What is open on it; negative for an unallocated receipt or payment.
+    pub open: String,
+    /// The index of its bucket.
+    pub bucket: u32,
+}
+
+/// One contact's row of an aged list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AgedRowRecord {
+    /// The contact.
+    pub contact_id: String,
+    /// The amount in each bucket.
+    pub buckets: Vec<String>,
+    /// The sum of the buckets.
+    pub total: String,
+}
+
+/// An aged list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AgedListRecord {
+    /// The side.
+    pub side: OpenItemSideKind,
+    /// The date it is as at.
+    pub as_of: String,
+    /// The label of each bucket.
+    pub bucket_labels: Vec<String>,
+    /// One row per contact.
+    pub rows: Vec<AgedRowRecord>,
+    /// The items, to drill to documents.
+    pub items: Vec<AgedItemRecord>,
+    /// The amount in each bucket over every row.
+    pub bucket_totals: Vec<String>,
+    /// The sum of every bucket.
+    pub total: String,
+    /// The balance of the control account as at the date.
+    pub control_total: String,
+}
+
+impl TryFrom<AgedList> for AgedListRecord {
+    type Error = CommandFailure;
+
+    fn try_from(list: AgedList) -> Result<Self, CommandFailure> {
+        Ok(AgedListRecord {
+            side: by_name(&list.side)?,
+            as_of: list.as_of.to_string(),
+            bucket_labels: list.bucket_labels,
+            rows: list
+                .rows
+                .into_iter()
+                .map(|row| AgedRowRecord {
+                    contact_id: row.contact_id.to_string(),
+                    buckets: row.buckets.into_iter().map(|b| b.text).collect(),
+                    total: row.total.text,
+                })
+                .collect(),
+            items: list
+                .items
+                .into_iter()
+                .map(|item| {
+                    Ok(AgedItemRecord {
+                        document_id: item.document_id.to_string(),
+                        journal_code: item.journal_code,
+                        number: counter(item.number)?,
+                        contact_id: item.contact_id.to_string(),
+                        date: item.date.to_string(),
+                        due_date: item.due_date.map(|date| date.to_string()),
+                        open: item.open.text,
+                        bucket: item.bucket,
+                    })
+                })
+                .collect::<Result<Vec<_>, CommandFailure>>()?,
+            bucket_totals: list.bucket_totals.into_iter().map(|b| b.text).collect(),
+            total: list.total.text,
+            control_total: list.control_total.text,
         })
     }
 }

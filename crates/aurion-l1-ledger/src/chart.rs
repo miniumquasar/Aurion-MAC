@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::audit::{self, AuditAction, AuditEventDraft, HumanActor, MasterDataReceipt};
 use crate::canonical::{Canonical, ObjectBuilder};
 use crate::ids::opaque_id;
-use crate::journal::{GENERAL_JOURNAL, PURCHASE_JOURNAL, SALES_JOURNAL};
+use crate::journal::{BANK_JOURNAL_PREFIX, GENERAL_JOURNAL, PURCHASE_JOURNAL, SALES_JOURNAL};
 use crate::posting::BookId;
 use crate::{LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 
@@ -626,6 +626,18 @@ pub fn save_account(
             after.active,
         ],
     )?;
+
+    // A bank account has its own journal, BK-<code>, made with the account.
+    if input.flags.contains(&AccountFlag::ControlBank) {
+        transaction.execute(
+            "INSERT INTO l1_journal (book_id, code, name) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM l1_journal WHERE book_id = ?1 AND code = ?2)",
+            params![
+                book.book_id.0,
+                format!("{BANK_JOURNAL_PREFIX}{}", input.code),
+                format!("Bank {}", input.code)
+            ],
+        )?;
+    }
 
     let before_digest = before.map(|row| row.canonical().digest());
     let after_digest = after.canonical().digest();

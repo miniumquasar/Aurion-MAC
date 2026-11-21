@@ -288,7 +288,7 @@ fn selfcheck_returns_the_report_of_the_registered_handler() {
 }
 
 #[test]
-fn command_names_are_the_closed_list_of_s04() {
+fn command_names_are_the_closed_list_of_s06() {
     let names: Vec<&str> = CommandName::ALL.iter().map(|name| name.as_str()).collect();
     assert_eq!(
         names,
@@ -321,6 +321,9 @@ fn command_names_are_the_closed_list_of_s04() {
             "post_document",
             "reverse_document",
             "list_open_items",
+            "allocate",
+            "unallocate",
+            "aged_list",
         ]
     );
     for name in CommandName::ALL {
@@ -350,6 +353,7 @@ fn no_command_edits_or_deletes_a_posted_document() {
             ),
             (CommandName::DrillDown, PostedDocumentUse::Read),
             (CommandName::ReverseDocument, PostedDocumentUse::Reverse),
+            (CommandName::Allocate, PostedDocumentUse::Read),
         ]
     );
 }

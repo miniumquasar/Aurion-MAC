@@ -55,6 +55,10 @@ pub struct DocumentDraftInput {
     /// The contact; a SalesInvoice without one is refused when its intent is built (D-178).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contact_id: Option<ContactId>,
+    /// The bank account of a receipt or payment (S06); required for both types,
+    /// and it must carry the Bank control flag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bank_account: Option<AccountId>,
     /// The dates; `document_date` defaults to `date`.
     pub dates: DocumentDates,
     /// Whether the line amounts are net or gross.
@@ -109,7 +113,10 @@ pub struct BuiltIntent {
 fn is_supported(document_type: DocumentType) -> bool {
     matches!(
         document_type,
-        DocumentType::SalesInvoice | DocumentType::PurchaseBill
+        DocumentType::SalesInvoice
+            | DocumentType::PurchaseBill
+            | DocumentType::CustomerReceipt
+            | DocumentType::SupplierPayment
     )
 }
 
@@ -270,6 +277,134 @@ fn tax_code_ref(
     })
 }
 
+/// The intent of a receipt or a payment (D-178): exactly one line on the book's
+/// one AR account (a receipt) or AP account (a payment), a positive amount and
+/// no tax code; the draft names the bank account, which must carry the Bank
+/// control flag. A receipt debits the bank account and credits AR; a payment
+/// debits AP and credits the bank account. No tax is determined.
+fn build_payment_intent(
+    ledger: &(impl LedgerRead + ?Sized),
+    draft: DraftId,
+    input: &DocumentDraftInput,
+    contact: ContactId,
+) -> Result<BuiltIntent, DocumentError> {
+    let document_type = input.document_type;
+    let receipt = document_type == DocumentType::CustomerReceipt;
+    let book = chart::book(ledger)?;
+    let base = book.base_currency;
+    let [line] = input.lines.as_slice() else {
+        return Err(LedgerError::ShapeInvalid.into());
+    };
+    if line.tax_code_id.is_some() {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    if line.amount.currency != base.alpha3() {
+        return Err(DocumentError::CurrencyMismatch);
+    }
+    let amount = aurion_money::parse(&line.amount)?;
+    if amount.minor <= 0 {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    let counter_flag = if receipt {
+        AccountFlag::ControlAr
+    } else {
+        AccountFlag::ControlAp
+    };
+    let accounts = chart::list_accounts(ledger, &ChartFilter::default())?;
+    let counters: Vec<AccountId> = accounts
+        .iter()
+        .filter(|account| account.active && account.flags.contains(&counter_flag))
+        .map(|account| account.account_id)
+        .collect();
+    let [counter] = counters.as_slice() else {
+        return Err(LedgerError::ShapeInvalid.into());
+    };
+    if line.account_id != *counter {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    let bank = input.bank_account.ok_or(LedgerError::ShapeInvalid)?;
+    let bank_ok = accounts.iter().any(|account| {
+        account.account_id == bank
+            && account.active
+            && account.flags.contains(&AccountFlag::ControlBank)
+    });
+    if !bank_ok {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    let (bank_amount, counter_amount) = if receipt {
+        (amount.minor, -amount.minor)
+    } else {
+        (-amount.minor, amount.minor)
+    };
+    let postings = if receipt {
+        vec![
+            PostingLine {
+                account_id: bank,
+                amount_minor: bank_amount,
+            },
+            PostingLine {
+                account_id: *counter,
+                amount_minor: counter_amount,
+            },
+        ]
+    } else {
+        vec![
+            PostingLine {
+                account_id: *counter,
+                amount_minor: counter_amount,
+            },
+            PostingLine {
+                account_id: bank,
+                amount_minor: bank_amount,
+            },
+        ]
+    };
+    let dates = DocumentDates {
+        document_date: input.dates.document_date.or(Some(input.dates.date)),
+        ..input.dates
+    };
+    let intent = DocumentIntent {
+        header: IntentHeader {
+            document_type,
+            book_id: book.book_id,
+            dates,
+            adjustment: false,
+            reversal: false,
+            reverses_document_id: None,
+            narrative: input.narrative.clone(),
+        },
+        lines: vec![IntentLine {
+            account_id: *counter,
+            amount_minor: counter_amount,
+            narrative: (!line.description.is_empty()).then(|| line.description.clone()),
+        }],
+        postings,
+        tax_components: Vec::new(),
+    };
+    let shown = money_text(amount);
+    let zero = money_text(Money {
+        minor: 0,
+        currency: base,
+    });
+    let preview = DocumentPreview {
+        draft_id: draft,
+        lines: vec![PreviewLine {
+            line_index: 0,
+            net: shown.clone(),
+            tax: zero.clone(),
+            gross: shown.clone(),
+        }],
+        net_total: shown.clone(),
+        tax_total: zero,
+        gross_total: shown,
+    };
+    Ok(BuiltIntent {
+        intent,
+        contact_id: contact,
+        preview,
+    })
+}
+
 /// `l2.documents.build_intent` (pipeline steps 1 to 4 of D-54): reads the draft
 /// and builds the balanced intent, asking `determiner` for the tax. Nothing is
 /// written.
@@ -310,6 +445,12 @@ pub fn build_intent(
     }
     let book = chart::book(ledger)?;
     let base = book.base_currency;
+    if matches!(
+        document_type,
+        DocumentType::CustomerReceipt | DocumentType::SupplierPayment
+    ) {
+        return build_payment_intent(ledger, draft, &input, contact);
+    }
     // The contact side: the book's one active account of the control kind of
     // the document type (AR for a sale, AP for a purchase); none is ShapeInvalid.
     let control_flag = if document_type == DocumentType::PurchaseBill {
@@ -573,6 +714,15 @@ pub fn reverse_in(
         reference_date: None,
         cause: PeriodCause::Reversal,
     })?;
+    // A document with live allocations is not reversed: un-allocate first (D-58).
+    let allocations = crate::open_items::allocation_rows(unit)?;
+    let id = raw_id(document)?;
+    if crate::open_items::live_allocations(&allocations, None)
+        .iter()
+        .any(|row| row.from == id || row.to == id)
+    {
+        return Err(DocumentError::LiveAllocations);
+    }
     let request = ReversalRequest {
         document_id: document,
         date,
@@ -676,6 +826,7 @@ mod tests {
             })
             .collect();
         let input = DocumentDraftInput {
+            bank_account: None,
             draft_id: None,
             document_type: DocumentType::SalesInvoice,
             contact_id: who,
@@ -820,6 +971,7 @@ mod tests {
             post_draft(&mut b, d, &format!("inv-{index}")).expect("posts");
         }
         let all = OpenItemQuery {
+            as_of: None,
             side: OpenItemSide::Receivable,
             contact_id: None,
         };
@@ -848,6 +1000,7 @@ mod tests {
             "INV-S02: the open items add up to the AR control account"
         );
         let one = OpenItemQuery {
+            as_of: None,
             side: OpenItemSide::Receivable,
             contact_id: Some(who),
         };
@@ -1059,6 +1212,7 @@ mod tests {
     fn a_draft_of_a_later_document_type_is_refused() {
         let mut b = bench();
         let input = DocumentDraftInput {
+            bank_account: None,
             draft_id: None,
             document_type: DocumentType::ManualJournal,
             contact_id: None,

@@ -23,6 +23,15 @@ pub enum DocumentError {
     CurrencyMismatch,
     /// The tax determiner refused.
     Determiner(DeterminerError),
+    /// An allocation would exceed the open amount of the payment or of the
+    /// invoice or bill it names (S06).
+    ExceedsOpenAmount,
+    /// An allocation pairs a payment with a document of the other side (S06).
+    SideMismatch,
+    /// The allocation has been un-allocated already (S06).
+    AlreadyUnallocated,
+    /// The document has live allocations: un-allocate first (S06).
+    LiveAllocations,
 }
 
 impl DocumentError {
@@ -32,6 +41,10 @@ impl DocumentError {
             DocumentError::Ledger(error) => error.code(),
             DocumentError::TypeNotYetAvailable => "TypeNotYetAvailable",
             DocumentError::TaxCodeRetired => "TaxCodeRetired",
+            DocumentError::ExceedsOpenAmount => "ExceedsOpenAmount",
+            DocumentError::SideMismatch => "SideMismatch",
+            DocumentError::AlreadyUnallocated => "AlreadyUnallocated",
+            DocumentError::LiveAllocations => "LiveAllocations",
             DocumentError::AccountNotTaxControl => "AccountNotTaxControl",
             DocumentError::CurrencyMismatch => "CurrencyMismatch",
             DocumentError::Determiner(error) => error.code(),

@@ -12,7 +12,8 @@ use aurion_l1_ledger::posting::{
 };
 use aurion_l2_subledger::documents::{ContactInput, DocumentDraftInput, TaxCodeInput};
 use aurion_l2_subledger::ids::DraftId;
-use aurion_l2_subledger::open_items::OpenItemQuery;
+use aurion_l2_subledger::ids::{AllocationId, ContactId};
+use aurion_l2_subledger::open_items::{AllocationInput, OpenItemQuery, OpenItemSide};
 use serde::{Deserialize, Serialize};
 
 /// The arguments of `save_account`: create, edit or deactivate an account.
@@ -197,4 +198,38 @@ pub struct ReverseDocumentArgs {
 pub struct ListOpenItemsArgs {
     /// The question.
     pub query: OpenItemQuery,
+}
+
+/// The arguments of `allocate`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AllocateArgs {
+    /// The payment, the invoice or bill, the amount and the date.
+    pub allocation: AllocationInput,
+    /// The key of this call; a repeat returns the first receipt.
+    pub idempotency_key: IdempotencyKey,
+}
+
+/// The arguments of `unallocate`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnallocateArgs {
+    /// The allocation to cancel.
+    pub allocation_id: AllocationId,
+    /// The key of this call; a repeat returns the first receipt.
+    pub idempotency_key: IdempotencyKey,
+}
+
+/// The arguments of `aged_list`. The buckets are not an argument: the handler reads
+/// the vault setting `aged_buckets` and passes it to the kernel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgedListArgs {
+    /// The side.
+    pub side: OpenItemSide,
+    /// The date the list is as at.
+    pub as_of: Date,
+    /// Only the items of this contact.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact_id: Option<ContactId>,
 }

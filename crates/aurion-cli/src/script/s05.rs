@@ -91,6 +91,7 @@ impl Run {
         dates.due_date = due.map(date).transpose()?;
         Ok(SaveDocumentDraftArgs {
             draft: DocumentDraftInput {
+                bank_account: None,
                 draft_id: None,
                 document_type: DocumentType::PurchaseBill,
                 contact_id: supplier,
@@ -368,6 +369,7 @@ pub(super) fn s05_bills(actual: &mut Map<String, Value>) -> Result<(), String> {
 
     let query = |contact_id| ListOpenItemsArgs {
         query: OpenItemQuery {
+            as_of: None,
             side: OpenItemSide::Payable,
             contact_id,
         },

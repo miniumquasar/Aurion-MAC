@@ -98,6 +98,7 @@ impl Run {
             .collect::<Result<Vec<_>, String>>()?;
         Ok(SaveDocumentDraftArgs {
             draft: DocumentDraftInput {
+                bank_account: None,
                 draft_id: None,
                 document_type: DocumentType::SalesInvoice,
                 contact_id: contact,
@@ -349,6 +350,7 @@ pub(super) fn s04_sales(actual: &mut Map<String, Value>) -> Result<(), String> {
         CommandName::ListOpenItems,
         &ListOpenItemsArgs {
             query: OpenItemQuery {
+                as_of: None,
                 side: OpenItemSide::Receivable,
                 contact_id: None,
             },
@@ -373,6 +375,7 @@ pub(super) fn s04_sales(actual: &mut Map<String, Value>) -> Result<(), String> {
         CommandName::ListOpenItems,
         &ListOpenItemsArgs {
             query: OpenItemQuery {
+                as_of: None,
                 side: OpenItemSide::Receivable,
                 contact_id: Some(acme),
             },

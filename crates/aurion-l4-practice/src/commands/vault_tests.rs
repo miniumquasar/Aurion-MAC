@@ -37,7 +37,7 @@ fn commands_with(clock: &SharedClock, units: Vec<MigrationUnit>) -> Commands {
     commands
         .register_migrations(units)
         .expect("registers the migrations");
-    commands.register_audit_actions(permissions::audit_action_specs());
+    commands.register_audit_actions(permissions::registered_audit_action_specs());
     register_ledger_commands(&mut commands).expect("registers the ledger commands");
     commands
 }

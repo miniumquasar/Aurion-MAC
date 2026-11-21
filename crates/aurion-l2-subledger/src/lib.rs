@@ -34,6 +34,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0008_l2_s07",
         include_str!("../migrations/0008_l2_s07.sql"),
     ),
+    (
+        10,
+        "0010_l2_s08",
+        include_str!("../migrations/0010_l2_s08.sql"),
+    ),
 ];
 
 /// The audit codes L2 writes, declared to L1 and registered by the composition
@@ -48,6 +53,7 @@ pub fn audit_action_specs() -> Vec<aurion_l1_ledger::audit::AuditActionSpec> {
         "MATCH_MADE",
         "MATCH_REMOVED",
         "RECONCILIATION_FINALISED",
+        "RECONCILIATION_REOPENED",
     ]
     .iter()
         .map(|code| aurion_l1_ledger::audit::AuditActionSpec::Action {

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use aurion_l1_ledger::audit::{AuditAction, AuditEventDraft, HumanActor};
+use aurion_l1_ledger::audit::{AuditAction, AuditEventDraft, HumanActor, Reason};
 use aurion_l1_ledger::chart;
 use aurion_l1_ledger::posting::{LayerTag, UnitHandle, with_unit};
 use aurion_l1_ledger::chart::AccountId;
@@ -178,8 +178,8 @@ fn status_of(
         } else {
             ReconciliationState::Draft
         },
-        supersedes: None,
-        superseded_by: None,
+        supersedes: links(ledger, row.id)?.0,
+        superseded_by: links(ledger, row.id)?.1,
         ledger_balance: text(balance),
         unreconciled_total: text(unreconciled),
         statement_balance: text(row.statement_minor),
@@ -327,6 +327,89 @@ pub fn finalise_reconciliation(
 ) -> Result<ReconciliationStatus, DocumentError> {
     with_unit(ledger, actor, LayerTag::L2, |unit| {
         finalise_reconciliation_in(unit, id, utc)
+    })
+}
+
+/// The reconciliation this one supersedes and the one that superseded it.
+fn links(
+    ledger: &(impl LedgerRead + ?Sized),
+    id: i64,
+) -> Result<(Option<ReconciliationId>, Option<ReconciliationId>), DocumentError> {
+    let connection = ledger.read_sql();
+    let earlier: Option<i64> = connection
+        .query_row(
+            "SELECT earlier_id FROM l2_reconciliation_supersession WHERE later_id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let later: Option<i64> = connection
+        .query_row(
+            "SELECT later_id FROM l2_reconciliation_supersession WHERE earlier_id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok((
+        earlier.map(ReconciliationId::from_row),
+        later.map(ReconciliationId::from_row),
+    ))
+}
+
+/// `l2.matching.reopen_reconciliation` inside the caller's unit: creates a superseding
+/// reconciliation in Draft that starts from the earlier one's bank account, date and
+/// typed balance; its match set is a copy of the earlier one, which stays Finalised and
+/// is linked by an insert-only row; writes `RECONCILIATION_REOPENED` holding the reason.
+/// Who may reopen is decided by L4 `permissions`.
+///
+/// Errors: `NotFound`; `NotFinalised`; `AlreadySuperseded`.
+pub fn reopen_reconciliation_in(
+    unit: &mut UnitHandle<'_, '_>,
+    id: ReconciliationId,
+    reason: &Reason,
+    utc: UtcTimestamp,
+) -> Result<ReconciliationStatus, DocumentError> {
+    let row = read_row(unit, id)?;
+    if !row.finalised {
+        return Err(DocumentError::NotFinalised);
+    }
+    if links(unit, row.id)?.1.is_some() {
+        return Err(DocumentError::AlreadySuperseded);
+    }
+    unit.sql().execute(
+        "INSERT INTO l2_reconciliation (bank_account_id, statement_date, statement_balance_minor, state) \
+         VALUES (?1, ?2, ?3, 'draft')",
+        params![row.bank, row.date.to_string(), row.statement_minor],
+    )?;
+    let later = unit.sql().last_insert_rowid();
+    let payload = json!({
+        "earlier": row.id, "later": later, "reason": reason.as_str(),
+    });
+    let appended = unit.append_audit(&AuditEventDraft {
+        action: AuditAction::new("RECONCILIATION_REOPENED")?,
+        object_ref: format!("reconciliation:{later}"),
+        payload_digest: digest_of(&payload),
+        utc,
+    })?;
+    unit.sql().execute(
+        "INSERT INTO l2_reconciliation_supersession (earlier_id, later_id, reason, audit_seq) \
+         VALUES (?1, ?2, ?3, ?4)",
+        params![row.id, later, reason.as_str(), appended.seq],
+    )?;
+    let created = read_row(unit, ReconciliationId::from_row(later))?;
+    status_of(unit, &created)
+}
+
+/// `l2.matching.reopen_reconciliation`: [`reopen_reconciliation_in`] in a unit of its own.
+pub fn reopen_reconciliation(
+    ledger: &mut LedgerConnection,
+    id: ReconciliationId,
+    reason: &Reason,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+) -> Result<ReconciliationStatus, DocumentError> {
+    with_unit(ledger, actor, LayerTag::L2, |unit| {
+        reopen_reconciliation_in(unit, id, reason, utc)
     })
 }
 

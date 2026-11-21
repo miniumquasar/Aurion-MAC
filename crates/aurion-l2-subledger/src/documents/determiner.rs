@@ -270,6 +270,34 @@ pub fn manual_statutory_period_for(
     Ok(Vec::new())
 }
 
+/// `l2.documents.manual_statutory_period_for` over the ledger: the statutory period of
+/// obligation `manual` that contains the document's date, when one is defined (S08).
+/// A tax-affecting posting into a Finalised one is refused by `l1.posting.validate`.
+///
+/// Errors: `NotFound` when the book has no record.
+pub fn manual_statutory_periods(
+    ledger: &(impl aurion_l1_ledger::LedgerRead + ?Sized),
+    request: &PeriodRequest,
+) -> Result<Vec<ObligationPeriod>, aurion_l1_ledger::LedgerError> {
+    let book = aurion_l1_ledger::chart::book(ledger)?;
+    let found = aurion_l1_ledger::period::list_statutory_periods(
+        ledger,
+        &aurion_l1_ledger::period::StatutoryPeriodFilter {
+            book_id: book.book_id,
+            obligation: Some(aurion_l1_ledger::period::MANUAL_OBLIGATION.to_owned()),
+            containing: Some(request.dates.date),
+            state: None,
+        },
+    )?;
+    Ok(found
+        .into_iter()
+        .map(|period| ObligationPeriod {
+            obligation: period.obligation,
+            period_id: period.statutory_period_id.to_string(),
+        })
+        .collect())
+}
+
 /// The determiner of a vault with no cartridge pinned (D-20).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ManualTaxDeterminer;

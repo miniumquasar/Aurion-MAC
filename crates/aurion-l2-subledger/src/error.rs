@@ -51,6 +51,12 @@ pub enum DocumentError {
     EquationFails,
     /// The statement line to code is matched already (S07).
     LineAlreadyMatched,
+    /// The reconciliation is not Finalised, so it cannot be reopened (S08).
+    NotFinalised,
+    /// The reconciliation was superseded already (S08).
+    AlreadySuperseded,
+    /// A reconciliation that a later one supersedes is read-only (S08).
+    Superseded,
 }
 
 impl DocumentError {
@@ -72,6 +78,9 @@ impl DocumentError {
             DocumentError::AlreadyFinalised => "AlreadyFinalised",
             DocumentError::EquationFails => "EquationFails",
             DocumentError::LineAlreadyMatched => "LineAlreadyMatched",
+            DocumentError::NotFinalised => "NotFinalised",
+            DocumentError::AlreadySuperseded => "AlreadySuperseded",
+            DocumentError::Superseded => "Superseded",
             DocumentError::AccountNotTaxControl => "AccountNotTaxControl",
             DocumentError::CurrencyMismatch => "CurrencyMismatch",
             DocumentError::Determiner(error) => error.code(),

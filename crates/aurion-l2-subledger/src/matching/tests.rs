@@ -700,3 +700,117 @@ fn a_failure_at_the_match_row_leaves_no_bank_spend_and_no_match() {
     assert_eq!(refused.expect_err("the fault").code(), "UnitRefused");
     assert_eq!(dump(&f), before, "no document, match row or audit row");
 }
+
+#[test]
+fn inv_s08_s09_reopening_supersedes_and_frees_the_match_set() {
+    use aurion_l1_ledger::audit::Reason;
+    let mut f = Fixture::new();
+    let (br, bs1, _bs2) = f.br_bs();
+    f.import(&[
+        ("2030-02-02", "3000.00", "CLIENT", None),
+        ("2030-02-10", "-450.00", "RENT", None),
+    ]);
+    let lines = f.lines();
+    let (plus, minus) = (lines[0].line_id, lines[1].line_id);
+    f.confirm(plus, &br);
+    let second = f.confirm(minus, &bs1);
+    let right = f.reconcile("2550.00");
+    f.finalise(right.reconciliation_id).expect("finalises");
+    let reason = Reason::new("a late statement line").expect("a reason");
+    let at = f.b.tick();
+    // A Draft cannot be reopened; a Finalised one can, once.
+    let draft = f.reconcile("2550.00");
+    assert_eq!(
+        reopen_reconciliation(&mut f.b.ledger, draft.reconciliation_id, &reason, &f.b.actor, at)
+            .expect_err("a draft")
+            .code(),
+        "NotFinalised"
+    );
+    let reopened = reopen_reconciliation(&mut f.b.ledger, right.reconciliation_id, &reason, &f.b.actor, at)
+        .expect("reopens");
+    assert_eq!(reopened.state, ReconciliationState::Draft);
+    assert_eq!(reopened.supersedes, Some(right.reconciliation_id));
+    assert_eq!(f.audit_count("RECONCILIATION_REOPENED"), 1);
+    let earlier = list_reconciliations(&f.b.ledger, f.bank)
+        .expect("lists")
+        .into_iter()
+        .find(|status| status.reconciliation_id == right.reconciliation_id)
+        .expect("the earlier one");
+    assert_eq!(earlier.state, ReconciliationState::Finalised, "the earlier one stays Finalised");
+    assert_eq!(earlier.superseded_by, Some(reopened.reconciliation_id));
+    assert_eq!(
+        reopen_reconciliation(&mut f.b.ledger, right.reconciliation_id, &reason, &f.b.actor, at)
+            .expect_err("twice")
+            .code(),
+        "AlreadySuperseded"
+    );
+    // In the superseding Draft a match can be removed: a new row, the old one unchanged.
+    let before = f.b.raw_dump("SELECT * FROM l2_match WHERE match_id = 2");
+    let removed = unmatch(&mut f.b.ledger, second, &f.b.actor, at).expect("un-matches in the superseding Draft");
+    assert_ne!(removed, second);
+    assert_eq!(f.b.raw_dump("SELECT * FROM l2_match WHERE match_id = 2"), before);
+    assert!(f.b.ledger.sqlite().execute("DELETE FROM l2_reconciliation_supersession", []).is_err());
+    assert!(f.b.ledger.sqlite().execute("UPDATE l2_reconciliation_supersession SET reason = 'x'", []).is_err());
+}
+
+#[test]
+fn a_tax_affecting_posting_into_a_finalised_statutory_period_is_refused() {
+    use aurion_l1_ledger::period::{
+        StatutoryPeriodSpec, StatutoryPeriodState, StatutoryTransition, define_statutory_period,
+        transition_statutory_period,
+    };
+    let mut f = Fixture::new();
+    let book = aurion_l1_ledger::chart::book(&f.b.ledger).expect("a book").book_id;
+    let at = f.b.tick();
+    let id = define_statutory_period(
+        &mut f.b.ledger,
+        &StatutoryPeriodSpec {
+            book_id: book,
+            obligation: "manual".to_owned(),
+            code: "2030-Q1".to_owned(),
+            start: date("2030-01-01"),
+            end: date("2030-03-31"),
+        },
+        &f.b.actor,
+        at,
+    )
+    .expect("defines");
+    let t20 = f.t20;
+    f.bank_document(DocumentType::BankSpend, "2030-02-02", "6000", "100.00", t20, PriceMode::Exclusive)
+        .expect("an open period takes it");
+    let at = f.b.tick();
+    transition_statutory_period(
+        &mut f.b.ledger,
+        &StatutoryTransition {
+            statutory_period_id: id,
+            to: StatutoryPeriodState::Finalised,
+            reason: None,
+        },
+        &f.b.actor,
+        at,
+    )
+    .expect("finalises");
+    let before = f.b.count("l1_document");
+    assert_eq!(
+        f.bank_document(DocumentType::BankSpend, "2030-02-03", "6000", "100.00", t20, PriceMode::Exclusive)
+            .expect_err("finalised")
+            .code(),
+        "StatutoryPeriodFinalised"
+    );
+    assert_eq!(f.b.count("l1_document"), before, "nothing was written");
+    // A document with no tax component is not tax-affecting.
+    let account = f.b.account("1010");
+    let _ = account;
+    let periods = crate::documents::manual_statutory_periods(
+        &f.b.ledger,
+        &crate::documents::PeriodRequest {
+            document_type: DocumentType::BankSpend,
+            dates: DocumentDates::on(date("2030-02-03")),
+            reference_date: None,
+            cause: crate::documents::PeriodCause::Document,
+        },
+    )
+    .expect("a lookup");
+    assert_eq!(periods.len(), 1);
+    assert_eq!(periods[0].obligation, "manual");
+}

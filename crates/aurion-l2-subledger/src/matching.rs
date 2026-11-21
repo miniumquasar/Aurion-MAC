@@ -27,7 +27,8 @@ use serde_json::json;
 
 pub use self::reconcile::{
     ReconciliationInput, ReconciliationState, ReconciliationStatus, finalise_reconciliation,
-    finalise_reconciliation_in, list_reconciliations, save_reconciliation,
+    finalise_reconciliation_in, list_reconciliations, reopen_reconciliation,
+    reopen_reconciliation_in, save_reconciliation,
 };
 use crate::DocumentError;
 use crate::documents::{digest_of, money_text};
@@ -768,7 +769,9 @@ pub fn unmatch_in(
     let finalised: bool = unit.sql().query_row(
         "SELECT EXISTS (SELECT 1 FROM l2_reconciliation_match AS recorded \
          JOIN l2_reconciliation AS reconciliation USING (reconciliation_id) \
-         WHERE recorded.match_id = ?1 AND reconciliation.state = 'finalised')",
+         WHERE recorded.match_id = ?1 AND reconciliation.state = 'finalised' \
+         AND NOT EXISTS (SELECT 1 FROM l2_reconciliation_supersession AS link \
+         WHERE link.earlier_id = reconciliation.reconciliation_id))",
         [target.raw()],
         |row| row.get(0),
     )?;

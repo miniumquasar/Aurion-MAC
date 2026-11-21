@@ -57,6 +57,46 @@ pub enum LedgerError {
     UnknownAction,
     /// The audit chain does not verify.
     ChainBroken,
+    /// An act that needs a reason was given none (D-149).
+    ReasonRequired,
+    /// The date is on or before the lock date.
+    DateLocked,
+    /// No fiscal year of the book contains the date.
+    NoFiscalYear,
+    /// The adjustment flag is set where the year has no adjustment period.
+    NoAdjustmentPeriod,
+    /// The ledger policy does not allow an adjustment period.
+    AdjustmentPeriodNotAllowed,
+    /// The ledger policy refuses a posting into a period whose following period has ended.
+    BackPostingRefused,
+    /// A tax-affecting posting into a Finalised statutory period.
+    StatutoryPeriodFinalised,
+    /// A YearEndClose is reversed only by `reopen_year`.
+    CloseReversalRefused,
+    /// The fiscal year overlaps another.
+    OverlapsYear,
+    /// The fiscal year is longer than the ledger policy allows.
+    YearTooLong,
+    /// The statutory period overlaps another of its obligation.
+    OverlapsPeriod,
+    /// A range whose end is before its start.
+    InvalidRange,
+    /// A policy change that relaxes a rule of the policy in force (D-187).
+    RelaxationRefused,
+    /// The ledger policy does not allow the lock date to move back.
+    MoveBackNotAllowed,
+    /// The lock date would move before an unreversed year-end close.
+    BeforeUnreversedClose,
+    /// The statutory period does not move between these states.
+    TransitionNotAllowed,
+    /// The fiscal year is closed already.
+    YearAlreadyClosed,
+    /// The book has no active retained-earnings account.
+    NoRetainedEarningsAccount,
+    /// The ledger policy does not allow a year to be reopened.
+    ReopenNotAllowed,
+    /// The fiscal year is not closed.
+    YearNotClosed,
     /// An error of `l1.money` passed through.
     Money(MoneyError),
 }
@@ -84,6 +124,26 @@ impl LedgerError {
             LedgerError::DuplicateAction => "DuplicateAction",
             LedgerError::UnknownAction => "UnknownAction",
             LedgerError::ChainBroken => "ChainBroken",
+            LedgerError::ReasonRequired => "ReasonRequired",
+            LedgerError::DateLocked => "DateLocked",
+            LedgerError::NoFiscalYear => "NoFiscalYear",
+            LedgerError::NoAdjustmentPeriod => "NoAdjustmentPeriod",
+            LedgerError::AdjustmentPeriodNotAllowed => "AdjustmentPeriodNotAllowed",
+            LedgerError::BackPostingRefused => "BackPostingRefused",
+            LedgerError::StatutoryPeriodFinalised => "StatutoryPeriodFinalised",
+            LedgerError::CloseReversalRefused => "CloseReversalRefused",
+            LedgerError::OverlapsYear => "OverlapsYear",
+            LedgerError::YearTooLong => "YearTooLong",
+            LedgerError::OverlapsPeriod => "OverlapsPeriod",
+            LedgerError::InvalidRange => "InvalidRange",
+            LedgerError::RelaxationRefused => "RelaxationRefused",
+            LedgerError::MoveBackNotAllowed => "MoveBackNotAllowed",
+            LedgerError::BeforeUnreversedClose => "BeforeUnreversedClose",
+            LedgerError::TransitionNotAllowed => "TransitionNotAllowed",
+            LedgerError::YearAlreadyClosed => "YearAlreadyClosed",
+            LedgerError::NoRetainedEarningsAccount => "NoRetainedEarningsAccount",
+            LedgerError::ReopenNotAllowed => "ReopenNotAllowed",
+            LedgerError::YearNotClosed => "YearNotClosed",
             LedgerError::Money(error) => error.code(),
         }
     }

@@ -459,7 +459,9 @@ fn s01_golden_tb(actual: &mut Map<String, Value>) -> Result<(), String> {
             selector: PeriodSelector::Range(range),
         },
     )?;
-    let PeriodSelector::Range(covered) = balance.selector;
+    let PeriodSelector::Range(covered) = balance.selector else {
+        return Err("a statement of the scripts covers a range".to_owned());
+    };
     let rows: Vec<Value> = balance
         .rows
         .iter()
@@ -604,7 +606,9 @@ impl S01 {
     /// The cells of a statement, each with its drill, as the golden file
     /// shows them.
     fn statement_json(&mut self, at: &str, statement: &Statement) -> Result<Value, String> {
-        let PeriodSelector::Range(covered) = statement.selector;
+        let PeriodSelector::Range(covered) = statement.selector else {
+        return Err("a statement of the scripts covers a range".to_owned());
+    };
         let mut cells = Vec::new();
         for line in &statement.lines {
             let drilled = self.drill(at, DrillTarget::Cell(line.cell.clone()))?;

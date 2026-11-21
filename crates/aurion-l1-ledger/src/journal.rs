@@ -41,6 +41,9 @@ pub const PURCHASE_JOURNAL: &str = "PJ";
 /// The start of the code of a bank account's journal, `BK-<account code>` (S06).
 pub const BANK_JOURNAL_PREFIX: &str = "BK-";
 
+/// The code of the journal that numbers year-end closes (S08).
+pub const CLOSING_JOURNAL: &str = "CL";
+
 /// One line of a manual journal. The amount is signed text in the book's
 /// base currency: positive is debit, negative is credit (D-39).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -351,7 +354,8 @@ pub fn reverse_manual_journal(
             | DocumentType::SupplierPayment
             | DocumentType::BankSpend
             | DocumentType::BankReceive
-            | DocumentType::BankTransfer => {
+            | DocumentType::BankTransfer
+            | DocumentType::YearEndClose => {
                 return Err(LedgerError::NotAManualJournal);
             }
         }

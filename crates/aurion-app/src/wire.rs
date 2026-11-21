@@ -1046,10 +1046,11 @@ impl TryFrom<MasterDataReceipt> for MasterDataReceiptRecord {
 
 impl From<TrialBalance> for TrialBalanceReport {
     fn from(balance: TrialBalance) -> Self {
-        let PeriodSelector::Range(range) = balance.selector;
+        // The kernel resolves every selector to the range it covers.
+        let (from, to) = range_texts(balance.selector);
         TrialBalanceReport {
-            from: range.start.to_string(),
-            to: range.end.to_string(),
+            from,
+            to,
             rows: balance
                 .rows
                 .into_iter()
@@ -1127,10 +1128,13 @@ impl From<posting::PresentationSign> for PresentationSign {
     }
 }
 
-/// The dates of a selector; only a range exists before S08.
+/// The dates of a selector. The kernel resolves a year, a month or a slice to
+/// its range before it answers, so the answers carry a range.
 fn range_texts(selector: PeriodSelector) -> (String, String) {
-    let PeriodSelector::Range(range) = selector;
-    (range.start.to_string(), range.end.to_string())
+    match selector {
+        PeriodSelector::Range(range) => (range.start.to_string(), range.end.to_string()),
+        _ => (String::new(), String::new()),
+    }
 }
 
 fn selector_of(from: &str, to: &str) -> Result<PeriodSelector, CommandFailure> {

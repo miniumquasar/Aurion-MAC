@@ -41,6 +41,43 @@ impl Date {
         self.0.day()
     }
 
+    /// This date moved by `days` (negative for earlier), when it stays in range.
+    pub fn add_days(self, days: i64) -> Option<Date> {
+        let julian = i64::from(self.0.to_julian_day()).checked_add(days)?;
+        let julian = i32::try_from(julian).ok()?;
+        let moved = time::Date::from_julian_day(julian).ok()?;
+        if (1..=9999).contains(&moved.year()) {
+            Some(Date(moved))
+        } else {
+            None
+        }
+    }
+
+    /// The first day of this date's month.
+    pub fn month_start(self) -> Date {
+        Date(
+            time::Date::from_calendar_date(self.0.year(), self.0.month(), 1)
+                .unwrap_or(self.0),
+        )
+    }
+
+    /// The last day of this date's month.
+    pub fn month_end(self) -> Date {
+        let last = self.0.month().length(self.0.year());
+        Date(
+            time::Date::from_calendar_date(self.0.year(), self.0.month(), last)
+                .unwrap_or(self.0),
+        )
+    }
+
+    /// The number of calendar months from this date's month to `later`'s month,
+    /// both included: January to March is 3.
+    pub fn months_through(self, later: Date) -> i64 {
+        (i64::from(later.year()) * 12 + i64::from(later.month()))
+            - (i64::from(self.year()) * 12 + i64::from(self.month()))
+            + 1
+    }
+
     /// The number of days from `earlier` to this date: positive when this date is
     /// later, negative when it is earlier, 0 for the same date.
     pub fn days_since(self, earlier: Date) -> i64 {

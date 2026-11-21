@@ -14,7 +14,10 @@ use serde::{Deserialize, Serialize};
 use crate::audit::{self, AuditAction, AuditEventDraft, HumanActor, MasterDataReceipt};
 use crate::canonical::{Canonical, ObjectBuilder};
 use crate::ids::opaque_id;
-use crate::journal::{BANK_JOURNAL_PREFIX, GENERAL_JOURNAL, PURCHASE_JOURNAL, SALES_JOURNAL};
+use crate::journal::{
+    BANK_JOURNAL_PREFIX, CLOSING_JOURNAL, GENERAL_JOURNAL, PURCHASE_JOURNAL, SALES_JOURNAL,
+};
+use crate::period::LedgerPolicy;
 use crate::posting::BookId;
 use crate::{LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 
@@ -456,6 +459,24 @@ pub fn create_book(
     spec: &BookSpec,
     actor: &HumanActor,
 ) -> Result<BookId, LedgerError> {
+    create_book_with_policy(
+        ledger,
+        spec,
+        actor,
+        &LedgerPolicy::default_policy(),
+        "default",
+    )
+}
+
+/// `l1.chart.create_book` with the first ledger-policy version named: the policy
+/// is written inside the creation act, with no audit row of its own (D-151).
+pub fn create_book_with_policy(
+    ledger: &mut LedgerConnection,
+    spec: &BookSpec,
+    actor: &HumanActor,
+    policy: &LedgerPolicy,
+    source: &str,
+) -> Result<BookId, LedgerError> {
     // The actor is not recorded: the act writes no audit row (D-151). The
     // parameter makes the caller prove that a human is acting.
     let _ = actor;
@@ -488,6 +509,11 @@ pub fn create_book(
         "INSERT INTO l1_journal (book_id, code, name) VALUES (?1, ?2, 'Purchases')",
         params![book_id, PURCHASE_JOURNAL],
     )?;
+    transaction.execute(
+        "INSERT INTO l1_journal (book_id, code, name) VALUES (?1, ?2, 'Closing')",
+        params![book_id, CLOSING_JOURNAL],
+    )?;
+    crate::period::seed_policy(&transaction, BookId(book_id), policy, source)?;
     transaction.commit()?;
     Ok(BookId(book_id))
 }

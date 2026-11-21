@@ -20,7 +20,7 @@ use crate::connection::{LedgerRead, Unit};
 use crate::fixtures::FaultPoint;
 use crate::ids::opaque_id;
 use crate::journal::{
-    BANK_JOURNAL_PREFIX, GENERAL_JOURNAL, JournalId, PURCHASE_JOURNAL, SALES_JOURNAL,
+    BANK_JOURNAL_PREFIX, CLOSING_JOURNAL, GENERAL_JOURNAL, JournalId, PURCHASE_JOURNAL, SALES_JOURNAL,
 };
 use crate::{Date, LedgerConnection, LedgerError, UtcTimestamp};
 
@@ -91,6 +91,9 @@ pub enum DocumentType {
     /// A transfer between two bank accounts (S07): numbered in the journal of
     /// the source account, with no tax determination.
     BankTransfer,
+    /// The year-end close (S08): numbered in journal CL, dated the fiscal year
+    /// end, flagged closing, built by `l1.period` and never by a subledger.
+    YearEndClose,
 }
 
 impl DocumentType {
@@ -105,6 +108,7 @@ impl DocumentType {
             DocumentType::BankSpend => "bank_spend",
             DocumentType::BankReceive => "bank_receive",
             DocumentType::BankTransfer => "bank_transfer",
+            DocumentType::YearEndClose => "year_end_close",
         }
     }
 }
@@ -440,12 +444,19 @@ pub struct DateRange {
     pub end: Date,
 }
 
-/// Which dates a statement covers. Only `Range` exists before S08.
+/// Which dates a statement covers (D-177). A `Slice` is a management slice:
+/// only a management query accepts it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PeriodSelector {
     /// A range of dates.
     Range(DateRange),
+    /// A month of a fiscal year, counted from 1.
+    Month(crate::period::FiscalYearId, u32),
+    /// A whole fiscal year.
+    Year(crate::period::FiscalYearId),
+    /// A management slice.
+    Slice(crate::period::ManagementSliceId),
 }
 
 /// One row of a trial balance.
@@ -579,6 +590,7 @@ impl DocumentType {
             DocumentType::BankSpend,
             DocumentType::BankReceive,
             DocumentType::BankTransfer,
+            DocumentType::YearEndClose,
         ]
         .into_iter()
         .find(|document_type| document_type.as_str() == text)
@@ -594,6 +606,7 @@ impl DocumentType {
             DocumentType::ManualJournal => Some(GENERAL_JOURNAL),
             DocumentType::SalesInvoice => Some(SALES_JOURNAL),
             DocumentType::PurchaseBill => Some(PURCHASE_JOURNAL),
+            DocumentType::YearEndClose => Some(CLOSING_JOURNAL),
             DocumentType::CustomerReceipt
             | DocumentType::SupplierPayment
             | DocumentType::BankSpend
@@ -1136,9 +1149,6 @@ pub(crate) fn validate_in(
     intent: DocumentIntent,
     current_date: CurrentDate,
 ) -> Result<ValidatedIntent, LedgerError> {
-    // Before S08 there is no period record and no lock date, so nothing is
-    // checked against the current date yet.
-    let _ = current_date;
     let header = &intent.header;
     chart::book_in(connection)?
         .filter(|book| book.book_id == header.book_id)
@@ -1149,6 +1159,7 @@ pub(crate) fn validate_in(
         return Err(LedgerError::ShapeInvalid);
     }
     check_accounts(connection, &intent)?;
+    crate::period::check_posting(connection, &intent, current_date)?;
     let journal = journal_for(connection, &intent)?;
     let journal_id: i64 = connection
         .query_row(
@@ -1239,12 +1250,34 @@ pub(crate) fn commit_reversal_in(
     key: &IdempotencyKey,
     utc: UtcTimestamp,
 ) -> Result<CommitReceipt, LedgerError> {
+    commit_reversal_core(unit, request, actor, key, utc, ReversalMode::Ordinary)
+}
+
+/// Who asks for a reversal: an ordinary caller, which may not reverse a
+/// YearEndClose, or `reopen_year`, which may and which moves the lock date itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReversalMode {
+    Ordinary,
+    Reopen,
+}
+
+pub(crate) fn commit_reversal_core(
+    unit: &mut Unit<'_>,
+    request: &ReversalRequest,
+    actor: &HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+    mode: ReversalMode,
+) -> Result<CommitReceipt, LedgerError> {
     if let Some(receipt) = replayed(unit.connection, key)? {
         return Ok(receipt);
     }
     let original =
         load_document(unit.connection, request.document_id)?.ok_or(LedgerError::NotFound)?;
     let header = &original.view.intent.header;
+    if header.document_type == DocumentType::YearEndClose && mode == ReversalMode::Ordinary {
+        return Err(LedgerError::CloseReversalRefused);
+    }
     if header.reversal {
         return Err(LedgerError::ReversalOfReversal);
     }
@@ -1294,9 +1327,19 @@ pub(crate) fn commit_reversal_in(
             document_type: header.document_type,
             book_id: header.book_id,
             dates: DocumentDates {
-                // Before S08 there is no lock date: the original date
-                // applies unless the request names another.
-                date: request.date.unwrap_or(header.dates.date),
+                // The request's date; else the original's when that is after the
+                // lock date, otherwise the current date (the date of `utc`).
+                date: match request.date {
+                    Some(date) => date,
+                    None => {
+                        let lock = crate::period::lock_in(unit.connection, header.book_id)?;
+                        if lock.is_none_or(|lock| header.dates.date > lock) {
+                            header.dates.date
+                        } else {
+                            utc.date()
+                        }
+                    }
+                },
                 ..header.dates
             },
             adjustment: header.adjustment,
@@ -1309,6 +1352,7 @@ pub(crate) fn commit_reversal_in(
         tax_components,
     };
     check_postings(&intent)?;
+    crate::period::check_reversal(unit.connection, &intent, mode == ReversalMode::Reopen)?;
     write_document(
         unit,
         &intent,
@@ -1358,7 +1402,7 @@ pub fn trial_balance(
     let book = chart::book_in(connection)?
         .filter(|book| book.book_id == book_id)
         .ok_or(LedgerError::NotFound)?;
-    let PeriodSelector::Range(range) = selector;
+    let range = crate::period::resolve_selector(connection, selector)?;
 
     // The sums are taken here, not in SQL, and in 128 bits: no order of
     // the rows can overflow on the way, and a final sum outside the range
@@ -1395,7 +1439,7 @@ pub fn trial_balance(
     let currency = book.base_currency;
     Ok(TrialBalance {
         book_id,
-        selector: *selector,
+        selector: PeriodSelector::Range(range),
         rows: coded
             .into_iter()
             .map(|(_code, account_id, minor)| TrialBalanceRow {

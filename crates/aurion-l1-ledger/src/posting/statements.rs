@@ -210,17 +210,20 @@ fn sums_by_account(
     connection: &Connection,
     book_id: BookId,
     range: DateRange,
+    exclude_closing: bool,
 ) -> Result<BTreeMap<i64, i128>, LedgerError> {
     let mut sums: BTreeMap<i64, i128> = BTreeMap::new();
     let mut statement = connection.prepare(
         "SELECT posting.account_id, posting.amount_minor \
          FROM l1_posting AS posting JOIN l1_document AS document USING (document_id) \
-         WHERE document.book_id = ?1 AND document.date >= ?2 AND document.date <= ?3",
+         WHERE document.book_id = ?1 AND document.date >= ?2 AND document.date <= ?3 \
+           AND (?4 = 0 OR document.document_type <> 'year_end_close')",
     )?;
     let mut rows = statement.query(params![
         book_id.0,
         range.start.to_string(),
-        range.end.to_string()
+        range.end.to_string(),
+        i64::from(exclude_closing)
     ])?;
     while let Some(row) = rows.next()? {
         let account_id: i64 = row.get(0)?;
@@ -349,16 +352,16 @@ pub fn profit_and_loss(
     selector: &PeriodSelector,
 ) -> Result<Statement, LedgerError> {
     let book = check_book(ledger, book_id)?;
-    let PeriodSelector::Range(range) = *selector;
+    let range = crate::period::resolve_selector(&ledger.connection, selector)?;
     let accounts = accounts_by_id(ledger)?;
-    let sums = sums_by_account(&ledger.connection, book_id, range)?;
+    let sums = sums_by_account(&ledger.connection, book_id, range, true)?;
     let books = Books {
         accounts: &accounts,
         sums: &sums,
     };
     let mut builder = Builder {
         kind: StatementKind::ProfitAndLoss,
-        selector: *selector,
+        selector: PeriodSelector::Range(range),
         currency: book.base_currency,
         lines: Vec::new(),
     };
@@ -417,7 +420,7 @@ pub fn balance_sheet(
     };
     let selector = PeriodSelector::Range(range);
     let accounts = accounts_by_id(ledger)?;
-    let sums = sums_by_account(&ledger.connection, book_id, range)?;
+    let sums = sums_by_account(&ledger.connection, book_id, range, false)?;
     let earnings: i128 = accounts
         .values()
         .filter(|account| {
@@ -494,6 +497,8 @@ pub fn balance_sheet(
 struct Scope {
     range: DateRange,
     accounts: Vec<i64>,
+    /// Whether the close documents are left out, as a profit-and-loss cell leaves them out.
+    exclude_closing: bool,
 }
 
 fn ids_of(accounts: &BTreeMap<i64, Account>, types: &[AccountType]) -> Vec<i64> {
@@ -510,7 +515,10 @@ fn scope_of_cell(
     cell: &StatementCellRef,
     accounts: &BTreeMap<i64, Account>,
 ) -> Result<Scope, LedgerError> {
-    let PeriodSelector::Range(range) = cell.selector;
+    // A statement carries the range it resolved, so its cells name a range.
+    let PeriodSelector::Range(range) = cell.selector else {
+        return Err(LedgerError::ShapeInvalid);
+    };
     use AccountType::{Asset, Equity, Expense, Income, Liability};
     let allowed: &[AccountType] = match cell.kind {
         StatementKind::ProfitAndLoss => &[Income, Expense],
@@ -538,6 +546,7 @@ fn scope_of_cell(
     Ok(Scope {
         range,
         accounts: listed,
+        exclude_closing: cell.kind == StatementKind::ProfitAndLoss,
     })
 }
 
@@ -566,12 +575,14 @@ fn drill_scope(
          FROM l1_posting AS posting JOIN l1_document AS document USING (document_id) \
          WHERE document.book_id = ?1 AND document.date >= ?2 AND document.date <= ?3 \
            AND posting.account_id IN ({list}) \
+           AND (?4 = 0 OR document.document_type <> 'year_end_close') \
          ORDER BY document.date, posting.document_id, posting.posting_index"
     ))?;
     let mut rows = statement.query(params![
         book_id.0,
         scope.range.start.to_string(),
-        scope.range.end.to_string()
+        scope.range.end.to_string(),
+        i64::from(scope.exclude_closing)
     ])?;
     collect(connection, &mut rows)
 }
@@ -644,13 +655,14 @@ pub fn drill_down(
             if !accounts.contains_key(&account_id.0) {
                 return Err(LedgerError::NotFound);
             }
-            let PeriodSelector::Range(range) = *selector;
+            let range = crate::period::resolve_selector(connection, selector)?;
             drill_scope(
                 connection,
                 book_id,
                 &Scope {
                     range,
                     accounts: vec![account_id.0],
+                    exclude_closing: false,
                 },
             )
         }

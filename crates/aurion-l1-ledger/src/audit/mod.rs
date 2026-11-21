@@ -687,5 +687,8 @@ pub fn verify_chain(
     })
 }
 
+mod reason;
+pub use self::reason::Reason;
+
 #[cfg(test)]
 mod tests;

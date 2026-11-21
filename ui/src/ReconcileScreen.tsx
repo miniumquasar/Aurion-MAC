@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 
 import type { ScreenProps } from "./App";
 import { send, today } from "./channel";
@@ -15,6 +15,16 @@ import type { Notice } from "./Notices";
 // accounts a coded line can go to. No figure is computed here.
 function isMoneyOut(line: BankLineRecord): boolean {
   return line.amount.startsWith("-");
+}
+
+// A table row that Tab reaches and Enter acts on, as the aged lists do.
+function onEnter(action: () => void) {
+  return (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      action();
+    }
+  };
 }
 
 // The Reconcile screen. A bank account's statement lines are listed. Choose a
@@ -146,6 +156,7 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
       setChosen(undefined);
       setCandidates([]);
       await loadBank(bankId);
+      document.getElementById("unmatched-title")?.focus();
     });
 
   const code = (event: FormEvent) => {
@@ -179,6 +190,7 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
       setChosen(undefined);
       setCandidates([]);
       await loadBank(bankId);
+      document.getElementById("unmatched-title")?.focus();
     });
   };
 
@@ -194,6 +206,7 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
       }
       setNotice({ kind: "done", text: `Removed match ${line.match_id}; the line of ${line.amount} is free again.` });
       await loadBank(bankId);
+      document.getElementById("unmatched-title")?.focus();
     });
 
   const save = (event: FormEvent) => {
@@ -251,8 +264,9 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
         Reconcile
       </h1>
       <p className="summary">
-        Match each statement line to the ledger, then type the balance on the statement. The difference must be zero before
-        you can finalise. A finalised reconciliation is never changed.
+        Tab to a statement line and press Enter to choose it, then Tab to a ledger item and press Enter to confirm the match,
+        or code the line below. Enter on a matched line removes its match. Then type the balance on the statement: the
+        difference must be zero before you can finalise; Ctrl+Enter in the statement fields finalises. A finalised reconciliation is never changed.
       </p>
       <Notices notice={notice} />
 
@@ -273,7 +287,9 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
         </div>
       </section>
 
-      <h2 id="unmatched-title">Lines to match</h2>
+      <h2 id="unmatched-title" tabIndex={-1}>
+        Lines to match
+      </h2>
       {unmatched.length === 0 ? (
         <p className="summary">{bankId === "" ? "Choose a bank account." : "Every stored line is matched."}</p>
       ) : (
@@ -293,13 +309,21 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
           </thead>
           <tbody>
             {unmatched.map((line) => (
-              <tr key={line.line_id} aria-selected={chosen?.line_id === line.line_id}>
+              <tr
+                key={line.line_id}
+                tabIndex={0}
+                className="row-action"
+                aria-selected={chosen?.line_id === line.line_id}
+                aria-label={`Line of ${line.amount} on ${line.date}. Press Enter to choose it.`}
+                onClick={() => void choose(line)}
+                onKeyDown={onEnter(() => void choose(line))}
+              >
                 <td>{line.date}</td>
                 <td>{line.description}</td>
                 <td>{line.reference ?? ""}</td>
                 <td className="amount">{line.amount}</td>
                 <td>
-                  <button type="button" disabled={busy} onClick={() => void choose(line)} aria-label={`Choose the line of ${line.amount} on ${line.date}`}>
+                  <button type="button" disabled={busy} onClick={() => void choose(line)} tabIndex={-1} aria-label={`Choose the line of ${line.amount} on ${line.date}`}>
                     Choose
                   </button>
                 </td>
@@ -336,7 +360,13 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
               </thead>
               <tbody>
                 {candidates.map((candidate) => (
-                  <tr key={`${candidate.posting.document_id}-${candidate.posting.posting_index}`}>
+                  <tr
+                    key={`${candidate.posting.document_id}-${candidate.posting.posting_index}`}
+                    tabIndex={0}
+                    className="row-action"
+                    aria-label={`${candidate.journal_code}-${candidate.number} of ${candidate.amount}. Press Enter to confirm the match.`}
+                    onKeyDown={onEnter(() => void confirm(candidate))}
+                  >
                     <th scope="row">
                       {candidate.journal_code}-{candidate.number}
                     </th>
@@ -344,7 +374,7 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
                     <td className="amount">{candidate.amount}</td>
                     <td>{candidate.criteria.join(", ")}</td>
                     <td>
-                      <button type="button" className="primary" disabled={busy} onClick={() => void confirm(candidate)} aria-label={`Confirm the match with ${candidate.journal_code}-${candidate.number}`}>
+                      <button type="button" className="primary" disabled={busy} onClick={() => void confirm(candidate)} tabIndex={-1} aria-label={`Confirm the match with ${candidate.journal_code}-${candidate.number}`}>
                         Confirm match
                       </button>
                     </td>
@@ -416,13 +446,19 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
           </thead>
           <tbody>
             {matched.map((line) => (
-              <tr key={line.line_id}>
+              <tr
+                key={line.line_id}
+                tabIndex={0}
+                className="row-action"
+                aria-label={`Matched line of ${line.amount} on ${line.date}. Press Enter to remove its match.`}
+                onKeyDown={onEnter(() => void unmatch(line))}
+              >
                 <td>{line.date}</td>
                 <td>{line.description}</td>
                 <td className="amount">{line.amount}</td>
                 <td>{line.match_id}</td>
                 <td>
-                  <button type="button" disabled={busy} onClick={() => void unmatch(line)} aria-label={`Remove the match of the line of ${line.amount} on ${line.date}`}>
+                  <button type="button" disabled={busy} onClick={() => void unmatch(line)} tabIndex={-1} aria-label={`Remove the match of the line of ${line.amount} on ${line.date}`}>
                     Remove match
                   </button>
                 </td>
@@ -432,7 +468,19 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
         </table>
       )}
 
-      <form className="panel" onSubmit={save} aria-labelledby="statement-title">
+      <form
+        className="panel"
+        onSubmit={save}
+        aria-labelledby="statement-title"
+        onKeyDown={(event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+            event.preventDefault();
+            if (!event.repeat) {
+              void finalise();
+            }
+          }
+        }}
+      >
         <h2 id="statement-title">Statement</h2>
         <div className="fields">
           <label>
@@ -449,7 +497,7 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
             Save and show the difference <kbd>Enter</kbd>
           </button>
           <button type="button" className="primary" onClick={() => void finalise()} disabled={busy || status === undefined || status.state === "finalised"}>
-            Finalise
+            Finalise <kbd>Ctrl+Enter</kbd>
           </button>
         </div>
         {status !== undefined && (

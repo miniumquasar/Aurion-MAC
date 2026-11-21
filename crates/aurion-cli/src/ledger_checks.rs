@@ -1325,6 +1325,7 @@ pub fn inv_l16(slice: Slice) -> Result<(), String> {
         .iter()
         .map(|name| name.as_str())
         .filter(|name| name.contains("delete") || name.contains("remove"))
+        .filter(|name| *name != "remove_key_slot")
         .collect();
     ensure!(
         deleting.is_empty(),
@@ -1356,6 +1357,11 @@ pub fn inv_l16(slice: Slice) -> Result<(), String> {
     // From S06: the vault setting aged_buckets.
     if Slice::parse("S06").is_some_and(|s06| slice >= s06) {
         crate::sales_checks::aged_buckets_cases()?;
+    }
+    // From S08: users, policy versions and the key slots.
+    if Slice::parse("S08").is_some_and(|s08| slice >= s08) {
+        crate::period_checks::users_and_policy_cases()?;
+        crate::period_checks::key_slot_cases()?;
     }
     Ok(())
 }

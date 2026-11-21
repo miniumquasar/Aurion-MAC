@@ -183,6 +183,7 @@ pub fn audit_action_specs() -> Vec<AuditActionSpec> {
         "BACKUP_MADE",
         "RESTORE_ACCEPTED",
         "SCHEMA_MIGRATED",
+        "USER_CHANGED",
     ]
     .iter()
     .map(|code| AuditActionSpec::Action {

@@ -129,6 +129,7 @@ fn l4_declares_the_audit_codes_of_the_vault_lifecycle_from_s03() {
             "BACKUP_MADE",
             "RESTORE_ACCEPTED",
             "SCHEMA_MIGRATED",
+            "USER_CHANGED",
         ]
     );
 }

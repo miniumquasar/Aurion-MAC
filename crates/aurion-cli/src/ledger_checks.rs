@@ -1362,6 +1362,7 @@ pub fn inv_l16(slice: Slice) -> Result<(), String> {
     if Slice::parse("S08").is_some_and(|s08| slice >= s08) {
         crate::period_checks::users_and_policy_cases()?;
         crate::period_checks::key_slot_cases()?;
+        crate::period_checks::role_cases()?;
     }
     Ok(())
 }

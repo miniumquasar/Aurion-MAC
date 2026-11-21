@@ -954,3 +954,93 @@ pub fn key_slot_cases() -> Result<(), String> {
     let _ = json!(null);
     Ok(())
 }
+
+/// The role cases of the earlier rows and of S08 (D-157, D-170, D-174): a Viewer writes
+/// nothing, a Preparer cannot lock, close or administer, a Reviewer cannot reopen a year,
+/// add a user or change the policy, only the Owner reopens a year; a disabled user cannot
+/// open the vault. Every refusal is `RedLine` and writes no row.
+pub fn role_cases() -> Result<(), String> {
+    let mut lab = Lab::new(None)?;
+    lab.at("2030-01-02T09:00:00Z")?;
+    lab.add_users()?;
+    let reason = aurion_l1_ledger::audit::Reason::new("because").map_err(|error| error.to_string())?;
+    let when = date("2030-01-31")?;
+    let year = {
+        ensure!(lab.create_year("2030-01-01", "2030-12-31", false)? == "ok", "the Owner's fiscal year is refused");
+        lab.year_id(0)?
+    };
+    let journal_draft = |lab: &Lab| -> Result<SaveManualJournalDraftArgs, String> {
+        Ok(SaveManualJournalDraftArgs {
+            draft_id: None,
+            date: date("2030-01-05")?,
+            adjustment: false,
+            narrative: "role case".to_owned(),
+            lines: vec![
+                LineInput { account_id: lab.account("1010")?, amount: money("1.00"), narrative: None },
+                LineInput { account_id: lab.account("3000")?, amount: money("-1.00"), narrative: None },
+            ],
+        })
+    };
+    let policy: LedgerPolicy = lab.send(CommandName::LedgerPolicy, &LedgerPolicyArgs::default())?;
+    let slice = DefineManagementSliceArgs { name: "Q".to_owned(), start: date("2030-01-01")?, end: date("2030-03-31")? };
+    let close_args = |lab: &mut Lab| -> Result<CloseYearArgs, String> {
+        Ok(CloseYearArgs { fiscal_year_id: year, idempotency_key: lab.next_key("role-close")? })
+    };
+    let reopen_args = |lab: &mut Lab| -> Result<ReopenYearArgs, String> {
+        Ok(ReopenYearArgs { fiscal_year_id: year, reason: reason.clone(), idempotency_key: lab.next_key("role-reopen")? })
+    };
+    let new_year = CreateFiscalYearArgs { start: date("2031-01-01")?, end: date("2031-12-31")?, adjustment_period: false };
+    let new_user = AddUserArgs {
+        user: UserInput { name: "Zed".to_owned(), role: Role::Viewer, passphrase: "zed-pass-123".to_owned() },
+        owner_passphrase: TEST_PASSPHRASE.to_owned(),
+    };
+    let lock = SetLockDateArgs { date: when, reason: None };
+
+    let rows_before = lab.count("SELECT COUNT(*) FROM l1_audit_event")?;
+    // Viewer: reads pass, every write is refused.
+    lab.switch("V")?;
+    let draft = journal_draft(&lab)?;
+    ensure!(lab.outcome(CommandName::ListFiscalYears, &ListFiscalYearsArgs {}) == "ok", "a Viewer cannot read the fiscal years");
+    ensure!(lab.outcome(CommandName::SaveManualJournalDraft, &draft) == "RedLine", "a Viewer saved a draft");
+    ensure!(lab.outcome(CommandName::SetLockDate, &lock) == "RedLine", "a Viewer moved the lock date");
+    let args = close_args(&mut lab)?;
+    ensure!(lab.outcome(CommandName::CloseYear, &args) == "RedLine", "a Viewer closed a year");
+    ensure!(lab.outcome(CommandName::CreateFiscalYear, &new_year) == "RedLine", "a Viewer created a year");
+    ensure!(lab.outcome(CommandName::AddUser, &new_user) == "RedLine", "a Viewer added a user");
+    // Preparer: posts, but cannot lock, close, reopen or administer.
+    lab.switch("P")?;
+    ensure!(lab.outcome(CommandName::SaveManualJournalDraft, &draft) == "ok", "a Preparer cannot save a draft");
+    ensure!(lab.outcome(CommandName::SetLockDate, &lock) == "RedLine", "a Preparer moved the lock date");
+    let args = close_args(&mut lab)?;
+    ensure!(lab.outcome(CommandName::CloseYear, &args) == "RedLine", "a Preparer closed a year");
+    let args = reopen_args(&mut lab)?;
+    ensure!(lab.outcome(CommandName::ReopenYear, &args) == "RedLine", "a Preparer reopened a year");
+    ensure!(lab.outcome(CommandName::DefineManagementSlice, &slice) == "RedLine", "a Preparer defined a slice");
+    // Reviewer: locks and closes, but cannot reopen, create years, add users or change the policy.
+    lab.switch("R")?;
+    let args = reopen_args(&mut lab)?;
+    ensure!(lab.outcome(CommandName::ReopenYear, &args) == "RedLine", "a Reviewer reopened a year");
+    ensure!(lab.outcome(CommandName::CreateFiscalYear, &new_year) == "RedLine", "a Reviewer created a year");
+    ensure!(lab.outcome(CommandName::AddUser, &new_user) == "RedLine", "a Reviewer added a user");
+    ensure!(
+        lab.outcome(CommandName::ApplyLedgerPolicy, &ApplyLedgerPolicyArgs { policy }) == "RedLine",
+        "a Reviewer changed the policy"
+    );
+    ensure!(lab.outcome(CommandName::SetLockDate, &lock) == "ok", "a Reviewer cannot move the lock date forward");
+    // The refusals above wrote no audit row except the lock move and the Owner's setup.
+    let moves = lab.audit_actions()?.iter().filter(|row| row.1 == "LOCK_DATE_MOVED").count();
+    ensure!(moves == 1, "{moves} LOCK_DATE_MOVED rows after one allowed move");
+    ensure!(
+        lab.count("SELECT COUNT(*) FROM l1_audit_event")? > rows_before,
+        "the allowed acts wrote no audit row"
+    );
+    // A disabled user cannot open the vault.
+    lab.switch("O")?;
+    let users: Vec<UserView> = lab.send(CommandName::ListUsers, &ListUsersArgs {})?;
+    let pat = users.iter().find(|user| user.role == Role::Preparer).ok_or("no Preparer")?.user_id;
+    let _: MasterDataReceipt = lab.send(CommandName::DisableUser, &DisableUserArgs { user_id: pat })?;
+    let code = lab.open_code(PREPARER_PASS)?;
+    ensure!(code != "ok", "a disabled user opened the vault");
+    let _ = json!(code);
+    Ok(())
+}

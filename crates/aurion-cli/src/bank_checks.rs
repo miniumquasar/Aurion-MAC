@@ -414,7 +414,7 @@ fn matched() -> Result<Matched, String> {
 /// refused with `EquationFails` and nothing is finalised; 255000 finalises with
 /// `RECONCILIATION_FINALISED`. Reversing BS-1 commits; its bank posting is a new
 /// unreconciled item and the match rows are unchanged.
-pub fn inv_s08(_slice: Slice) -> Result<(), String> {
+pub fn inv_s08(slice: Slice) -> Result<(), String> {
     let Matched {
         mut bank,
         br: _br,
@@ -460,6 +460,10 @@ pub fn inv_s08(_slice: Slice) -> Result<(), String> {
             && bank.audit_count("RECONCILIATION_FINALISED")? == 1,
         "255000 does not finalise with RECONCILIATION_FINALISED"
     );
+    // From S08: a Finalised reconciliation is reopened by superseding it (D-188).
+    if Slice::parse("S08").is_some_and(|s08| slice >= s08) {
+        reopen_cases(&mut bank, &done)?;
+    }
     let dump = |bank: &Banking| {
         crate::ledger_checks::dump(
             &bank.bench.raw()?,
@@ -499,7 +503,7 @@ pub fn inv_s08(_slice: Slice) -> Result<(), String> {
 /// line and on the match rows abort; no command edits or deletes a line; the
 /// un-match of a line in a finalised reconciliation is refused with
 /// `ReconciliationFinalised` and writes nothing.
-pub fn inv_s09(_slice: Slice) -> Result<(), String> {
+pub fn inv_s09(slice: Slice) -> Result<(), String> {
     let Matched {
         mut bank, draft, ..
     } = matched()?;
@@ -566,6 +570,86 @@ pub fn inv_s09(_slice: Slice) -> Result<(), String> {
     ensure!(
         counts == (bank.rows("l2_match")?, bank.audit_count("MATCH_REMOVED")?),
         "a refused un-match wrote rows"
+    );
+    // From S08: once the reconciliation is superseded by a reopen, the line can be
+    // un-matched, and the original stays Finalised.
+    if Slice::parse("S08").is_some_and(|s08| slice >= s08) {
+        let bank_account = bank.bench.account("1000")?;
+        let listed = matching::list_reconciliations(bank.bench.ledger()?, bank_account)
+        .map_err(|error| format!("listing: {error}"))?;
+        let original = listed
+            .iter()
+            .find(|status| status.state == ReconciliationState::Finalised)
+            .ok_or_else(|| "no Finalised reconciliation".to_owned())?
+            .reconciliation_id;
+        let reason = aurion_l1_ledger::audit::Reason::new("a bank line was matched in error")
+            .map_err(|error| error.to_string())?;
+        let utc = bank.bench.tick()?;
+        let (ledger, actor) = bank.bench.session()?.parts();
+        matching::reopen_reconciliation(ledger, original, &reason, actor, utc)
+            .map_err(|error| format!("reopening: {error}"))?;
+        let utc = bank.bench.tick()?;
+        let (ledger, actor) = bank.bench.session()?.parts();
+        matching::unmatch(ledger, target, actor, utc)
+            .map_err(|error| format!("un-matching after the reopen: {error}"))?;
+        ensure!(
+            bank.audit_count("MATCH_REMOVED")? == counts.1 + 1,
+            "the un-match after the reopen wrote no MATCH_REMOVED row"
+        );
+        ensure!(
+            bank.bench
+                .count("SELECT COUNT(*) FROM l2_reconciliation WHERE state = 'finalised'")?
+                == 1,
+            "the original reconciliation is no longer Finalised"
+        );
+    }
+    Ok(())
+}
+
+/// The S08 cases of INV-S08: reopening a Finalised reconciliation writes a new Draft
+/// that supersedes it, with the same typed balance and the same match set, and one
+/// `RECONCILIATION_REOPENED` row; the original stays Finalised; a Draft cannot be
+/// reopened and a superseded reconciliation cannot be reopened twice.
+fn reopen_cases(bank: &mut Banking, done: &ReconciliationStatus) -> Result<(), String> {
+    let reason = aurion_l1_ledger::audit::Reason::new("late correction")
+        .map_err(|error| error.to_string())?;
+    let utc = bank.bench.tick()?;
+    let (ledger, actor) = bank.bench.session()?.parts();
+    let draft = matching::reopen_reconciliation(ledger, done.reconciliation_id, &reason, actor, utc)
+        .map_err(|error| format!("reopening: {error}"))?;
+    ensure!(
+        draft.state == ReconciliationState::Draft
+            && draft.supersedes == Some(done.reconciliation_id)
+            && draft.statement_balance.text == done.statement_balance.text
+            && draft.difference.text == "0.00",
+        "the reopened reconciliation is {draft:?}"
+    );
+    ensure!(
+        bank.audit_count("RECONCILIATION_REOPENED")? == 1,
+        "no single RECONCILIATION_REOPENED row"
+    );
+    let code = |result: Result<ReconciliationStatus, aurion_l2_subledger::DocumentError>| {
+        result.err().map(|error| error.code().to_owned())
+    };
+    let utc = bank.bench.tick()?;
+    let (ledger, actor) = bank.bench.session()?.parts();
+    ensure!(
+        code(matching::reopen_reconciliation(ledger, done.reconciliation_id, &reason, actor, utc))
+            .as_deref()
+            == Some("AlreadySuperseded"),
+        "reopening twice is not AlreadySuperseded"
+    );
+    let utc = bank.bench.tick()?;
+    let (ledger, actor) = bank.bench.session()?.parts();
+    ensure!(
+        code(matching::reopen_reconciliation(ledger, draft.reconciliation_id, &reason, actor, utc))
+            .as_deref()
+            == Some("NotFinalised"),
+        "reopening a Draft is not NotFinalised"
+    );
+    ensure!(
+        bank.audit_count("RECONCILIATION_REOPENED")? == 1,
+        "a refused reopen wrote an audit row"
     );
     Ok(())
 }

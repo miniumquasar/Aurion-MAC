@@ -288,7 +288,7 @@ fn selfcheck_returns_the_report_of_the_registered_handler() {
 }
 
 #[test]
-fn command_names_are_the_closed_list_of_s07() {
+fn command_names_are_the_closed_list_of_s08() {
     let names: Vec<&str> = CommandName::ALL.iter().map(|name| name.as_str()).collect();
     assert_eq!(
         names,
@@ -333,6 +333,26 @@ fn command_names_are_the_closed_list_of_s07() {
             "save_reconciliation",
             "list_reconciliations",
             "finalise_reconciliation",
+            "create_fiscal_year",
+            "list_fiscal_years",
+            "ledger_policy",
+            "apply_ledger_policy",
+            "set_lock_date",
+            "build_year_end_close",
+            "close_year",
+            "reopen_year",
+            "define_statutory_period",
+            "list_statutory_periods",
+            "transition_statutory_period",
+            "define_management_slice",
+            "list_management_slices",
+            "reopen_reconciliation",
+            "add_user",
+            "list_users",
+            "disable_user",
+            "set_role",
+            "change_passphrase",
+            "remove_key_slot",
         ]
     );
     for name in CommandName::ALL {

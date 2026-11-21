@@ -43,13 +43,13 @@ use super::{
     Clock, CommandError, CommandHandler, CommandName, CommandOutcome, CommandPayload, CommandSpec,
     Commands, FeatureTag,
 };
-use crate::permissions::{Role, Session};
+use crate::permissions::{self, ActFacts, Role, Session};
 
 /// Every role may read.
-const READERS: &[Role] = &[Role::Owner, Role::Reviewer, Role::Preparer, Role::Viewer];
+pub(super) const READERS: &[Role] = &[Role::Owner, Role::Reviewer, Role::Preparer, Role::Viewer];
 
 /// The roles that may write (enforced from S08).
-const WRITERS: &[Role] = &[Role::Owner, Role::Reviewer, Role::Preparer];
+pub(super) const WRITERS: &[Role] = &[Role::Owner, Role::Reviewer, Role::Preparer];
 
 /// A handler made of one function over the session, the handler's own
 /// argument struct and the clock.
@@ -128,12 +128,61 @@ fn list_manual_journal_drafts(
     )?)
 }
 
+/// Whether any of `accounts` carries the restricted-equity flag, read through
+/// `l1.chart.list_accounts` (D-170).
+fn touches_restricted(
+    session: &Session,
+    accounts: &[aurion_l1_ledger::chart::AccountId],
+) -> Result<bool, CommandError> {
+    let all = chart::list_accounts(session.connection(), &aurion_l1_ledger::chart::ChartFilter::default())?;
+    Ok(accounts.iter().any(|id| {
+        all.iter().any(|account| {
+            account.account_id == *id
+                && account
+                    .flags
+                    .contains(&aurion_l1_ledger::chart::AccountFlag::RestrictedEquity)
+        })
+    }))
+}
+
+/// The facts of a reversal: the `adjustment` flag and the accounts of the original.
+fn reversal_facts(
+    session: &Session,
+    document: aurion_l1_ledger::posting::DocumentId,
+    command: CommandName,
+) -> Result<ActFacts, CommandError> {
+    let mut facts = ActFacts::of(command);
+    let filter = DocumentFilter {
+        book_id: session.book_id(),
+        document_type: None,
+        journal_code: None,
+        range: None,
+    };
+    if let Some(original) = posting::list_documents(session.connection(), &filter)?
+        .into_iter()
+        .find(|view| view.document_id == document)
+    {
+        facts.adjustment = original.intent.header.adjustment;
+        let accounts: Vec<_> = original.intent.postings.iter().map(|line| line.account_id).collect();
+        facts.restricted_equity = touches_restricted(session, &accounts)?;
+    }
+    Ok(facts)
+}
+
 fn post_manual_journal(
     session: &mut Session,
     arguments: PostManualJournalArgs,
     clock: &dyn Clock,
 ) -> Result<CommitReceipt, CommandError> {
     let (today, utc) = (clock.today(), clock.now());
+    let drafts = journal::list_manual_journal_drafts(session.connection(), session.book_id())?;
+    if let Some(draft) = drafts.iter().find(|draft| draft.draft_id == arguments.draft_id) {
+        let accounts: Vec<_> = draft.input.lines.iter().map(|line| line.account_id).collect();
+        let mut facts = ActFacts::of(CommandName::PostManualJournal);
+        facts.adjustment = draft.input.adjustment;
+        facts.restricted_equity = touches_restricted(session, &accounts)?;
+        permissions::authorize_act(session, &facts)?;
+    }
     let (ledger, actor) = session.parts();
     Ok(journal::post_manual_journal_draft(
         ledger,
@@ -151,6 +200,8 @@ fn reverse_manual_journal(
     clock: &dyn Clock,
 ) -> Result<CommitReceipt, CommandError> {
     let utc = clock.now();
+    let facts = reversal_facts(session, arguments.document_id, CommandName::ReverseManualJournal)?;
+    permissions::authorize_act(session, &facts)?;
     let (ledger, actor) = session.parts();
     Ok(journal::reverse_manual_journal(
         ledger,
@@ -299,6 +350,13 @@ fn post_document(
     clock: &dyn Clock,
 ) -> Result<CommitReceipt, CommandError> {
     let (today, utc) = (clock.today(), clock.now());
+    if let Ok(built) = documents::build_intent(session.connection(), arguments.draft_id, &DETERMINER) {
+        let accounts: Vec<_> = built.intent.postings.iter().map(|line| line.account_id).collect();
+        let mut facts = ActFacts::of(CommandName::PostDocument);
+        facts.adjustment = built.intent.header.adjustment;
+        facts.restricted_equity = touches_restricted(session, &accounts)?;
+        permissions::authorize_act(session, &facts)?;
+    }
     let (ledger, actor) = session.parts();
     let provenance = ProvenanceFacts::authored(actor, utc);
     Ok(documents::post(
@@ -319,6 +377,8 @@ fn reverse_document(
     clock: &dyn Clock,
 ) -> Result<CommitReceipt, CommandError> {
     let utc = clock.now();
+    let facts = reversal_facts(session, arguments.document_id, CommandName::ReverseDocument)?;
+    permissions::authorize_act(session, &facts)?;
     let (ledger, actor) = session.parts();
     Ok(documents::reverse(
         ledger,
@@ -416,6 +476,9 @@ fn code_statement_line(
     clock: &dyn Clock,
 ) -> Result<documents::CodingReceipt, CommandError> {
     let (today, utc) = (clock.today(), clock.now());
+    let mut facts = ActFacts::of(CommandName::CodeStatementLine);
+    facts.restricted_equity = touches_restricted(session, &[arguments.coding.account_id])?;
+    permissions::authorize_act(session, &facts)?;
     let (ledger, actor) = session.parts();
     let provenance = ProvenanceFacts::authored(actor, utc);
     Ok(documents::code_statement_line(
@@ -509,7 +572,7 @@ fn finalise_reconciliation(
 }
 
 /// Registers one offline command that runs in a session.
-fn add<A, R>(
+pub(super) fn add<A, R>(
     commands: &mut Commands,
     name: CommandName,
     roles: &'static [Role],
@@ -533,7 +596,7 @@ where
 /// Registers every S01 and S02 handler of L4. When one of the commands already has
 /// a handler nothing is registered.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
-    const OWNED: [CommandName; 32] = [
+    const OWNED: [CommandName; 52] = [
         CommandName::SaveAccount,
         CommandName::ListAccounts,
         CommandName::SaveManualJournalDraft,
@@ -566,6 +629,26 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::SaveReconciliation,
         CommandName::ListReconciliations,
         CommandName::FinaliseReconciliation,
+        CommandName::CreateFiscalYear,
+        CommandName::ListFiscalYears,
+        CommandName::LedgerPolicy,
+        CommandName::ApplyLedgerPolicy,
+        CommandName::SetLockDate,
+        CommandName::BuildYearEndClose,
+        CommandName::CloseYear,
+        CommandName::ReopenYear,
+        CommandName::DefineStatutoryPeriod,
+        CommandName::ListStatutoryPeriods,
+        CommandName::TransitionStatutoryPeriod,
+        CommandName::DefineManagementSlice,
+        CommandName::ListManagementSlices,
+        CommandName::ReopenReconciliation,
+        CommandName::AddUser,
+        CommandName::ListUsers,
+        CommandName::DisableUser,
+        CommandName::SetRole,
+        CommandName::ChangePassphrase,
+        CommandName::RemoveKeySlot,
     ];
     if OWNED.iter().any(|name| commands.is_registered(*name)) {
         return Err(CommandError::DuplicateCommand);
@@ -681,5 +764,6 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::FinaliseReconciliation,
         WRITERS,
         finalise_reconciliation,
-    )
+    )?;
+    super::handlers_s08::register(commands)
 }

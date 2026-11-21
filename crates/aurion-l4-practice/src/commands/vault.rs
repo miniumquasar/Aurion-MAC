@@ -368,6 +368,7 @@ impl Commands {
     /// Sets the strength of the Argon2id parameters of new vaults.
     pub fn set_kdf_profile(&mut self, profile: KdfProfile) {
         self.kdf_profile = profile;
+        permissions::use_floor_kdf(profile == KdfProfile::Floor);
     }
 
     /// `l0.vault_container.migrate` with the registered units: against the
@@ -923,6 +924,7 @@ pub fn migration_units() -> Vec<MigrationUnit> {
         }
     };
     let mut units = vec![unit("l4", 2, include_str!("../../migrations/0002_l4.sql"))];
+    units.push(unit("l4", 11, include_str!("../../migrations/0011_l4_s08.sql")));
     units.extend(
         aurion_l2_subledger::MIGRATIONS
             .iter()

@@ -1,0 +1,167 @@
+//! The role table and the argument-dependent red lines (S08, D-88, D-157, D-170,
+//! D-174). Every role check of the application sits in this module and nowhere
+//! else (INV-L13): L1 and L2 do none.
+
+use aurion_l1_ledger::period::StatutoryPeriodState;
+use serde::{Deserialize, Serialize};
+
+use super::{Role, Session};
+use crate::commands::{CommandError, CommandName};
+
+const EVERY_USER: &[Role] = &[Role::Owner, Role::Reviewer, Role::Preparer, Role::Viewer];
+const POSTING_RIGHTS: &[Role] = &[Role::Owner, Role::Reviewer, Role::Preparer];
+const REVIEWER_OR_OWNER: &[Role] = &[Role::Owner, Role::Reviewer];
+const OWNER: &[Role] = &[Role::Owner];
+
+/// The least restrictive roles a command name allows (§9). A command that needs no
+/// session is not asked.
+#[must_use]
+pub fn roles_of(command: CommandName) -> &'static [Role] {
+    use CommandName as C;
+    match command {
+        // Reads, and the acts of every Active user: closing the vault (D-174) and
+        // changing one's own passphrase.
+        C::Selfcheck
+        | C::ListAccounts
+        | C::ListManualJournalDrafts
+        | C::TrialBalance
+        | C::ListDocuments
+        | C::ProfitAndLoss
+        | C::BalanceSheet
+        | C::DrillDown
+        | C::ListContacts
+        | C::ListTaxCodes
+        | C::PreviewDocument
+        | C::ListOpenItems
+        | C::AgedList
+        | C::ListStatementLines
+        | C::FindCandidates
+        | C::ListReconciliations
+        | C::ListFiscalYears
+        | C::LedgerPolicy
+        | C::ListStatutoryPeriods
+        | C::ListManagementSlices
+        | C::BuildYearEndClose
+        | C::ListUsers
+        | C::CloseVault
+        | C::ChangePassphrase
+        | C::CreateVault
+        | C::OpenVault
+        | C::RestoreVault => EVERY_USER,
+        // Any human with posting rights (D-157), and a backup (D-174).
+        C::SaveAccount
+        | C::SaveManualJournalDraft
+        | C::PostManualJournal
+        | C::ReverseManualJournal
+        | C::SaveContact
+        | C::SaveTaxCode
+        | C::SaveDocumentDraft
+        | C::PostDocument
+        | C::ReverseDocument
+        | C::Allocate
+        | C::Unallocate
+        | C::ImportBankCsv
+        | C::CodeStatementLine
+        | C::ConfirmMatch
+        | C::Unmatch
+        | C::SaveReconciliation
+        | C::FinaliseReconciliation
+        | C::BackupVault => POSTING_RIGHTS,
+        // Lock, year-end close, Finalise a statutory period, reopen a reconciliation.
+        C::SetLockDate
+        | C::CloseYear
+        | C::TransitionStatutoryPeriod
+        | C::ReopenReconciliation => REVIEWER_OR_OWNER,
+        // The Owner's acts.
+        C::CreateFiscalYear
+        | C::DefineStatutoryPeriod
+        | C::DefineManagementSlice
+        | C::ApplyLedgerPolicy
+        | C::ReopenYear
+        | C::AddUser
+        | C::DisableUser
+        | C::SetRole
+        | C::RemoveKeySlot
+        | C::SaveVaultSetting
+        | C::AcceptRestore => OWNER,
+    }
+}
+
+/// Whether the user's role is one of `allowed`.
+pub(crate) fn permits(session: &Session, allowed: &[Role]) -> bool {
+    allowed.contains(&session.role())
+}
+
+/// Refuses with `RedLine` unless the session's user is an Owner.
+pub(crate) fn require_owner(session: &Session) -> Result<(), CommandError> {
+    if permits(session, OWNER) {
+        Ok(())
+    } else {
+        Err(CommandError::RedLine)
+    }
+}
+
+/// Which way a lock-date change moves the date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LockMove {
+    /// A first lock date, or a later one than the current.
+    Forward,
+    /// An earlier one than the current.
+    Back,
+}
+
+/// What a handler reads before any write, for `authorize_act` (D-170).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActFacts {
+    /// The command.
+    pub command: CommandName,
+    /// The `adjustment` flag of the intent to be committed (for a reversal, of the
+    /// original).
+    pub adjustment: bool,
+    /// Whether a posting touches an account whose restricted-equity flag is set.
+    pub restricted_equity: bool,
+    /// For `set_lock_date`, the direction of the move.
+    pub lock_move: Option<LockMove>,
+    /// For `transition_statutory_period`, the from and the to state.
+    pub statutory_transition: Option<(StatutoryPeriodState, StatutoryPeriodState)>,
+}
+
+impl ActFacts {
+    /// Facts of a command with nothing argument-dependent.
+    #[must_use]
+    pub fn of(command: CommandName) -> ActFacts {
+        ActFacts {
+            command,
+            adjustment: false,
+            restricted_equity: false,
+            lock_move: None,
+            statutory_transition: None,
+        }
+    }
+}
+
+/// `l4.permissions.authorize_act`: the rows of the red-line table that depend on
+/// the arguments. An adjustment posting or a posting to a restricted-equity account:
+/// Reviewer or Owner. A lock-date move back: Owner. To Finalised: Reviewer or Owner.
+/// Finalised to Open: Owner. A breach is `RedLine`, and the handler writes nothing.
+pub fn authorize_act(session: &Session, facts: &ActFacts) -> Result<(), CommandError> {
+    let refuse = || Err(CommandError::RedLine);
+    if (facts.adjustment || facts.restricted_equity) && !permits(session, REVIEWER_OR_OWNER) {
+        return refuse();
+    }
+    if facts.lock_move == Some(LockMove::Back) && !permits(session, OWNER) {
+        return refuse();
+    }
+    if let Some((from, to)) = facts.statutory_transition {
+        let allowed = match (from, to) {
+            (StatutoryPeriodState::Finalised, StatutoryPeriodState::Open) => OWNER,
+            (_, StatutoryPeriodState::Finalised) => REVIEWER_OR_OWNER,
+            _ => POSTING_RIGHTS,
+        };
+        if !permits(session, allowed) {
+            return refuse();
+        }
+    }
+    Ok(())
+}

@@ -739,7 +739,11 @@ fn a_user_who_is_not_the_owner_cannot_accept_a_restore() {
     session
         .connection()
         .sqlite()
-        .execute("UPDATE l4_user SET role = 'viewer'", [])
+        .execute(
+            "INSERT INTO l4_user_version (user_id, version, name, role, state, audit_seq) \
+             SELECT user_id, 2, name, 'viewer', state, NULL FROM l4_user_version WHERE version = 1",
+            [],
+        )
         .unwrap();
     env.close(&restored.session);
     let staged = env

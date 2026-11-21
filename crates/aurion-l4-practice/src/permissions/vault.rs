@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
-use super::{NEXT_SESSION, Role, Session, actor_of, built_in_actor};
+use super::{NEXT_SESSION, Session, actor_of, built_in_actor};
 use crate::commands::CommandError;
 use std::sync::atomic::Ordering;
 
@@ -71,17 +71,6 @@ pub(crate) fn creation_actor() -> Result<HumanActor, LedgerError> {
     built_in_actor("vault-creation")
 }
 
-/// The role as stored.
-fn role_of(text: &str) -> Option<Role> {
-    Some(match text {
-        "owner" => Role::Owner,
-        "reviewer" => Role::Reviewer,
-        "preparer" => Role::Preparer,
-        "viewer" => Role::Viewer,
-        _ => return None,
-    })
-}
-
 /// Inserts the creating Owner and binds the passphrase slot and the
 /// recovery slot to that user; the binding never changes (D-172).
 pub(crate) fn bind_owner(
@@ -98,6 +87,12 @@ pub(crate) fn bind_owner(
         let sql = unit.sql();
         sql.execute(
             "INSERT INTO l4_user (user_id, name, role, state) VALUES (1, ?1, 'owner', 'active')",
+            [owner_name],
+        )
+        .map_err(LedgerError::from)?;
+        sql.execute(
+            "INSERT INTO l4_user_version (user_id, version, name, role, state, audit_seq) \
+             VALUES (1, 1, ?1, 'owner', 'active', NULL)",
             [owner_name],
         )
         .map_err(LedgerError::from)?;
@@ -176,33 +171,14 @@ pub(crate) fn authenticate_vault(
     ledger: LedgerConnection,
     keep: VaultKeep,
 ) -> Result<Session, CommandError> {
-    let found = ledger
-        .sqlite()
-        .query_row(
-            "SELECT u.user_id, u.role, u.state FROM l4_key_slot_binding b \
-             JOIN l4_user u ON u.user_id = b.user_id WHERE b.slot_id = ?1",
-            [keep.slot_id.0],
-            |row| {
-                Ok((
-                    row.get::<_, i64>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                ))
-            },
-        )
-        .optional()
-        .map_err(LedgerError::from)?;
+    let found = super::users::user_of_slot(ledger.sqlite(), keep.slot_id.0)?
+        .map(|(user, role, state)| (user, role, state));
     let Some((user, role, state)) = found else {
         return Err(CommandError::Other("SlotNotBound".to_owned()));
     };
-    if state != "active" {
+    if state != super::users::UserState::Active {
         return Err(CommandError::UserDisabled);
     }
-    let role = role_of(&role).ok_or_else(|| {
-        CommandError::Ledger(LedgerError::StorageFailed(
-            "l4_user holds an unknown role".to_owned(),
-        ))
-    })?;
     let book = chart::book(&ledger)?;
     let session_id = format!("session-{}", NEXT_SESSION.fetch_add(1, Ordering::Relaxed));
     let user_id: UserId = user.to_string().parse()?;

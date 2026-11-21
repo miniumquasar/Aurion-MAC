@@ -5,6 +5,10 @@
 //! book from the session (D-184). Results are the kernel's own result types.
 
 use aurion_l1_ledger::Date;
+use aurion_l1_ledger::audit::{Reason, UserId};
+use aurion_l1_ledger::period::{FiscalYearId, LedgerPolicy, StatutoryPeriodId, StatutoryPeriodState};
+use aurion_l2_subledger::ids::ReconciliationId;
+use crate::permissions::{Role, UserInput};
 use aurion_l1_ledger::chart::{AccountInput, ChartFilter};
 use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId};
 use aurion_l1_ledger::posting::{
@@ -307,4 +311,205 @@ pub struct ListReconciliationsArgs {
 pub struct FinaliseReconciliationArgs {
     /// The Draft to finalise.
     pub reconciliation_id: aurion_l2_subledger::ids::ReconciliationId,
+}
+
+/// The arguments of `create_fiscal_year`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreateFiscalYearArgs {
+    /// The first day.
+    pub start: Date,
+    /// The last day.
+    pub end: Date,
+    /// Whether the year has an adjustment period.
+    pub adjustment_period: bool,
+}
+
+/// The arguments of `list_fiscal_years`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListFiscalYearsArgs {}
+
+/// The arguments of `ledger_policy`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LedgerPolicyArgs {
+    /// The date the policy is read for; today when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<Date>,
+}
+
+/// The arguments of `apply_ledger_policy`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ApplyLedgerPolicyArgs {
+    /// The policy to apply; a relaxation of the one in force is refused.
+    pub policy: LedgerPolicy,
+}
+
+/// The arguments of `set_lock_date`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetLockDateArgs {
+    /// The new lock date.
+    pub date: Date,
+    /// Why; required to move the date back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<Reason>,
+}
+
+/// The arguments of `build_year_end_close`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BuildYearEndCloseArgs {
+    /// The fiscal year.
+    pub fiscal_year_id: FiscalYearId,
+}
+
+/// The arguments of `close_year`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CloseYearArgs {
+    /// The fiscal year.
+    pub fiscal_year_id: FiscalYearId,
+    /// The key of this posting call.
+    pub idempotency_key: IdempotencyKey,
+}
+
+/// The arguments of `reopen_year`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReopenYearArgs {
+    /// The fiscal year.
+    pub fiscal_year_id: FiscalYearId,
+    /// Why the year is reopened.
+    pub reason: Reason,
+    /// The key of this posting call.
+    pub idempotency_key: IdempotencyKey,
+}
+
+/// The arguments of `define_statutory_period`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefineStatutoryPeriodArgs {
+    /// The obligation code; `manual` under the manual determiner.
+    pub obligation: String,
+    /// The period's code.
+    pub code: String,
+    /// The first day.
+    pub start: Date,
+    /// The last day.
+    pub end: Date,
+}
+
+/// The arguments of `list_statutory_periods`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListStatutoryPeriodsArgs {
+    /// Only this obligation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub obligation: Option<String>,
+    /// Only periods containing this date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub containing: Option<Date>,
+    /// Only periods in this state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<StatutoryPeriodState>,
+}
+
+/// The arguments of `transition_statutory_period`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TransitionStatutoryPeriodArgs {
+    /// The period.
+    pub statutory_period_id: StatutoryPeriodId,
+    /// The state to move to.
+    pub to: StatutoryPeriodState,
+    /// Why; required to return a Finalised period to Open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<Reason>,
+}
+
+/// The arguments of `define_management_slice`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefineManagementSliceArgs {
+    /// The slice's name.
+    pub name: String,
+    /// The first day.
+    pub start: Date,
+    /// The last day.
+    pub end: Date,
+}
+
+/// The arguments of `list_management_slices`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListManagementSlicesArgs {}
+
+/// The arguments of `reopen_reconciliation`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReopenReconciliationArgs {
+    /// The Finalised reconciliation.
+    pub reconciliation_id: ReconciliationId,
+    /// Why it is reopened.
+    pub reason: Reason,
+}
+
+/// The arguments of `add_user`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddUserArgs {
+    /// The new user.
+    pub user: UserInput,
+    /// The Owner's current passphrase, which unwraps the data key.
+    pub owner_passphrase: String,
+}
+
+/// The arguments of `list_users`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListUsersArgs {}
+
+/// The arguments of `disable_user`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DisableUserArgs {
+    /// The user.
+    pub user_id: UserId,
+}
+
+/// The arguments of `set_role`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetRoleArgs {
+    /// The user.
+    pub user_id: UserId,
+    /// The new role.
+    pub role: Role,
+}
+
+/// The arguments of `remove_key_slot`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveKeySlotArgs {
+    /// The user whose passphrase slot is removed.
+    pub user_id: UserId,
+}
+
+/// The arguments of `change_passphrase`.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChangePassphraseArgs {
+    /// The current passphrase.
+    pub current: String,
+    /// The new passphrase.
+    pub new: String,
+}
+
+impl std::fmt::Debug for ChangePassphraseArgs {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("ChangePassphraseArgs(..)")
+    }
 }

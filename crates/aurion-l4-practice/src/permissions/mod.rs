@@ -18,8 +18,15 @@ use ts_rs::TS;
 
 use crate::commands::{CommandError, CommandName};
 
+mod roles;
+mod users;
 mod vault;
 
+pub use self::roles::{ActFacts, LockMove, authorize_act, roles_of};
+pub use self::users::{
+    UserInput, UserState, UserView, add_user, change_passphrase, disable_user, list_users,
+    remove_key_slot, set_role, use_floor_kdf,
+};
 pub use self::vault::{SetupAnswers, VaultSettingChange, save_vault_setting, vault_setting};
 pub(crate) use self::vault::{
     authenticate_vault, bind_owner, creation_actor, record, record_as, store_first_setup_answers,
@@ -228,12 +235,15 @@ pub fn authenticate(ledger: LedgerConnection) -> Result<Session, CommandError> {
     })
 }
 
-/// `l4.permissions.authorize`: before S08 it checks only that the command
-/// exists and that the user is Active. The built-in user is always Active.
+/// `l4.permissions.authorize`: from S08 the command name is checked against the
+/// least restrictive roles that name allows (§9), and a Disabled user is refused
+/// (`UserDisabled`). A breach is `RedLine` and the handler never runs. The rows
+/// that depend on the arguments are `authorize_act`.
 pub fn authorize(session: &Session, command: CommandName) -> Result<Authorization, CommandError> {
-    // A named exception before roles are enforced in S08: accepting a
-    // restored copy is for an Owner.
-    if command == CommandName::AcceptRestore && session.role != Role::Owner {
+    if users::state_of(session.connection().sqlite(), session.user_id()) == UserState::Disabled {
+        return Err(CommandError::UserDisabled);
+    }
+    if !roles::permits(session, roles_of(command)) {
         return Err(CommandError::RedLine);
     }
     Ok(Authorization {

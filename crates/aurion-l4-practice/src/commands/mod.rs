@@ -25,6 +25,7 @@ use crate::permissions::{self, Role, Session, SessionView};
 
 pub mod args;
 mod handlers;
+mod handlers_s08;
 mod selfcheck;
 pub mod vault;
 
@@ -120,6 +121,46 @@ pub enum CommandName {
     ListReconciliations,
     /// Finalises a reconciliation when the equation holds (S07).
     FinaliseReconciliation,
+    /// Defines a fiscal year (S08).
+    CreateFiscalYear,
+    /// Reads the lock date and the fiscal years (S08).
+    ListFiscalYears,
+    /// Reads the ledger policy in force (S08).
+    LedgerPolicy,
+    /// Tightens the ledger policy (S08).
+    ApplyLedgerPolicy,
+    /// Moves the lock date (S08).
+    SetLockDate,
+    /// Previews the year-end close; writes nothing (S08).
+    BuildYearEndClose,
+    /// Posts the year-end close (S08).
+    CloseYear,
+    /// Reopens a closed year (S08).
+    ReopenYear,
+    /// Defines a statutory period (S08).
+    DefineStatutoryPeriod,
+    /// Lists statutory periods (S08).
+    ListStatutoryPeriods,
+    /// Moves a statutory period between states (S08).
+    TransitionStatutoryPeriod,
+    /// Defines a management slice (S08).
+    DefineManagementSlice,
+    /// Lists management slices (S08).
+    ListManagementSlices,
+    /// Reopens a Finalised reconciliation (S08).
+    ReopenReconciliation,
+    /// Adds a user with a passphrase and a role (S08).
+    AddUser,
+    /// Lists the users (S08).
+    ListUsers,
+    /// Disables a user (S08).
+    DisableUser,
+    /// Changes a user's role (S08).
+    SetRole,
+    /// Changes the session user's own passphrase (S08).
+    ChangePassphrase,
+    /// Removes a user's key slot (S08).
+    RemoveKeySlot,
 }
 
 impl CommandName {
@@ -165,6 +206,26 @@ impl CommandName {
         CommandName::SaveReconciliation,
         CommandName::ListReconciliations,
         CommandName::FinaliseReconciliation,
+        CommandName::CreateFiscalYear,
+        CommandName::ListFiscalYears,
+        CommandName::LedgerPolicy,
+        CommandName::ApplyLedgerPolicy,
+        CommandName::SetLockDate,
+        CommandName::BuildYearEndClose,
+        CommandName::CloseYear,
+        CommandName::ReopenYear,
+        CommandName::DefineStatutoryPeriod,
+        CommandName::ListStatutoryPeriods,
+        CommandName::TransitionStatutoryPeriod,
+        CommandName::DefineManagementSlice,
+        CommandName::ListManagementSlices,
+        CommandName::ReopenReconciliation,
+        CommandName::AddUser,
+        CommandName::ListUsers,
+        CommandName::DisableUser,
+        CommandName::SetRole,
+        CommandName::ChangePassphrase,
+        CommandName::RemoveKeySlot,
     ];
 
     /// The name as it is written on the channel.
@@ -210,6 +271,26 @@ impl CommandName {
             CommandName::SaveReconciliation => "save_reconciliation",
             CommandName::ListReconciliations => "list_reconciliations",
             CommandName::FinaliseReconciliation => "finalise_reconciliation",
+            CommandName::CreateFiscalYear => "create_fiscal_year",
+            CommandName::ListFiscalYears => "list_fiscal_years",
+            CommandName::LedgerPolicy => "ledger_policy",
+            CommandName::ApplyLedgerPolicy => "apply_ledger_policy",
+            CommandName::SetLockDate => "set_lock_date",
+            CommandName::BuildYearEndClose => "build_year_end_close",
+            CommandName::CloseYear => "close_year",
+            CommandName::ReopenYear => "reopen_year",
+            CommandName::DefineStatutoryPeriod => "define_statutory_period",
+            CommandName::ListStatutoryPeriods => "list_statutory_periods",
+            CommandName::TransitionStatutoryPeriod => "transition_statutory_period",
+            CommandName::DefineManagementSlice => "define_management_slice",
+            CommandName::ListManagementSlices => "list_management_slices",
+            CommandName::ReopenReconciliation => "reopen_reconciliation",
+            CommandName::AddUser => "add_user",
+            CommandName::ListUsers => "list_users",
+            CommandName::DisableUser => "disable_user",
+            CommandName::SetRole => "set_role",
+            CommandName::ChangePassphrase => "change_passphrase",
+            CommandName::RemoveKeySlot => "remove_key_slot",
         }
     }
 
@@ -259,7 +340,27 @@ impl CommandName {
             | CommandName::Unmatch
             | CommandName::SaveReconciliation
             | CommandName::ListReconciliations
-            | CommandName::FinaliseReconciliation => None,
+            | CommandName::FinaliseReconciliation
+            | CommandName::CreateFiscalYear
+            | CommandName::ListFiscalYears
+            | CommandName::LedgerPolicy
+            | CommandName::ApplyLedgerPolicy
+            | CommandName::SetLockDate
+            | CommandName::BuildYearEndClose
+            | CommandName::CloseYear
+            | CommandName::ReopenYear
+            | CommandName::DefineStatutoryPeriod
+            | CommandName::ListStatutoryPeriods
+            | CommandName::TransitionStatutoryPeriod
+            | CommandName::DefineManagementSlice
+            | CommandName::ListManagementSlices
+            | CommandName::ReopenReconciliation
+            | CommandName::AddUser
+            | CommandName::ListUsers
+            | CommandName::DisableUser
+            | CommandName::SetRole
+            | CommandName::ChangePassphrase
+            | CommandName::RemoveKeySlot => None,
         }
     }
 }
@@ -321,7 +422,15 @@ impl CommandPayload {
     /// The argument struct in the payload; `ShapeInvalid` when the payload
     /// is not one.
     pub fn read<T: for<'de> Deserialize<'de>>(&self) -> Result<T, CommandError> {
-        serde_json::from_value(self.0.clone()).map_err(|_| CommandError::ShapeInvalid)
+        serde_json::from_value(self.0.clone()).map_err(|error| {
+            // A `Reason` cannot be built from empty text, so a payload that holds
+            // one is refused here, before any handler runs (D-149).
+            if error.to_string().contains("ReasonRequired") {
+                CommandError::Ledger(LedgerError::ReasonRequired)
+            } else {
+                CommandError::ShapeInvalid
+            }
+        })
     }
 }
 

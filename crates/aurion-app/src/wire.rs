@@ -23,8 +23,11 @@ use aurion_l1_ledger::posting::{
     self, CommitReceipt, DateRange, DocumentId, DocumentView, DrillResult, DrillTarget,
     IdempotencyKey, PeriodSelector, Statement, StatementCellRef, TrialBalance,
 };
-use aurion_l2_subledger::documents::{ContactView, DocumentPreview, TaxCodeView};
-use aurion_l2_subledger::ids::DraftId;
+use aurion_l2_subledger::documents::{CodingReceipt, ContactView, DocumentPreview, TaxCodeView};
+use aurion_l2_subledger::ids::{DraftId, MatchId};
+use aurion_l2_subledger::matching::{
+    ImportBatchResult, MatchCandidate, ReconciliationStatus, StatementLineView,
+};
 use aurion_l2_subledger::open_items::{AgedList, AllocationReceipt, OpenItem};
 use aurion_l4_practice::commands::args::{
     BalanceSheetArgs, DrillDownArgs, ListAccountsArgs, ListDocumentsArgs,
@@ -44,6 +47,12 @@ use aurion_money::MoneyText;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::wire_bank::{
+    CandidateRecord, CodeStatementLineRequest, CodingReceiptRecord, ConfirmMatchRequest,
+    FinaliseReconciliationRequest, FindCandidatesRequest, ImportBankCsvRequest, ImportResultRecord,
+    ListReconciliationsRequest, ListStatementLinesRequest, MatchReceiptRecord, ReconciliationRecord,
+    SaveReconciliationRequest, BankLineRecord, UnmatchRequest,
+};
 use crate::wire_documents::{
     AgedListRecord, AgedListRequest, AllocateRequest, AllocationReceiptRecord, ContactRecord,
     ListContactsRequest, ListOpenItemsRequest, ListTaxCodesRequest, OpenItemRecord,
@@ -158,6 +167,24 @@ pub enum CommandArgs {
     Unallocate(UnallocateRequest),
     /// Reads an aged list.
     AgedList(AgedListRequest),
+    /// Reads a bank CSV under a column mapping.
+    ImportBankCsv(ImportBankCsvRequest),
+    /// Lists the statement lines of a bank account.
+    ListStatementLines(ListStatementLinesRequest),
+    /// Codes a statement line into a bank spend or receipt and matches it.
+    CodeStatementLine(CodeStatementLineRequest),
+    /// Lists the candidates for a statement line.
+    FindCandidates(FindCandidatesRequest),
+    /// Confirms a match.
+    ConfirmMatch(ConfirmMatchRequest),
+    /// Cancels a match.
+    Unmatch(UnmatchRequest),
+    /// Saves a Draft reconciliation.
+    SaveReconciliation(SaveReconciliationRequest),
+    /// Lists the reconciliations of a bank account.
+    ListReconciliations(ListReconciliationsRequest),
+    /// Finalises a reconciliation.
+    FinaliseReconciliation(FinaliseReconciliationRequest),
 }
 
 /// The answer of the channel, one variant per result type. Posting and
@@ -210,6 +237,20 @@ pub enum CommandResult {
     AllocationReceipt(AllocationReceiptRecord),
     /// The answer of `aged_list`.
     AgedList(AgedListRecord),
+    /// The answer of `import_bank_csv`.
+    ImportResult(ImportResultRecord),
+    /// The answer of `list_statement_lines`.
+    StatementLineList(Vec<BankLineRecord>),
+    /// The answer of `code_statement_line`.
+    CodingReceipt(CodingReceiptRecord),
+    /// The answer of `find_candidates`.
+    CandidateList(Vec<CandidateRecord>),
+    /// The answer of `confirm_match` and `unmatch`.
+    MatchReceipt(MatchReceiptRecord),
+    /// The answer of `save_reconciliation` and `finalise_reconciliation`.
+    Reconciliation(ReconciliationRecord),
+    /// The answer of `list_reconciliations`.
+    ReconciliationList(Vec<ReconciliationRecord>),
 }
 
 /// The five account types.
@@ -1236,6 +1277,15 @@ impl CommandArgs {
             CommandArgs::Allocate(_) => CommandName::Allocate,
             CommandArgs::Unallocate(_) => CommandName::Unallocate,
             CommandArgs::AgedList(_) => CommandName::AgedList,
+            CommandArgs::ImportBankCsv(_) => CommandName::ImportBankCsv,
+            CommandArgs::ListStatementLines(_) => CommandName::ListStatementLines,
+            CommandArgs::CodeStatementLine(_) => CommandName::CodeStatementLine,
+            CommandArgs::FindCandidates(_) => CommandName::FindCandidates,
+            CommandArgs::ConfirmMatch(_) => CommandName::ConfirmMatch,
+            CommandArgs::Unmatch(_) => CommandName::Unmatch,
+            CommandArgs::SaveReconciliation(_) => CommandName::SaveReconciliation,
+            CommandArgs::ListReconciliations(_) => CommandName::ListReconciliations,
+            CommandArgs::FinaliseReconciliation(_) => CommandName::FinaliseReconciliation,
         }
     }
 
@@ -1305,6 +1355,15 @@ impl CommandArgs {
             CommandArgs::Allocate(request) => payload(&request.into_args()?)?,
             CommandArgs::Unallocate(request) => payload(&request.into_args()?)?,
             CommandArgs::AgedList(request) => payload(&request.into_args()?)?,
+            CommandArgs::ImportBankCsv(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListStatementLines(request) => payload(&request.into_args()?)?,
+            CommandArgs::CodeStatementLine(request) => payload(&request.into_args()?)?,
+            CommandArgs::FindCandidates(request) => payload(&request.into_args()?)?,
+            CommandArgs::ConfirmMatch(request) => payload(&request.into_args()?)?,
+            CommandArgs::Unmatch(request) => payload(&request.into_args()?)?,
+            CommandArgs::SaveReconciliation(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListReconciliations(request) => payload(&request.into_args()?)?,
+            CommandArgs::FinaliseReconciliation(request) => payload(&request.into_args()?)?,
         };
         Ok(CommandRequest {
             session_id,
@@ -1415,6 +1474,36 @@ impl CommandResult {
             CommandName::AgedList => {
                 CommandResult::AgedList(read::<AgedList>(outcome)?.try_into()?)
             }
+            CommandName::ImportBankCsv => {
+                CommandResult::ImportResult(read::<ImportBatchResult>(outcome)?.try_into()?)
+            }
+            CommandName::ListStatementLines => CommandResult::StatementLineList(
+                read::<Vec<StatementLineView>>(outcome)?
+                    .into_iter()
+                    .map(BankLineRecord::try_from)
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            CommandName::CodeStatementLine => {
+                CommandResult::CodingReceipt(read::<CodingReceipt>(outcome)?.try_into()?)
+            }
+            CommandName::FindCandidates => CommandResult::CandidateList(
+                read::<Vec<MatchCandidate>>(outcome)?
+                    .into_iter()
+                    .map(CandidateRecord::try_from)
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            CommandName::ConfirmMatch | CommandName::Unmatch => {
+                CommandResult::MatchReceipt(read::<MatchId>(outcome)?.into())
+            }
+            CommandName::SaveReconciliation | CommandName::FinaliseReconciliation => {
+                CommandResult::Reconciliation(read::<ReconciliationStatus>(outcome)?.try_into()?)
+            }
+            CommandName::ListReconciliations => CommandResult::ReconciliationList(
+                read::<Vec<ReconciliationStatus>>(outcome)?
+                    .into_iter()
+                    .map(ReconciliationRecord::try_from)
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
         })
     }
 }

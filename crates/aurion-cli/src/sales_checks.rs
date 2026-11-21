@@ -226,6 +226,7 @@ impl Sales {
             .collect();
         let input = DocumentDraftInput {
             bank_account: None,
+            to_bank_account: None,
             draft_id: None,
             document_type: DocumentType::SalesInvoice,
             contact_id: who,
@@ -1235,6 +1236,7 @@ impl Sales {
         dates.received_date = Some(date(on)?);
         let input = DocumentDraftInput {
             bank_account: None,
+            to_bank_account: None,
             draft_id: None,
             document_type: DocumentType::PurchaseBill,
             contact_id: who,
@@ -1654,6 +1656,7 @@ impl Sales {
             document_type: kind,
             contact_id: who,
             bank_account: Some(bank),
+            to_bank_account: None,
             dates: DocumentDates::on(date(on)?),
             price_mode: PriceMode::Exclusive,
             narrative: String::new(),

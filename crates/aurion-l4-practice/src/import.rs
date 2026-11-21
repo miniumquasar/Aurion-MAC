@@ -1,0 +1,494 @@
+//! L4 `import`: the bank CSV (S07, D-59, D-157).
+//!
+//! A person names the columns of a bank file and its date format; this module
+//! reads the file under that mapping and hands the rows to `l2.matching`. It
+//! guesses nothing: a mapping, a date format or a sign convention that is not
+//! declared is not assumed. Amounts are never computed here: the text of a cell
+//! is cleaned of its grouping and handed to the kernel's parser, and a cell the
+//! kernel refuses is a row error. Preview lists every row error and stores
+//! nothing; Commit with any row error stores nothing.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use aurion_l1_ledger::chart::{self, AccountId};
+use aurion_l1_ledger::{Date, UtcTimestamp};
+use aurion_l2_subledger::matching::{
+    self, ImportBatchResult, RowError, StatementLineBatch, StatementLineInput,
+};
+use aurion_money::MoneyText;
+use serde::{Deserialize, Serialize};
+
+use crate::commands::CommandError;
+use crate::permissions::Session;
+
+/// How the date column is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DateFormat {
+    /// `2030-02-07`.
+    Iso,
+    /// `07/02/2030`, also with `-` or `.` between the parts.
+    DayMonthYear,
+    /// `02/07/2030`, also with `-` or `.` between the parts.
+    MonthDayYear,
+}
+
+/// The mark between the whole and the fractional part of an amount.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DecimalSeparator {
+    /// `1,234.50`.
+    Point,
+    /// `1.234,50`.
+    Comma,
+}
+
+/// What a positive number in a single amount column means.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignConvention {
+    /// A positive number is money in; a negative one is money out.
+    PositiveIsMoneyIn,
+    /// A positive number is money out; a negative one is money in.
+    PositiveIsMoneyOut,
+}
+
+/// Where the amount is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum AmountColumns {
+    /// One column holding a signed number.
+    Signed {
+        /// The column, from 0.
+        column: u32,
+        /// What its sign means.
+        sign: SignConvention,
+    },
+    /// Two columns, money in and money out, each a number of either sign whose
+    /// magnitude is the amount; exactly one of the two is filled in a row.
+    InOut {
+        /// The money-in column, from 0.
+        money_in: u32,
+        /// The money-out column, from 0.
+        money_out: u32,
+    },
+}
+
+/// The columns, date format and decimal separator of a bank file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CsvMapping {
+    /// Whether the first row is a header to skip.
+    pub has_header: bool,
+    /// The date column, from 0.
+    pub date_column: u32,
+    /// How dates are written.
+    pub date_format: DateFormat,
+    /// The amount column or columns.
+    pub amount: AmountColumns,
+    /// The description column, from 0.
+    pub description_column: u32,
+    /// The reference column, from 0, when the file has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_column: Option<u32>,
+    /// How amounts are written.
+    pub decimal_separator: DecimalSeparator,
+}
+
+/// Whether an import reads or stores.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportMode {
+    /// Read the file and report; store nothing.
+    Preview,
+    /// Store the new lines.
+    Commit,
+}
+
+/// What a person asks of `import_bank_csv`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BankCsvImport {
+    /// The file.
+    pub file_path: String,
+    /// How to read it.
+    pub mapping: CsvMapping,
+    /// The bank account the lines belong to.
+    pub bank_account: AccountId,
+    /// Preview or Commit.
+    pub mode: ImportMode,
+}
+
+fn other(code: &str) -> CommandError {
+    CommandError::Other(code.to_owned())
+}
+
+/// Splits CSV text into rows of cells: commas separate cells, a cell may be
+/// quoted, a doubled quote inside a quoted cell is one quote, and a quoted cell
+/// may hold commas and line breaks. Blank rows are dropped.
+fn parse_csv(text: &str) -> Result<Vec<Vec<String>>, CommandError> {
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut row: Vec<String> = Vec::new();
+    let mut cell = String::new();
+    let mut quoted = false;
+    let mut was_quoted = false;
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        if quoted {
+            if character == '"' {
+                if characters.peek() == Some(&'"') {
+                    cell.push('"');
+                    characters.next();
+                } else {
+                    quoted = false;
+                }
+            } else {
+                cell.push(character);
+            }
+            continue;
+        }
+        match character {
+            '"' if cell.is_empty() && !was_quoted => {
+                quoted = true;
+                was_quoted = true;
+            }
+            ',' => {
+                row.push(std::mem::take(&mut cell));
+                was_quoted = false;
+            }
+            '\r' => {}
+            '\n' => {
+                row.push(std::mem::take(&mut cell));
+                was_quoted = false;
+                if row.iter().any(|value| !value.trim().is_empty()) {
+                    rows.push(std::mem::take(&mut row));
+                } else {
+                    row.clear();
+                }
+            }
+            plain => cell.push(plain),
+        }
+    }
+    if quoted {
+        return Err(other("CsvUnreadable"));
+    }
+    row.push(cell);
+    if row.iter().any(|value| !value.trim().is_empty()) {
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
+/// Reads a date cell under the declared format.
+fn read_date(cell: &str, format: DateFormat) -> Option<Date> {
+    let text = cell.trim();
+    let iso = match format {
+        DateFormat::Iso => text.to_owned(),
+        DateFormat::DayMonthYear | DateFormat::MonthDayYear => {
+            let parts: Vec<&str> = text.split(['/', '-', '.']).collect();
+            let [first, second, year] = parts.as_slice() else {
+                return None;
+            };
+            let (day, month) = if format == DateFormat::DayMonthYear {
+                (*first, *second)
+            } else {
+                (*second, *first)
+            };
+            if year.len() != 4 || day.is_empty() || day.len() > 2 || month.is_empty() || month.len() > 2
+            {
+                return None;
+            }
+            format!("{year}-{month:0>2}-{day:0>2}")
+        }
+    };
+    iso.parse::<Date>().ok()
+}
+
+/// Cleans the grouping out of a number cell, leaving the text the kernel's parser
+/// reads: digits, an optional leading minus and a point.
+fn clean_number(cell: &str, separator: DecimalSeparator) -> String {
+    let compact: String = cell.chars().filter(|c| !c.is_whitespace()).collect();
+    let compact = compact.strip_prefix('+').unwrap_or(&compact).to_owned();
+    match separator {
+        DecimalSeparator::Point => compact.replace(',', ""),
+        DecimalSeparator::Comma => compact.replace('.', "").replace(',', "."),
+    }
+}
+
+fn flip(text: &str) -> String {
+    match text.strip_prefix('-') {
+        Some(rest) => rest.to_owned(),
+        None => format!("-{text}"),
+    }
+}
+
+fn magnitude(text: &str) -> &str {
+    text.strip_prefix('-').unwrap_or(text)
+}
+
+fn cell(row: &[String], column: u32) -> Option<&str> {
+    row.get(usize::try_from(column).ok()?).map(String::as_str)
+}
+
+/// The signed amount text of one row, or the error code of the row.
+fn read_amount(row: &[String], mapping: &CsvMapping) -> Result<String, &'static str> {
+    match mapping.amount {
+        AmountColumns::Signed { column, sign } => {
+            let text = clean_number(
+                cell(row, column).ok_or("ColumnMissing")?,
+                mapping.decimal_separator,
+            );
+            if text.is_empty() {
+                return Err("AmountUnparseable");
+            }
+            Ok(match sign {
+                SignConvention::PositiveIsMoneyIn => text,
+                SignConvention::PositiveIsMoneyOut => flip(&text),
+            })
+        }
+        AmountColumns::InOut {
+            money_in,
+            money_out,
+        } => {
+            let incoming = clean_number(
+                cell(row, money_in).ok_or("ColumnMissing")?,
+                mapping.decimal_separator,
+            );
+            let outgoing = clean_number(
+                cell(row, money_out).ok_or("ColumnMissing")?,
+                mapping.decimal_separator,
+            );
+            match (incoming.is_empty(), outgoing.is_empty()) {
+                (false, true) => Ok(magnitude(&incoming).to_owned()),
+                (true, false) => Ok(format!("-{}", magnitude(&outgoing))),
+                _ => Err("AmountUnparseable"),
+            }
+        }
+    }
+}
+
+/// The columns a mapping names, which must be distinct.
+fn columns(mapping: &CsvMapping) -> Vec<u32> {
+    let mut named = vec![mapping.date_column, mapping.description_column];
+    named.extend(mapping.reference_column);
+    match mapping.amount {
+        AmountColumns::Signed { column, .. } => named.push(column),
+        AmountColumns::InOut {
+            money_in,
+            money_out,
+        } => {
+            named.push(money_in);
+            named.push(money_out);
+        }
+    }
+    named
+}
+
+/// Reads the rows of a file under a mapping: the lines, and the errors of the
+/// rows that could not be read.
+fn read_rows(
+    text: &str,
+    mapping: &CsvMapping,
+    currency: &str,
+) -> Result<(Vec<StatementLineInput>, Vec<RowError>), CommandError> {
+    let named = columns(mapping);
+    let distinct: BTreeSet<u32> = named.iter().copied().collect();
+    if distinct.len() != named.len() {
+        return Err(other("MappingInvalid"));
+    }
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut rows = parse_csv(text)?;
+    if mapping.has_header && !rows.is_empty() {
+        rows.remove(0);
+    }
+    let mut lines = Vec::new();
+    let mut errors = Vec::new();
+    for (index, row) in rows.iter().enumerate() {
+        let number = u64::try_from(index + 1).unwrap_or(u64::MAX);
+        let mut fail = |code: &str| {
+            errors.push(RowError {
+                row: number,
+                error: code.to_owned(),
+            });
+        };
+        let Some(date_cell) = cell(row, mapping.date_column) else {
+            fail("ColumnMissing");
+            continue;
+        };
+        let Some(date) = read_date(date_cell, mapping.date_format) else {
+            fail("DateUnparseable");
+            continue;
+        };
+        let Some(description) = cell(row, mapping.description_column) else {
+            fail("ColumnMissing");
+            continue;
+        };
+        let amount = match read_amount(row, mapping) {
+            Ok(text) => MoneyText {
+                text,
+                currency: currency.to_owned(),
+            },
+            Err(code) => {
+                fail(code);
+                continue;
+            }
+        };
+        if aurion_money::parse(&amount).is_err() {
+            fail("AmountUnparseable");
+            continue;
+        }
+        let reference = mapping
+            .reference_column
+            .and_then(|column| cell(row, column))
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned);
+        lines.push(StatementLineInput {
+            date,
+            amount,
+            description: description.trim().to_owned(),
+            reference,
+        });
+    }
+    Ok((lines, errors))
+}
+
+/// `l4.import.import_bank_csv`: reads the file under the mapping. Preview counts
+/// what would be new and stores nothing; Commit stores the new lines through
+/// `l2.matching.store_statement_lines`, which writes `IMPORT_COMMITTED`. A file
+/// with any row error stores nothing and returns its errors.
+///
+/// Errors: `CsvUnreadable` for a file that cannot be read as text or has an
+/// unclosed quote; `MappingInvalid` for columns that are not distinct; `AccountNotBank`.
+pub fn import_bank_csv(
+    session: &mut Session,
+    request: &BankCsvImport,
+    utc: UtcTimestamp,
+) -> Result<ImportBatchResult, CommandError> {
+    let bytes = std::fs::read(&request.file_path).map_err(|_| other("CsvUnreadable"))?;
+    let text = String::from_utf8(bytes).map_err(|_| other("CsvUnreadable"))?;
+    let currency = chart::book(session.connection())?
+        .base_currency
+        .alpha3()
+        .to_owned();
+    let (lines, errors) = read_rows(&text, &request.mapping, &currency)?;
+    if !errors.is_empty() {
+        return Ok(ImportBatchResult {
+            batch_id: None,
+            new: 0,
+            duplicates: 0,
+            errors,
+        });
+    }
+    let source = Path::new(&request.file_path)
+        .file_name()
+        .map_or_else(|| request.file_path.clone(), |name| name.to_string_lossy().into_owned());
+    let batch = StatementLineBatch {
+        bank_account: request.bank_account,
+        source,
+        lines,
+    };
+    match request.mode {
+        ImportMode::Preview => Ok(matching::preview_statement_lines(
+            session.connection(),
+            &batch,
+        )?),
+        ImportMode::Commit => {
+            let (ledger, actor) = session.parts();
+            Ok(matching::store_statement_lines(ledger, &batch, actor, utc)?)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mapping() -> CsvMapping {
+        CsvMapping {
+            has_header: true,
+            date_column: 0,
+            date_format: DateFormat::Iso,
+            amount: AmountColumns::Signed {
+                column: 2,
+                sign: SignConvention::PositiveIsMoneyIn,
+            },
+            description_column: 1,
+            reference_column: Some(3),
+            decimal_separator: DecimalSeparator::Point,
+        }
+    }
+
+    #[test]
+    fn quoted_cells_may_hold_commas_quotes_and_line_breaks() {
+        let rows = parse_csv("a,\"b,c\",\"d\"\"e\"\n\n\"x\ny\",1,2\r\n").expect("parses");
+        assert_eq!(rows[0], vec!["a", "b,c", "d\"e"]);
+        assert_eq!(rows[1], vec!["x\ny", "1", "2"]);
+        assert_eq!(rows.len(), 2);
+        assert!(parse_csv("a,\"b").is_err());
+    }
+
+    #[test]
+    fn a_file_is_read_under_the_declared_mapping_only() {
+        let text = "Date,Description,Amount,Ref\n2030-02-07,CARD COFFEE,-25.00,\n2030-02-09,\"CLIENT, PAID\",\"1,300.50\",INV-9\n";
+        let (lines, errors) = read_rows(text, &mapping(), "GBP").expect("reads");
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].amount.text, "-25.00");
+        assert_eq!(lines[0].reference, None);
+        assert_eq!(lines[1].amount.text, "1300.50", "grouping is dropped");
+        assert_eq!(lines[1].reference.as_deref(), Some("INV-9"));
+    }
+
+    #[test]
+    fn row_errors_are_listed_and_a_bad_mapping_is_refused() {
+        let text = "Date,Description,Amount,Ref\n07/02/2030,X,-1.00,\n2030-02-31,Y,-1.00,\n2030-02-08,Z,abc,\n2030-02-09\n";
+        let (lines, errors) = read_rows(text, &mapping(), "GBP").expect("reads");
+        assert!(lines.is_empty());
+        let found: Vec<(u64, &str)> = errors
+            .iter()
+            .map(|error| (error.row, error.error.as_str()))
+            .collect();
+        assert_eq!(
+            found,
+            vec![
+                (1, "DateUnparseable"),
+                (2, "DateUnparseable"),
+                (3, "AmountUnparseable"),
+                (4, "ColumnMissing"),
+            ]
+        );
+        let mut same = mapping();
+        same.description_column = 0;
+        assert_eq!(
+            read_rows(text, &same, "GBP").expect_err("clash").code(),
+            "MappingInvalid"
+        );
+    }
+
+    #[test]
+    fn day_first_dates_comma_decimals_and_two_amount_columns() {
+        let mut mapped = mapping();
+        mapped.has_header = false;
+        mapped.date_format = DateFormat::DayMonthYear;
+        mapped.decimal_separator = DecimalSeparator::Comma;
+        mapped.amount = AmountColumns::InOut {
+            money_in: 2,
+            money_out: 4,
+        };
+        mapped.reference_column = None;
+        let text = "7/2/2030,A,\"1.234,50\",,\n08-02-2030,B,,,\"12,00\"\n";
+        let (lines, errors) = read_rows(text, &mapped, "GBP").expect("reads");
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(lines[0].date.to_string(), "2030-02-07");
+        assert_eq!(lines[0].amount.text, "1234.50");
+        assert_eq!(lines[1].amount.text, "-12.00");
+        mapped.amount = AmountColumns::Signed {
+            column: 2,
+            sign: SignConvention::PositiveIsMoneyOut,
+        };
+        let (flipped, _) = read_rows("7/2/2030,A,\"12,00\",,\n", &mapped, "GBP").expect("reads");
+        assert_eq!(flipped[0].amount.text, "-12.00");
+    }
+}

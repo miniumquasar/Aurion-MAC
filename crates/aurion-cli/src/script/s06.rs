@@ -245,6 +245,7 @@ impl DraftDraft {
             document_type: kind,
             contact_id: who,
             bank_account: bank,
+            to_bank_account: None,
             dates,
             price_mode: PriceMode::Exclusive,
             narrative: String::new(),

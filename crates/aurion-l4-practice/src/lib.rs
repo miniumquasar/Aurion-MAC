@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod commands;
+pub mod import;
 pub mod permissions;
 
 #[cfg(test)]

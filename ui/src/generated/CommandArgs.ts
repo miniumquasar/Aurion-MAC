@@ -5,13 +5,20 @@ import type { AllocateRequest } from "./AllocateRequest";
 import type { BackupVaultArgs } from "./BackupVaultArgs";
 import type { BalanceSheetRequest } from "./BalanceSheetRequest";
 import type { CloseVaultArgs } from "./CloseVaultArgs";
+import type { CodeStatementLineRequest } from "./CodeStatementLineRequest";
+import type { ConfirmMatchRequest } from "./ConfirmMatchRequest";
 import type { CreateVaultArgs } from "./CreateVaultArgs";
 import type { DrillDownRequest } from "./DrillDownRequest";
+import type { FinaliseReconciliationRequest } from "./FinaliseReconciliationRequest";
+import type { FindCandidatesRequest } from "./FindCandidatesRequest";
+import type { ImportBankCsvRequest } from "./ImportBankCsvRequest";
 import type { ListAccountsRequest } from "./ListAccountsRequest";
 import type { ListContactsRequest } from "./ListContactsRequest";
 import type { ListDocumentsRequest } from "./ListDocumentsRequest";
 import type { ListDraftsRequest } from "./ListDraftsRequest";
 import type { ListOpenItemsRequest } from "./ListOpenItemsRequest";
+import type { ListReconciliationsRequest } from "./ListReconciliationsRequest";
+import type { ListStatementLinesRequest } from "./ListStatementLinesRequest";
 import type { ListTaxCodesRequest } from "./ListTaxCodesRequest";
 import type { OpenVaultArgs } from "./OpenVaultArgs";
 import type { PostDocumentRequest } from "./PostDocumentRequest";
@@ -25,13 +32,15 @@ import type { SaveAccountRequest } from "./SaveAccountRequest";
 import type { SaveContactRequest } from "./SaveContactRequest";
 import type { SaveDocumentDraftRequest } from "./SaveDocumentDraftRequest";
 import type { SaveDraftRequest } from "./SaveDraftRequest";
+import type { SaveReconciliationRequest } from "./SaveReconciliationRequest";
 import type { SaveTaxCodeRequest } from "./SaveTaxCodeRequest";
 import type { SaveVaultSettingArgs } from "./SaveVaultSettingArgs";
 import type { SelfcheckRequest } from "./SelfcheckRequest";
 import type { TrialBalanceRequest } from "./TrialBalanceRequest";
 import type { UnallocateRequest } from "./UnallocateRequest";
+import type { UnmatchRequest } from "./UnmatchRequest";
 
 /**
  * One call on the channel, as the UI sends it.
  */
-export type CommandArgs = { "command": "selfcheck", "args": SelfcheckRequest } | { "command": "save_account", "args": SaveAccountRequest } | { "command": "list_accounts", "args": ListAccountsRequest } | { "command": "save_manual_journal_draft", "args": SaveDraftRequest } | { "command": "list_manual_journal_drafts", "args": ListDraftsRequest } | { "command": "post_manual_journal", "args": PostJournalRequest } | { "command": "reverse_manual_journal", "args": ReverseJournalRequest } | { "command": "trial_balance", "args": TrialBalanceRequest } | { "command": "list_documents", "args": ListDocumentsRequest } | { "command": "profit_and_loss", "args": ProfitAndLossRequest } | { "command": "balance_sheet", "args": BalanceSheetRequest } | { "command": "drill_down", "args": DrillDownRequest } | { "command": "create_vault", "args": CreateVaultArgs } | { "command": "open_vault", "args": OpenVaultArgs } | { "command": "close_vault", "args": CloseVaultArgs } | { "command": "backup_vault", "args": BackupVaultArgs } | { "command": "restore_vault", "args": RestoreVaultArgs } | { "command": "accept_restore", "args": AcceptRestoreArgs } | { "command": "save_vault_setting", "args": SaveVaultSettingArgs } | { "command": "save_contact", "args": SaveContactRequest } | { "command": "list_contacts", "args": ListContactsRequest } | { "command": "save_tax_code", "args": SaveTaxCodeRequest } | { "command": "list_tax_codes", "args": ListTaxCodesRequest } | { "command": "save_document_draft", "args": SaveDocumentDraftRequest } | { "command": "preview_document", "args": PreviewDocumentRequest } | { "command": "post_document", "args": PostDocumentRequest } | { "command": "reverse_document", "args": ReverseDocumentRequest } | { "command": "list_open_items", "args": ListOpenItemsRequest } | { "command": "allocate", "args": AllocateRequest } | { "command": "unallocate", "args": UnallocateRequest } | { "command": "aged_list", "args": AgedListRequest };
+export type CommandArgs = { "command": "selfcheck", "args": SelfcheckRequest } | { "command": "save_account", "args": SaveAccountRequest } | { "command": "list_accounts", "args": ListAccountsRequest } | { "command": "save_manual_journal_draft", "args": SaveDraftRequest } | { "command": "list_manual_journal_drafts", "args": ListDraftsRequest } | { "command": "post_manual_journal", "args": PostJournalRequest } | { "command": "reverse_manual_journal", "args": ReverseJournalRequest } | { "command": "trial_balance", "args": TrialBalanceRequest } | { "command": "list_documents", "args": ListDocumentsRequest } | { "command": "profit_and_loss", "args": ProfitAndLossRequest } | { "command": "balance_sheet", "args": BalanceSheetRequest } | { "command": "drill_down", "args": DrillDownRequest } | { "command": "create_vault", "args": CreateVaultArgs } | { "command": "open_vault", "args": OpenVaultArgs } | { "command": "close_vault", "args": CloseVaultArgs } | { "command": "backup_vault", "args": BackupVaultArgs } | { "command": "restore_vault", "args": RestoreVaultArgs } | { "command": "accept_restore", "args": AcceptRestoreArgs } | { "command": "save_vault_setting", "args": SaveVaultSettingArgs } | { "command": "save_contact", "args": SaveContactRequest } | { "command": "list_contacts", "args": ListContactsRequest } | { "command": "save_tax_code", "args": SaveTaxCodeRequest } | { "command": "list_tax_codes", "args": ListTaxCodesRequest } | { "command": "save_document_draft", "args": SaveDocumentDraftRequest } | { "command": "preview_document", "args": PreviewDocumentRequest } | { "command": "post_document", "args": PostDocumentRequest } | { "command": "reverse_document", "args": ReverseDocumentRequest } | { "command": "list_open_items", "args": ListOpenItemsRequest } | { "command": "allocate", "args": AllocateRequest } | { "command": "unallocate", "args": UnallocateRequest } | { "command": "aged_list", "args": AgedListRequest } | { "command": "import_bank_csv", "args": ImportBankCsvRequest } | { "command": "list_statement_lines", "args": ListStatementLinesRequest } | { "command": "code_statement_line", "args": CodeStatementLineRequest } | { "command": "find_candidates", "args": FindCandidatesRequest } | { "command": "confirm_match", "args": ConfirmMatchRequest } | { "command": "unmatch", "args": UnmatchRequest } | { "command": "save_reconciliation", "args": SaveReconciliationRequest } | { "command": "list_reconciliations", "args": ListReconciliationsRequest } | { "command": "finalise_reconciliation", "args": FinaliseReconciliationRequest };

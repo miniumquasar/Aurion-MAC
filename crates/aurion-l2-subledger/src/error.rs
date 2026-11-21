@@ -32,6 +32,25 @@ pub enum DocumentError {
     AlreadyUnallocated,
     /// The document has live allocations: un-allocate first (S06).
     LiveAllocations,
+    /// The account named for statement lines or a reconciliation does not carry
+    /// the Bank control flag (S07).
+    AccountNotBank,
+    /// A statement line or ledger posting is in a live match already (S07).
+    AlreadyMatched,
+    /// The statement lines and ledger postings of a match do not add up to the
+    /// same amount (S07).
+    AmountMismatch,
+    /// The match is unknown, is an un-match, or was cancelled already (S07).
+    NotMatched,
+    /// A finalised reconciliation recorded the match (S07).
+    ReconciliationFinalised,
+    /// The reconciliation is Finalised already (S07).
+    AlreadyFinalised,
+    /// Ledger balance minus the unreconciled items is not the statement balance
+    /// (S07).
+    EquationFails,
+    /// The statement line to code is matched already (S07).
+    LineAlreadyMatched,
 }
 
 impl DocumentError {
@@ -45,6 +64,14 @@ impl DocumentError {
             DocumentError::SideMismatch => "SideMismatch",
             DocumentError::AlreadyUnallocated => "AlreadyUnallocated",
             DocumentError::LiveAllocations => "LiveAllocations",
+            DocumentError::AccountNotBank => "AccountNotBank",
+            DocumentError::AlreadyMatched => "AlreadyMatched",
+            DocumentError::AmountMismatch => "AmountMismatch",
+            DocumentError::NotMatched => "NotMatched",
+            DocumentError::ReconciliationFinalised => "ReconciliationFinalised",
+            DocumentError::AlreadyFinalised => "AlreadyFinalised",
+            DocumentError::EquationFails => "EquationFails",
+            DocumentError::LineAlreadyMatched => "LineAlreadyMatched",
             DocumentError::AccountNotTaxControl => "AccountNotTaxControl",
             DocumentError::CurrencyMismatch => "CurrencyMismatch",
             DocumentError::Determiner(error) => error.code(),

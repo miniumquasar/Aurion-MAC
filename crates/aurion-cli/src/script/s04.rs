@@ -99,6 +99,7 @@ impl Run {
         Ok(SaveDocumentDraftArgs {
             draft: DocumentDraftInput {
                 bank_account: None,
+                to_bank_account: None,
                 draft_id: None,
                 document_type: DocumentType::SalesInvoice,
                 contact_id: contact,

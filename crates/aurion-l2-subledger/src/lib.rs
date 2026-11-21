@@ -10,10 +10,14 @@
 pub mod documents;
 pub mod error;
 pub mod ids;
+pub mod matching;
 pub mod open_items;
 
 pub use crate::error::DocumentError;
-pub use crate::ids::{AllocationId, ContactId, DraftId, TaxCodeId};
+pub use crate::ids::{
+    AllocationId, ContactId, DraftId, ImportBatchId, MatchId, ReconciliationId, StatementLineId,
+    TaxCodeId,
+};
 
 /// The text of the L2 migrations with their global numbers (D-188). L2 may not
 /// depend on L0, so the composition root and L4 turn these into the units that
@@ -25,14 +29,27 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0007_l2_s06",
         include_str!("../migrations/0007_l2_s06.sql"),
     ),
+    (
+        8,
+        "0008_l2_s07",
+        include_str!("../migrations/0008_l2_s07.sql"),
+    ),
 ];
 
 /// The audit codes L2 writes, declared to L1 and registered by the composition
-/// root at start-up (D-189): the allocation codes of S06.
+/// root at start-up (D-189): the allocation codes of S06 and the import, match
+/// and reconciliation codes of S07.
 #[must_use]
 pub fn audit_action_specs() -> Vec<aurion_l1_ledger::audit::AuditActionSpec> {
-    ["ALLOCATION_MADE", "ALLOCATION_REMOVED"]
-        .iter()
+    [
+        "ALLOCATION_MADE",
+        "ALLOCATION_REMOVED",
+        "IMPORT_COMMITTED",
+        "MATCH_MADE",
+        "MATCH_REMOVED",
+        "RECONCILIATION_FINALISED",
+    ]
+    .iter()
         .map(|code| aurion_l1_ledger::audit::AuditActionSpec::Action {
             code: (*code).to_owned(),
             declared_by: "aurion-l2-subledger".to_owned(),

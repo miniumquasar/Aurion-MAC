@@ -233,3 +233,78 @@ pub struct AgedListArgs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contact_id: Option<ContactId>,
 }
+
+/// The arguments of `import_bank_csv`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportBankCsvArgs {
+    /// The file, the column mapping, the bank account and the mode.
+    pub import: crate::import::BankCsvImport,
+}
+
+/// The arguments of `list_statement_lines`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListStatementLinesArgs {
+    /// The bank account and which lines.
+    pub filter: aurion_l2_subledger::matching::StatementLineFilter,
+}
+
+/// The arguments of `code_statement_line`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodeStatementLineArgs {
+    /// The line, the account, the tax code, the contact and the narrative.
+    pub coding: aurion_l2_subledger::documents::LineCoding,
+    /// The key of this posting call.
+    pub idempotency_key: IdempotencyKey,
+}
+
+/// The arguments of `find_candidates`. The window is not an argument: the handler
+/// reads the vault setting `match_window` and passes it to the kernel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FindCandidatesArgs {
+    /// The statement line.
+    pub line_id: aurion_l2_subledger::ids::StatementLineId,
+}
+
+/// The arguments of `confirm_match`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConfirmMatchArgs {
+    /// The statement lines and the ledger postings that belong together.
+    pub input: aurion_l2_subledger::matching::MatchInput,
+}
+
+/// The arguments of `unmatch`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnmatchArgs {
+    /// The match to cancel.
+    pub match_id: aurion_l2_subledger::ids::MatchId,
+}
+
+/// The arguments of `save_reconciliation`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaveReconciliationArgs {
+    /// The bank account, the statement date and the typed balance.
+    pub reconciliation: aurion_l2_subledger::matching::ReconciliationInput,
+}
+
+/// The arguments of `list_reconciliations`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListReconciliationsArgs {
+    /// The bank account.
+    pub bank_account: aurion_l1_ledger::chart::AccountId,
+}
+
+/// The arguments of `finalise_reconciliation`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FinaliseReconciliationArgs {
+    /// The Draft to finalise.
+    pub reconciliation_id: aurion_l2_subledger::ids::ReconciliationId,
+}

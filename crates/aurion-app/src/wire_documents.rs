@@ -132,6 +132,12 @@ pub enum DocumentKind {
     CustomerReceipt,
     /// Money paid to a supplier: debits AP, credits a bank account.
     SupplierPayment,
+    /// A spend typed against a bank account, with tax.
+    BankSpend,
+    /// A receipt typed against a bank account, with tax.
+    BankReceive,
+    /// A transfer between two bank accounts.
+    BankTransfer,
 }
 
 /// Which side the open items are read for.
@@ -375,10 +381,15 @@ pub struct SaveDocumentDraftRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub received_date: Option<String>,
-    /// The bank account of a receipt or payment.
+    /// The bank account of a receipt, payment, bank spend or bank receipt; the
+    /// source of a bank transfer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub bank_account: Option<String>,
+    /// The destination bank account of a bank transfer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub to_bank_account: Option<String>,
     /// Whether the line amounts are net or gross.
     pub price_mode: PriceMode,
     /// The narrative.
@@ -418,12 +429,21 @@ impl SaveDocumentDraftRequest {
                     .filter(|id| !id.is_empty())
                     .map(parse::<AccountId>)
                     .transpose()?,
+                to_bank_account: self
+                    .to_bank_account
+                    .as_deref()
+                    .filter(|id| !id.is_empty())
+                    .map(parse::<AccountId>)
+                    .transpose()?,
                 draft_id: self.draft_id.as_deref().map(parse::<DraftId>).transpose()?,
                 document_type: match self.document_type {
                     DocumentKind::SalesInvoice => DocumentType::SalesInvoice,
                     DocumentKind::PurchaseBill => DocumentType::PurchaseBill,
                     DocumentKind::CustomerReceipt => DocumentType::CustomerReceipt,
                     DocumentKind::SupplierPayment => DocumentType::SupplierPayment,
+                    DocumentKind::BankSpend => DocumentType::BankSpend,
+                    DocumentKind::BankReceive => DocumentType::BankReceive,
+                    DocumentKind::BankTransfer => DocumentType::BankTransfer,
                 },
                 contact_id: self
                     .contact_id

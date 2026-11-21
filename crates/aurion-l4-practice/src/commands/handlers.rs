@@ -21,13 +21,18 @@ use aurion_l1_ledger::posting::ProvenanceFacts;
 use aurion_l2_subledger::documents::{
     self, ContactView, DocumentPreview, ManualTaxDeterminer, TaxCodeView,
 };
-use aurion_l2_subledger::ids::DraftId;
+use aurion_l2_subledger::ids::{DraftId, MatchId};
+use aurion_l2_subledger::matching::{
+    self, ImportBatchResult, MatchCandidate, MatchWindow, ReconciliationStatus, StatementLineView,
+};
 use aurion_l2_subledger::open_items::{
     self, AgedBuckets, AgedList, AgedListQuery, AllocationReceipt, OpenItem,
 };
 
 use super::args::{
-    AgedListArgs, AllocateArgs, BalanceSheetArgs, DrillDownArgs, ListAccountsArgs,
+    AgedListArgs, AllocateArgs, CodeStatementLineArgs, ConfirmMatchArgs, FinaliseReconciliationArgs,
+    FindCandidatesArgs, ImportBankCsvArgs, ListReconciliationsArgs, ListStatementLinesArgs,
+    SaveReconciliationArgs, UnmatchArgs, BalanceSheetArgs, DrillDownArgs, ListAccountsArgs,
     ListContactsArgs, ListDocumentsArgs, ListManualJournalDraftsArgs, ListOpenItemsArgs,
     ListTaxCodesArgs, PostDocumentArgs, PostManualJournalArgs, PreviewDocumentArgs,
     ProfitAndLossArgs, ReverseDocumentArgs, ReverseManualJournalArgs, SaveAccountArgs,
@@ -386,6 +391,123 @@ fn aged_list(
     Ok(open_items::aged_list(session.connection(), &query)?)
 }
 
+fn import_bank_csv(
+    session: &mut Session,
+    arguments: ImportBankCsvArgs,
+    clock: &dyn Clock,
+) -> Result<ImportBatchResult, CommandError> {
+    crate::import::import_bank_csv(session, &arguments.import, clock.now())
+}
+
+fn list_statement_lines(
+    session: &mut Session,
+    arguments: ListStatementLinesArgs,
+    _clock: &dyn Clock,
+) -> Result<Vec<StatementLineView>, CommandError> {
+    Ok(matching::list_statement_lines(
+        session.connection(),
+        &arguments.filter,
+    )?)
+}
+
+fn code_statement_line(
+    session: &mut Session,
+    arguments: CodeStatementLineArgs,
+    clock: &dyn Clock,
+) -> Result<documents::CodingReceipt, CommandError> {
+    let (today, utc) = (clock.today(), clock.now());
+    let (ledger, actor) = session.parts();
+    let provenance = ProvenanceFacts::authored(actor, utc);
+    Ok(documents::code_statement_line(
+        ledger,
+        &arguments.coding,
+        &provenance,
+        actor,
+        &arguments.idempotency_key,
+        utc,
+        today,
+        &DETERMINER,
+    )?)
+}
+
+fn find_candidates(
+    session: &mut Session,
+    arguments: FindCandidatesArgs,
+    _clock: &dyn Clock,
+) -> Result<Vec<MatchCandidate>, CommandError> {
+    // The window is the vault setting; the kernel is handed it (D-179).
+    let stored = crate::permissions::vault_setting(session, "match_window")?;
+    let window = match stored {
+        Some(text) => MatchWindow::from_setting(&text)
+            .ok_or_else(|| CommandError::Other("SettingInvalid".to_owned()))?,
+        None => MatchWindow::default(),
+    };
+    Ok(matching::find_candidates(
+        session.connection(),
+        arguments.line_id,
+        window,
+    )?)
+}
+
+fn confirm_match(
+    session: &mut Session,
+    arguments: ConfirmMatchArgs,
+    clock: &dyn Clock,
+) -> Result<MatchId, CommandError> {
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    Ok(matching::confirm_match(ledger, &arguments.input, actor, utc)?)
+}
+
+fn unmatch(
+    session: &mut Session,
+    arguments: UnmatchArgs,
+    clock: &dyn Clock,
+) -> Result<MatchId, CommandError> {
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    Ok(matching::unmatch(ledger, arguments.match_id, actor, utc)?)
+}
+
+fn save_reconciliation(
+    session: &mut Session,
+    arguments: SaveReconciliationArgs,
+    _clock: &dyn Clock,
+) -> Result<ReconciliationStatus, CommandError> {
+    let (ledger, actor) = session.parts();
+    Ok(matching::save_reconciliation(
+        ledger,
+        &arguments.reconciliation,
+        actor,
+    )?)
+}
+
+fn list_reconciliations(
+    session: &mut Session,
+    arguments: ListReconciliationsArgs,
+    _clock: &dyn Clock,
+) -> Result<Vec<ReconciliationStatus>, CommandError> {
+    Ok(matching::list_reconciliations(
+        session.connection(),
+        arguments.bank_account,
+    )?)
+}
+
+fn finalise_reconciliation(
+    session: &mut Session,
+    arguments: FinaliseReconciliationArgs,
+    clock: &dyn Clock,
+) -> Result<ReconciliationStatus, CommandError> {
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    Ok(matching::finalise_reconciliation(
+        ledger,
+        arguments.reconciliation_id,
+        actor,
+        utc,
+    )?)
+}
+
 /// Registers one offline command that runs in a session.
 fn add<A, R>(
     commands: &mut Commands,
@@ -411,7 +533,7 @@ where
 /// Registers every S01 and S02 handler of L4. When one of the commands already has
 /// a handler nothing is registered.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
-    const OWNED: [CommandName; 23] = [
+    const OWNED: [CommandName; 32] = [
         CommandName::SaveAccount,
         CommandName::ListAccounts,
         CommandName::SaveManualJournalDraft,
@@ -435,6 +557,15 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::Allocate,
         CommandName::Unallocate,
         CommandName::AgedList,
+        CommandName::ImportBankCsv,
+        CommandName::ListStatementLines,
+        CommandName::CodeStatementLine,
+        CommandName::FindCandidates,
+        CommandName::ConfirmMatch,
+        CommandName::Unmatch,
+        CommandName::SaveReconciliation,
+        CommandName::ListReconciliations,
+        CommandName::FinaliseReconciliation,
     ];
     if OWNED.iter().any(|name| commands.is_registered(*name)) {
         return Err(CommandError::DuplicateCommand);
@@ -511,5 +642,44 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     )?;
     add(commands, CommandName::Allocate, WRITERS, allocate)?;
     add(commands, CommandName::Unallocate, WRITERS, unallocate)?;
-    add(commands, CommandName::AgedList, READERS, aged_list)
+    add(commands, CommandName::AgedList, READERS, aged_list)?;
+    add(commands, CommandName::ImportBankCsv, WRITERS, import_bank_csv)?;
+    add(
+        commands,
+        CommandName::ListStatementLines,
+        READERS,
+        list_statement_lines,
+    )?;
+    add(
+        commands,
+        CommandName::CodeStatementLine,
+        WRITERS,
+        code_statement_line,
+    )?;
+    add(
+        commands,
+        CommandName::FindCandidates,
+        READERS,
+        find_candidates,
+    )?;
+    add(commands, CommandName::ConfirmMatch, WRITERS, confirm_match)?;
+    add(commands, CommandName::Unmatch, WRITERS, unmatch)?;
+    add(
+        commands,
+        CommandName::SaveReconciliation,
+        WRITERS,
+        save_reconciliation,
+    )?;
+    add(
+        commands,
+        CommandName::ListReconciliations,
+        READERS,
+        list_reconciliations,
+    )?;
+    add(
+        commands,
+        CommandName::FinaliseReconciliation,
+        WRITERS,
+        finalise_reconciliation,
+    )
 }

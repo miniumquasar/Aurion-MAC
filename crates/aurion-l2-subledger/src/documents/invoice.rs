@@ -59,6 +59,10 @@ pub struct DocumentDraftInput {
     /// and it must carry the Bank control flag.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bank_account: Option<AccountId>,
+    /// The destination bank account of a BankTransfer (S07); absent for every
+    /// other type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_bank_account: Option<AccountId>,
     /// The dates; `document_date` defaults to `date`.
     pub dates: DocumentDates,
     /// Whether the line amounts are net or gross.
@@ -103,8 +107,8 @@ pub struct DocumentPreview {
 pub struct BuiltIntent {
     /// The intent: header, lines, postings and tax components.
     pub intent: DocumentIntent,
-    /// The contact the document names.
-    pub contact_id: ContactId,
+    /// The contact the document names; a BankSpend or BankReceive may name none.
+    pub contact_id: Option<ContactId>,
     /// The kernel's tax and totals.
     pub preview: DocumentPreview,
 }
@@ -117,10 +121,31 @@ fn is_supported(document_type: DocumentType) -> bool {
             | DocumentType::PurchaseBill
             | DocumentType::CustomerReceipt
             | DocumentType::SupplierPayment
+            | DocumentType::BankSpend
+            | DocumentType::BankReceive
+            | DocumentType::BankTransfer
     )
 }
 
-fn money_text(money: Money) -> MoneyText {
+/// Checks that `account` is an active account with the Bank control flag.
+fn ensure_bank(
+    ledger: &(impl LedgerRead + ?Sized),
+    account: AccountId,
+) -> Result<(), DocumentError> {
+    let accounts = chart::list_accounts(ledger, &ChartFilter::default())?;
+    let ok = accounts.iter().any(|candidate| {
+        candidate.account_id == account
+            && candidate.active
+            && candidate.flags.contains(&AccountFlag::ControlBank)
+    });
+    if ok {
+        Ok(())
+    } else {
+        Err(LedgerError::ShapeInvalid.into())
+    }
+}
+
+pub(crate) fn money_text(money: Money) -> MoneyText {
     let exponent = usize::from(money.currency.exponent());
     let digits = money.minor.unsigned_abs().to_string();
     let body = if exponent == 0 {
@@ -154,12 +179,53 @@ fn corrupt(what: &str) -> LedgerError {
     LedgerError::StorageFailed(format!("an l2_ table holds an unreadable {what}"))
 }
 
-fn book_id(ledger: &LedgerConnection) -> Result<i64, LedgerError> {
-    raw_id(chart::book(ledger)?.book_id)
+/// `l2.documents.save_draft` inside the caller's unit: stores the working copy
+/// of a document. It writes no audit row; the audit row comes with the commit.
+pub(crate) fn save_draft_in(
+    unit: &mut UnitHandle<'_, '_>,
+    input: &DocumentDraftInput,
+) -> Result<DraftId, DocumentError> {
+    if !is_supported(input.document_type) {
+        return Err(DocumentError::TypeNotYetAvailable);
+    }
+    let book = raw_id(chart::book(unit)?.book_id)?;
+    let mut stored = input.clone();
+    stored.draft_id = None;
+    let text = serde_json::to_string(&stored).map_err(|_| LedgerError::ShapeInvalid)?;
+    let id = match input.draft_id {
+        Some(draft) => {
+            let posted: Option<Option<i64>> = unit
+                .sql()
+                .query_row(
+                    "SELECT posted_document_id FROM l2_document_draft WHERE draft_id = ?1",
+                    [draft.raw()],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            match posted {
+                None => return Err(LedgerError::NotFound.into()),
+                Some(Some(_)) => return Err(LedgerError::NotADraft.into()),
+                Some(None) => {
+                    unit.sql().execute(
+                        "UPDATE l2_document_draft SET input = ?1 WHERE draft_id = ?2",
+                        params![text, draft.raw()],
+                    )?;
+                    draft.raw()
+                }
+            }
+        }
+        None => {
+            unit.sql().execute(
+                "INSERT INTO l2_document_draft (book_id, input) VALUES (?1, ?2)",
+                params![book, text],
+            )?;
+            unit.sql().last_insert_rowid()
+        }
+    };
+    Ok(DraftId::from_row(id))
 }
 
-/// `l2.documents.save_draft`: stores the working copy of a document. It writes
-/// no audit row; the audit row comes with the commit.
+/// `l2.documents.save_draft`: [`save_draft_in`] in a unit of its own.
 ///
 /// Errors: `TypeNotYetAvailable` for a type that enters later; `NotADraft` for
 /// a draft that is already posted; `NotFound` for an unknown draft.
@@ -168,51 +234,7 @@ pub fn save_draft(
     input: &DocumentDraftInput,
     actor: &HumanActor,
 ) -> Result<DraftId, DocumentError> {
-    if !is_supported(input.document_type) {
-        return Err(DocumentError::TypeNotYetAvailable);
-    }
-    let book = book_id(ledger)?;
-    let mut stored = input.clone();
-    stored.draft_id = None;
-    let text = serde_json::to_string(&stored).map_err(|_| LedgerError::ShapeInvalid)?;
-    let id = with_unit(
-        ledger,
-        actor,
-        LayerTag::L2,
-        |unit| -> Result<i64, LedgerError> {
-            match input.draft_id {
-                Some(draft) => {
-                    let posted: Option<Option<i64>> = unit
-                        .sql()
-                        .query_row(
-                            "SELECT posted_document_id FROM l2_document_draft WHERE draft_id = ?1",
-                            [draft.raw()],
-                            |row| row.get(0),
-                        )
-                        .optional()?;
-                    match posted {
-                        None => Err(LedgerError::NotFound),
-                        Some(Some(_)) => Err(LedgerError::NotADraft),
-                        Some(None) => {
-                            unit.sql().execute(
-                                "UPDATE l2_document_draft SET input = ?1 WHERE draft_id = ?2",
-                                params![text, draft.raw()],
-                            )?;
-                            Ok(draft.raw())
-                        }
-                    }
-                }
-                None => {
-                    unit.sql().execute(
-                        "INSERT INTO l2_document_draft (book_id, input) VALUES (?1, ?2)",
-                        params![book, text],
-                    )?;
-                    Ok(unit.sql().last_insert_rowid())
-                }
-            }
-        },
-    )?;
-    Ok(DraftId::from_row(id))
+    with_unit(ledger, actor, LayerTag::L2, |unit| save_draft_in(unit, input))
 }
 
 /// A draft as stored, with its posted document when it has one.
@@ -400,7 +422,93 @@ fn build_payment_intent(
     };
     Ok(BuiltIntent {
         intent,
-        contact_id: contact,
+        contact_id: Some(contact),
+        preview,
+    })
+}
+
+/// The intent of a transfer between two bank accounts (D-178): exactly one
+/// line naming the destination account, a positive amount and no tax code; it
+/// credits the source (`bank_account`) and debits the destination
+/// (`to_bank_account`). No contact and no tax.
+fn build_transfer_intent(
+    ledger: &(impl LedgerRead + ?Sized),
+    draft: DraftId,
+    input: &DocumentDraftInput,
+) -> Result<BuiltIntent, DocumentError> {
+    let book = chart::book(ledger)?;
+    let base = book.base_currency;
+    let [line] = input.lines.as_slice() else {
+        return Err(LedgerError::ShapeInvalid.into());
+    };
+    if line.tax_code_id.is_some() {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    if line.amount.currency != base.alpha3() {
+        return Err(DocumentError::CurrencyMismatch);
+    }
+    let amount = aurion_money::parse(&line.amount)?;
+    if amount.minor <= 0 {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    let source = input.bank_account.ok_or(LedgerError::ShapeInvalid)?;
+    let destination = input.to_bank_account.ok_or(LedgerError::ShapeInvalid)?;
+    if source == destination || line.account_id != destination {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    ensure_bank(ledger, source)?;
+    ensure_bank(ledger, destination)?;
+    let dates = DocumentDates {
+        document_date: input.dates.document_date.or(Some(input.dates.date)),
+        ..input.dates
+    };
+    let intent = DocumentIntent {
+        header: IntentHeader {
+            document_type: DocumentType::BankTransfer,
+            book_id: book.book_id,
+            dates,
+            adjustment: false,
+            reversal: false,
+            reverses_document_id: None,
+            narrative: input.narrative.clone(),
+        },
+        lines: vec![IntentLine {
+            account_id: destination,
+            amount_minor: amount.minor,
+            narrative: (!line.description.is_empty()).then(|| line.description.clone()),
+        }],
+        postings: vec![
+            PostingLine {
+                account_id: destination,
+                amount_minor: amount.minor,
+            },
+            PostingLine {
+                account_id: source,
+                amount_minor: -amount.minor,
+            },
+        ],
+        tax_components: Vec::new(),
+    };
+    let shown = money_text(amount);
+    let zero = money_text(Money {
+        minor: 0,
+        currency: base,
+    });
+    let preview = DocumentPreview {
+        draft_id: draft,
+        lines: vec![PreviewLine {
+            line_index: 0,
+            net: shown.clone(),
+            tax: zero.clone(),
+            gross: shown.clone(),
+        }],
+        net_total: shown.clone(),
+        tax_total: zero,
+        gross_total: shown,
+    };
+    Ok(BuiltIntent {
+        intent,
+        contact_id: None,
         preview,
     })
 }
@@ -426,46 +534,77 @@ pub fn build_intent(
         return Err(DocumentError::TypeNotYetAvailable);
     }
     let document_type = input.document_type;
-    // D-178: a SalesInvoice or a PurchaseBill names an Active contact.
-    let contact = input.contact_id.ok_or(LedgerError::ShapeInvalid)?;
-    let state: Option<String> = ledger
-        .read_sql()
-        .query_row(
-            "SELECT state FROM l2_contact_version WHERE contact_id = ?1 ORDER BY version DESC LIMIT 1",
-            [contact.raw()],
-            |row| row.get(0),
-        )
-        .optional()?;
-    match state.as_deref().and_then(ContactState::from_stored) {
-        Some(ContactState::Active) => {}
-        _ => return Err(LedgerError::ShapeInvalid.into()),
+    // D-178: a SalesInvoice, a PurchaseBill, a receipt or a payment names an
+    // Active contact; a BankSpend or BankReceive may name one; a BankTransfer
+    // names none.
+    let contact = match input.contact_id {
+        Some(contact) => Some(contact),
+        None if matches!(
+            document_type,
+            DocumentType::BankSpend | DocumentType::BankReceive | DocumentType::BankTransfer
+        ) =>
+        {
+            None
+        }
+        None => return Err(LedgerError::ShapeInvalid.into()),
+    };
+    if let Some(contact) = contact {
+        if document_type == DocumentType::BankTransfer {
+            return Err(LedgerError::ShapeInvalid.into());
+        }
+        let state: Option<String> = ledger
+            .read_sql()
+            .query_row(
+                "SELECT state FROM l2_contact_version WHERE contact_id = ?1 ORDER BY version DESC LIMIT 1",
+                [contact.raw()],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match state.as_deref().and_then(ContactState::from_stored) {
+            Some(ContactState::Active) => {}
+            _ => return Err(LedgerError::ShapeInvalid.into()),
+        }
     }
     if input.lines.is_empty() {
         return Err(LedgerError::ShapeInvalid.into());
     }
     let book = chart::book(ledger)?;
     let base = book.base_currency;
+    if document_type == DocumentType::BankTransfer {
+        return build_transfer_intent(ledger, draft, &input);
+    }
     if matches!(
         document_type,
         DocumentType::CustomerReceipt | DocumentType::SupplierPayment
     ) {
+        let contact = contact.ok_or(LedgerError::ShapeInvalid)?;
         return build_payment_intent(ledger, draft, &input, contact);
     }
     // The contact side: the book's one active account of the control kind of
     // the document type (AR for a sale, AP for a purchase); none is ShapeInvalid.
-    let control_flag = if document_type == DocumentType::PurchaseBill {
-        AccountFlag::ControlAp
-    } else {
-        AccountFlag::ControlAr
-    };
-    let controls: Vec<AccountId> = chart::list_accounts(ledger, &ChartFilter::default())?
-        .into_iter()
-        .filter(|account| account.active && account.flags.contains(&control_flag))
-        .map(|account| account.account_id)
-        .collect();
-    let [control_account] = controls.as_slice() else {
-        return Err(LedgerError::ShapeInvalid.into());
-    };
+    // A BankSpend or BankReceive has the bank account named by the draft in
+    // place of a control account.
+    let control_account: AccountId =
+        if matches!(document_type, DocumentType::BankSpend | DocumentType::BankReceive) {
+            let bank = input.bank_account.ok_or(LedgerError::ShapeInvalid)?;
+            ensure_bank(ledger, bank)?;
+            bank
+        } else {
+            let control_flag = if document_type == DocumentType::PurchaseBill {
+                AccountFlag::ControlAp
+            } else {
+                AccountFlag::ControlAr
+            };
+            let controls: Vec<AccountId> = chart::list_accounts(ledger, &ChartFilter::default())?
+                .into_iter()
+                .filter(|account| account.active && account.flags.contains(&control_flag))
+                .map(|account| account.account_id)
+                .collect();
+            let [control_account] = controls.as_slice() else {
+                return Err(LedgerError::ShapeInvalid.into());
+            };
+            *control_account
+        };
 
     let mut request_lines = Vec::with_capacity(input.lines.len());
     for line in &input.lines {
@@ -499,7 +638,10 @@ pub fn build_intent(
         currency: base,
     };
     let (mut net_total, mut tax_total, mut gross_total) = (zero, zero, zero);
-    let purchase = document_type == DocumentType::PurchaseBill;
+    let purchase = matches!(
+        document_type,
+        DocumentType::PurchaseBill | DocumentType::BankSpend
+    );
     let mut lines = Vec::new();
     let mut postings = Vec::new();
     let mut components = Vec::new();
@@ -557,7 +699,7 @@ pub fn build_intent(
     }
     // The contact side carries the gross: debited for a sale, credited for a purchase.
     let contact_side = PostingLine {
-        account_id: *control_account,
+        account_id: control_account,
         amount_minor: if purchase {
             -gross_total.minor
         } else {
@@ -636,10 +778,12 @@ pub fn post_in(
     };
     let receipt = unit.commit(&request, key, utc)?;
     let document = raw_id(receipt.document_id)?;
-    unit.sql().execute(
-        "INSERT INTO l2_document_contact (document_id, contact_id) VALUES (?1, ?2)",
-        params![document, built.contact_id.raw()],
-    )?;
+    if let Some(contact) = built.contact_id {
+        unit.sql().execute(
+            "INSERT INTO l2_document_contact (document_id, contact_id) VALUES (?1, ?2)",
+            params![document, contact.raw()],
+        )?;
+    }
     unit.sql().execute(
         "UPDATE l2_document_draft SET posted_document_id = ?1 WHERE draft_id = ?2",
         params![document, draft.raw()],
@@ -827,6 +971,7 @@ mod tests {
             .collect();
         let input = DocumentDraftInput {
             bank_account: None,
+            to_bank_account: None,
             draft_id: None,
             document_type: DocumentType::SalesInvoice,
             contact_id: who,
@@ -1213,6 +1358,7 @@ mod tests {
         let mut b = bench();
         let input = DocumentDraftInput {
             bank_account: None,
+            to_bank_account: None,
             draft_id: None,
             document_type: DocumentType::ManualJournal,
             contact_id: None,

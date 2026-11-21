@@ -96,6 +96,7 @@ fn bill_draft(
     dates.received_date = Some(date("2030-02-04"));
     let input = DocumentDraftInput {
         bank_account: None,
+        to_bank_account: None,
         draft_id: None,
         document_type: DocumentType::PurchaseBill,
         contact_id: who,
@@ -455,6 +456,7 @@ fn a_retired_code_and_a_foreign_currency_refuse_a_bill() {
     let draft = bill_draft(&mut b, Some(v1), PriceMode::Exclusive, t20, &["10.00"]);
     let mut stored = super::invoice::DocumentDraftInput {
         bank_account: None,
+        to_bank_account: None,
         draft_id: Some(draft),
         document_type: DocumentType::PurchaseBill,
         contact_id: Some(v1),

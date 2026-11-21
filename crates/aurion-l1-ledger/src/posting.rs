@@ -82,6 +82,15 @@ pub enum DocumentType {
     /// Money paid to a supplier (S06): debits the AP control account, credits a
     /// bank account; numbered in the journal of its bank account.
     SupplierPayment,
+    /// A spend typed against a bank account (S07): credits the bank account,
+    /// numbered in its journal, with tax determination.
+    BankSpend,
+    /// A receipt typed against a bank account (S07): debits the bank account,
+    /// numbered in its journal, with tax determination.
+    BankReceive,
+    /// A transfer between two bank accounts (S07): numbered in the journal of
+    /// the source account, with no tax determination.
+    BankTransfer,
 }
 
 impl DocumentType {
@@ -93,6 +102,9 @@ impl DocumentType {
             DocumentType::PurchaseBill => "purchase_bill",
             DocumentType::CustomerReceipt => "customer_receipt",
             DocumentType::SupplierPayment => "supplier_payment",
+            DocumentType::BankSpend => "bank_spend",
+            DocumentType::BankReceive => "bank_receive",
+            DocumentType::BankTransfer => "bank_transfer",
         }
     }
 }
@@ -564,6 +576,9 @@ impl DocumentType {
             DocumentType::PurchaseBill,
             DocumentType::CustomerReceipt,
             DocumentType::SupplierPayment,
+            DocumentType::BankSpend,
+            DocumentType::BankReceive,
+            DocumentType::BankTransfer,
         ]
         .into_iter()
         .find(|document_type| document_type.as_str() == text)
@@ -579,7 +594,11 @@ impl DocumentType {
             DocumentType::ManualJournal => Some(GENERAL_JOURNAL),
             DocumentType::SalesInvoice => Some(SALES_JOURNAL),
             DocumentType::PurchaseBill => Some(PURCHASE_JOURNAL),
-            DocumentType::CustomerReceipt | DocumentType::SupplierPayment => None,
+            DocumentType::CustomerReceipt
+            | DocumentType::SupplierPayment
+            | DocumentType::BankSpend
+            | DocumentType::BankReceive
+            | DocumentType::BankTransfer => None,
         }
     }
 }
@@ -656,9 +675,10 @@ fn check_postings(intent: &DocumentIntent) -> Result<(), LedgerError> {
 }
 
 /// The control-account rules of D-47 (INV-S10): an account of control kind AR
-/// accepts only the types that belong to receivables, and one of control kind
-/// AP only the types that belong to payables, so a manual journal is refused
-/// on either. Tax control accounts accept every type that exists so far,
+/// accepts only the types that belong to receivables, one of control kind AP
+/// only the types that belong to payables, and one of control kind Bank only
+/// the receipt, payment and bank types, so a manual journal is refused on any
+/// of the three. Tax control accounts accept every type that exists so far,
 /// a manual journal included. A reversal is not checked: it may touch what its
 /// original touched.
 fn check_control_accounts(
@@ -676,6 +696,14 @@ fn check_control_accounts(
         intent.header.document_type,
         DocumentType::PurchaseBill | DocumentType::SupplierPayment
     );
+    let accepts_bank = matches!(
+        intent.header.document_type,
+        DocumentType::CustomerReceipt
+            | DocumentType::SupplierPayment
+            | DocumentType::BankSpend
+            | DocumentType::BankReceive
+            | DocumentType::BankTransfer
+    );
     for posting in &intent.postings {
         let kind: Option<String> = connection
             .query_row(
@@ -688,6 +716,7 @@ fn check_control_accounts(
             .flatten();
         if (kind.as_deref() == Some("ar") && !accepts_ar)
             || (kind.as_deref() == Some("ap") && !accepts_ap)
+            || (kind.as_deref() == Some("bank") && !accepts_bank)
         {
             return Err(LedgerError::ControlAccountRule);
         }
@@ -1078,7 +1107,13 @@ fn journal_for(connection: &Connection, intent: &DocumentIntent) -> Result<Strin
         return Ok(code.to_owned());
     }
     let mut banks = Vec::new();
+    let transfer = intent.header.document_type == DocumentType::BankTransfer;
     for posting in &intent.postings {
+        // A transfer is numbered in the journal of its source, the account
+        // it credits (D-178).
+        if transfer && posting.amount_minor >= 0 {
+            continue;
+        }
         let bank: Option<String> = connection
             .query_row(
                 "SELECT code FROM l1_account_version WHERE account_id = ?1 AND control_kind = 'bank' ORDER BY version DESC LIMIT 1",

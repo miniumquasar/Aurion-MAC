@@ -40,9 +40,14 @@ due_date?: string,
  */
 received_date?: string, 
 /**
- * The bank account of a receipt or payment.
+ * The bank account of a receipt, payment, bank spend or bank receipt; the
+ * source of a bank transfer.
  */
 bank_account?: string, 
+/**
+ * The destination bank account of a bank transfer.
+ */
+to_bank_account?: string, 
 /**
  * Whether the line amounts are net or gross.
  */

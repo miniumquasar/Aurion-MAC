@@ -288,7 +288,7 @@ fn selfcheck_returns_the_report_of_the_registered_handler() {
 }
 
 #[test]
-fn command_names_are_the_closed_list_of_s06() {
+fn command_names_are_the_closed_list_of_s07() {
     let names: Vec<&str> = CommandName::ALL.iter().map(|name| name.as_str()).collect();
     assert_eq!(
         names,
@@ -324,6 +324,15 @@ fn command_names_are_the_closed_list_of_s06() {
             "allocate",
             "unallocate",
             "aged_list",
+            "import_bank_csv",
+            "list_statement_lines",
+            "code_statement_line",
+            "find_candidates",
+            "confirm_match",
+            "unmatch",
+            "save_reconciliation",
+            "list_reconciliations",
+            "finalise_reconciliation",
         ]
     );
     for name in CommandName::ALL {
@@ -354,6 +363,7 @@ fn no_command_edits_or_deletes_a_posted_document() {
             (CommandName::DrillDown, PostedDocumentUse::Read),
             (CommandName::ReverseDocument, PostedDocumentUse::Reverse),
             (CommandName::Allocate, PostedDocumentUse::Read),
+            (CommandName::ConfirmMatch, PostedDocumentUse::Read),
         ]
     );
 }

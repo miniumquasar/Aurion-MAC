@@ -102,6 +102,24 @@ pub enum CommandName {
     Unallocate,
     /// Reads an aged list of one side as at a date (S06).
     AgedList,
+    /// Reads a bank CSV under a column mapping, as a Preview or a Commit (S07).
+    ImportBankCsv,
+    /// Lists a bank account's statement lines with their match state (S07).
+    ListStatementLines,
+    /// Posts a BankSpend or BankReceive from one statement line and matches it (S07).
+    CodeStatementLine,
+    /// Lists deterministic candidates for a statement line (S07).
+    FindCandidates,
+    /// Confirms a match between statement lines and ledger postings (S07).
+    ConfirmMatch,
+    /// Cancels a match with a new row (S07).
+    Unmatch,
+    /// Saves a Draft reconciliation against a typed statement balance (S07).
+    SaveReconciliation,
+    /// Lists the reconciliations of a bank account (S07).
+    ListReconciliations,
+    /// Finalises a reconciliation when the equation holds (S07).
+    FinaliseReconciliation,
 }
 
 impl CommandName {
@@ -138,6 +156,15 @@ impl CommandName {
         CommandName::Allocate,
         CommandName::Unallocate,
         CommandName::AgedList,
+        CommandName::ImportBankCsv,
+        CommandName::ListStatementLines,
+        CommandName::CodeStatementLine,
+        CommandName::FindCandidates,
+        CommandName::ConfirmMatch,
+        CommandName::Unmatch,
+        CommandName::SaveReconciliation,
+        CommandName::ListReconciliations,
+        CommandName::FinaliseReconciliation,
     ];
 
     /// The name as it is written on the channel.
@@ -174,6 +201,15 @@ impl CommandName {
             CommandName::Allocate => "allocate",
             CommandName::Unallocate => "unallocate",
             CommandName::AgedList => "aged_list",
+            CommandName::ImportBankCsv => "import_bank_csv",
+            CommandName::ListStatementLines => "list_statement_lines",
+            CommandName::CodeStatementLine => "code_statement_line",
+            CommandName::FindCandidates => "find_candidates",
+            CommandName::ConfirmMatch => "confirm_match",
+            CommandName::Unmatch => "unmatch",
+            CommandName::SaveReconciliation => "save_reconciliation",
+            CommandName::ListReconciliations => "list_reconciliations",
+            CommandName::FinaliseReconciliation => "finalise_reconciliation",
         }
     }
 
@@ -186,7 +222,9 @@ impl CommandName {
             CommandName::ReverseManualJournal | CommandName::ReverseDocument => {
                 Some(PostedDocumentUse::Reverse)
             }
-            CommandName::DrillDown | CommandName::Allocate => Some(PostedDocumentUse::Read),
+            CommandName::DrillDown | CommandName::Allocate | CommandName::ConfirmMatch => {
+                Some(PostedDocumentUse::Read)
+            }
             CommandName::Selfcheck
             | CommandName::SaveAccount
             | CommandName::ListAccounts
@@ -213,7 +251,15 @@ impl CommandName {
             | CommandName::PostDocument
             | CommandName::ListOpenItems
             | CommandName::Unallocate
-            | CommandName::AgedList => None,
+            | CommandName::AgedList
+            | CommandName::ImportBankCsv
+            | CommandName::ListStatementLines
+            | CommandName::CodeStatementLine
+            | CommandName::FindCandidates
+            | CommandName::Unmatch
+            | CommandName::SaveReconciliation
+            | CommandName::ListReconciliations
+            | CommandName::FinaliseReconciliation => None,
         }
     }
 }

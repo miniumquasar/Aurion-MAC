@@ -348,7 +348,10 @@ pub fn reverse_manual_journal(
             DocumentType::SalesInvoice
             | DocumentType::PurchaseBill
             | DocumentType::CustomerReceipt
-            | DocumentType::SupplierPayment => {
+            | DocumentType::SupplierPayment
+            | DocumentType::BankSpend
+            | DocumentType::BankReceive
+            | DocumentType::BankTransfer => {
                 return Err(LedgerError::NotAManualJournal);
             }
         }

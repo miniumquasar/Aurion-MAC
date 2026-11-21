@@ -173,7 +173,10 @@ pub trait TaxDeterminer {
 pub fn manual_tax_for_document(request: &TaxRequest) -> Result<TaxResult, DeterminerError> {
     if !matches!(
         request.document_type,
-        DocumentType::SalesInvoice | DocumentType::PurchaseBill
+        DocumentType::SalesInvoice
+            | DocumentType::PurchaseBill
+            | DocumentType::BankSpend
+            | DocumentType::BankReceive
     ) {
         return Err(DeterminerError::UnsupportedTreatment);
     }
@@ -220,7 +223,7 @@ pub fn manual_tax_for_document(request: &TaxRequest) -> Result<TaxResult, Determ
             obligation_periods: Vec::new(),
         };
         let components = match request.document_type {
-            DocumentType::PurchaseBill => {
+            DocumentType::PurchaseBill | DocumentType::BankSpend => {
                 let recoverable = line.code.recoverable_percent;
                 let rest = Decimal::from(100_i64) - recoverable;
                 let parts = allocate(tax.tax, &[recoverable, rest]).map_err(TaxError::from)?;

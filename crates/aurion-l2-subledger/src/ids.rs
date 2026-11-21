@@ -69,3 +69,19 @@ l2_id!(
     /// An allocation row (S06).
     AllocationId
 );
+l2_id!(
+    /// A statement line (S07).
+    StatementLineId
+);
+l2_id!(
+    /// A match row (S07).
+    MatchId
+);
+l2_id!(
+    /// A reconciliation (S07).
+    ReconciliationId
+);
+l2_id!(
+    /// An import batch (S07).
+    ImportBatchId
+);

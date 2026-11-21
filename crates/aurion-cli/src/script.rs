@@ -41,6 +41,8 @@ pub const SCRIPTS: &[&str] = &[
     "s03-vault-roundtrip",
     "s03-crash",
     "s04-sales",
+    "s05-bills",
+    "s06-settle",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -53,6 +55,7 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s03-crash" => Some(compare(GOLDEN_S03_CRASH, s03_crash)),
         "s04-sales" => Some(compare(GOLDEN_S04, s04::s04_sales)),
         "s05-bills" => Some(compare(GOLDEN_S05, s05::s05_bills)),
+        "s06-settle" => Some(compare(GOLDEN_S06, s06::s06_settle)),
         _ => None,
     }
 }
@@ -80,6 +83,11 @@ const GOLDEN_S04: &str = include_str!("../golden/s04-sales.json");
 
 mod s04;
 mod s05;
+mod s06;
+
+/// The golden file of `s06-settle`, worked by hand from the allocation rules of
+/// D-58 and the aged buckets of D-179 (never from the program's output).
+const GOLDEN_S06: &str = include_str!("../golden/s06-settle.json");
 
 /// The golden file of `s05-bills`, worked by hand from the tax rules of D-56 and
 /// D-156 and the posting rules of the supplier bill (never from the program's
@@ -1273,7 +1281,9 @@ mod tests {
                 "s02-drill",
                 "s03-vault-roundtrip",
                 "s03-crash",
-                "s04-sales"
+                "s04-sales",
+                "s05-bills",
+                "s06-settle"
             ]
         );
     }
@@ -1323,6 +1333,11 @@ mod tests {
     #[test]
     fn s05_bills_matches_its_golden_file() {
         assert_eq!(run("s05-bills"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn s06_settle_matches_its_golden_file() {
+        assert_eq!(run("s06-settle"), Some(Vec::new()));
     }
 
     #[test]

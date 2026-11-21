@@ -25,10 +25,12 @@ use aurion_l2_subledger::documents::{
     ManualTaxDeterminer, PriceMode, RoundingLevel, RoundingModeName, TaxCodeInput, TaxCodeState,
     tax_for_lines,
 };
-use aurion_l2_subledger::ids::{ContactId, DraftId, TaxCodeId};
+use aurion_l2_subledger::ids::{AllocationId, ContactId, DraftId, TaxCodeId};
 use aurion_l2_subledger::open_items::{
-    ArControl, OpenItemQuery, OpenItemSide, ap_control, ar_control, list_open_items,
+    AgedList, AllocationInput, AllocationReceipt, ArControl, OpenItemQuery, OpenItemSide,
+    ap_control, ar_control, list_open_items,
 };
+use aurion_l4_practice::commands::{CommandError, CommandName};
 use aurion_money::{Decimal, Money, MoneyText};
 
 use crate::harness::{Binding, Slice};
@@ -60,6 +62,18 @@ pub const BINDINGS: &[Binding] = &[
     Binding {
         id: "INV-S03",
         check: inv_s03,
+    },
+    Binding {
+        id: "INV-S04",
+        check: inv_s04,
+    },
+    Binding {
+        id: "INV-S05",
+        check: inv_s05,
+    },
+    Binding {
+        id: "INV-S06",
+        check: inv_s06,
     },
     Binding {
         id: "INV-S10",
@@ -270,6 +284,13 @@ impl Sales {
 
     fn after_commit(&mut self) -> Result<(), String> {
         self.bench.total_is_zero()?;
+        let payables = self.ap()?;
+        ensure!(
+            payables.matches(),
+            "INV-S03: the AP control account owes {} and the open items sum to {}",
+            payables.control_minor,
+            payables.open_items_minor
+        );
         let control = self.ar()?;
         ensure!(
             control.matches(),
@@ -689,7 +710,7 @@ fn manual_journal_intent(sales: &mut Sales) -> Result<DocumentIntent, String> {
 /// With a failure injected after step 1, after step 2 and at step 3 the unit
 /// returns `UnitRefused` naming the fault, and no document, number or audit
 /// row from any step remains; the clean run commits both.
-pub fn inv_l17(_slice: Slice) -> Result<(), String> {
+pub fn inv_l17(slice: Slice) -> Result<(), String> {
     let mut sales = Sales::new()?;
     let (c1, t20) = (sales.c1, sales.t20);
     let first = sales.draft(
@@ -775,7 +796,12 @@ pub fn inv_l17(_slice: Slice) -> Result<(), String> {
         posted.ends_with(&[invoice.audit_seq, journal.audit_seq]),
         "the DOCUMENT_POSTED rows are {posted:?}"
     );
-    sales.after_commit()
+    sales.after_commit()?;
+    // From S06: the same unit with the allocation as its first step.
+    if Slice::parse("S06").is_some_and(|s06| slice >= s06) {
+        allocation_unit_cases()?;
+    }
+    Ok(())
 }
 
 /// One run of the L17 unit, with a fault armed or not.
@@ -1604,6 +1630,691 @@ fn bill_named_cases() -> Result<(), String> {
     )
 }
 
+// ---- S06: receipts, payments, allocation, aged lists ---------------------------
+
+impl Sales {
+    /// A receipt or a payment of `amount` on the bank account 1000.
+    fn settlement(
+        &mut self,
+        kind: DocumentType,
+        on: &str,
+        who: Option<ContactId>,
+        amount: &str,
+    ) -> Result<Result<CommitReceipt, DocumentError>, String> {
+        let counter = self
+            .bench
+            .account(if kind == DocumentType::CustomerReceipt {
+                "1100"
+            } else {
+                "2000"
+            })?;
+        let bank = self.bench.account("1000")?;
+        let input = DocumentDraftInput {
+            draft_id: None,
+            document_type: kind,
+            contact_id: who,
+            bank_account: Some(bank),
+            dates: DocumentDates::on(date(on)?),
+            price_mode: PriceMode::Exclusive,
+            narrative: String::new(),
+            lines: vec![DraftLine {
+                account_id: counter,
+                description: String::new(),
+                amount: gbp(amount),
+                tax_code_id: None,
+            }],
+        };
+        let (ledger, actor) = self.bench.session()?.parts();
+        let draft = documents::save_draft(ledger, &input, actor)
+            .map_err(|error| format!("saving a draft: {error}"))?;
+        self.try_post(draft)
+    }
+
+    fn receipt(&mut self, on: &str, amount: &str) -> Result<CommitReceipt, String> {
+        let who = Some(self.c1);
+        self.settlement(DocumentType::CustomerReceipt, on, who, amount)?
+            .map_err(|error| format!("posting a receipt: {error}"))
+    }
+
+    fn try_allocate(
+        &mut self,
+        from: &CommitReceipt,
+        to: &CommitReceipt,
+        amount: &str,
+        on: &str,
+    ) -> Result<Result<AllocationReceipt, DocumentError>, String> {
+        let allocation_key = key(&self.next_key("alloc"))?;
+        let utc = self.bench.tick()?;
+        let input = AllocationInput {
+            from: from.document_id,
+            to: to.document_id,
+            amount: gbp(amount),
+            date: date(on)?,
+        };
+        let (ledger, actor) = self.bench.session()?.parts();
+        let result =
+            aurion_l2_subledger::open_items::allocate(ledger, &input, actor, &allocation_key, utc);
+        if result.is_ok() {
+            self.after_commit()?;
+        }
+        Ok(result)
+    }
+
+    fn try_unallocate(
+        &mut self,
+        id: AllocationId,
+    ) -> Result<Result<AllocationReceipt, DocumentError>, String> {
+        let unallocate_key = key(&self.next_key("unalloc"))?;
+        let utc = self.bench.tick()?;
+        let (ledger, actor) = self.bench.session()?.parts();
+        let result =
+            aurion_l2_subledger::open_items::unallocate(ledger, id, actor, &unallocate_key, utc);
+        if result.is_ok() {
+            self.after_commit()?;
+        }
+        Ok(result)
+    }
+
+    /// What is open on one document of a side: signed, 0 when it is not an open item.
+    fn open_amount(&mut self, side: OpenItemSide, receipt: &CommitReceipt) -> Result<i64, String> {
+        let query = OpenItemQuery {
+            side,
+            contact_id: None,
+            as_of: None,
+        };
+        let items = list_open_items(self.bench.ledger()?, &query)
+            .map_err(|error| format!("the open items: {error}"))?;
+        items
+            .iter()
+            .find(|item| item.document_id == receipt.document_id)
+            .map_or(Ok(0), |item| {
+                aurion_money::parse(&item.open)
+                    .map(|money| money.minor)
+                    .map_err(|error| format!("an open amount: {error}"))
+            })
+    }
+
+    /// The stored aged buckets are changed through the channel, as the Owner does.
+    fn set_buckets(&mut self, value: &str) -> Result<(), String> {
+        self.bench.tick()?;
+        let saved: aurion_l1_ledger::audit::MasterDataReceipt = self
+            .bench
+            .fresh
+            .dispatch(
+                CommandName::SaveVaultSetting,
+                &serde_json::json!({"change": {"kind": "setting", "key": "aged_buckets", "value": value}}),
+            )
+            .map_err(|error| format!("saving aged_buckets {value}: {error}"))?;
+        ensure!(
+            saved.object_ref == "setting:aged_buckets",
+            "the setting is saved as {}",
+            saved.object_ref
+        );
+        Ok(())
+    }
+
+    /// An aged list through the channel: the handler reads the vault setting.
+    fn aged(&mut self, side: OpenItemSide, as_of: &str) -> Result<AgedList, String> {
+        self.bench.tick()?;
+        self.bench
+            .fresh
+            .dispatch(
+                CommandName::AgedList,
+                &aurion_l4_practice::commands::args::AgedListArgs {
+                    side,
+                    as_of: date(as_of)?,
+                    contact_id: None,
+                },
+            )
+            .map_err(|error| format!("the aged list: {error}"))
+    }
+}
+
+fn amounts(texts: &[MoneyText]) -> Result<Vec<i64>, String> {
+    texts
+        .iter()
+        .map(|text| {
+            aurion_money::parse(text)
+                .map(|money| money.minor)
+                .map_err(|error| format!("an amount: {error}"))
+        })
+        .collect()
+}
+
+/// INV-S04 allocation_never_exceeds_open_amount: SD posted; CR-1 2030-02-15, C1,
+/// 100000 and CR-2 2030-02-18, C1, 30000. A receipt and a payment with no contact
+/// are refused with `ShapeInvalid`. Allocating CR-1 to SI-1: 100001 is
+/// `ExceedsOpenAmount`, 100000 is accepted (SI-1 open 20000, CR-1 open 0, one
+/// `ALLOCATION_MADE`); allocating CR-2 to SI-1: 20001 is `ExceedsOpenAmount`, 20000
+/// is accepted (SI-1 open 0, CR-2 open 10000). No allocation writes a posting.
+pub fn inv_s04(_slice: Slice) -> Result<(), String> {
+    let mut sales = Sales::new()?;
+    let (si1, _si2) = sales.sd()?;
+    let cr1 = sales.receipt("2030-02-15", "1000.00")?;
+    let cr2 = sales.receipt("2030-02-18", "300.00")?;
+    ensure!(
+        (cr1.journal_code.as_str(), cr1.number, cr2.number) == ("BK-1000", 1, 2),
+        "the receipts are numbered {} {} and {}, not BK-1000 1 and 2",
+        cr1.journal_code,
+        cr1.number,
+        cr2.number
+    );
+    for kind in [DocumentType::CustomerReceipt, DocumentType::SupplierPayment] {
+        let before = sales.bench.row_counts()?;
+        let refused = sales.settlement(kind, "2030-02-20", None, "10.00")?;
+        ensure!(
+            refused.as_ref().err().map(DocumentError::code) == Some("ShapeInvalid"),
+            "{kind:?} with no contact returns {}, not ShapeInvalid",
+            refused.map_or_else(|error| code_of(&error), |_| "success".to_owned())
+        );
+        ensure!(
+            sales.bench.row_counts()? == before,
+            "the refused {kind:?} wrote rows"
+        );
+    }
+    let postings = sales.bench.count("SELECT COUNT(*) FROM l1_posting")?;
+
+    let refused = sales.try_allocate(&cr1, &si1, "1000.01", "2030-02-15")?;
+    ensure!(
+        refused.as_ref().err().map(DocumentError::code) == Some("ExceedsOpenAmount"),
+        "allocating 100001 returns {}, not ExceedsOpenAmount",
+        refused.map_or_else(|error| code_of(&error), |_| "success".to_owned())
+    );
+    ensure!(
+        sales.bench.count("SELECT COUNT(*) FROM l2_allocation")? == 0,
+        "the refused allocation wrote a row"
+    );
+    sales
+        .try_allocate(&cr1, &si1, "1000.00", "2030-02-15")?
+        .map_err(|error| format!("allocating 100000: {error}"))?;
+    let (si1_open, cr1_open) = (
+        sales.open_amount(OpenItemSide::Receivable, &si1)?,
+        sales.open_amount(OpenItemSide::Receivable, &cr1)?,
+    );
+    ensure!(
+        (si1_open, cr1_open) == (20_000, 0),
+        "SI-1 is open for {si1_open} and CR-1 for {cr1_open}, not 20000 and 0"
+    );
+
+    let refused = sales.try_allocate(&cr2, &si1, "200.01", "2030-02-18")?;
+    ensure!(
+        refused.as_ref().err().map(DocumentError::code) == Some("ExceedsOpenAmount"),
+        "allocating 20001 returns {}, not ExceedsOpenAmount",
+        refused.map_or_else(|error| code_of(&error), |_| "success".to_owned())
+    );
+    sales
+        .try_allocate(&cr2, &si1, "200.00", "2030-02-18")?
+        .map_err(|error| format!("allocating 20000: {error}"))?;
+    let (si1_open, cr2_open) = (
+        sales.open_amount(OpenItemSide::Receivable, &si1)?,
+        sales.open_amount(OpenItemSide::Receivable, &cr2)?,
+    );
+    ensure!(
+        (si1_open, cr2_open) == (0, -10_000),
+        "SI-1 is open for {si1_open} and CR-2 for {cr2_open}, not 0 and -10000 (10000 unallocated)"
+    );
+
+    ensure!(
+        sales.bench.count("SELECT COUNT(*) FROM l1_posting")? == postings,
+        "an allocation wrote a posting"
+    );
+    let made = sales
+        .bench
+        .events()?
+        .iter()
+        .filter(|event| event.action.as_str() == "ALLOCATION_MADE")
+        .count();
+    ensure!(made == 2, "{made} ALLOCATION_MADE rows, not 2");
+    Ok(())
+}
+
+/// INV-S05 unallocation_restores_open_items: SD and CR-1 posted; CR-1 allocated
+/// 100000 to SI-1. Reversing SI-1 is `LiveAllocations` and writes nothing. The
+/// un-allocation is a new row (`ALLOCATION_REMOVED`); the first row is unchanged;
+/// SI-1 is open for 120000 and CR-1 for 100000; no posting; raw UPDATE and DELETE on
+/// the first row abort; the second reversal of SI-1 commits.
+pub fn inv_s05(_slice: Slice) -> Result<(), String> {
+    let mut sales = Sales::new()?;
+    let (si1, _) = sales.sd()?;
+    let cr1 = sales.receipt("2030-02-15", "1000.00")?;
+    let made = sales
+        .try_allocate(&cr1, &si1, "1000.00", "2030-02-15")?
+        .map_err(|error| format!("allocating: {error}"))?;
+    let postings = sales.bench.count("SELECT COUNT(*) FROM l1_posting")?;
+
+    let before = sales.bench.row_counts()?;
+    let refused = sales.try_reverse(si1.document_id)?;
+    ensure!(
+        refused.as_ref().err().map(DocumentError::code) == Some("LiveAllocations"),
+        "reversing SI-1 returns {}, not LiveAllocations",
+        refused.map_or_else(|error| code_of(&error), |_| "success".to_owned())
+    );
+    ensure!(
+        sales.bench.row_counts()? == before,
+        "the refused reversal wrote rows"
+    );
+
+    let first_row = dump(
+        &sales.bench.raw()?,
+        "SELECT * FROM l2_allocation WHERE allocation_id = 1",
+    )?;
+    sales
+        .try_unallocate(made.allocation_id)?
+        .map_err(|error| format!("un-allocating: {error}"))?;
+    ensure!(
+        dump(
+            &sales.bench.raw()?,
+            "SELECT * FROM l2_allocation WHERE allocation_id = 1"
+        )? == first_row,
+        "the first allocation row changed"
+    );
+    ensure!(
+        sales.bench.count("SELECT COUNT(*) FROM l2_allocation")? == 2,
+        "the un-allocation is not a new row"
+    );
+    let removed = sales
+        .bench
+        .events()?
+        .iter()
+        .filter(|event| event.action.as_str() == "ALLOCATION_REMOVED")
+        .count();
+    ensure!(removed == 1, "{removed} ALLOCATION_REMOVED rows, not 1");
+    let (si1_open, cr1_open) = (
+        sales.open_amount(OpenItemSide::Receivable, &si1)?,
+        sales.open_amount(OpenItemSide::Receivable, &cr1)?,
+    );
+    ensure!(
+        (si1_open, cr1_open) == (120_000, -100_000),
+        "SI-1 is open for {si1_open} and CR-1 for {cr1_open}, not 120000 and 100000"
+    );
+    ensure!(
+        sales.bench.count("SELECT COUNT(*) FROM l1_posting")? == postings,
+        "an allocation or un-allocation wrote a posting"
+    );
+    let again = sales.try_unallocate(made.allocation_id)?;
+    ensure!(
+        again.as_ref().err().map(DocumentError::code) == Some("AlreadyUnallocated"),
+        "un-allocating twice returns {}",
+        again.map_or_else(|error| code_of(&error), |_| "success".to_owned())
+    );
+    let raw = sales.bench.raw()?;
+    for sql in [
+        "UPDATE l2_allocation SET amount_minor = 1 WHERE allocation_id = 1",
+        "DELETE FROM l2_allocation WHERE allocation_id = 1",
+    ] {
+        must_abort(&raw, sql, INSERT_ONLY)?;
+    }
+    sales
+        .try_reverse(si1.document_id)?
+        .map_err(|error| format!("the second reversal of SI-1: {error}"))?;
+    Ok(())
+}
+
+/// INV-S06 aged_lists_sum_to_control: SD, PD, CR-1 (allocated 100000 to SI-1) and
+/// CR-2 (unallocated) posted; SP-1 2030-02-20, V1, 12000, allocated to PB-2. At
+/// 2030-03-31 the receivables total 42500 (CR-2 shows as -30000) and equal 1100;
+/// the payables total 48000 and equal -2000's balance; each list's buckets add up.
+/// Under the default buckets everything falls in 31-60; under the changed setting
+/// 0,15,45 the receivables are -30000 in 16-45 and 72500 over 45. Totals equal the
+/// control balances at three dates.
+pub fn inv_s06(_slice: Slice) -> Result<(), String> {
+    let mut sales = Sales::new()?;
+    let (si1, _si2) = sales.sd()?;
+    let (v1, t20) = sales.supplier_and_code("V1", "T20B", "100")?;
+    let t20n = Sales::tax_code_with(
+        &mut sales.bench,
+        "T20N",
+        "0.20",
+        RoundingModeName::HalfUp,
+        RoundingLevel::Line,
+        "0",
+    )?;
+    let draft = sales.bill(
+        "2030-02-03",
+        Some(v1),
+        PriceMode::Exclusive,
+        t20,
+        &["400.00"],
+    )?;
+    sales.post(draft)?;
+    let draft = sales.bill(
+        "2030-02-05",
+        Some(v1),
+        PriceMode::Exclusive,
+        t20n,
+        &["100.00"],
+    )?;
+    let pb2 = sales.post(draft)?;
+    let cr1 = sales.receipt("2030-02-15", "1000.00")?;
+    sales.receipt("2030-02-18", "300.00")?;
+    sales
+        .try_allocate(&cr1, &si1, "1000.00", "2030-02-15")?
+        .map_err(|error| format!("allocating CR-1: {error}"))?;
+    let sp1 = sales
+        .settlement(
+            DocumentType::SupplierPayment,
+            "2030-02-20",
+            Some(v1),
+            "120.00",
+        )?
+        .map_err(|error| format!("posting SP-1: {error}"))?;
+    let allocation = AllocationInput {
+        from: sp1.document_id,
+        to: pb2.document_id,
+        amount: gbp("120.00"),
+        date: date("2030-02-20")?,
+    };
+    let allocation_key = key("s06-sp1")?;
+    let utc = sales.bench.tick()?;
+    let (ledger, actor) = sales.bench.session()?.parts();
+    aurion_l2_subledger::open_items::allocate(ledger, &allocation, actor, &allocation_key, utc)
+        .map_err(|error| format!("allocating SP-1: {error}"))?;
+    sales.after_commit()?;
+
+    let (rows, _) = sales.bench.trial_balance("0001-01-01", "2030-03-31")?;
+    let balance = |code: &str| {
+        rows.iter()
+            .find(|(c, _)| c == code)
+            .map_or(0, |(_, minor)| *minor)
+    };
+    ensure!(
+        (balance("1100"), balance("2000")) == (42_500, -48_000),
+        "1100 and 2000 are {} and {}",
+        balance("1100"),
+        balance("2000")
+    );
+
+    // Under the default buckets (nothing is stored yet).
+    let receivables = sales.aged(OpenItemSide::Receivable, "2030-03-31")?;
+    ensure!(
+        receivables.bucket_labels == ["Not due", "1-30", "31-60", "61-90", "Over 90"],
+        "the labels are {:?}",
+        receivables.bucket_labels
+    );
+    ensure!(
+        amounts(&receivables.bucket_totals)? == [0, 0, 42_500, 0, 0],
+        "the receivable buckets are {:?}",
+        amounts(&receivables.bucket_totals)?
+    );
+    let payables = sales.aged(OpenItemSide::Payable, "2030-03-31")?;
+    ensure!(
+        amounts(&payables.bucket_totals)? == [0, 0, 48_000, 0, 0],
+        "the payable buckets are {:?}",
+        amounts(&payables.bucket_totals)?
+    );
+    for (list, control) in [(&receivables, 42_500), (&payables, 48_000)] {
+        let total = amounts(&[list.total.clone(), list.control_total.clone()])?;
+        ensure!(
+            total == [control, control],
+            "an aged total and its control total are {total:?}, not {control}"
+        );
+        ensure!(
+            amounts(&list.bucket_totals)?.iter().sum::<i64>() == control,
+            "the buckets do not add up to the total"
+        );
+    }
+    let shown: Vec<i64> = receivables
+        .items
+        .iter()
+        .map(|item| {
+            aurion_money::parse(&item.open)
+                .map(|m| m.minor)
+                .unwrap_or(0)
+        })
+        .collect();
+    ensure!(
+        shown.contains(&-30_000),
+        "CR-2 is not shown as -30000: {shown:?}"
+    );
+
+    // Under the changed setting, 0,15,45: not due, 1-15, 16-45, over 45.
+    sales.set_buckets("0,15,45")?;
+    let receivables = sales.aged(OpenItemSide::Receivable, "2030-03-31")?;
+    ensure!(
+        receivables.bucket_labels == ["Not due", "1-15", "16-45", "Over 45"],
+        "the changed labels are {:?}",
+        receivables.bucket_labels
+    );
+    ensure!(
+        amounts(&receivables.bucket_totals)? == [0, 0, -30_000, 72_500],
+        "the changed receivable buckets are {:?}",
+        amounts(&receivables.bucket_totals)?
+    );
+    let payables = sales.aged(OpenItemSide::Payable, "2030-03-31")?;
+    ensure!(
+        amounts(&payables.bucket_totals)? == [0, 0, 0, 48_000],
+        "the changed payable buckets are {:?}",
+        amounts(&payables.bucket_totals)?
+    );
+
+    // Three dates: the totals are the control balances and the rows add up.
+    for as_of in ["2030-02-14", "2030-02-19", "2030-03-31"] {
+        let receivables = sales.aged(OpenItemSide::Receivable, as_of)?;
+        let payables = sales.aged(OpenItemSide::Payable, as_of)?;
+        let (rows, _) = sales.bench.trial_balance("0001-01-01", as_of)?;
+        let control = |code: &str| {
+            rows.iter()
+                .find(|(c, _)| c == code)
+                .map_or(0, |(_, minor)| *minor)
+        };
+        let (ar_total, ap_total) = (
+            amounts(std::slice::from_ref(&receivables.total))?[0],
+            amounts(std::slice::from_ref(&payables.total))?[0],
+        );
+        ensure!(
+            ar_total == control("1100"),
+            "receivables at {as_of} total {ar_total}, 1100 is {}",
+            control("1100")
+        );
+        ensure!(
+            ap_total == -control("2000"),
+            "payables at {as_of} total {ap_total}, 2000 is {}",
+            control("2000")
+        );
+        for row in &receivables.rows {
+            ensure!(
+                amounts(&row.buckets)?.iter().sum::<i64>()
+                    == amounts(std::slice::from_ref(&row.total))?[0],
+                "a row of the receivables at {as_of} does not add up"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The S06 case of INV-L16: the vault setting `aged_buckets` is saved through
+/// `save_vault_setting` as a new version row with one `POLICY_CHANGED` row and its
+/// digests; raw UPDATE and DELETE on its rows abort; text outside the stored form
+/// is `SettingInvalid` and writes nothing; the aged list reads the setting.
+pub fn aged_buckets_cases() -> Result<(), String> {
+    let mut sales = Sales::new()?;
+    let policy = |sales: &mut Sales| -> Result<usize, String> {
+        Ok(sales
+            .bench
+            .events()?
+            .iter()
+            .filter(|event| event.action.as_str() == "POLICY_CHANGED")
+            .count())
+    };
+    let rows_before = policy(&mut sales)?;
+    sales.bench.tick()?;
+    let first: aurion_l1_ledger::audit::MasterDataReceipt = sales
+        .bench
+        .fresh
+        .dispatch(CommandName::SaveVaultSetting, &serde_json::json!({"change": {"kind": "setting", "key": "aged_buckets", "value": "0,15,45"}}))
+        .map_err(|error| format!("saving aged_buckets: {error}"))?;
+    ensure!(
+        first.version == 1 && first.before_digest.is_none(),
+        "the first aged_buckets save is version {} with before {:?}",
+        first.version,
+        first.before_digest
+    );
+    ensure!(
+        policy(&mut sales)? == rows_before + 1,
+        "the save did not write exactly one POLICY_CHANGED row"
+    );
+    sales.bench.tick()?;
+    let second: aurion_l1_ledger::audit::MasterDataReceipt = sales
+        .bench
+        .fresh
+        .dispatch(CommandName::SaveVaultSetting, &serde_json::json!({"change": {"kind": "setting", "key": "aged_buckets", "value": "0,30,60,90"}}))
+        .map_err(|error| format!("saving aged_buckets again: {error}"))?;
+    ensure!(
+        second.version == 2 && second.before_digest.as_deref() == Some(first.after_digest.as_str()),
+        "the second save does not chain to the first"
+    );
+    let raw = sales.bench.raw()?;
+    for sql in [
+        "UPDATE l4_vault_setting_version SET value = 'x' WHERE setting_key = 'aged_buckets' AND version = 1",
+        "DELETE FROM l4_vault_setting_version WHERE setting_key = 'aged_buckets' AND version = 2",
+    ] {
+        must_abort(&raw, sql, INSERT_ONLY)?;
+    }
+    for bad in ["30,60", "0,30,30", "0, 30", "0,x", ""] {
+        let events = sales.bench.events()?.len();
+        sales.bench.tick()?;
+        let refused = sales.bench.fresh.dispatch::<_, aurion_l1_ledger::audit::MasterDataReceipt>(
+            CommandName::SaveVaultSetting,
+            &serde_json::json!({"change": {"kind": "setting", "key": "aged_buckets", "value": bad}}),
+        );
+        ensure!(
+            refused.as_ref().err().map(CommandError::code) == Some("SettingInvalid"),
+            "aged_buckets {bad:?} gives {refused:?}, not SettingInvalid"
+        );
+        ensure!(
+            sales.bench.events()?.len() == events,
+            "the refused value {bad:?} wrote an audit row"
+        );
+    }
+    ensure!(
+        sales.bench.count(
+            "SELECT COUNT(*) FROM l4_vault_setting_version WHERE setting_key = 'aged_buckets'"
+        )? == 2,
+        "a refused value wrote a version row"
+    );
+    // The list reads the stored setting: the newest version is 0,30,60,90.
+    let list = sales.aged(OpenItemSide::Receivable, "2030-03-31")?;
+    ensure!(
+        list.bucket_labels == ["Not due", "1-30", "31-60", "61-90", "Over 90"],
+        "the aged list ignores the setting: {:?}",
+        list.bucket_labels
+    );
+    Ok(())
+}
+
+/// The S06 case of INV-L17: one unit tagged L2 allocates CR-1 to SI-1 through
+/// `l2.open_items.allocate_in`, commits a manual journal and ends in a fixture step.
+/// With a failure injected after step 1, after step 2 and at step 3 the unit
+/// returns `UnitRefused` and no allocation row, document, number or audit row
+/// remains; the clean run commits both with contiguous audit rows.
+pub fn allocation_unit_cases() -> Result<(), String> {
+    let mut sales = Sales::new()?;
+    let (si1, _) = sales.sd()?;
+    let cr1 = sales.receipt("2030-02-15", "1000.00")?;
+    let intent = manual_journal_intent(&mut sales)?;
+    let today = current()?;
+    let digest = sales.bench.digest()?;
+    let counts = sales.bench.row_counts()?;
+    let allocations = sales.bench.count("SELECT COUNT(*) FROM l2_allocation")?;
+    let tail = sales.bench.events()?.last().map(|event| event.seq);
+
+    for point in [
+        FaultPoint::UnitAfterStep(1),
+        FaultPoint::UnitAfterStep(2),
+        FaultPoint::UnitAfterStep(3),
+    ] {
+        let outcome =
+            allocation_unit_run(&mut sales, &cr1, &si1, intent.clone(), today, Some(point))?;
+        match &outcome {
+            Err(DocumentError::Ledger(LedgerError::UnitRefused(blockers)))
+                if !blockers.is_empty() => {}
+            other => {
+                return Err(format!(
+                    "{point:?}: the allocation unit returns {other:?}, not UnitRefused"
+                ));
+            }
+        }
+        ensure!(sales.bench.digest()? == digest, "{point:?}: D changed");
+        ensure!(
+            sales.bench.row_counts()? == counts,
+            "{point:?}: rows remain from a step"
+        );
+        ensure!(
+            sales.bench.count("SELECT COUNT(*) FROM l2_allocation")? == allocations,
+            "{point:?}: an allocation row remains"
+        );
+        ensure!(
+            sales.bench.events()?.last().map(|event| event.seq) == tail,
+            "{point:?}: the audit tail changed"
+        );
+        let open = sales.open_amount(OpenItemSide::Receivable, &si1)?;
+        ensure!(
+            open == 120_000,
+            "{point:?}: SI-1 is open for {open}, not 120000"
+        );
+    }
+    let (made, journal) = allocation_unit_run(&mut sales, &cr1, &si1, intent, today, None)?
+        .map_err(|error| format!("the clean run: {error}"))?;
+    ensure!(
+        (journal.journal_code.as_str(), journal.number) == ("GJ", 1),
+        "the journal is {} {}, not GJ 1",
+        journal.journal_code,
+        journal.number
+    );
+    ensure!(
+        journal.audit_seq == made.audit_seq + 1,
+        "ALLOCATION_MADE and DOCUMENT_POSTED are not contiguous"
+    );
+    let open = sales.open_amount(OpenItemSide::Receivable, &si1)?;
+    ensure!(
+        open == 20_000,
+        "after the clean run SI-1 is open for {open}, not 20000"
+    );
+    sales.after_commit()
+}
+
+/// One run of the allocation unit, with a fault armed or not.
+fn allocation_unit_run(
+    sales: &mut Sales,
+    receipt: &CommitReceipt,
+    invoice: &CommitReceipt,
+    intent: DocumentIntent,
+    today: aurion_l1_ledger::posting::CurrentDate,
+    fault: Option<FaultPoint>,
+) -> Result<Result<(AllocationReceipt, CommitReceipt), DocumentError>, String> {
+    let (allocation_key, journal_key) = (key("l17-allocation")?, key("l17-journal-2")?);
+    let utc: UtcTimestamp = sales.bench.tick()?;
+    let input = AllocationInput {
+        from: receipt.document_id,
+        to: invoice.document_id,
+        amount: gbp("1000.00"),
+        date: date("2030-02-15")?,
+    };
+    let (ledger, actor) = sales.bench.session()?.parts();
+    if let Some(point) = fault {
+        ledger.arm(point);
+    }
+    let provenance = ProvenanceFacts::authored(actor, utc);
+    Ok(with_unit(ledger, actor, LayerTag::L2, |unit| {
+        let made =
+            aurion_l2_subledger::open_items::allocate_in(unit, &input, &allocation_key, utc)?;
+        unit.step_done()?;
+        let validated = validate(unit, intent, today)?;
+        let journal = unit.commit(
+            &CommitRequest {
+                intent: validated,
+                provenance: provenance.clone(),
+            },
+            &journal_key,
+            utc,
+        )?;
+        unit.step_done()?;
+        // Step 3: the fixture step that the failure is injected at.
+        unit.step_done()?;
+        Ok::<_, DocumentError>((made, journal))
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1621,6 +2332,31 @@ mod tests {
     fn inv_s10_control_accounts_reject_manual_journals() {
         inv_s10(s04()).expect("INV-S10");
         inv_s10(Slice::parse("S05").expect("a slice")).expect("INV-S10 with AP");
+    }
+
+    #[test]
+    fn inv_s04_allocation_never_exceeds_the_open_amount() {
+        inv_s04(Slice::parse("S06").expect("a slice")).expect("INV-S04");
+    }
+
+    #[test]
+    fn inv_s05_unallocation_restores_open_items() {
+        inv_s05(Slice::parse("S06").expect("a slice")).expect("INV-S05");
+    }
+
+    #[test]
+    fn inv_s06_aged_lists_sum_to_control() {
+        inv_s06(Slice::parse("S06").expect("a slice")).expect("INV-S06");
+    }
+
+    #[test]
+    fn inv_l16_aged_buckets_setting() {
+        aged_buckets_cases().expect("INV-L16 from S06");
+    }
+
+    #[test]
+    fn inv_l17_allocation_unit() {
+        allocation_unit_cases().expect("INV-L17 from S06");
     }
 
     #[test]

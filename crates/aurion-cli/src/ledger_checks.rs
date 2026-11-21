@@ -1353,6 +1353,10 @@ pub fn inv_l16(slice: Slice) -> Result<(), String> {
     if Slice::parse("S04").is_some_and(|s04| slice >= s04) {
         crate::sales_checks::master_data_cases()?;
     }
+    // From S06: the vault setting aged_buckets.
+    if Slice::parse("S06").is_some_and(|s06| slice >= s06) {
+        crate::sales_checks::aged_buckets_cases()?;
+    }
     Ok(())
 }
 

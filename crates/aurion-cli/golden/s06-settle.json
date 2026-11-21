@@ -1,0 +1,27 @@
+{
+  "script": "s06-settle",
+  "receipts": [
+    {"step": "receipt 1", "journal_code": "BK-1000", "number": 1},
+    {"step": "receipt 2", "journal_code": "BK-1000", "number": 2}
+  ],
+  "steps": [
+    {"step": "allocate receipt 1 to invoice 1 for 1000.00 (a part payment)", "result": "ok", "invoice_1_open": "200.00", "receipt_1_open": "0.00", "allocation_rows": 1},
+    {"step": "allocate receipt 2 to invoice 1 for 200.01", "result": "ExceedsOpenAmount", "invoice_1_open": "200.00", "allocation_rows": 1},
+    {"step": "reverse invoice 1 while it has a live allocation", "result": "LiveAllocations", "invoice_1_open": "200.00", "allocation_rows": 1},
+    {"step": "allocate receipt 2 to invoice 1 for 200.00 with the unit failed at its last step", "result": "UnitRefused", "invoice_1_open": "200.00", "receipt_2_open": "-300.00", "allocation_rows": 1},
+    {"step": "un-allocate the first allocation", "result": "ok", "invoice_1_open": "1200.00", "receipt_1_open": "-1000.00", "allocation_rows": 2},
+    {"step": "allocate receipt 1 to invoice 1 for 1000.00 again", "result": "ok", "invoice_1_open": "200.00", "receipt_1_open": "0.00", "allocation_rows": 3}
+  ],
+  "open_items": [
+    {"journal": "BK-1000", "number": 2, "contact": "Acme Ltd", "open": "-300.00"},
+    {"journal": "SJ", "number": 1, "contact": "Acme Ltd", "open": "200.00"},
+    {"journal": "SJ", "number": 2, "contact": "Birch Co", "open": "525.00"}
+  ],
+  "aged": [
+    {"as_of": "2030-02-14", "side": "receivable", "labels": ["Not due", "1-30", "31-60", "61-90", "Over 90"], "buckets": ["1200.00", "525.00", "0.00", "0.00", "0.00"], "total": "1725.00", "control": "1725.00"},
+    {"as_of": "2030-02-19", "side": "receivable", "labels": ["Not due", "1-30", "31-60", "61-90", "Over 90"], "buckets": ["200.00", "225.00", "0.00", "0.00", "0.00"], "total": "425.00", "control": "425.00"},
+    {"as_of": "2030-03-31", "side": "receivable", "labels": ["Not due", "1-30", "31-60", "61-90", "Over 90"], "buckets": ["0.00", "200.00", "225.00", "0.00", "0.00"], "total": "425.00", "control": "425.00"},
+    {"as_of": "2030-03-31", "side": "payable", "labels": ["Not due", "1-30", "31-60", "61-90", "Over 90"], "buckets": ["0.00", "0.00", "360.00", "0.00", "0.00"], "total": "360.00", "control": "360.00"}
+  ],
+  "trial_balance_total": "0"
+}

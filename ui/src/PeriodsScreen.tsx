@@ -1,0 +1,256 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+
+import type { ScreenProps } from "./App";
+import { send, today } from "./channel";
+import type { BackPostingLimitKind } from "./generated/BackPostingLimitKind";
+import type { FiscalYearListRecord } from "./generated/FiscalYearListRecord";
+import type { LedgerPolicyRecord } from "./generated/LedgerPolicyRecord";
+import { NO_NOTICE, Notices } from "./Notices";
+import type { Notice } from "./Notices";
+
+// The Periods and lock screen: the fiscal years, the lock date and the ledger
+// policy. A year is created with its first and last day; the lock date moves
+// forward by a Reviewer or the Owner and back only with a reason, and only when
+// the policy allows it. The policy can be tightened here, never relaxed.
+export function PeriodsScreen({ active, titleId }: ScreenProps) {
+  const [list, setList] = useState<FiscalYearListRecord>({ years: [] });
+  const [policy, setPolicy] = useState<LedgerPolicyRecord | undefined>(undefined);
+  const [notice, setNotice] = useState<Notice>(NO_NOTICE);
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [adjustment, setAdjustment] = useState(false);
+  const [lockDate, setLockDate] = useState(today());
+  const [lockReason, setLockReason] = useState("");
+  const inFlight = useRef(false);
+
+  const reload = useCallback(async () => {
+    const years = await send({ command: "list_fiscal_years", args: {} }, "fiscal_year_list");
+    if (years.ok) {
+      setList(years.value);
+    } else {
+      setNotice({ kind: "refused", code: years.code });
+    }
+    const current = await send({ command: "ledger_policy", args: {} }, "ledger_policy");
+    if (current.ok) {
+      setPolicy(current.value);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (active) {
+      void reload();
+    }
+  }, [active, reload]);
+
+  // One command at a time: a second press while one is running does nothing.
+  const once = async (work: () => Promise<void>) => {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    try {
+      await work();
+    } finally {
+      inFlight.current = false;
+    }
+  };
+
+  const createYear = (event: FormEvent) => {
+    event.preventDefault();
+    void once(async () => {
+      const reply = await send(
+        { command: "create_fiscal_year", args: { start, end, adjustment_period: adjustment } },
+        "created",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code });
+        return;
+      }
+      setNotice({ kind: "done", text: `Created the fiscal year ${start} to ${end}.` });
+      setStart("");
+      setEnd("");
+      setAdjustment(false);
+      await reload();
+    });
+  };
+
+  const moveLock = (event: FormEvent) => {
+    event.preventDefault();
+    void once(async () => {
+      const reply = await send(
+        {
+          command: "set_lock_date",
+          args: { date: lockDate, reason: lockReason.trim() === "" ? undefined : lockReason },
+        },
+        "lock_receipt",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code });
+        return;
+      }
+      setNotice({ kind: "done", text: `The lock date is now ${reply.value.new}.` });
+      setLockReason("");
+      await reload();
+    });
+  };
+
+  const tighten = (changes: Partial<LedgerPolicyRecord>) => {
+    if (policy === undefined) {
+      return;
+    }
+    void once(async () => {
+      const reply = await send(
+        { command: "apply_ledger_policy", args: { policy: { ...policy, ...changes } } },
+        "master_data_receipt",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code });
+        return;
+      }
+      setNotice({ kind: "done", text: `The ledger policy is now version ${reply.value.version}.` });
+      await reload();
+    });
+  };
+
+  const limits: { value: BackPostingLimitKind; label: string }[] = [
+    { value: "none", label: "No limit" },
+    { value: "refused_after_following_period_ends", label: "Refused once the following period has ended" },
+  ];
+
+  return (
+    <main className="screen" hidden={!active}>
+      <h1 id={titleId} tabIndex={-1}>
+        Periods and lock
+      </h1>
+      <p className="summary">
+        The lock date refuses every posting on or before it. A Reviewer or the Owner moves it forward; moving it
+        back needs a reason and a policy that allows it. A policy can be tightened here and never relaxed.
+      </p>
+      <Notices notice={notice} />
+
+      <p className="summary">
+        Lock date: <strong>{list.lock_date ?? "none"}</strong>
+      </p>
+      <form className="panel" onSubmit={moveLock} aria-labelledby="lock-form-title">
+        <h2 id="lock-form-title">Move the lock date</h2>
+        <div className="fields">
+          <label>
+            Date
+            <input id="lock-date" value={lockDate} onChange={(event) => setLockDate(event.target.value)} autoComplete="off" required />
+          </label>
+          <label>
+            Reason (needed to move it back)
+            <input value={lockReason} onChange={(event) => setLockReason(event.target.value)} autoComplete="off" />
+          </label>
+        </div>
+        <div className="actions">
+          <button type="submit" className="primary">
+            Move lock date
+          </button>
+        </div>
+      </form>
+
+      <form className="panel" onSubmit={createYear} aria-labelledby="year-form-title">
+        <h2 id="year-form-title">New fiscal year</h2>
+        <div className="fields">
+          <label>
+            First day
+            <input value={start} onChange={(event) => setStart(event.target.value)} autoComplete="off" placeholder="2030-01-01" required />
+          </label>
+          <label>
+            Last day
+            <input value={end} onChange={(event) => setEnd(event.target.value)} autoComplete="off" placeholder="2030-12-31" required />
+          </label>
+          <label className="inline">
+            <input type="checkbox" checked={adjustment} onChange={(event) => setAdjustment(event.target.checked)} />
+            Has an adjustment period
+          </label>
+        </div>
+        <div className="actions">
+          <button type="submit" className="primary">
+            Create fiscal year
+          </button>
+        </div>
+      </form>
+
+      <h2 id="years-title">Fiscal years</h2>
+      {list.years.length === 0 ? (
+        <p className="summary">No fiscal year yet. Until one exists, a posting is not checked against a year.</p>
+      ) : (
+        <table aria-labelledby="years-title">
+          <thead>
+            <tr>
+              <th scope="col">First day</th>
+              <th scope="col">Last day</th>
+              <th scope="col">Adjustment period</th>
+              <th scope="col">Closed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.years.map((year) => (
+              <tr key={year.fiscal_year_id}>
+                <th scope="row">{year.start}</th>
+                <td>{year.end}</td>
+                <td>{year.adjustment_period ? "Yes" : "No"}</td>
+                <td>{year.closed ? "Yes" : "No"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <h2 id="policy-title">Ledger policy</h2>
+      {policy === undefined ? (
+        <p className="summary">The policy could not be read.</p>
+      ) : (
+        <div className="panel" role="group" aria-labelledby="policy-title">
+          <div className="fields">
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={policy.year_reopen_allowed}
+                disabled={!policy.year_reopen_allowed}
+                onChange={() => tighten({ year_reopen_allowed: false })}
+              />
+              A closed year may be reopened
+            </label>
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={policy.adjustment_period_allowed}
+                disabled={!policy.adjustment_period_allowed}
+                onChange={() => tighten({ adjustment_period_allowed: false })}
+              />
+              A fiscal year may have an adjustment period
+            </label>
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={policy.lock_move_back_allowed}
+                disabled={!policy.lock_move_back_allowed}
+                onChange={() => tighten({ lock_move_back_allowed: false })}
+              />
+              The lock date may move back
+            </label>
+            <label>
+              Back-posting limit
+              <select
+                value={policy.back_posting_limit}
+                disabled={policy.back_posting_limit !== "none"}
+                onChange={(event) => tighten({ back_posting_limit: event.target.value as BackPostingLimitKind })}
+              >
+                {limits.map((limit) => (
+                  <option key={limit.value} value={limit.value}>
+                    {limit.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="summary">Longest fiscal year: {policy.max_year_months} months.</p>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

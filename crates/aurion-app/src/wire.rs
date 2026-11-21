@@ -24,6 +24,11 @@ use aurion_l1_ledger::posting::{
     IdempotencyKey, PeriodSelector, Statement, StatementCellRef, TrialBalance,
 };
 use aurion_l2_subledger::documents::{CodingReceipt, ContactView, DocumentPreview, TaxCodeView};
+use aurion_l1_ledger::period::{
+    FiscalYearId, FiscalYearList, LedgerPolicy, LockReceipt, ManagementSliceId, ManagementSliceView,
+    StatutoryPeriodId, StatutoryPeriodState, StatutoryPeriodView, YearEndClosePreview,
+};
+use aurion_l4_practice::permissions::UserView;
 use aurion_l2_subledger::ids::{DraftId, MatchId};
 use aurion_l2_subledger::matching::{
     ImportBatchResult, MatchCandidate, ReconciliationStatus, StatementLineView,
@@ -52,6 +57,16 @@ use crate::wire_bank::{
     FinaliseReconciliationRequest, FindCandidatesRequest, ImportBankCsvRequest, ImportResultRecord,
     ListReconciliationsRequest, ListStatementLinesRequest, MatchReceiptRecord, ReconciliationRecord,
     SaveReconciliationRequest, BankLineRecord, UnmatchRequest,
+};
+use crate::wire_period::{
+    AddUserRequest, ApplyLedgerPolicyRequest, BuildYearEndCloseRequest, ChangePassphraseRequest,
+    ClosePreviewRecord, CloseYearRequest, CreateFiscalYearRequest, CreatedRecord,
+    DefineManagementSliceRequest, DefineStatutoryPeriodRequest, DisableUserRequest,
+    FiscalYearListRecord, LedgerPolicyRecord, LedgerPolicyRequest, ListFiscalYearsRequest,
+    ListManagementSlicesRequest, ListStatutoryPeriodsRequest, ListUsersRequest, LockReceiptRecord,
+    ManagementSliceRecord, RemoveKeySlotRequest, ReopenReconciliationRequest, ReopenYearRequest,
+    SetLockDateRequest, SetRoleRequest, StatutoryPeriodRecord, StatutoryStateRecord,
+    TransitionStatutoryPeriodRequest, UserRecord,
 };
 use crate::wire_documents::{
     AgedListRecord, AgedListRequest, AllocateRequest, AllocationReceiptRecord, ContactRecord,
@@ -185,6 +200,46 @@ pub enum CommandArgs {
     ListReconciliations(ListReconciliationsRequest),
     /// Finalises a reconciliation.
     FinaliseReconciliation(FinaliseReconciliationRequest),
+    /// The wire form of `createfiscalyear`.
+    CreateFiscalYear(CreateFiscalYearRequest),
+    /// The wire form of `listfiscalyears`.
+    ListFiscalYears(ListFiscalYearsRequest),
+    /// The wire form of `ledgerpolicy`.
+    LedgerPolicy(LedgerPolicyRequest),
+    /// The wire form of `applyledgerpolicy`.
+    ApplyLedgerPolicy(ApplyLedgerPolicyRequest),
+    /// The wire form of `setlockdate`.
+    SetLockDate(SetLockDateRequest),
+    /// The wire form of `buildyearendclose`.
+    BuildYearEndClose(BuildYearEndCloseRequest),
+    /// The wire form of `closeyear`.
+    CloseYear(CloseYearRequest),
+    /// The wire form of `reopenyear`.
+    ReopenYear(ReopenYearRequest),
+    /// The wire form of `definestatutoryperiod`.
+    DefineStatutoryPeriod(DefineStatutoryPeriodRequest),
+    /// The wire form of `liststatutoryperiods`.
+    ListStatutoryPeriods(ListStatutoryPeriodsRequest),
+    /// The wire form of `transitionstatutoryperiod`.
+    TransitionStatutoryPeriod(TransitionStatutoryPeriodRequest),
+    /// The wire form of `definemanagementslice`.
+    DefineManagementSlice(DefineManagementSliceRequest),
+    /// The wire form of `listmanagementslices`.
+    ListManagementSlices(ListManagementSlicesRequest),
+    /// The wire form of `reopenreconciliation`.
+    ReopenReconciliation(ReopenReconciliationRequest),
+    /// The wire form of `adduser`.
+    AddUser(AddUserRequest),
+    /// The wire form of `listusers`.
+    ListUsers(ListUsersRequest),
+    /// The wire form of `disableuser`.
+    DisableUser(DisableUserRequest),
+    /// The wire form of `setrole`.
+    SetRole(SetRoleRequest),
+    /// The wire form of `changepassphrase`.
+    ChangePassphrase(ChangePassphraseRequest),
+    /// The wire form of `removekeyslot`.
+    RemoveKeySlot(RemoveKeySlotRequest),
 }
 
 /// The answer of the channel, one variant per result type. Posting and
@@ -251,6 +306,24 @@ pub enum CommandResult {
     Reconciliation(ReconciliationRecord),
     /// The answer of `list_reconciliations`.
     ReconciliationList(Vec<ReconciliationRecord>),
+    /// The answer of the commands that create a record: its id.
+    Created(CreatedRecord),
+    /// The answer of `list_fiscal_years`.
+    FiscalYearList(FiscalYearListRecord),
+    /// The answer of `ledger_policy`.
+    LedgerPolicy(LedgerPolicyRecord),
+    /// The answer of `set_lock_date`.
+    LockReceipt(LockReceiptRecord),
+    /// The answer of `build_year_end_close`.
+    ClosePreview(ClosePreviewRecord),
+    /// The answer of `list_statutory_periods`.
+    StatutoryPeriodList(Vec<StatutoryPeriodRecord>),
+    /// The answer of `transition_statutory_period`.
+    StatutoryState(StatutoryStateRecord),
+    /// The answer of `list_management_slices`.
+    ManagementSliceList(Vec<ManagementSliceRecord>),
+    /// The answer of `list_users`.
+    UserList(Vec<UserRecord>),
 }
 
 /// The five account types.
@@ -1290,6 +1363,26 @@ impl CommandArgs {
             CommandArgs::SaveReconciliation(_) => CommandName::SaveReconciliation,
             CommandArgs::ListReconciliations(_) => CommandName::ListReconciliations,
             CommandArgs::FinaliseReconciliation(_) => CommandName::FinaliseReconciliation,
+            CommandArgs::CreateFiscalYear(_) => CommandName::CreateFiscalYear,
+            CommandArgs::ListFiscalYears(_) => CommandName::ListFiscalYears,
+            CommandArgs::LedgerPolicy(_) => CommandName::LedgerPolicy,
+            CommandArgs::ApplyLedgerPolicy(_) => CommandName::ApplyLedgerPolicy,
+            CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
+            CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
+            CommandArgs::CloseYear(_) => CommandName::CloseYear,
+            CommandArgs::ReopenYear(_) => CommandName::ReopenYear,
+            CommandArgs::DefineStatutoryPeriod(_) => CommandName::DefineStatutoryPeriod,
+            CommandArgs::ListStatutoryPeriods(_) => CommandName::ListStatutoryPeriods,
+            CommandArgs::TransitionStatutoryPeriod(_) => CommandName::TransitionStatutoryPeriod,
+            CommandArgs::DefineManagementSlice(_) => CommandName::DefineManagementSlice,
+            CommandArgs::ListManagementSlices(_) => CommandName::ListManagementSlices,
+            CommandArgs::ReopenReconciliation(_) => CommandName::ReopenReconciliation,
+            CommandArgs::AddUser(_) => CommandName::AddUser,
+            CommandArgs::ListUsers(_) => CommandName::ListUsers,
+            CommandArgs::DisableUser(_) => CommandName::DisableUser,
+            CommandArgs::SetRole(_) => CommandName::SetRole,
+            CommandArgs::ChangePassphrase(_) => CommandName::ChangePassphrase,
+            CommandArgs::RemoveKeySlot(_) => CommandName::RemoveKeySlot,
         }
     }
 
@@ -1368,6 +1461,26 @@ impl CommandArgs {
             CommandArgs::SaveReconciliation(request) => payload(&request.into_args()?)?,
             CommandArgs::ListReconciliations(request) => payload(&request.into_args()?)?,
             CommandArgs::FinaliseReconciliation(request) => payload(&request.into_args()?)?,
+            CommandArgs::CreateFiscalYear(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListFiscalYears(request) => payload(&request.into_args())?,
+            CommandArgs::LedgerPolicy(request) => payload(&request.into_args()?)?,
+            CommandArgs::ApplyLedgerPolicy(request) => payload(&request.into_args())?,
+            CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
+            CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
+            CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
+            CommandArgs::ReopenYear(request) => payload(&request.into_args()?)?,
+            CommandArgs::DefineStatutoryPeriod(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListStatutoryPeriods(request) => payload(&request.into_args()?)?,
+            CommandArgs::TransitionStatutoryPeriod(request) => payload(&request.into_args()?)?,
+            CommandArgs::DefineManagementSlice(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListManagementSlices(request) => payload(&request.into_args())?,
+            CommandArgs::ReopenReconciliation(request) => payload(&request.into_args()?)?,
+            CommandArgs::AddUser(request) => payload(&request.into_args())?,
+            CommandArgs::ListUsers(request) => payload(&request.into_args())?,
+            CommandArgs::DisableUser(request) => payload(&request.into_args()?)?,
+            CommandArgs::SetRole(request) => payload(&request.into_args()?)?,
+            CommandArgs::ChangePassphrase(request) => payload(&request.into_args())?,
+            CommandArgs::RemoveKeySlot(request) => payload(&request.into_args()?)?,
         };
         Ok(CommandRequest {
             session_id,
@@ -1508,6 +1621,42 @@ impl CommandResult {
                     .map(ReconciliationRecord::try_from)
                     .collect::<Result<Vec<_>, _>>()?,
             ),
+            CommandName::CreateFiscalYear => CommandResult::Created(read::<FiscalYearId>(outcome)?.into()),
+            CommandName::DefineStatutoryPeriod => CommandResult::Created(read::<StatutoryPeriodId>(outcome)?.into()),
+            CommandName::DefineManagementSlice => CommandResult::Created(read::<ManagementSliceId>(outcome)?.into()),
+            CommandName::ListFiscalYears => CommandResult::FiscalYearList(read::<FiscalYearList>(outcome)?.into()),
+            CommandName::LedgerPolicy => CommandResult::LedgerPolicy(read::<LedgerPolicy>(outcome)?.into()),
+            CommandName::SetLockDate => CommandResult::LockReceipt(read::<LockReceipt>(outcome)?.try_into()?),
+            CommandName::BuildYearEndClose => CommandResult::ClosePreview(read::<YearEndClosePreview>(outcome)?.into()),
+            CommandName::CloseYear | CommandName::ReopenYear => {
+                CommandResult::CommitReceipt(read::<CommitReceipt>(outcome)?.try_into()?)
+            }
+            CommandName::ListStatutoryPeriods => CommandResult::StatutoryPeriodList(
+                read::<Vec<StatutoryPeriodView>>(outcome)?.into_iter().map(StatutoryPeriodRecord::from).collect(),
+            ),
+            CommandName::TransitionStatutoryPeriod => CommandResult::StatutoryState(StatutoryStateRecord {
+                state: read::<StatutoryPeriodState>(outcome)?.into(),
+            }),
+            CommandName::ListManagementSlices => CommandResult::ManagementSliceList(
+                read::<Vec<ManagementSliceView>>(outcome)?.into_iter().map(ManagementSliceRecord::from).collect(),
+            ),
+            CommandName::ReopenReconciliation => {
+                CommandResult::Reconciliation(read::<ReconciliationStatus>(outcome)?.try_into()?)
+            }
+            CommandName::ListUsers => CommandResult::UserList(
+                read::<Vec<UserView>>(outcome)?
+                    .into_iter()
+                    .map(UserRecord::try_from)
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            CommandName::ApplyLedgerPolicy
+            | CommandName::AddUser
+            | CommandName::DisableUser
+            | CommandName::SetRole
+            | CommandName::ChangePassphrase
+            | CommandName::RemoveKeySlot => {
+                CommandResult::MasterDataReceipt(read::<MasterDataReceipt>(outcome)?.try_into()?)
+            }
         })
     }
 }

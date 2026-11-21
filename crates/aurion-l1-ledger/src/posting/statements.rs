@@ -171,7 +171,7 @@ fn narrow(sum: i128) -> Result<i64, LedgerError> {
 
 /// The amount as display text: `minor` at `exponent` decimals, negated when
 /// asked. Whole digits only, so no figure leaves the range of the type.
-fn display_text(minor: i64, exponent: u8, negate: bool, currency: &str) -> MoneyText {
+pub(crate) fn display_text(minor: i64, exponent: u8, negate: bool, currency: &str) -> MoneyText {
     let value = if negate {
         -i128::from(minor)
     } else {

@@ -64,6 +64,12 @@ pub struct CreateVaultArgs {
     pub setup_answers: SetupAnswers,
     /// The Owner's passphrase.
     pub passphrase: String,
+    /// Where the first ledger policy comes from; the Default policy when absent. A
+    /// `Fixture` is accepted only in builds with the `test-fixtures` feature, and is
+    /// never part of the channel types the UI sees (D-151).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(skip)]
+    pub policy_source: Option<aurion_l1_ledger::period::PolicySource>,
 }
 
 /// `create_vault`'s result: the session, and the recovery key, shown once.
@@ -576,13 +582,18 @@ impl Commands {
         let (mut ledger, keep) = self.ledger_of(handle)?;
         permissions::bind_owner(&mut ledger, &args.owner_name, user_slot, recovery_slot)?;
         let actor = permissions::creation_actor()?;
-        let book_id = chart::create_book(
+        let policy_source = args
+            .policy_source
+            .unwrap_or(aurion_l1_ledger::period::PolicySource::Default);
+        let book_id = chart::create_book_with_policy(
             &mut ledger,
             &BookSpec {
                 entity_name: args.name.clone(),
                 base_currency: currency,
             },
             &actor,
+            &policy_source.policy(),
+            policy_source.as_text(),
         )?;
         permissions::store_first_setup_answers(&mut ledger, &args.setup_answers)?;
         // The row's reference and digest derive only from the fixed creation

@@ -1388,6 +1388,65 @@ pub fn build_year_end_close(
     build_close_in(connection, book.book_id, year, plan)
 }
 
+/// One line of the year-end close preview: an account and the signed amount the close
+/// posts to it, as text written by the kernel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloseLineView {
+    /// The account.
+    pub account_id: AccountId,
+    /// The signed amount: debit positive, credit negative.
+    pub amount: aurion_money::MoneyText,
+}
+
+/// The year-end close as a person reads it before posting it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct YearEndClosePreview {
+    /// The fiscal year.
+    pub fiscal_year_id: FiscalYearId,
+    /// The date the close is posted on: the fiscal year end.
+    pub date: Date,
+    /// Whether it sits in the adjustment period.
+    pub adjustment: bool,
+    /// Its narrative.
+    pub narrative: String,
+    /// What it posts.
+    pub lines: Vec<CloseLineView>,
+}
+
+/// `l1.period.preview_year_end_close`: `build_year_end_close` with every amount as
+/// text, for a screen. Writes nothing.
+///
+/// Errors: those of `build_year_end_close`.
+pub fn preview_year_end_close(
+    ledger: &(impl LedgerRead + ?Sized),
+    year: FiscalYearId,
+    plan: Option<&ClosePlan>,
+) -> Result<YearEndClosePreview, LedgerError> {
+    let connection = ledger.read_sql();
+    let book = chart::book_in(connection)?.ok_or(LedgerError::NotFound)?;
+    let intent = build_close_in(connection, book.book_id, year, plan)?;
+    let currency = book.base_currency;
+    Ok(YearEndClosePreview {
+        fiscal_year_id: year,
+        date: intent.header.dates.date,
+        adjustment: intent.header.adjustment,
+        narrative: intent.header.narrative.clone(),
+        lines: intent
+            .postings
+            .iter()
+            .map(|posting| CloseLineView {
+                account_id: posting.account_id,
+                amount: crate::posting::statements::display_text(
+                    posting.amount_minor,
+                    currency.exponent(),
+                    false,
+                    currency.alpha3(),
+                ),
+            })
+            .collect(),
+    })
+}
+
 /// `l1.period.close_year`: in one unit posts the YearEndClose to journal CL,
 /// dated the fiscal year end, in the adjustment period when the year has one,
 /// flagged closing, and sets the lock date to the year end; writes

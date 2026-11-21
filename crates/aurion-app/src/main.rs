@@ -12,6 +12,7 @@
 mod wire;
 mod wire_bank;
 mod wire_documents;
+mod wire_period;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -169,6 +170,7 @@ mod tests {
                     multi_currency: false,
                 },
                 passphrase: "correct-pass-1".to_owned(),
+                policy_source: None,
             }),
             None,
         );

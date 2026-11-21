@@ -242,6 +242,16 @@ impl FreshLedger {
     /// Composes a new vault whose clock starts at `start`; the creation act
     /// is stamped with `start`.
     pub fn new(start: UtcTimestamp) -> Result<Self, String> {
+        Self::new_with_policy(start, None)
+    }
+
+    /// Composes a new vault whose first ledger policy comes from `policy_source`
+    /// (the Default policy when absent); the `Fixture` source exists only in builds
+    /// with `test-fixtures`.
+    pub fn new_with_policy(
+        start: UtcTimestamp,
+        policy_source: Option<aurion_l1_ledger::period::PolicySource>,
+    ) -> Result<Self, String> {
         let directory = tempfile::tempdir()
             .map_err(|error| format!("no temporary directory for a vault: {error}"))?;
         let clock = FixtureClock::new(start);
@@ -260,6 +270,7 @@ impl FreshLedger {
                 multi_currency: false,
             },
             passphrase: TEST_PASSPHRASE.to_owned(),
+            policy_source,
         };
         let response = commands.dispatch(CommandRequest {
             session_id: None,

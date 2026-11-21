@@ -5,15 +5,21 @@ import type { AllocationReceiptRecord } from "./AllocationReceiptRecord";
 import type { BackupReceiptView } from "./BackupReceiptView";
 import type { BankLineRecord } from "./BankLineRecord";
 import type { CandidateRecord } from "./CandidateRecord";
+import type { ClosePreviewRecord } from "./ClosePreviewRecord";
 import type { CloseReportView } from "./CloseReportView";
 import type { CodingReceiptRecord } from "./CodingReceiptRecord";
 import type { CommitReceiptRecord } from "./CommitReceiptRecord";
 import type { ContactRecord } from "./ContactRecord";
+import type { CreatedRecord } from "./CreatedRecord";
 import type { DocumentRecord } from "./DocumentRecord";
 import type { DraftReceipt } from "./DraftReceipt";
 import type { DraftRecord } from "./DraftRecord";
 import type { DrillReport } from "./DrillReport";
+import type { FiscalYearListRecord } from "./FiscalYearListRecord";
 import type { ImportResultRecord } from "./ImportResultRecord";
+import type { LedgerPolicyRecord } from "./LedgerPolicyRecord";
+import type { LockReceiptRecord } from "./LockReceiptRecord";
+import type { ManagementSliceRecord } from "./ManagementSliceRecord";
 import type { MasterDataReceiptRecord } from "./MasterDataReceiptRecord";
 import type { MatchReceiptRecord } from "./MatchReceiptRecord";
 import type { NewVaultSession } from "./NewVaultSession";
@@ -25,11 +31,14 @@ import type { RestoreResult } from "./RestoreResult";
 import type { SelfcheckReport } from "./SelfcheckReport";
 import type { SessionView } from "./SessionView";
 import type { StatementReport } from "./StatementReport";
+import type { StatutoryPeriodRecord } from "./StatutoryPeriodRecord";
+import type { StatutoryStateRecord } from "./StatutoryStateRecord";
 import type { TaxCodeRecord } from "./TaxCodeRecord";
 import type { TrialBalanceReport } from "./TrialBalanceReport";
+import type { UserRecord } from "./UserRecord";
 
 /**
  * The answer of the channel, one variant per result type. Posting and
  * reversing both answer with a commit receipt.
  */
-export type CommandResult = { "result": "selfcheck_report", "value": SelfcheckReport } | { "result": "master_data_receipt", "value": MasterDataReceiptRecord } | { "result": "account_list", "value": Array<AccountRecord> } | { "result": "draft_receipt", "value": DraftReceipt } | { "result": "draft_list", "value": Array<DraftRecord> } | { "result": "commit_receipt", "value": CommitReceiptRecord } | { "result": "trial_balance", "value": TrialBalanceReport } | { "result": "document_list", "value": Array<DocumentRecord> } | { "result": "statement", "value": StatementReport } | { "result": "drill", "value": DrillReport } | { "result": "new_vault_session", "value": NewVaultSession } | { "result": "session_view", "value": SessionView } | { "result": "close_report", "value": CloseReportView } | { "result": "backup_receipt", "value": BackupReceiptView } | { "result": "restore_result", "value": RestoreResult } | { "result": "replace_receipt", "value": ReplaceReceiptView } | { "result": "contact_list", "value": Array<ContactRecord> } | { "result": "tax_code_list", "value": Array<TaxCodeRecord> } | { "result": "document_preview", "value": PreviewRecord } | { "result": "open_item_list", "value": Array<OpenItemRecord> } | { "result": "allocation_receipt", "value": AllocationReceiptRecord } | { "result": "aged_list", "value": AgedListRecord } | { "result": "import_result", "value": ImportResultRecord } | { "result": "statement_line_list", "value": Array<BankLineRecord> } | { "result": "coding_receipt", "value": CodingReceiptRecord } | { "result": "candidate_list", "value": Array<CandidateRecord> } | { "result": "match_receipt", "value": MatchReceiptRecord } | { "result": "reconciliation", "value": ReconciliationRecord } | { "result": "reconciliation_list", "value": Array<ReconciliationRecord> };
+export type CommandResult = { "result": "selfcheck_report", "value": SelfcheckReport } | { "result": "master_data_receipt", "value": MasterDataReceiptRecord } | { "result": "account_list", "value": Array<AccountRecord> } | { "result": "draft_receipt", "value": DraftReceipt } | { "result": "draft_list", "value": Array<DraftRecord> } | { "result": "commit_receipt", "value": CommitReceiptRecord } | { "result": "trial_balance", "value": TrialBalanceReport } | { "result": "document_list", "value": Array<DocumentRecord> } | { "result": "statement", "value": StatementReport } | { "result": "drill", "value": DrillReport } | { "result": "new_vault_session", "value": NewVaultSession } | { "result": "session_view", "value": SessionView } | { "result": "close_report", "value": CloseReportView } | { "result": "backup_receipt", "value": BackupReceiptView } | { "result": "restore_result", "value": RestoreResult } | { "result": "replace_receipt", "value": ReplaceReceiptView } | { "result": "contact_list", "value": Array<ContactRecord> } | { "result": "tax_code_list", "value": Array<TaxCodeRecord> } | { "result": "document_preview", "value": PreviewRecord } | { "result": "open_item_list", "value": Array<OpenItemRecord> } | { "result": "allocation_receipt", "value": AllocationReceiptRecord } | { "result": "aged_list", "value": AgedListRecord } | { "result": "import_result", "value": ImportResultRecord } | { "result": "statement_line_list", "value": Array<BankLineRecord> } | { "result": "coding_receipt", "value": CodingReceiptRecord } | { "result": "candidate_list", "value": Array<CandidateRecord> } | { "result": "match_receipt", "value": MatchReceiptRecord } | { "result": "reconciliation", "value": ReconciliationRecord } | { "result": "reconciliation_list", "value": Array<ReconciliationRecord> } | { "result": "created", "value": CreatedRecord } | { "result": "fiscal_year_list", "value": FiscalYearListRecord } | { "result": "ledger_policy", "value": LedgerPolicyRecord } | { "result": "lock_receipt", "value": LockReceiptRecord } | { "result": "close_preview", "value": ClosePreviewRecord } | { "result": "statutory_period_list", "value": Array<StatutoryPeriodRecord> } | { "result": "statutory_state", "value": StatutoryStateRecord } | { "result": "management_slice_list", "value": Array<ManagementSliceRecord> } | { "result": "user_list", "value": Array<UserRecord> };

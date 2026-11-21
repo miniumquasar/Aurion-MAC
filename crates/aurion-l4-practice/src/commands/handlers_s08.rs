@@ -13,7 +13,8 @@ use aurion_l1_ledger::period::{
     StatutoryPeriodId, StatutoryPeriodSpec, StatutoryPeriodState, StatutoryPeriodView,
     StatutoryTransition, FiscalYearSpec,
 };
-use aurion_l1_ledger::posting::{CommitReceipt, CurrentDate, DocumentIntent};
+use aurion_l1_ledger::period::YearEndClosePreview;
+use aurion_l1_ledger::posting::{CommitReceipt, CurrentDate};
 use aurion_l2_subledger::matching::{self, ReconciliationStatus};
 
 use super::args::{
@@ -126,8 +127,8 @@ fn build_year_end_close(
     session: &mut Session,
     arguments: BuildYearEndCloseArgs,
     _clock: &dyn Clock,
-) -> Result<DocumentIntent, CommandError> {
-    Ok(period::build_year_end_close(
+) -> Result<YearEndClosePreview, CommandError> {
+    Ok(period::preview_year_end_close(
         session.connection(),
         arguments.fiscal_year_id,
         None,

@@ -1683,7 +1683,7 @@ pub fn list_documents(
     Ok(documents)
 }
 
-mod statements;
+pub(crate) mod statements;
 mod unit;
 
 pub use self::unit::{LayerTag, UnitHandle, with_unit};

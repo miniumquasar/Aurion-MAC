@@ -484,7 +484,7 @@ pub(super) fn s08_strict_policy(actual: &mut Map<String, Value>) -> Result<(), S
     };
     let fresh = FreshLedger::new_with_policy(
         utc("2030-01-01T09:00:00Z")?,
-        Some(PolicySource::Fixture(strict.clone())),
+        Some(PolicySource::Fixture(strict)),
     )?;
     let mut run = Run::new(fresh)?;
     let mut steps = Vec::new();
@@ -549,7 +549,7 @@ pub(super) fn s08_strict_policy(actual: &mut Map<String, Value>) -> Result<(), S
         "lock_date": run.lock_date()?,
     }));
 
-    let mut relaxed = strict.clone();
+    let mut relaxed = strict;
     relaxed.year_reopen_allowed = true;
     let result = run.outcome(
         CommandName::ApplyLedgerPolicy,
@@ -563,7 +563,7 @@ pub(super) fn s08_strict_policy(actual: &mut Map<String, Value>) -> Result<(), S
     }));
     let tighter = LedgerPolicy {
         max_year_months: 6,
-        ..strict.clone()
+        ..strict
     };
     let result = run.outcome(
         CommandName::ApplyLedgerPolicy,

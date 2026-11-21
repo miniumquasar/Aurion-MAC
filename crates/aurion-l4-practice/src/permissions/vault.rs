@@ -171,8 +171,7 @@ pub(crate) fn authenticate_vault(
     ledger: LedgerConnection,
     keep: VaultKeep,
 ) -> Result<Session, CommandError> {
-    let found = super::users::user_of_slot(ledger.sqlite(), keep.slot_id.0)?
-        .map(|(user, role, state)| (user, role, state));
+    let found = super::users::user_of_slot(ledger.sqlite(), keep.slot_id.0)?;
     let Some((user, role, state)) = found else {
         return Err(CommandError::Other("SlotNotBound".to_owned()));
     };

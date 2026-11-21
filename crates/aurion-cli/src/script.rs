@@ -1104,7 +1104,13 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
         .ok_or("the copy's session is not live")?
         .connection()
         .sqlite()
-        .execute("UPDATE l4_user SET role = 'viewer'", [])
+        .execute(
+            "INSERT INTO l4_user_version (user_id, version, name, role, state, audit_seq) \
+             SELECT v.user_id, v.version + 1, v.name, 'viewer', v.state, NULL \
+             FROM l4_user_version v \
+             WHERE v.version = (SELECT MAX(version) FROM l4_user_version WHERE user_id = v.user_id)",
+            [],
+        )
         .map_err(|error| format!("making the copy's user a Viewer: {error}"))?;
     run.close_vault("2030-02-08T09:00:10Z", &viewer_copy.session.session_id)?;
     let viewer = run.open_vault("2030-02-08T09:00:20Z", &viewer_staging)?;

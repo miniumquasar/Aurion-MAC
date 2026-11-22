@@ -7,6 +7,15 @@
 
 use std::collections::BTreeMap;
 
+pub mod tax;
+
+pub use crate::tax::{
+    CartDates, CartDocumentKind, CartIdentifierState, CartLevel, CartLine, CartPartyFacts,
+    CartPartyKind, CartPriceMode, CartRole, CartTaxCode, ComputedComponent, LineNeed, LineRules,
+    LineTreatment, ResolvedRule, RoundingSpec, RuleNeeds, TaxError, TaxFacts, TaxTreatment,
+    TreatmentPart,
+};
+
 /// The kind of a cartridge (06 section 2.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CartridgeKind {
@@ -122,6 +131,40 @@ pub trait Cartridge {
         schema: &ConfigurationSchema,
         values: &ConfigurationValues,
     ) -> Vec<ConfigIssue>;
+
+    /// The tax codes the cartridge offers (S10); none for a cartridge that
+    /// does not decide tax.
+    fn tax_codes(&self) -> Vec<CartTaxCode> {
+        Vec::new()
+    }
+
+    /// `l3.cartridge_api.rule_needs` (06 section 7.1): the tax reference date of
+    /// each line and the rule ids it needs, at `module_version`.
+    fn rule_needs(&self, _module_version: u64, _facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
+        Err(TaxError::UnsupportedTreatment)
+    }
+
+    /// `l3.cartridge_api.determine_tax`: the treatment of each line, given the
+    /// versions the host resolved for each line.
+    fn determine_tax(
+        &self,
+        _module_version: u64,
+        _facts: &TaxFacts,
+        _rules: &[LineRules],
+    ) -> Result<TaxTreatment, TaxError> {
+        Err(TaxError::UnsupportedTreatment)
+    }
+
+    /// `l3.cartridge_api.compute_tax`: the components of every line.
+    fn compute_tax(
+        &self,
+        _module_version: u64,
+        _treatment: &TaxTreatment,
+        _facts: &TaxFacts,
+        _rules: &[LineRules],
+    ) -> Result<Vec<ComputedComponent>, TaxError> {
+        Err(TaxError::UnsupportedTreatment)
+    }
 }
 
 /// What a data file of a pack is (06 section 3).

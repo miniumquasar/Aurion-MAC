@@ -51,6 +51,16 @@ pub enum VaultSettingChange {
         /// The value in the key's stored form (D-179).
         value: String,
     },
+    /// A configuration value of a pinned cartridge (S09), checked against the
+    /// pack's schema by the cartridge before it is saved.
+    CartridgeSetting {
+        /// The cartridge the setting belongs to.
+        cartridge_id: String,
+        /// The key the pack's configuration schema declares.
+        key: String,
+        /// The value in its stored text form.
+        value: String,
+    },
 }
 
 /// The owner of the first user: the user id of the creating Owner.
@@ -255,6 +265,29 @@ pub fn save_vault_setting(
         VaultSettingChange::Setting { key, value } => {
             setting_value_is_valid(key, value)?;
             (key.clone(), value.clone())
+        }
+        VaultSettingChange::CartridgeSetting {
+            cartridge_id,
+            key,
+            value,
+        } => {
+            aurion_l3_jurisdiction::config::check_cartridge_configuration(
+                session.connection().sqlite(),
+                &aurion_l3_jurisdiction::registry::compiled_cartridges(),
+                cartridge_id,
+                key,
+                value,
+            )
+            .map_err(|error| match error {
+                aurion_l3_jurisdiction::config::ConfigError::ConfigurationInvalid(why) => {
+                    CommandError::Vault {
+                        code: "ConfigurationInvalid".to_owned(),
+                        detail: why,
+                    }
+                }
+                other => CommandError::Other(other.code().to_owned()),
+            })?;
+            (format!("cartridge.{cartridge_id}.{key}"), value.clone())
         }
     };
     let (ledger, actor) = session.parts();

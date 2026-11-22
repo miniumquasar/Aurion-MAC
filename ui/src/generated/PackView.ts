@@ -3,8 +3,4 @@
 /**
  * A pack as the screens show it.
  */
-export type PackView = { cartridge_id: string, kind: string, pack_version: number, module_version: number, covers_from: string, manifest_digest: string, 
-/**
- * Whether the vault's current pin set holds this pack version.
- */
-pinned: boolean, };
+export type PackView = { cartridge_id: string, kind: string, pack_version: number, module_version: number, covers_from: string, manifest_digest: string, };

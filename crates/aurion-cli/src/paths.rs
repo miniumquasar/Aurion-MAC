@@ -8,3 +8,25 @@ use std::path::{Path, PathBuf};
 pub fn app_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
 }
+
+/// The folder where installed cartridge packs are kept: one per computer and
+/// user, shared by every vault (owner's choice of 2026-11-22). `AURION_PACK_DIR`
+/// overrides it, which the scripts use to keep a run's packs apart. The folder
+/// is created by the first `install_pack`.
+pub fn pack_store() -> PathBuf {
+    if let Some(dir) = std::env::var_os("AURION_PACK_DIR") {
+        return PathBuf::from(dir);
+    }
+    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
+    if cfg!(target_os = "macos") {
+        home.join("Library")
+            .join("Application Support")
+            .join("AURION")
+            .join("packs")
+    } else {
+        home.join(".local")
+            .join("share")
+            .join("aurion")
+            .join("packs")
+    }
+}

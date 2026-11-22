@@ -101,6 +101,18 @@ pub fn store_pack_versions(connection: &Connection, loaded: &LoadedPack) -> Resu
             ],
         )
         .map_err(store)?;
+    // The configuration schema stays with the rule versions, so a setting can
+    // be checked against the pinned pack without the pack file (D-78).
+    connection
+        .execute(
+            "INSERT INTO l3_pack_configuration (cartridge_id, pack_version, schema_json) VALUES (?1, ?2, ?3)",
+            params![
+                pack.cartridge_id,
+                to_i64(pack.pack_version),
+                schema_to_json(&pack.configuration_schema).to_string()
+            ],
+        )
+        .map_err(store)?;
     for file in pack
         .data
         .iter()
@@ -233,6 +245,26 @@ pub fn resolve_rule_versions(
     })
 }
 
+/// The manifest form of a schema: `{"keys": [{"key", "kind", "choices"?, "default"}]}`.
+fn schema_to_json(schema: &aurion_cartridge_api::ConfigurationSchema) -> Value {
+    use aurion_cartridge_api::ConfigKind;
+    let keys: Vec<Value> = schema
+        .keys
+        .iter()
+        .map(|key| match &key.kind {
+            ConfigKind::Bool => {
+                serde_json::json!({"key": key.key, "kind": "bool", "default": key.default})
+            }
+            ConfigKind::Text => {
+                serde_json::json!({"key": key.key, "kind": "text", "default": key.default})
+            }
+            ConfigKind::Choice(choices) => serde_json::json!(
+                {"key": key.key, "kind": "choice", "choices": choices, "default": key.default}
+            ),
+        })
+        .collect();
+    serde_json::json!({ "keys": keys })
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,6 +304,9 @@ mod tests {
         let connection = Connection::open_in_memory().expect("a database");
         connection
             .execute_batch(include_str!("../migrations/0012_l3_s09.sql"))
+            .expect("the migration applies");
+        connection
+            .execute_batch(include_str!("../migrations/0014_l3_s09_config.sql"))
             .expect("the migration applies");
         connection
     }

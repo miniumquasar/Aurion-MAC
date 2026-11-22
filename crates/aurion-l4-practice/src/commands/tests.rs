@@ -401,6 +401,17 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
     register_ledger_commands(&mut commands).expect("registers");
     // Every S01 command but selfcheck now has a handler and needs a session.
     for name in CommandName::ALL {
+        // The pack commands that need no vault run before a session exists and
+        // are tested in `s09_tests` (S09).
+        if matches!(
+            name,
+            CommandName::InstallPack
+                | CommandName::ListPacks
+                | CommandName::PackInfo
+                | CommandName::DriftReport
+        ) {
+            continue;
+        }
         let response = commands.dispatch(request(*name, None, json!({})));
         // The vault commands that run before a session exists read their
         // payload first: an empty one is not their argument struct.

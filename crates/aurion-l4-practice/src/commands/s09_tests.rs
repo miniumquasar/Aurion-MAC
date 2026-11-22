@@ -84,7 +84,6 @@ fn an_owner_installs_pins_and_reads_the_version_in_force_on_two_dates() {
     let path = write_pack(b.incoming.path(), 1);
     let installed = b.call(CommandName::InstallPack, json!({"path": path})).expect("installed");
     assert_eq!(installed["cartridge_id"], "tp");
-    assert_eq!(installed["pinned"], false);
 
     let listed = b.call(CommandName::ListPacks, json!({})).expect("listed");
     assert_eq!(listed.as_array().expect("a list").len(), 1);
@@ -96,8 +95,6 @@ fn an_owner_installs_pins_and_reads_the_version_in_force_on_two_dates() {
         )
         .expect("pinned");
     assert_eq!(receipt["pin_set_id"], 1);
-    let listed = b.call(CommandName::ListPacks, json!({})).expect("listed");
-    assert_eq!(listed[0]["pinned"], true);
 
     // The done-when of S09: two different rule version ids from one pack.
     let before = b

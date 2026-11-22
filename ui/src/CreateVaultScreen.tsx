@@ -63,6 +63,7 @@ export function CreateVaultScreen({ active, titleId }: ScreenProps) {
           owner_name: ownerName.trim(),
           setup_answers: { multi_country: multiCountry, multi_currency: multiCurrency },
           passphrase,
+          cartridge_id: null,
         },
       },
       "new_vault_session",

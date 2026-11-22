@@ -18,4 +18,16 @@ key: string,
 /**
  * The value in the key's stored form (D-179).
  */
+value: string, } | { "kind": "cartridge_setting", 
+/**
+ * The cartridge the setting belongs to.
+ */
+cartridge_id: string, 
+/**
+ * The key the pack's configuration schema declares.
+ */
+key: string, 
+/**
+ * The value in its stored text form.
+ */
 value: string, };

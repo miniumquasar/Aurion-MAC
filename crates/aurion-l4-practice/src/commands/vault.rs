@@ -70,6 +70,11 @@ pub struct CreateVaultArgs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(skip)]
     pub policy_source: Option<aurion_l1_ledger::period::PolicySource>,
+    /// The cartridge whose installed pack sets up the book: its chart
+    /// template, its ledger policy, its numbering scheme and its pin set (S09).
+    /// Absent: the manual-tax book of Horizon 1.
+    #[serde(default)]
+    pub cartridge_id: Option<String>,
 }
 
 /// `create_vault`'s result: the session, and the recovery key, shown once.
@@ -536,6 +541,11 @@ impl Commands {
             aurion_money::currency(&args.base_currency).map_err(|_| other("UnknownCurrency"))?;
         let path = VaultPath(PathBuf::from(&args.path));
         vault_container::check_path(&path).map_err(l0)?;
+        // The pack is found and verified before anything is made on disk.
+        let pack = match &args.cartridge_id {
+            Some(id) => Some(super::handlers_s09::latest_installed(&self.pack_config, id)?),
+            None => None,
+        };
         let created = vault_container::create(VaultCreateSpec {
             path: path.clone(),
             name: args.name.clone(),
@@ -546,7 +556,7 @@ impl Commands {
         .map_err(l0)?;
         let recovery_key = created.recovery_key.clone();
         let user_slot = created.user_slot_id;
-        match self.finish_creation(created.handle, user_slot.0, &args, currency, utc) {
+        match self.finish_creation(created.handle, user_slot.0, &args, pack.as_ref(), currency, utc) {
             Ok(session) => {
                 let view = session.view();
                 self.sessions.insert(view.session_id.clone(), session);
@@ -568,6 +578,7 @@ impl Commands {
         mut handle: VaultHandle,
         user_slot: u32,
         args: &CreateVaultArgs,
+        pack: Option<&aurion_l3_jurisdiction::LoadedPack>,
         currency: aurion_money::CurrencyCode,
         utc: UtcTimestamp,
     ) -> Result<permissions::Session, CommandError> {
@@ -582,8 +593,21 @@ impl Commands {
         let (mut ledger, keep) = self.ledger_of(handle)?;
         permissions::bind_owner(&mut ledger, &args.owner_name, user_slot, recovery_slot)?;
         let actor = permissions::creation_actor()?;
+        // The pack's book data: the chart template, the policy and the rest.
+        let book_data = match pack {
+            Some(loaded) => Some(
+                aurion_l3_jurisdiction::book_data::pack_book_data(&loaded.pack)
+                    .map_err(|error| other(error.code()))?,
+            ),
+            None => None,
+        };
+        let pack_policy = book_data
+            .as_ref()
+            .and_then(|data| data.ledger_policy)
+            .map(aurion_l1_ledger::period::PolicySource::Pack);
         let policy_source = args
             .policy_source
+            .or(pack_policy)
             .unwrap_or(aurion_l1_ledger::period::PolicySource::Default);
         let book_id = chart::create_book_with_policy(
             &mut ledger,
@@ -596,6 +620,24 @@ impl Commands {
             policy_source.as_text(),
         )?;
         permissions::store_first_setup_answers(&mut ledger, &args.setup_answers)?;
+        if let (Some(loaded), Some(data)) = (pack, &book_data) {
+            // The chart template, then the pin set: the rule versions are
+            // copied into the vault, and the numbering scheme is set (S09).
+            chart::apply_template(&mut ledger, &template_accounts(data)?, &actor, utc)?;
+            aurion_l3_jurisdiction::pin_pack_set(
+                &mut ledger,
+                book_id,
+                std::slice::from_ref(loaded),
+                &actor,
+                utc,
+            )
+            .map_err(|error| match error {
+                aurion_l3_jurisdiction::PinError::Ledger(ledger_error) => {
+                    CommandError::Ledger(ledger_error)
+                }
+                other_error => other(other_error.code()),
+            })?;
+        }
         // The row's reference and digest derive only from the fixed creation
         // inputs and the book: no vault id, key, salt or nonce (D-173).
         permissions::record_as(
@@ -952,3 +994,35 @@ pub fn migration_units() -> Vec<MigrationUnit> {
 /// The registered restore records, keyed by session (used by the type that
 /// holds them).
 pub(crate) type Restores = BTreeMap<String, RestoreRecord>;
+
+/// The accounts of a pack's chart template as the inputs `save_account` takes.
+/// A template names code, name and type; flags and control kinds come from
+/// later slices.
+fn template_accounts(
+    data: &aurion_l3_jurisdiction::book_data::PackBookData,
+) -> Result<Vec<aurion_l1_ledger::chart::AccountInput>, CommandError> {
+    use aurion_l1_ledger::chart::{AccountInput, AccountType};
+    data.chart
+        .iter()
+        .map(|account| {
+            let account_type = match account.account_type.as_str() {
+                "asset" => AccountType::Asset,
+                "liability" => AccountType::Liability,
+                "equity" => AccountType::Equity,
+                "income" => AccountType::Income,
+                "expense" => AccountType::Expense,
+                _ => return Err(other("ContentInvalid")),
+            };
+            Ok(AccountInput {
+                account_id: None,
+                code: account.code.clone(),
+                name: account.name.clone(),
+                alt_name: None,
+                account_type,
+                flags: std::collections::BTreeSet::new(),
+                analysis_class: None,
+                active: true,
+            })
+        })
+        .collect()
+}

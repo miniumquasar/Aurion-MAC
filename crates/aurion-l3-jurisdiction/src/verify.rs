@@ -85,9 +85,16 @@ fn text_list(manifest: &Value, name: &str) -> Result<Vec<String>, PackError> {
 /// `configuration_schema`: `{"keys": [{"key", "kind": "bool" | "text" |
 /// "choice", "choices"?: [text], "default"}]}`.
 fn schema_of(manifest: &Value) -> Result<ConfigurationSchema, PackError> {
-    let schema = manifest
-        .get("configuration_schema")
-        .ok_or(PackError::ManifestIncomplete)?;
+    schema_from_value(
+        manifest
+            .get("configuration_schema")
+            .ok_or(PackError::ManifestIncomplete)?,
+    )
+}
+
+/// The `ConfigurationSchema` written as `schema`: the manifest's
+/// `configuration_schema`, or the copy the vault stores.
+pub fn schema_from_value(schema: &Value) -> Result<ConfigurationSchema, PackError> {
     let keys = schema
         .get("keys")
         .and_then(Value::as_array)

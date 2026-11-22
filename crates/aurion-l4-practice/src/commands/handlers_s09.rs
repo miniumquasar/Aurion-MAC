@@ -163,8 +163,8 @@ pub struct PackView {
     pub module_version: u64,
     pub covers_from: String,
     pub manifest_digest: String,
-    /// Whether the vault's current pin set holds this pack version.
-    pub pinned: bool,
+
+
 }
 
 /// What `pin_pack_set` leaves behind.
@@ -293,26 +293,7 @@ fn current_pin_set(session: &Session) -> Result<Option<i64>, CommandError> {
         .map_err(|error| CommandError::Other(format!("Store: {error}")))
 }
 
-fn pinned_in(session: &Session, pin_set: Option<i64>, pack: &LoadedPack) -> bool {
-    let Some(pin_set) = pin_set else {
-        return false;
-    };
-    session
-        .connection()
-        .sqlite()
-        .query_row(
-            "SELECT COUNT(*) FROM l3_pin_set_pack WHERE pin_set_id = ?1 AND cartridge_id = ?2 AND pack_version = ?3",
-            rusqlite::params![
-                pin_set,
-                pack.pack.cartridge_id,
-                i64::try_from(pack.pack.pack_version).unwrap_or(i64::MAX)
-            ],
-            |row| row.get::<_, i64>(0),
-        )
-        .is_ok_and(|count| count > 0)
-}
-
-fn view_of(session: &Session, pin_set: Option<i64>, pack: &LoadedPack) -> PackView {
+fn view_of(pack: &LoadedPack) -> PackView {
     PackView {
         cartridge_id: pack.pack.cartridge_id.clone(),
         kind: pack.pack.kind.as_str().to_owned(),
@@ -320,12 +301,11 @@ fn view_of(session: &Session, pin_set: Option<i64>, pack: &LoadedPack) -> PackVi
         module_version: pack.pack.module_version,
         covers_from: pack.pack.covers_from.clone(),
         manifest_digest: pack.pack.manifest_digest.clone(),
-        pinned: pinned_in(session, pin_set, pack),
     }
 }
 
 fn install(
-    session: &mut Session,
+    _session: Option<&mut Session>,
     arguments: InstallPackArgs,
     _clock: &dyn Clock,
     config: &PackConfig,
@@ -341,18 +321,16 @@ fn install(
             detail: why,
         },
     })?;
-    let pin_set = current_pin_set(session)?;
-    Ok(view_of(session, pin_set, &loaded))
+    Ok(view_of(&loaded))
 }
 
 fn list_packs(
-    session: &mut Session,
+    _session: Option<&mut Session>,
     _arguments: ListPacksArgs,
     _clock: &dyn Clock,
     config: &PackConfig,
 ) -> Result<Vec<PackView>, CommandError> {
     let dir = config.dir()?;
-    let pin_set = current_pin_set(session)?;
     let mut views = Vec::new();
     let Ok(entries) = std::fs::read_dir(&dir) else {
         return Ok(views);
@@ -366,18 +344,19 @@ fn list_packs(
     for path in paths {
         // A stored file that no longer verifies is not offered.
         if let Ok(loaded) = config.verify(&FilePath(path)) {
-            views.push(view_of(session, pin_set, &loaded));
+            views.push(view_of(&loaded));
         }
     }
     Ok(views)
 }
 
 fn pin_set(
-    session: &mut Session,
+    session: Option<&mut Session>,
     arguments: PinPackSetArgs,
     clock: &dyn Clock,
     config: &PackConfig,
 ) -> Result<PinReceiptView, CommandError> {
+    let session = session.ok_or(CommandError::NoSession)?;
     let dir = config.dir()?;
     let mut loaded = Vec::new();
     for reference in &arguments.packs {
@@ -393,7 +372,7 @@ fn pin_set(
 }
 
 fn drift(
-    _session: &mut Session,
+    _session: Option<&mut Session>,
     arguments: DriftReportArgs,
     _clock: &dyn Clock,
     _config: &PackConfig,
@@ -408,11 +387,12 @@ fn drift(
 }
 
 fn rule_in_force(
-    session: &mut Session,
+    session: Option<&mut Session>,
     arguments: RuleInForceArgs,
     _clock: &dyn Clock,
     _config: &PackConfig,
 ) -> Result<RuleVersionSetView, CommandError> {
+    let session = session.ok_or(CommandError::NoSession)?;
     let pin_set = current_pin_set(session)?
         .ok_or_else(|| CommandError::Other("NoPinSet".to_owned()))?;
     if !aurion_l3_jurisdiction::content::is_date(&arguments.date) {
@@ -442,11 +422,12 @@ fn rule_in_force(
 }
 
 fn list_rule_versions(
-    session: &mut Session,
+    session: Option<&mut Session>,
     arguments: ListRuleVersionsArgs,
     _clock: &dyn Clock,
     _config: &PackConfig,
 ) -> Result<RuleVersionListView, CommandError> {
+    let session = session.ok_or(CommandError::NoSession)?;
     let pin_set = current_pin_set(session)?
         .ok_or_else(|| CommandError::Other("NoPinSet".to_owned()))?;
     let connection = session.connection().sqlite();
@@ -481,7 +462,7 @@ fn list_rule_versions(
 }
 
 fn pack_info(
-    _session: &mut Session,
+    _session: Option<&mut Session>,
     arguments: PackInfoArgs,
     _clock: &dyn Clock,
     config: &PackConfig,
@@ -536,7 +517,7 @@ fn pack_info(
 /// A handler made of one function over the session, the argument struct, the
 /// clock and the pack settings.
 struct PackHandler<A, R> {
-    run: fn(&mut Session, A, &dyn Clock, &PackConfig) -> Result<R, CommandError>,
+    run: PackRun<A, R>,
     config: Arc<PackConfig>,
 }
 
@@ -551,18 +532,23 @@ where
         payload: &CommandPayload,
         clock: &dyn Clock,
     ) -> Result<CommandOutcome, CommandError> {
-        let session = session.ok_or(CommandError::NoSession)?;
+        // A pre-session command gets none; the others fail inside the handler.
         let arguments: A = payload.read()?;
         let result = (self.run)(session, arguments, clock, &self.config)?;
         CommandOutcome::of(&result)
     }
 }
 
+/// A pack handler: the session (absent before a vault is open), the arguments,
+/// the clock and the pack store.
+type PackRun<A, R> = fn(Option<&mut Session>, A, &dyn Clock, &PackConfig) -> Result<R, CommandError>;
+
 fn add_pack<A, R>(
     commands: &mut Commands,
     name: CommandName,
     roles: &'static [Role],
-    run: fn(&mut Session, A, &dyn Clock, &PackConfig) -> Result<R, CommandError>,
+    pre_session: bool,
+    run: PackRun<A, R>,
 ) -> Result<(), CommandError>
 where
     A: for<'de> Deserialize<'de> + 'static,
@@ -573,7 +559,7 @@ where
         name,
         roles,
         feature_tag: FeatureTag::OfflineOk,
-        pre_session: false,
+        pre_session,
     };
     commands
         .register(spec, Box::new(PackHandler { run, config }))
@@ -583,12 +569,46 @@ where
 /// Registers the S09 handlers. Every role set here is also the table of
 /// `l4.permissions.roles_of`, which `authorize` applies.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
-    add_pack(commands, CommandName::InstallPack, OWNER, install)?;
-    add_pack(commands, CommandName::PinPackSet, OWNER, pin_set)?;
-    add_pack(commands, CommandName::DriftReport, READERS, drift)?;
-    add_pack(commands, CommandName::ListPacks, READERS, list_packs)?;
-    add_pack(commands, CommandName::RuleInForce, READERS, rule_in_force)?;
-    add_pack(commands, CommandName::ListRuleVersions, READERS, list_rule_versions)?;
-    add_pack(commands, CommandName::PackInfo, READERS, pack_info)?;
+    add_pack(commands, CommandName::InstallPack, OWNER, true, install)?;
+    add_pack(commands, CommandName::PinPackSet, OWNER, false, pin_set)?;
+    add_pack(commands, CommandName::DriftReport, READERS, true, drift)?;
+    add_pack(commands, CommandName::ListPacks, READERS, true, list_packs)?;
+    add_pack(commands, CommandName::RuleInForce, READERS, false, rule_in_force)?;
+    add_pack(commands, CommandName::ListRuleVersions, READERS, false, list_rule_versions)?;
+    add_pack(commands, CommandName::PackInfo, READERS, true, pack_info)?;
     Ok(())
+}
+
+/// The installed pack of `cartridge_id` with the highest pack version, verified
+/// again against the compiled key set (or the test key set in a test build).
+pub(super) fn latest_installed(
+    config: &PackConfig,
+    cartridge_id: &str,
+) -> Result<LoadedPack, CommandError> {
+    let dir = config.dir()?;
+    let prefix = format!("{cartridge_id}-");
+    let mut best: Option<u64> = None;
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Some(rest) = name.strip_prefix(&prefix) else {
+                continue;
+            };
+            let Some(number) = rest.strip_suffix(".aurpack") else {
+                continue;
+            };
+            if let Ok(version) = number.parse::<u64>() {
+                best = best.max(Some(version));
+            }
+        }
+    }
+    let version = best.ok_or_else(|| CommandError::Other("PackNotInstalled".to_owned()))?;
+    load(
+        config,
+        &dir,
+        &PackRef {
+            cartridge_id: cartridge_id.to_owned(),
+            pack_version: version,
+        },
+    )
 }

@@ -30,4 +30,10 @@ setup_answers: SetupAnswers,
 /**
  * The Owner's passphrase.
  */
-passphrase: string, };
+passphrase: string, 
+/**
+ * The cartridge whose installed pack sets up the book: its chart
+ * template, its ledger policy, its numbering scheme and its pin set (S09).
+ * Absent: the manual-tax book of Horizon 1.
+ */
+cartridge_id: string | null, };

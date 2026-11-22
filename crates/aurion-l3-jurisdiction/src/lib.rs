@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod book_data;
+pub mod config;
 pub mod content;
 pub mod error;
 pub mod pin;
@@ -22,11 +23,18 @@ pub use crate::verify::{LoadedPack, verify_pack};
 /// The text of the L3 migrations with their global numbers (D-188). L3 may
 /// not depend on a layer that applies migrations, so the composition root and
 /// L4 turn these into the units that `l0.vault_container.migrate` applies.
-pub const MIGRATIONS: &[(u32, &str, &str)] = &[(
-    12,
-    "0012_l3_s09",
-    include_str!("../migrations/0012_l3_s09.sql"),
-)];
+pub const MIGRATIONS: &[(u32, &str, &str)] = &[
+    (
+        12,
+        "0012_l3_s09",
+        include_str!("../migrations/0012_l3_s09.sql"),
+    ),
+    (
+        14,
+        "0014_l3_s09_config",
+        include_str!("../migrations/0014_l3_s09_config.sql"),
+    ),
+];
 
 /// The audit codes L3 writes, declared to L1 and registered by the composition
 /// root at start-up (D-189): `PACK_PINNED` of the pin-set unit (S09).

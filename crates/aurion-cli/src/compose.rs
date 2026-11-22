@@ -106,6 +106,7 @@ pub fn vault_commands(
     let mut commands = Commands::new();
     commands.set_clock(clock);
     commands.set_kdf_profile(kdf);
+    commands.set_pack_store(crate::paths::pack_store());
     for units in [
         aurion_l1_ledger::migration_units(),
         commands::migration_units(),
@@ -271,6 +272,7 @@ impl FreshLedger {
             },
             passphrase: TEST_PASSPHRASE.to_owned(),
             policy_source,
+            cartridge_id: None,
         };
         let response = commands.dispatch(CommandRequest {
             session_id: None,

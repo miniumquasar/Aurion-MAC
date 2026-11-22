@@ -912,3 +912,137 @@ fn only_the_vault_commands_are_routed_before_the_registry_and_each_has_its_pre_s
             .all(|name| env.commands.is_registered(*name) || *name == CommandName::Selfcheck)
     );
 }
+
+// ---- S09: a vault created with a cartridge ----
+
+fn tp_pack_file(dir: &Path) -> String {
+    use aurion_l0_platform::updates::testing::PackBuilder;
+    let chart = br#"{"accounts":[
+        {"code":"1100","name":"Receivables","type":"asset"},
+        {"code":"2200","name":"Output tax","type":"liability"},
+        {"code":"3000","name":"Retained earnings","type":"equity"}]}"#;
+    let rules = br#"{"rules":[{"rule_id":"rate.standard","versions":[
+        {"version":1,"valid_from":"2030-01-01","payload":{"rate":"0.20"},"source":"TP"},
+        {"version":2,"valid_from":"2030-07-01","payload":{"rate":"0.05"},"source":"TP"}]}]}"#;
+    // A policy that allows an eighteen-month year, which the Default does not.
+    let policy = br#"{"year_reopen_allowed":true,"adjustment_period_allowed":true,
+        "lock_move_back_allowed":true,"back_posting_limit":"none","max_year_months":18,
+        "long_year_exceptions":[]}"#;
+    let numbering = br#"{"scheme":"continuous"}"#;
+    PackBuilder::new("tp", "national", 1)
+        .field("configuration_schema", json!({"keys": [{"key": "cash", "kind": "bool", "default": "false"}]}))
+        .file("data/chart.json", "chart_template", chart)
+        .file("data/rules.json", "rules", rules)
+        .file("data/policy.json", "ledger_policy", policy)
+        .file("data/numbering.json", "numbering", numbering)
+        .write(dir, "incoming.aurpack")
+        .0
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[test]
+fn a_vault_created_with_a_cartridge_has_its_chart_policy_and_pin_set() {
+    let mut env = env();
+    let store = tempfile::tempdir().expect("a store");
+    env.commands.set_pack_store(store.path().to_path_buf());
+    env.commands
+        .trust_keys_for_tests(aurion_l0_platform::updates::testing::trusted_for_tests());
+    let incoming = tempfile::tempdir().expect("an incoming folder");
+    let pack = tp_pack_file(incoming.path());
+    // Installing needs no vault: it changes no pin and no vault.
+    env.call::<Value>(None, CommandName::InstallPack, json!({"path": pack}))
+        .expect("installed before any vault exists");
+
+    let path = env.path("Cartridge.aurion").display().to_string();
+    let created: NewVaultSession = env
+        .call(
+            None,
+            CommandName::CreateVault,
+            json!({"path": path, "name": "Test Books", "base_currency": "GBP", "owner_name": "Olive Owner",
+                   "setup_answers": {"multi_country": false, "multi_currency": false},
+                   "passphrase": PASS, "cartridge_id": "tp"}),
+        )
+        .expect("creates the vault with a cartridge");
+    let session = created.session.session_id;
+
+    // The chart equals the template (INV-C07).
+    let accounts: Value = env
+        .call(Some(&session), CommandName::ListAccounts, json!({"filter": {}}))
+        .expect("accounts");
+    let mut codes: Vec<String> = accounts
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|account| account["code"].as_str().expect("a code").to_owned())
+        .collect();
+    codes.sort();
+    assert_eq!(codes, ["1100", "2200", "3000"]);
+
+    // The pin set holds the pack, and two dates give two version ids.
+    let before: Value = env
+        .call(
+            Some(&session),
+            CommandName::RuleInForce,
+            json!({"rule_ids": ["rate.standard"], "date": "2030-06-30"}),
+        )
+        .expect("in force");
+    let after: Value = env
+        .call(
+            Some(&session),
+            CommandName::RuleInForce,
+            json!({"rule_ids": ["rate.standard"], "date": "2030-07-01"}),
+        )
+        .expect("in force");
+    assert_eq!(before["versions"][0]["version"], 1);
+    assert_eq!(after["versions"][0]["version"], 2);
+
+    // The pack's policy was written at creation: an eighteen-month year is
+    // accepted, which the Default policy refuses (YearTooLong).
+    let year: Result<Value, CommandError> = env.call(
+        Some(&session),
+        CommandName::CreateFiscalYear,
+        json!({"start": "2030-01-01", "end": "2031-06-30", "adjustment_period": false}),
+    );
+    assert!(year.is_ok(), "{year:?}");
+    // A cartridge setting is checked against the pinned pack's schema (S09).
+    let saved: Value = env
+        .call(
+            Some(&session),
+            CommandName::SaveVaultSetting,
+            json!({"change": {"kind": "cartridge_setting", "cartridge_id": "tp", "key": "cash", "value": "true"}}),
+        )
+        .expect("a valid setting is saved");
+    assert_eq!(saved["object_ref"], "setting:cartridge.tp.cash");
+    for (key, value) in [("cash", "maybe"), ("nothing", "x")] {
+        let error = env
+            .call::<Value>(
+                Some(&session),
+                CommandName::SaveVaultSetting,
+                json!({"change": {"kind": "cartridge_setting", "cartridge_id": "tp", "key": key, "value": value}}),
+            )
+            .expect_err("refused");
+        assert_eq!(error.code(), "ConfigurationInvalid", "{key}={value}");
+    }
+    env.call::<Value>(Some(&session), CommandName::CloseVault, json!({})).expect("closes");
+}
+
+#[test]
+fn creating_a_vault_with_a_cartridge_that_is_not_installed_makes_nothing() {
+    let mut env = env();
+    let store = tempfile::tempdir().expect("a store");
+    env.commands.set_pack_store(store.path().to_path_buf());
+    let path = env.path("Missing.aurion");
+    let error = env
+        .call::<NewVaultSession>(
+            None,
+            CommandName::CreateVault,
+            json!({"path": path.display().to_string(), "name": "Test Books", "base_currency": "GBP",
+                   "owner_name": "Olive Owner",
+                   "setup_answers": {"multi_country": false, "multi_currency": false},
+                   "passphrase": PASS, "cartridge_id": "tp"}),
+        )
+        .expect_err("no such pack");
+    assert_eq!(error.code(), "PackNotInstalled");
+    assert!(!path.exists(), "nothing was created on disk");
+}

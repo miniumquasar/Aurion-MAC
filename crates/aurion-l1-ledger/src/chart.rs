@@ -724,3 +724,23 @@ pub fn list_accounts(
 
 #[cfg(test)]
 mod tests;
+
+/// `l1.chart.apply_template`: saves every account of a chart template, in
+/// order, as the acting human (S09). L1 reads no pack: L3 hands the template
+/// over as account inputs. Each account is saved as `save_account` saves it,
+/// with its own version row and audit row.
+///
+/// Errors: those of `save_account`, `CodeTaken` included. The accounts saved
+/// before an error stay; the one caller, vault creation, removes the vault
+/// when any step fails.
+pub fn apply_template(
+    ledger: &mut LedgerConnection,
+    accounts: &[AccountInput],
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+) -> Result<Vec<MasterDataReceipt>, LedgerError> {
+    accounts
+        .iter()
+        .map(|account| save_account(ledger, account, actor, utc))
+        .collect()
+}

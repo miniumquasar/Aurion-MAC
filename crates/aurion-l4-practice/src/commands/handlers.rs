@@ -29,7 +29,7 @@ use aurion_l2_subledger::open_items::{
     self, AgedBuckets, AgedList, AgedListQuery, AllocationReceipt, OpenItem,
 };
 
-use super::cartridge_tax::determiner_for;
+use super::cartridge_tax::{determiner_for, determiner_with_calendar};
 use super::args::{
     AgedListArgs, AllocateArgs, CodeStatementLineArgs, ConfirmMatchArgs, FinaliseReconciliationArgs,
     FindCandidatesArgs, ImportBankCsvArgs, ListReconciliationsArgs, ListStatementLinesArgs,
@@ -351,7 +351,7 @@ fn post_document(
     clock: &dyn Clock,
 ) -> Result<CommitReceipt, CommandError> {
     let (today, utc) = (clock.today(), clock.now());
-    let determiner = determiner_for(session)?;
+    let determiner = determiner_with_calendar(session, clock, &[])?;
     if let Ok(built) = documents::build_intent(session.connection(), arguments.draft_id, &determiner) {
         let accounts: Vec<_> = built.intent.postings.iter().map(|line| line.account_id).collect();
         let mut facts = ActFacts::of(CommandName::PostDocument);
@@ -379,7 +379,8 @@ fn reverse_document(
     clock: &dyn Clock,
 ) -> Result<CommitReceipt, CommandError> {
     let utc = clock.now();
-    let determiner = determiner_for(session)?;
+    let dates: Vec<_> = arguments.date.into_iter().collect();
+    let determiner = determiner_with_calendar(session, clock, &dates)?;
     let facts = reversal_facts(session, arguments.document_id, CommandName::ReverseDocument)?;
     permissions::authorize_act(session, &facts)?;
     let (ledger, actor) = session.parts();
@@ -411,7 +412,7 @@ fn allocate(
     clock: &dyn Clock,
 ) -> Result<AllocationReceipt, CommandError> {
     let utc = clock.now();
-    let determiner = determiner_for(session)?;
+    let determiner = determiner_with_calendar(session, clock, &[arguments.allocation.date])?;
     let (ledger, actor) = session.parts();
     Ok(open_items::allocate_with(
         ledger,
@@ -429,7 +430,7 @@ fn unallocate(
     clock: &dyn Clock,
 ) -> Result<AllocationReceipt, CommandError> {
     let utc = clock.now();
-    let determiner = determiner_for(session)?;
+    let determiner = determiner_with_calendar(session, clock, &[])?;
     let (ledger, actor) = session.parts();
     Ok(open_items::unallocate_with(
         ledger,
@@ -483,7 +484,7 @@ fn code_statement_line(
     clock: &dyn Clock,
 ) -> Result<documents::CodingReceipt, CommandError> {
     let (today, utc) = (clock.today(), clock.now());
-    let determiner = determiner_for(session)?;
+    let determiner = determiner_with_calendar(session, clock, &[])?;
     let mut facts = ActFacts::of(CommandName::CodeStatementLine);
     facts.restricted_equity = touches_restricted(session, &[arguments.coding.account_id])?;
     permissions::authorize_act(session, &facts)?;

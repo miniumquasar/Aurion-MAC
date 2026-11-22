@@ -15,7 +15,7 @@ use aurion_l2_subledger::documents::{
 use aurion_l3_jurisdiction::tax_module::PinnedTaxDeterminer;
 use rusqlite::Connection;
 
-use super::CommandError;
+use super::{Clock, CommandError};
 use crate::permissions::Session;
 
 /// The determiner a command uses for the vault it works in.
@@ -96,6 +96,36 @@ pub(crate) fn determiner_for(session: &Session) -> Result<VaultDeterminer, Comma
         Some(pinned) => VaultDeterminer::Pinned(Box::new(pinned)),
         None => VaultDeterminer::Manual(ManualTaxDeterminer),
     })
+}
+
+/// Like [`determiner_for`], but first defines the statutory periods of the pinned cartridge's
+/// calendar around today and around each of `dates`, so that a document dated in them has a
+/// period to belong to (S11). Defining a period is a recorded policy act of the signed-in
+/// human; a vault whose pinned module has no calendar changes nothing.
+pub(crate) fn determiner_with_calendar(
+    session: &mut Session,
+    clock: &dyn Clock,
+    dates: &[aurion_l1_ledger::Date],
+) -> Result<VaultDeterminer, CommandError> {
+    let determiner = determiner_for(session)?;
+    let VaultDeterminer::Pinned(pinned) = &determiner else {
+        return Ok(determiner);
+    };
+    let utc = clock.now();
+    let mut around = vec![clock.today().0];
+    around.extend_from_slice(dates);
+    let mut defined = 0;
+    {
+        let (ledger, actor) = session.parts();
+        for date in around {
+            defined += pinned.define_calendar_periods(ledger, &date.to_string(), actor, utc)?;
+        }
+    }
+    if defined == 0 {
+        Ok(determiner)
+    } else {
+        determiner_for(session)
+    }
 }
 
 /// Makes sure the vault has a tax code for each code the pinned cartridge offers, each

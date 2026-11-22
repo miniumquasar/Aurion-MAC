@@ -155,6 +155,10 @@ impl Cartridge for UkCartridge {
         }
     }
 
+    fn obligations(&self) -> Vec<ObligationId> {
+        obligations()
+    }
+
     fn statutory_calendar(
         &self,
         module_version: u64,

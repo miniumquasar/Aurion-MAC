@@ -160,6 +160,12 @@ pub trait Cartridge {
         Err(TaxError::UnsupportedTreatment)
     }
 
+    /// The obligations the cartridge declares (06 section 7.6); none for a cartridge that
+    /// has no statutory periods.
+    fn obligations(&self) -> Vec<ObligationId> {
+        Vec::new()
+    }
+
     /// The statutory periods of `obligation` around `date`, in the cartridge's calendar
     /// (06 section 7.6, "Calendar"); the host defines any that are missing.
     fn statutory_calendar(

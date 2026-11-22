@@ -17,15 +17,21 @@ use std::collections::BTreeMap;
 
 use aurion_cartridge_api::{
     CartDates, CartDocumentKind, CartIdentifierState, CartLine, CartPartyFacts, CartPartyKind,
-    CartPriceMode, CartRole, Cartridge, ComputedComponent, ConfigurationValues, LineRules,
-    ResolvedRule, TaxError as CartTaxError, TaxFacts,
+    CartPeriod, CartPeriodState, CartPriceMode, CartRole, Cartridge, ComputedComponent,
+    ConfigurationValues, LineRules, PeriodEvent, PeriodFacts, ResolvedRule,
+    TaxError as CartTaxError, TaxFacts,
+};
+use aurion_l1_ledger::audit::HumanActor;
+use aurion_l1_ledger::period::{
+    StatutoryPeriodFilter, StatutoryPeriodSpec, StatutoryPeriodState, StatutoryPeriodView,
+    define_statutory_period, list_statutory_periods,
 };
 use aurion_l1_ledger::chart::{self, AccountId, ChartFilter};
 use aurion_l1_ledger::posting::{
     DocumentFilter, DocumentId, DocumentType, ObligationPeriod, TaxComponent, TaxRole,
     list_documents,
 };
-use aurion_l1_ledger::{Date, LedgerError, LedgerRead};
+use aurion_l1_ledger::{Date, LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 use aurion_l2_subledger::documents::{
     DeterminerError, IdentifierState, LineComponent, LineTaxResult, ManualTaxDeterminer,
     PartyFacts, PartyKind, PeriodRequest, PriceMode, ReleaseAccounts, TaxDeterminer, TaxError as L2TaxError,
@@ -278,6 +284,9 @@ fn dates_of(dates: &aurion_l1_ledger::posting::DocumentDates) -> CartDates {
 pub struct PinnedTaxDeterminer {
     pinned: Pinned,
     configuration: ConfigurationValues,
+    /// The statutory periods of every obligation of the cartridge, as stored when the
+    /// determiner was built (S11).
+    periods: Vec<StatutoryPeriodView>,
 }
 
 impl PinnedTaxDeterminer {
@@ -309,10 +318,90 @@ impl PinnedTaxDeterminer {
             return Ok(None);
         };
         let configuration = configuration(&pinned.cartridge_id)?;
+        let mut periods = Vec::new();
+        if let Some(book) = chart::book(ledger).ok().map(|book| book.book_id) {
+            for obligation in pinned.cartridge.obligations() {
+                periods.extend(list_statutory_periods(
+                    ledger,
+                    &StatutoryPeriodFilter {
+                        book_id: book,
+                        obligation: Some(obligation.0),
+                        containing: None,
+                        state: None,
+                    },
+                )?);
+            }
+        }
         Ok(Some(PinnedTaxDeterminer {
             pinned,
             configuration,
+            periods,
         }))
+    }
+
+    /// Defines the statutory periods of the cartridge's calendar around `date` that the
+    /// vault does not have yet (S11): the periods a component can belong to. Each one is a
+    /// `POLICY_CHANGED` row of L1 `period`. Does nothing for a cartridge with no
+    /// obligations or a module that has no calendar.
+    ///
+    /// # Errors
+    /// An L1 error from defining a period; `UnsupportedTreatment` is not an error here.
+    pub fn define_calendar_periods(
+        &self,
+        ledger: &mut LedgerConnection,
+        date: &str,
+        actor: &HumanActor,
+        utc: UtcTimestamp,
+    ) -> Result<usize, LedgerError> {
+        let book = chart::book(ledger)?.book_id;
+        let mut defined = 0;
+        for obligation in self.pinned.cartridge.obligations() {
+            let Ok(calendar) = self.pinned.cartridge.statutory_calendar(
+                self.pinned.module_version,
+                &obligation,
+                &self.configuration,
+                date,
+            ) else {
+                continue;
+            };
+            for period in calendar {
+                let (Ok(start), Ok(end)) = (period.start.parse::<Date>(), period.end.parse::<Date>())
+                else {
+                    continue;
+                };
+                let known = list_statutory_periods(
+                    ledger,
+                    &StatutoryPeriodFilter {
+                        book_id: book,
+                        obligation: Some(obligation.0.clone()),
+                        containing: None,
+                        state: None,
+                    },
+                )?;
+                if known.iter().any(|view| view.start == start && view.end == end) {
+                    continue;
+                }
+                // A period that overlaps one the vault already holds (another stagger
+                // group chosen earlier) is skipped: the owner's earlier choice stands.
+                if known.iter().any(|view| view.start <= end && start <= view.end) {
+                    continue;
+                }
+                define_statutory_period(
+                    ledger,
+                    &StatutoryPeriodSpec {
+                        book_id: book,
+                        obligation: obligation.0.clone(),
+                        code: period.code,
+                        start,
+                        end,
+                    },
+                    actor,
+                    utc,
+                )?;
+                defined += 1;
+            }
+        }
+        Ok(defined)
     }
 
     /// The vault accounts of the output-tax and input-tax roles of the pinned pack: where
@@ -522,8 +611,75 @@ impl TaxDeterminer for PinnedTaxDeterminer {
         &self,
         request: &PeriodRequest,
     ) -> Result<Vec<ObligationPeriod>, DeterminerError> {
-        // Statutory periods of a cartridge obligation arrive in S11.
-        ManualTaxDeterminer.statutory_period_for(request)
+        // Module version 1 has no statutory periods of its own: the manual rule applies.
+        let pinned = &self.pinned;
+        let obligations = pinned.cartridge.obligations();
+        if pinned.module_version < 2 || obligations.is_empty() {
+            return ManualTaxDeterminer.statutory_period_for(request);
+        }
+        let event = match request.cause {
+            aurion_l2_subledger::documents::PeriodCause::Document => PeriodEvent::Document,
+            aurion_l2_subledger::documents::PeriodCause::Reversal => PeriodEvent::Reversal,
+            aurion_l2_subledger::documents::PeriodCause::Release => PeriodEvent::Release,
+        };
+        let input_side = matches!(
+            request.document_type,
+            DocumentType::PurchaseBill
+                | DocumentType::PurchaseCreditNote
+                | DocumentType::BankSpend
+        );
+        let role = if input_side {
+            CartRole::InputRecoverable
+        } else {
+            CartRole::Output
+        };
+        let reference = request.reference_date.unwrap_or(request.dates.date);
+        let mut assigned = Vec::new();
+        for obligation in obligations {
+            let candidates: Vec<&StatutoryPeriodView> = self
+                .periods
+                .iter()
+                .filter(|view| view.obligation == obligation.0)
+                .collect();
+            let mut ordered = candidates.clone();
+            ordered.sort_by_key(|view| view.start);
+            let facts = PeriodFacts {
+                event,
+                date: request.dates.date.to_string(),
+                reference_date: reference.to_string(),
+                received_date: request.dates.received_date.map(|date| date.to_string()),
+                role,
+                periods: ordered
+                    .iter()
+                    .map(|view| CartPeriod {
+                        code: view.code.clone(),
+                        start: view.start.to_string(),
+                        end: view.end.to_string(),
+                        state: match view.state {
+                            StatutoryPeriodState::Open => CartPeriodState::Open,
+                            StatutoryPeriodState::Prepared => CartPeriodState::Prepared,
+                            StatutoryPeriodState::Finalised => CartPeriodState::Finalised,
+                        },
+                    })
+                    .collect(),
+            };
+            let assignment = pinned
+                .cartridge
+                .statutory_period_of(pinned.module_version, &obligation, &facts)
+                .map_err(|error| match error {
+                    CartTaxError::NoStatutoryPeriod => DeterminerError::NoStatutoryPeriod,
+                    other => error_of(other),
+                })?;
+            let period = ordered
+                .iter()
+                .find(|view| view.code == assignment.period_code)
+                .ok_or(DeterminerError::NoStatutoryPeriod)?;
+            assigned.push(ObligationPeriod {
+                obligation: obligation.0.clone(),
+                period_id: period.statutory_period_id.to_string(),
+            });
+        }
+        Ok(assigned)
     }
 }
 

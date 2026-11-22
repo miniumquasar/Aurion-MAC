@@ -19,6 +19,8 @@ pub mod paths;
 #[cfg(feature = "test-fixtures")]
 pub mod period_checks;
 #[cfg(feature = "test-fixtures")]
+#[cfg(test)]
+pub mod s11_checks;
 pub mod uk_checks;
 pub mod registry;
 #[cfg(feature = "test-fixtures")]

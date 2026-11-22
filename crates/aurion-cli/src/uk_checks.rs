@@ -4,8 +4,6 @@
 //! Every expected value is worked by hand from 06_CARTRIDGE_CONTRACT.md (UK-G01 to G06,
 //! G14 to G18) and 01_RESEARCH.md section 1.7, never from the program's output.
 
-use std::path::PathBuf;
-
 use aurion_cart_uk::{CHART, COVERS_FROM, ID, ROLES, RULES, WATCH_LIST};
 use aurion_l0_platform::updates::testing::PackBuilder;
 use aurion_l1_ledger::audit::MasterDataReceipt;
@@ -24,7 +22,6 @@ use aurion_l4_practice::commands::{CommandName, DocumentTaxArgs, DocumentTaxView
 use aurion_l4_practice::permissions::VaultSettingChange;
 use aurion_money::MoneyText;
 use serde_json::{Value, json};
-use tempfile::TempDir;
 
 use crate::compose::FreshLedger;
 use crate::period_checks::Lab;
@@ -46,7 +43,7 @@ pub fn uk_pack_bytes() -> Vec<u8> {
     uk_pack_builder().build()
 }
 
-fn uk_pack_builder() -> PackBuilder {
+pub(crate) fn uk_pack_builder() -> PackBuilder {
     let keys: Vec<Value> = aurion_cart_uk::configuration_schema()
         .keys
         .iter()
@@ -72,11 +69,6 @@ fn uk_pack_builder() -> PackBuilder {
         .file("data/watch.json", "watch_list", WATCH_LIST.as_bytes())
 }
 
-/// The UK pack written to `dir`.
-fn uk_pack(dir: &TempDir) -> Result<PathBuf, String> {
-    Ok(uk_pack_builder().write(dir.path(), "uk.aurpack").0)
-}
-
 /// A vault created with the UK pack pinned, with the test accounts added beside the pack's
 /// VAT accounts, and one customer and one supplier.
 pub(crate) struct UkLab {
@@ -89,8 +81,14 @@ pub(crate) struct UkLab {
 
 impl UkLab {
     pub(crate) fn new() -> Result<UkLab, String> {
+        UkLab::with_builder(uk_pack_builder())
+    }
+
+    /// The lab around a vault pinned to the pack `builder` makes (S11: a pack that names
+    /// module version 2).
+    pub(crate) fn with_builder(builder: PackBuilder) -> Result<UkLab, String> {
         let pack_dir = tempfile::tempdir().map_err(|error| format!("no pack folder: {error}"))?;
-        let pack = uk_pack(&pack_dir)?;
+        let pack = builder.write(pack_dir.path(), "uk.aurpack").0;
         let fresh =
             FreshLedger::new_with_cartridge(utc("2030-01-01T09:00:00Z")?, &[pack.as_path()], ID)?;
         UkLab::from_fresh(fresh, Box::new(pack_dir), "2030-02-10T09:00:00Z")

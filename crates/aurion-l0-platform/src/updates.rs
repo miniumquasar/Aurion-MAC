@@ -139,6 +139,16 @@ fn sha256_hex(bytes: &[u8]) -> String {
 /// Order of the checks, so that one defect gives one code: extension, then
 /// the container, then the format version, then the signature, then the
 /// listed files, then the member order.
+/// `verify_pack_file` against a given key set, for tests of the layers above
+/// (a build with `test-fixtures`).
+#[cfg(feature = "test-fixtures")]
+pub fn verify_pack_file_with(
+    file: &FilePath,
+    trusted: &TrustedKeySet,
+) -> Result<VerifiedPackFile, PackRefusal> {
+    verify_with(file, trusted)
+}
+
 pub(crate) fn verify_with(
     file: &FilePath,
     trusted: &TrustedKeySet,
@@ -297,6 +307,133 @@ pub fn install_pack(
     })
 }
 
+/// Assembling and signing test packs, for the tests of every layer and the
+/// development-only pack tool of `aurion-cli`. Compiled only with
+/// `test-fixtures`; the secret key is RFC 8032 TEST 1, which is public.
+#[cfg(feature = "test-fixtures")]
+pub mod testing {
+    use ed25519_dalek::{Signer, SigningKey};
+    use serde_json::{Value, json};
+
+    use super::{FilePath, TrustedKeySet, sha256_hex};
+    use crate::crypto::{TEST_KEY_ID, TEST_PUBLIC_KEY, TrustedKey};
+
+    /// RFC 8032 section 7.1, TEST 1: the secret key of the test pack key.
+    pub const TEST_SECRET: [u8; 32] = [
+        0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c,
+        0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae,
+        0x7f, 0x60,
+    ];
+
+    /// A key set that trusts the test key, whatever the build features.
+    pub fn trusted_for_tests() -> TrustedKeySet {
+        TrustedKeySet::of(vec![TrustedKey {
+            key_id: TEST_KEY_ID,
+            public_key: TEST_PUBLIC_KEY,
+        }])
+    }
+
+    /// A pack under construction: a manifest without its `files` list and the
+    /// data files in manifest order. `build` fills `files` with the SHA-256 of
+    /// each file, signs the exact manifest bytes and writes the tar.
+    #[derive(Clone, Debug)]
+    pub struct PackBuilder {
+        pub manifest: Value,
+        pub files: Vec<(String, String, Vec<u8>)>,
+        pub secret: [u8; 32],
+    }
+
+    impl PackBuilder {
+        /// A pack of cartridge `cartridge_id` signed by the test key, with
+        /// format version 1, no obligations and an empty configuration schema.
+        pub fn new(cartridge_id: &str, kind: &str, pack_version: u64) -> PackBuilder {
+            PackBuilder {
+                manifest: json!({
+                    "format_version": 1,
+                    "cartridge_id": cartridge_id,
+                    "kind": kind,
+                    "pack_version": pack_version,
+                    "module_version": 1,
+                    "covers_from": "2030-01-01",
+                    "obligations": [],
+                    "configuration_schema": {"keys": []},
+                    "signer_key_id": TEST_KEY_ID,
+                }),
+                files: Vec::new(),
+                secret: TEST_SECRET,
+            }
+        }
+
+        /// Sets a manifest field.
+        pub fn field(mut self, name: &str, value: Value) -> PackBuilder {
+            self.manifest[name] = value;
+            self
+        }
+
+        /// Adds a data file `path` of content class `class`.
+        pub fn file(mut self, path: &str, class: &str, bytes: &[u8]) -> PackBuilder {
+            self.files
+                .push((path.to_owned(), class.to_owned(), bytes.to_vec()));
+            self
+        }
+
+        /// The manifest with its `files` list filled from the data files.
+        pub fn manifest_value(&self) -> Value {
+            let mut manifest = self.manifest.clone();
+            let listed: Vec<Value> = self
+                .files
+                .iter()
+                .map(|(path, class, bytes)| {
+                    json!({"path": path, "sha256": sha256_hex(bytes), "content_class": class})
+                })
+                .collect();
+            manifest["files"] = Value::Array(listed);
+            manifest
+        }
+
+        /// The signed pack as tar bytes.
+        pub fn build(&self) -> Vec<u8> {
+            let manifest_bytes =
+                serde_json::to_vec(&self.manifest_value()).expect("a manifest serialises");
+            let signature = SigningKey::from_bytes(&self.secret)
+                .sign(&manifest_bytes)
+                .to_bytes();
+            tar_of(&manifest_bytes, &signature, &self.files)
+        }
+
+        /// Writes the signed pack to `dir/name`.
+        pub fn write(&self, dir: &std::path::Path, name: &str) -> FilePath {
+            let path = dir.join(name);
+            std::fs::write(&path, self.build()).expect("a pack file");
+            FilePath(path)
+        }
+    }
+
+    /// A tar of the fixed member order.
+    pub fn tar_of(
+        manifest_bytes: &[u8],
+        signature: &[u8],
+        files: &[(String, String, Vec<u8>)],
+    ) -> Vec<u8> {
+        let mut builder = tar::Builder::new(Vec::new());
+        let mut add = |name: &str, bytes: &[u8]| {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(bytes.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, name, bytes)
+                .expect("a member");
+        };
+        add("manifest.json", manifest_bytes);
+        add("manifest.sig", signature);
+        for (path, _, bytes) in files {
+            add(path, bytes);
+        }
+        builder.into_inner().expect("a tar")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,7 +466,10 @@ mod tests {
 
     fn data() -> Vec<(String, Vec<u8>)> {
         vec![
-            ("data/rules.json".to_owned(), b"{\"rate.standard\":[]}".to_vec()),
+            (
+                "data/rules.json".to_owned(),
+                b"{\"rate.standard\":[]}".to_vec(),
+            ),
             ("data/chart.json".to_owned(), b"{\"accounts\":[]}".to_vec()),
         ]
     }
@@ -354,7 +494,10 @@ mod tests {
     }
 
     fn sign(secret: [u8; 32], manifest_bytes: &[u8]) -> Vec<u8> {
-        SigningKey::from_bytes(&secret).sign(manifest_bytes).to_bytes().to_vec()
+        SigningKey::from_bytes(&secret)
+            .sign(manifest_bytes)
+            .to_bytes()
+            .to_vec()
     }
 
     /// A tar from named members, in the given order.
@@ -365,7 +508,9 @@ mod tests {
             header.set_size(bytes.len() as u64);
             header.set_mode(0o644);
             header.set_cksum();
-            builder.append_data(&mut header, name, *bytes).expect("a member");
+            builder
+                .append_data(&mut header, name, *bytes)
+                .expect("a member");
         }
         builder.into_inner().expect("a tar")
     }
@@ -473,7 +618,8 @@ mod tests {
     #[test]
     fn variant_e_a_data_file_the_manifest_does_not_list_is_unexpected_member() {
         let mut pack = Pack::valid();
-        pack.files.push(("data/extra.json".to_owned(), b"{}".to_vec()));
+        pack.files
+            .push(("data/extra.json".to_owned(), b"{}".to_vec()));
         assert_eq!(verify(&pack), Err(PackRefusal::UnexpectedMember));
     }
 
@@ -558,7 +704,13 @@ mod tests {
         );
         let names: Vec<String> = std::fs::read_dir(store.path())
             .expect("a listing")
-            .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
+            .map(|entry| {
+                entry
+                    .expect("an entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
             .collect();
         assert_eq!(names, vec!["tp-1.aurpack".to_owned()]);
     }

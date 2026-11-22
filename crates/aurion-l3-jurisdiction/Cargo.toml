@@ -5,8 +5,20 @@ edition.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+# The test cartridges TP and TP-overlay (test data and a test-only module) and
+# the test pack builder. aurion-cli enables it by default and aurion-app in
+# development builds; a release build never enables it.
+test-fixtures = ["aurion-l0-platform/test-fixtures", "aurion-l1-ledger/test-fixtures"]
+
 [dependencies]
 aurion-cartridge-api = { workspace = true }
 aurion-l0-platform = { workspace = true }
 aurion-l1-ledger = { workspace = true }
 aurion-money = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+aurion-l0-platform = { workspace = true, features = ["test-fixtures"] }
+tempfile = { workspace = true }

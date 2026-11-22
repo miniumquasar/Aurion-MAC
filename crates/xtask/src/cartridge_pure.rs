@@ -188,17 +188,10 @@ pub fn check(app: &Path, metadata: Result<Metadata, String>) -> Checked {
     };
     tree.extend(tree_source_faults(app));
 
-    let edge_fixture = edge_faults(&[(
-        "aurion-cart-uk".to_owned(),
-        "aurion-l1-ledger".to_owned(),
-    )]);
+    let edge_fixture = edge_faults(&[("aurion-cart-uk".to_owned(), "aurion-l1-ledger".to_owned())]);
     let fixtures_text = [
         ("uses-std-fs", "use std::fs;\nfn read() {}\n", "std::fs"),
-        (
-            "uses-std-net",
-            "use std::net::TcpStream;\n",
-            "std::net",
-        ),
+        ("uses-std-net", "use std::net::TcpStream;\n", "std::net"),
         (
             "uses-system-time",
             "fn now() { let _ = std::time::SystemTime::now(); }\n",
@@ -273,7 +266,11 @@ mod tests {
 
     #[test]
     fn a_name_that_only_starts_like_a_module_is_no_fault() {
-        for text in ["use std::fmt;", "use std::fs_extra_like_name;", "let randomly = 1;"] {
+        for text in [
+            "use std::fmt;",
+            "use std::fs_extra_like_name;",
+            "let randomly = 1;",
+        ] {
             assert!(source_faults("f.rs", text).is_empty(), "{text}");
         }
     }

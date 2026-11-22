@@ -283,14 +283,14 @@ pub struct TrustedKey {
 }
 
 /// The id of the test pack signing key.
-#[cfg(feature = "test-keys")]
+#[cfg(any(test, feature = "test-keys", feature = "test-fixtures"))]
 pub const TEST_KEY_ID: &str = "aurion-test-1";
 
 /// The public key of the test pack signing key: RFC 8032 section 7.1,
 /// TEST 1. Its secret key is published in that RFC, so a build that trusts
 /// this key trusts any forged pack; only the `test-keys` feature compiles
 /// it in, and `xtask` fails a release build that enables the feature.
-#[cfg(any(test, feature = "test-keys"))]
+#[cfg(any(test, feature = "test-keys", feature = "test-fixtures"))]
 pub const TEST_PUBLIC_KEY: [u8; 32] = [
     0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe, 0xd3, 0xc9, 0x64, 0x07, 0x3a,
     0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6, 0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a,
@@ -318,9 +318,11 @@ impl TrustedKeySet {
         TrustedKeySet { keys }
     }
 
-    /// A set of the given keys, for the tests of this crate only.
-    #[cfg(test)]
-    pub(crate) fn of(keys: Vec<TrustedKey>) -> TrustedKeySet {
+    /// A set of the given keys, for tests only: the crate's own tests and
+    /// builds with `test-fixtures`, which a release build never enables. It is
+    /// the one way to build a set other than `compiled`.
+    #[cfg(any(test, feature = "test-fixtures"))]
+    pub fn of(keys: Vec<TrustedKey>) -> TrustedKeySet {
         TrustedKeySet { keys }
     }
 

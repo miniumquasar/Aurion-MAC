@@ -4,3 +4,196 @@
 //! The crate does no input or output: no file, no network, no clock, no
 //! random source and no float (INV-C09). It depends only on `aurion-money`.
 #![forbid(unsafe_code)]
+
+use std::collections::BTreeMap;
+
+/// The kind of a cartridge (06 section 2.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CartridgeKind {
+    National,
+    Overlay,
+    Adapter,
+}
+
+impl CartridgeKind {
+    /// The manifest spelling.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CartridgeKind::National => "national",
+            CartridgeKind::Overlay => "overlay",
+            CartridgeKind::Adapter => "adapter",
+        }
+    }
+
+    /// The kind written in a manifest, or `None`.
+    pub fn parse(text: &str) -> Option<CartridgeKind> {
+        match text {
+            "national" => Some(CartridgeKind::National),
+            "overlay" => Some(CartridgeKind::Overlay),
+            "adapter" => Some(CartridgeKind::Adapter),
+            _ => None,
+        }
+    }
+}
+
+/// An obligation a cartridge declares, for example a VAT return (06 7.6).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ObligationId(pub String);
+
+/// The value kind of a configuration key (06 7.7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ConfigKind {
+    /// `true` or `false`.
+    Bool,
+    /// One of the listed values.
+    Choice(Vec<String>),
+    /// Any text.
+    Text,
+}
+
+/// One configuration key a pack declares.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConfigKey {
+    pub key: String,
+    pub kind: ConfigKind,
+    pub default: String,
+}
+
+/// The configuration keys a pack declares, in its manifest.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct ConfigurationSchema {
+    pub keys: Vec<ConfigKey>,
+}
+
+/// The values of a cartridge's configuration, by key.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct ConfigurationValues(pub BTreeMap<String, String>);
+
+/// A reason `check_configuration` refuses a value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConfigIssue {
+    pub key: String,
+    pub reason: String,
+}
+
+/// The issues with `values` against the keys of `schema`: a key the schema
+/// does not declare, and a value its kind does not allow. A pure helper that
+/// a cartridge's `check_configuration` starts from.
+pub fn check_against_schema(
+    schema: &ConfigurationSchema,
+    values: &ConfigurationValues,
+) -> Vec<ConfigIssue> {
+    let mut issues = Vec::new();
+    for (key, value) in &values.0 {
+        let Some(declared) = schema.keys.iter().find(|declared| &declared.key == key) else {
+            issues.push(ConfigIssue {
+                key: key.clone(),
+                reason: "the pack declares no such key".to_owned(),
+            });
+            continue;
+        };
+        let allowed = match &declared.kind {
+            ConfigKind::Bool => value == "true" || value == "false",
+            ConfigKind::Choice(choices) => choices.contains(value),
+            ConfigKind::Text => true,
+        };
+        if !allowed {
+            issues.push(ConfigIssue {
+                key: key.clone(),
+                reason: format!("{value} is not an allowed value"),
+            });
+        }
+    }
+    issues
+}
+
+/// A compiled-in cartridge: its identity and its pure checks. A cartridge
+/// reads no setting, file or database itself (INV-C09).
+pub trait Cartridge {
+    /// The id of the cartridge, equal to the manifest `cartridge_id`.
+    fn id(&self) -> &str;
+    fn kind(&self) -> CartridgeKind;
+    /// The module versions compiled into this cartridge.
+    fn module_versions(&self) -> &[u64];
+    /// `l3.cartridge_api.check_configuration`: the issues with `values`
+    /// against the keys the pinned pack declares; empty when all are valid.
+    fn check_configuration(
+        &self,
+        schema: &ConfigurationSchema,
+        values: &ConfigurationValues,
+    ) -> Vec<ConfigIssue>;
+}
+
+/// What a data file of a pack is (06 section 3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContentClass {
+    Rules,
+    ChartTemplate,
+    AccountRoles,
+    ReportMaps,
+    LedgerPolicy,
+    ClosePlan,
+    Numbering,
+    ChecklistRules,
+    TrackingCategories,
+}
+
+impl ContentClass {
+    /// The manifest spelling.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ContentClass::Rules => "rules",
+            ContentClass::ChartTemplate => "chart_template",
+            ContentClass::AccountRoles => "account_roles",
+            ContentClass::ReportMaps => "report_maps",
+            ContentClass::LedgerPolicy => "ledger_policy",
+            ContentClass::ClosePlan => "close_plan",
+            ContentClass::Numbering => "numbering",
+            ContentClass::ChecklistRules => "checklist_rules",
+            ContentClass::TrackingCategories => "tracking_categories",
+        }
+    }
+
+    /// The class written in a manifest, or `None`.
+    pub fn parse(text: &str) -> Option<ContentClass> {
+        [
+            ContentClass::Rules,
+            ContentClass::ChartTemplate,
+            ContentClass::AccountRoles,
+            ContentClass::ReportMaps,
+            ContentClass::LedgerPolicy,
+            ContentClass::ClosePlan,
+            ContentClass::Numbering,
+            ContentClass::ChecklistRules,
+            ContentClass::TrackingCategories,
+        ]
+        .into_iter()
+        .find(|class| class.as_str() == text)
+    }
+}
+
+/// One verified data file of a pack.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DataFile {
+    pub path: String,
+    pub class: ContentClass,
+    pub bytes: Vec<u8>,
+}
+
+/// A pack whose manifest and data files were checked (06 section 2.1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VerifiedPack {
+    pub cartridge_id: String,
+    pub kind: CartridgeKind,
+    pub pack_version: u64,
+    pub module_version: u64,
+    /// `YYYY-MM-DD`.
+    pub covers_from: String,
+    /// The national cartridge ids an overlay or adapter loads with.
+    pub requires: Vec<String>,
+    pub obligations: Vec<ObligationId>,
+    pub configuration_schema: ConfigurationSchema,
+    /// SHA-256 (lowercase hex) of the manifest bytes.
+    pub manifest_digest: String,
+    pub data: Vec<DataFile>,
+}

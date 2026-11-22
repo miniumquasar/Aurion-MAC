@@ -34,11 +34,20 @@ pub fn feature_faults(metadata: &Metadata) -> Vec<String> {
     };
     let mut faults = Vec::new();
     for node in &resolve.nodes {
-        let Some(package) = metadata.packages.iter().find(|package| package.id == node.id) else {
+        let Some(package) = metadata
+            .packages
+            .iter()
+            .find(|package| package.id == node.id)
+        else {
             continue;
         };
         let name = package.name.to_string();
-        if name.starts_with("aurion-") && node.features.iter().any(|feature| feature.as_str() == FEATURE) {
+        if name.starts_with("aurion-")
+            && node
+                .features
+                .iter()
+                .any(|feature| feature.as_str() == FEATURE)
+        {
             faults.push(format!("{name} has the feature {FEATURE} enabled"));
         }
     }

@@ -208,8 +208,14 @@ mod tests {
 
     #[test]
     fn the_fault_names_the_file_and_the_line() {
-        let faults = source_faults("crates/aurion-l1-ledger/src/a.rs", "fn a() {}\nfn uk_vat() {}");
+        let faults = source_faults(
+            "crates/aurion-l1-ledger/src/a.rs",
+            "fn a() {}\nfn uk_vat() {}",
+        );
         assert_eq!(faults.len(), 1);
-        assert!(faults[0].starts_with("crates/aurion-l1-ledger/src/a.rs:2 "), "{faults:?}");
+        assert!(
+            faults[0].starts_with("crates/aurion-l1-ledger/src/a.rs:2 "),
+            "{faults:?}"
+        );
     }
 }

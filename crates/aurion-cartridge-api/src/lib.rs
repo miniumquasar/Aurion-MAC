@@ -160,6 +160,18 @@ pub trait Cartridge {
         Err(TaxError::UnsupportedTreatment)
     }
 
+    /// The statutory periods of `obligation` around `date`, in the cartridge's calendar
+    /// (06 section 7.6, "Calendar"); the host defines any that are missing.
+    fn statutory_calendar(
+        &self,
+        _module_version: u64,
+        _obligation: &ObligationId,
+        _configuration: &ConfigurationValues,
+        _date: &str,
+    ) -> Result<Vec<CartPeriod>, TaxError> {
+        Err(TaxError::UnsupportedTreatment)
+    }
+
     /// `l3.cartridge_api.statutory_period_of` (06 section 7.6): the period of
     /// `obligation` that a component belongs to, with the late-document rule.
     fn statutory_period_of(

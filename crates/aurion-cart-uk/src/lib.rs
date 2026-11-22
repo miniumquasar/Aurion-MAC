@@ -7,9 +7,10 @@
 #![forbid(unsafe_code)]
 
 use aurion_cartridge_api::{
-    CartTaxCode, Cartridge, CartridgeKind, ComputedComponent, ConfigIssue, ConfigKey, ConfigKind,
-    ConfigurationSchema, ConfigurationValues, LineRules, ObligationId, RuleNeeds, TaxError,
-    TaxFacts, TaxTreatment, check_against_schema,
+    CartPeriod, CartTaxCode, Cartridge, CartridgeKind, ComputedComponent, ConfigIssue, ConfigKey,
+    ConfigKind, ConfigurationSchema, ConfigurationValues, LineRules, ObligationId,
+    PeriodAssignment, PeriodFacts, ReturnFacts, ReturnLine, RuleNeeds, TaxError, TaxFacts,
+    TaxTreatment, check_against_schema,
 };
 
 #[cfg(test)]
@@ -95,7 +96,7 @@ impl Cartridge for UkCartridge {
     }
 
     fn module_versions(&self) -> &[u64] {
-        &[MODULE_VERSION]
+        &[MODULE_VERSION, modules::v2::MODULE_VERSION]
     }
 
     /// The generic schema check, plus the guard of 06: a retailer may not
@@ -121,7 +122,10 @@ impl Cartridge for UkCartridge {
     }
 
     fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
-        tax::rule_needs(module_version, facts)
+        match module_version {
+            modules::v2::MODULE_VERSION => modules::v2::rule_needs(module_version, facts),
+            _ => tax::rule_needs(module_version, facts),
+        }
     }
 
     fn determine_tax(
@@ -130,7 +134,10 @@ impl Cartridge for UkCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<TaxTreatment, TaxError> {
-        tax::determine_tax(module_version, facts, rules)
+        match module_version {
+            modules::v2::MODULE_VERSION => modules::v2::determine_tax(module_version, facts, rules),
+            _ => tax::determine_tax(module_version, facts, rules),
+        }
     }
 
     fn compute_tax(
@@ -140,7 +147,40 @@ impl Cartridge for UkCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<Vec<ComputedComponent>, TaxError> {
-        tax::compute_tax(module_version, treatment, facts, rules)
+        match module_version {
+            modules::v2::MODULE_VERSION => {
+                modules::v2::compute_tax(module_version, treatment, facts, rules)
+            }
+            _ => tax::compute_tax(module_version, treatment, facts, rules),
+        }
+    }
+
+    fn statutory_calendar(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        configuration: &ConfigurationValues,
+        date: &str,
+    ) -> Result<Vec<CartPeriod>, TaxError> {
+        modules::v2::calendar(module_version, obligation, configuration, date)
+    }
+
+    fn statutory_period_of(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        facts: &PeriodFacts,
+    ) -> Result<PeriodAssignment, TaxError> {
+        modules::v2::statutory_period_of(module_version, obligation, facts)
+    }
+
+    fn return_lines(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        facts: &ReturnFacts,
+    ) -> Result<Vec<ReturnLine>, TaxError> {
+        modules::v2::return_lines(module_version, obligation, facts)
     }
 }
 
@@ -207,7 +247,7 @@ mod tests {
     #[test]
     fn the_cartridge_declares_the_vat_return() {
         assert_eq!(obligations(), [ObligationId("uk.vat_return".to_owned())]);
-        assert_eq!(UkCartridge.module_versions(), &[1]);
+        assert_eq!(UkCartridge.module_versions(), &[1, 2]);
     }
 
     #[test]

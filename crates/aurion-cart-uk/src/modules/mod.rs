@@ -2,3 +2,4 @@
 //! released (INV-C05): module version 1 is `v1`.
 
 pub mod v1;
+pub mod v2;

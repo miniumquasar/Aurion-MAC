@@ -362,6 +362,8 @@ fn command_names_are_the_closed_list_of_s09() {
             "pack_info",
             "document_tax",
             "reproduce_document",
+            "get_return_draft",
+            "prepare_return",
         ]
     );
     for name in CommandName::ALL {

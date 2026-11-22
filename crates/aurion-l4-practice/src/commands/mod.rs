@@ -181,6 +181,10 @@ pub enum CommandName {
     DocumentTax,
     /// Recomputes a posted document from its stored module version and rule versions (S10).
     ReproduceDocument,
+    /// Reads the live return draft of a statutory period (S11).
+    GetReturnDraft,
+    /// Builds the return draft of a statutory period and marks the period Prepared (S11).
+    PrepareReturn,
 }
 
 impl CommandName {
@@ -255,6 +259,8 @@ impl CommandName {
         CommandName::PackInfo,
         CommandName::DocumentTax,
         CommandName::ReproduceDocument,
+        CommandName::GetReturnDraft,
+        CommandName::PrepareReturn,
     ];
 
     /// The name as it is written on the channel.
@@ -329,6 +335,8 @@ impl CommandName {
             CommandName::PackInfo => "pack_info",
             CommandName::DocumentTax => "document_tax",
             CommandName::ReproduceDocument => "reproduce_document",
+            CommandName::GetReturnDraft => "get_return_draft",
+            CommandName::PrepareReturn => "prepare_return",
         }
     }
 
@@ -407,6 +415,8 @@ impl CommandName {
             | CommandName::ListRuleVersions
             | CommandName::PackInfo
             | CommandName::DocumentTax
+            | CommandName::GetReturnDraft
+            | CommandName::PrepareReturn
             | CommandName::ReproduceDocument => None,
         }
     }
@@ -827,7 +837,8 @@ mod s09_tests;
 pub use self::handlers_s09::{
     DriftReportArgs, DriftReportView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,
     PackInfoArgs, PackInfoView, PackRef, PackView, PinPackSetArgs, PinReceiptView,
-    DocumentTaxArgs, DocumentTaxView, DriftDocumentView, ReferenceDateView, ReproduceView,
+    DocumentTaxArgs, DocumentTaxView, DriftDocumentView, DrillRefView, ReferenceDateView,
+    ReproduceView, ReturnArgs, ReturnBoxView, ReturnDraftView,
     RuleInForceArgs, RuleVersionListView, RuleVersionSetView, RuleVersionView, TaxComponentView,
     WatchEntryView,
 };

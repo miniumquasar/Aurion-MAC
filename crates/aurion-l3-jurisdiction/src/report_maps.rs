@@ -1,0 +1,576 @@
+//! `l3.report_maps` (S11, 06 section 7.8): the return draft of a statutory period, built from
+//! stored tax components.
+//!
+//! A layout is dated data of the cartridge: boxes defined by selectors over components
+//! (a field, roles, component names), or by arithmetic over other boxes. A draft is built
+//! for one statutory period, never for a management slice (D-50, INV-L11). Every box keeps
+//! the components that sum to it, so it can be drilled to its documents. A box whose layout
+//! marks it unchecked is not shown and is listed as omitted. `prepare_return` stores the
+//! draft and moves the period Open to Prepared in one unit, or does neither.
+//!
+//! The component name a box selector uses is not stored with a component: it is worked out
+//! from the tax code of the line the component belongs to, through the cartridge.
+
+use std::collections::BTreeMap;
+
+use aurion_l1_ledger::audit::{AuditAction, AuditEventDraft, HumanActor};
+use aurion_l1_ledger::period::{
+    ManagementSliceId, StatutoryPeriodFilter, StatutoryPeriodId, StatutoryPeriodView,
+    list_statutory_periods,
+};
+use aurion_l1_ledger::posting::{
+    DocumentFilter, DocumentId, DocumentType, LayerTag, TaxRole, list_documents, with_unit,
+};
+use aurion_l1_ledger::{LedgerConnection, LedgerError, LedgerRead, UtcTimestamp, chart};
+use aurion_l2_subledger::documents::posted_draft;
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::Digest;
+
+use crate::tax_module::PinnedTaxDeterminer;
+
+/// What a person (or a caller) names as the period of a return.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PeriodSelector {
+    /// A statutory period.
+    Statutory(StatutoryPeriodId),
+    /// A management slice, which is refused (INV-L11).
+    Slice(ManagementSliceId),
+}
+
+/// Why a return could not be built.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReturnError {
+    /// A management slice was given where a statutory period is required (D-50).
+    ManagementSliceRejected,
+    /// No layout is in force for the period's end date.
+    NoLayoutInForce,
+    /// The period is unknown, or the vault pins no cartridge that has a return.
+    NotFound,
+    /// The layout text is not a layout.
+    LayoutInvalid(String),
+    /// An error of L1.
+    Ledger(LedgerError),
+}
+
+impl ReturnError {
+    /// The code of the error.
+    #[must_use]
+    pub fn code(&self) -> &str {
+        match self {
+            ReturnError::ManagementSliceRejected => "ManagementSliceRejected",
+            ReturnError::NoLayoutInForce => "NoLayoutInForce",
+            ReturnError::NotFound => "NotFound",
+            ReturnError::LayoutInvalid(_) => "ContentInvalid",
+            ReturnError::Ledger(error) => error.code(),
+        }
+    }
+}
+
+impl From<LedgerError> for ReturnError {
+    fn from(error: LedgerError) -> Self {
+        ReturnError::Ledger(error)
+    }
+}
+
+impl From<rusqlite::Error> for ReturnError {
+    fn from(error: rusqlite::Error) -> Self {
+        ReturnError::Ledger(LedgerError::from(error))
+    }
+}
+
+/// One term of a box: the amounts of the components with these roles (and names).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Term {
+    tax: bool,
+    roles: Vec<TaxRole>,
+    components: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Definition {
+    Terms(Vec<Term>),
+    Add(Vec<String>),
+    AbsSub(String, String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct BoxSpec {
+    id: String,
+    label: String,
+    checked: bool,
+    definition: Definition,
+}
+
+/// A compiled layout.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Layout {
+    valid_from: String,
+    boxes: Vec<BoxSpec>,
+}
+
+fn role_of(name: &str) -> Option<TaxRole> {
+    Some(match name {
+        "Output" => TaxRole::Output,
+        "InputRecoverable" => TaxRole::InputRecoverable,
+        "InputIrrecoverable" => TaxRole::InputIrrecoverable,
+        "ReverseChargeOutput" => TaxRole::ReverseChargeOutput,
+        "ReverseChargeInput" => TaxRole::ReverseChargeInput,
+        "DeferredOutput" => TaxRole::DeferredOutput,
+        "DeferredInput" => TaxRole::DeferredInput,
+        _ => return None,
+    })
+}
+
+fn invalid(text: &str) -> ReturnError {
+    ReturnError::LayoutInvalid(text.to_owned())
+}
+
+/// `l3.report_maps.compile_map`: the layouts of a cartridge's text, each compiled and
+/// checked (a box that names an unknown box, or a cycle among boxes, is refused), by
+/// `valid_from`. A management slice is refused before anything else.
+///
+/// Errors: `ManagementSliceRejected`; `LayoutInvalid`.
+pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, ReturnError> {
+    if matches!(period, PeriodSelector::Slice(_)) {
+        return Err(ReturnError::ManagementSliceRejected);
+    }
+    let value: Value = serde_json::from_str(text).map_err(|_| invalid("not JSON"))?;
+    let layouts = value["layouts"].as_array().ok_or_else(|| invalid("no layouts"))?;
+    let mut out = Vec::new();
+    for layout in layouts {
+        let valid_from = layout["valid_from"]
+            .as_str()
+            .ok_or_else(|| invalid("no valid_from"))?
+            .to_owned();
+        let mut boxes = Vec::new();
+        for entry in layout["boxes"].as_array().ok_or_else(|| invalid("no boxes"))? {
+            let id = entry["id"].as_str().ok_or_else(|| invalid("a box has no id"))?;
+            let label = entry["label"].as_str().unwrap_or_default();
+            let checked = entry["checked"].as_bool().unwrap_or(false);
+            let definition = if let Some(parts) = entry["add"].as_array() {
+                Definition::Add(
+                    parts
+                        .iter()
+                        .filter_map(|part| part.as_str().map(str::to_owned))
+                        .collect(),
+                )
+            } else if let Some(parts) = entry["abs_sub"].as_array() {
+                match parts.as_slice() {
+                    [first, second] => Definition::AbsSub(
+                        first.as_str().ok_or_else(|| invalid("abs_sub"))?.to_owned(),
+                        second.as_str().ok_or_else(|| invalid("abs_sub"))?.to_owned(),
+                    ),
+                    _ => return Err(invalid("abs_sub takes two boxes")),
+                }
+            } else {
+                let mut terms = Vec::new();
+                for term in entry["terms"].as_array().ok_or_else(|| invalid("no terms"))? {
+                    let tax = match term["field"].as_str() {
+                        Some("tax") => true,
+                        Some("base") => false,
+                        _ => return Err(invalid("a term needs a field")),
+                    };
+                    let mut roles = Vec::new();
+                    for role in term["roles"].as_array().ok_or_else(|| invalid("no roles"))? {
+                        roles.push(
+                            role.as_str()
+                                .and_then(role_of)
+                                .ok_or_else(|| invalid("an unknown role"))?,
+                        );
+                    }
+                    let components = term["components"].as_array().map(|names| {
+                        names
+                            .iter()
+                            .filter_map(|name| name.as_str().map(str::to_owned))
+                            .collect()
+                    });
+                    terms.push(Term {
+                        tax,
+                        roles,
+                        components,
+                    });
+                }
+                Definition::Terms(terms)
+            };
+            boxes.push(BoxSpec {
+                id: id.to_owned(),
+                label: label.to_owned(),
+                checked,
+                definition,
+            });
+        }
+        // Every referenced box exists and comes earlier: no cycle is possible.
+        for (index, spec) in boxes.iter().enumerate() {
+            let named: Vec<&String> = match &spec.definition {
+                Definition::Add(parts) => parts.iter().collect(),
+                Definition::AbsSub(a, b) => vec![a, b],
+                Definition::Terms(_) => Vec::new(),
+            };
+            for name in named {
+                if !boxes[..index].iter().any(|earlier| &earlier.id == name) {
+                    return Err(invalid("a box names a box that does not come before it"));
+                }
+            }
+        }
+        out.push(Layout { valid_from, boxes });
+    }
+    out.sort_by(|a, b| a.valid_from.cmp(&b.valid_from));
+    Ok(out)
+}
+
+/// One stored component that sums into a box.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DrillRef {
+    /// The document the component belongs to.
+    pub document_id: String,
+    /// The line of the document.
+    pub line_index: i64,
+    /// The component.
+    pub component_id: i64,
+    /// Its base in minor units.
+    pub base_minor: i64,
+    /// Its tax in minor units.
+    pub tax_minor: i64,
+}
+
+/// One box of a draft.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BoxValue {
+    /// The box number.
+    pub box_id: String,
+    /// The official wording.
+    pub label: String,
+    /// The amount in minor units; box 5 is never negative.
+    pub value_minor: i64,
+    /// For box 5: `pay` or `repayment`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<String>,
+    /// The components that sum to the box.
+    pub drill: Vec<DrillRef>,
+}
+
+/// The draft of one return.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReturnDraft {
+    /// The obligation.
+    pub obligation: String,
+    /// The statutory period.
+    pub statutory_period_id: String,
+    /// Its code.
+    pub period_code: String,
+    /// Its first and last day.
+    pub start: String,
+    /// Its last day.
+    pub end: String,
+    /// The `valid_from` of the layout that built it.
+    pub layout_valid_from: String,
+    /// The boxes shown.
+    pub boxes: Vec<BoxValue>,
+    /// The boxes the layout marks unchecked: listed, never shown.
+    pub omitted: Vec<String>,
+    /// Notes that apply to the draft as a whole.
+    pub notes: Vec<String>,
+}
+
+struct Fact {
+    document_id: DocumentId,
+    line_index: i64,
+    component_id: i64,
+    role: TaxRole,
+    name: Option<String>,
+    base: i64,
+    tax: i64,
+}
+
+fn tax_code_names(ledger: &(impl LedgerRead + ?Sized)) -> Result<BTreeMap<i64, String>, ReturnError> {
+    let mut statement = ledger.read_sql().prepare(
+        "SELECT v.tax_code_id, v.cartridge_code FROM l2_tax_code_version AS v \
+         WHERE v.cartridge_code IS NOT NULL AND v.version = \
+         (SELECT MAX(version) FROM l2_tax_code_version WHERE tax_code_id = v.tax_code_id)",
+    )?;
+    let rows = statement.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?;
+    let mut out = BTreeMap::new();
+    for row in rows {
+        let (id, code) = row?;
+        out.insert(id, code);
+    }
+    Ok(out)
+}
+
+fn raw(id: impl std::fmt::Display) -> Result<i64, ReturnError> {
+    id.to_string().parse().map_err(|_| ReturnError::Ledger(LedgerError::ShapeInvalid))
+}
+
+/// The components of the period, with the component name worked out from the tax code of
+/// their line (for a release, of the line of the document it releases).
+fn facts_of(
+    ledger: &(impl LedgerRead + ?Sized),
+    determiner: &PinnedTaxDeterminer,
+    period: &StatutoryPeriodView,
+) -> Result<Vec<Fact>, ReturnError> {
+    let book = chart::book(ledger)?;
+    let documents = list_documents(
+        ledger,
+        &DocumentFilter {
+            book_id: book.book_id,
+            document_type: None,
+            journal_code: None,
+            range: None,
+        },
+    )?;
+    let codes = tax_code_names(ledger)?;
+    let period_text = raw(period.statutory_period_id)?.to_string();
+    let name_of = |source: i64, original: Option<DocumentId>, line: i64| -> Result<Option<String>, ReturnError> {
+        let _ = source;
+        let Some(document) = original else {
+            return Ok(None);
+        };
+        let draft = posted_draft(ledger, document).map_err(|_| ReturnError::NotFound)?;
+        let Some(draft) = draft else {
+            return Ok(None);
+        };
+        let Some(line) = usize::try_from(line).ok().and_then(|index| draft.lines.get(index)) else {
+            return Ok(None);
+        };
+        let Some(code) = line.tax_code_id.and_then(|id| raw(id).ok()).and_then(|id| codes.get(&id)) else {
+            return Ok(None);
+        };
+        Ok(determiner.component_name(code))
+    };
+    let mut facts = Vec::new();
+    for document in &documents {
+        let own: Vec<_> = document
+            .intent
+            .tax_components
+            .iter()
+            .filter(|entry| {
+                entry.component.obligation_periods.iter().any(|assigned| {
+                    assigned.obligation == period.obligation && assigned.period_id == period_text
+                })
+            })
+            .collect();
+        if own.is_empty() {
+            continue;
+        }
+        let id = raw(document.document_id)?;
+        // A release names its source document and line in l2_tax_release, in the order it
+        // wrote its components; a reversal reads the line of the document it reverses.
+        let releases: Vec<(i64, i64)> = if document.intent.header.document_type == DocumentType::TaxRelease {
+            let mut statement = ledger.read_sql().prepare(
+                "SELECT source_document_id, line_index FROM l2_tax_release \
+                 WHERE release_document_id = ?1 ORDER BY release_row_id",
+            )?;
+            statement
+                .query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect::<Result<_, _>>()?
+        } else {
+            Vec::new()
+        };
+        let all: Vec<_> = document.intent.tax_components.iter().collect();
+        for entry in own {
+            let position = all
+                .iter()
+                .position(|candidate| std::ptr::eq(*candidate, entry))
+                .unwrap_or(0);
+            let source_name = if document.intent.header.document_type == DocumentType::TaxRelease {
+                match releases.get(position) {
+                    Some((source, line)) => {
+                        let source_document = documents
+                            .iter()
+                            .find(|candidate| raw(candidate.document_id).ok() == Some(*source))
+                            .map(|candidate| candidate.document_id);
+                        name_of(*source, source_document, *line)?
+                    }
+                    None => None,
+                }
+            } else {
+                let original = document.intent.header.reverses_document_id.or(Some(document.document_id));
+                name_of(id, original, entry.line_index)?
+            };
+            facts.push(Fact {
+                document_id: document.document_id,
+                line_index: entry.line_index,
+                component_id: entry.component.component_id,
+                role: entry.component.role,
+                name: source_name,
+                base: entry.component.base_minor,
+                tax: entry.component.tax_minor,
+            });
+        }
+    }
+    Ok(facts)
+}
+
+fn period_view(
+    ledger: &(impl LedgerRead + ?Sized),
+    id: StatutoryPeriodId,
+    obligation: &str,
+) -> Result<StatutoryPeriodView, ReturnError> {
+    let book = chart::book(ledger)?;
+    list_statutory_periods(
+        ledger,
+        &StatutoryPeriodFilter {
+            book_id: book.book_id,
+            obligation: Some(obligation.to_owned()),
+            containing: None,
+            state: None,
+        },
+    )?
+    .into_iter()
+    .find(|view| view.statutory_period_id == id)
+    .ok_or(ReturnError::NotFound)
+}
+
+/// `l3.report_maps.build_return_draft`: the draft of one statutory period of the pinned
+/// cartridge's obligation, with the layout whose `valid_from` is the greatest not after the
+/// period's end date. Writes nothing.
+///
+/// Errors: `ManagementSliceRejected`; `NotFound`; `NoLayoutInForce`; `LayoutInvalid`.
+pub fn build_return_draft(
+    ledger: &(impl LedgerRead + ?Sized),
+    determiner: &PinnedTaxDeterminer,
+    period: PeriodSelector,
+) -> Result<ReturnDraft, ReturnError> {
+    let PeriodSelector::Statutory(period_id) = period else {
+        return Err(ReturnError::ManagementSliceRejected);
+    };
+    let text = determiner.report_map().ok_or(ReturnError::NotFound)?;
+    let layouts = compile_map(period, text)?;
+    let obligation = determiner
+        .obligations()
+        .into_iter()
+        .next()
+        .ok_or(ReturnError::NotFound)?;
+    let view = period_view(ledger, period_id, &obligation)?;
+    let end = view.end.to_string();
+    let layout = layouts
+        .iter()
+        .rev()
+        .find(|layout| layout.valid_from <= end)
+        .ok_or(ReturnError::NoLayoutInForce)?;
+    let facts = facts_of(ledger, determiner, &view)?;
+    let mut values: BTreeMap<String, i64> = BTreeMap::new();
+    let mut shown = Vec::new();
+    let mut omitted = Vec::new();
+    for spec in &layout.boxes {
+        let mut drill = Vec::new();
+        let mut direction = None;
+        let value = match &spec.definition {
+            Definition::Terms(terms) => {
+                let mut sum = 0_i64;
+                for term in terms {
+                    for fact in &facts {
+                        let name_ok = term.components.as_ref().is_none_or(|names| {
+                            fact.name.as_ref().is_some_and(|name| names.contains(name))
+                        });
+                        if term.roles.contains(&fact.role) && name_ok {
+                            sum += if term.tax { fact.tax } else { fact.base };
+                            drill.push(DrillRef {
+                                document_id: fact.document_id.to_string(),
+                                line_index: fact.line_index,
+                                component_id: fact.component_id,
+                                base_minor: fact.base,
+                                tax_minor: fact.tax,
+                            });
+                        }
+                    }
+                }
+                sum
+            }
+            Definition::Add(parts) => parts.iter().map(|part| values.get(part).copied().unwrap_or(0)).sum(),
+            Definition::AbsSub(first, second) => {
+                let (a, b) = (
+                    values.get(first).copied().unwrap_or(0),
+                    values.get(second).copied().unwrap_or(0),
+                );
+                direction = Some(if a >= b { "pay" } else { "repayment" }.to_owned());
+                (a - b).abs()
+            }
+        };
+        values.insert(spec.id.clone(), value);
+        if spec.checked {
+            shown.push(BoxValue {
+                box_id: spec.id.clone(),
+                label: spec.label.clone(),
+                value_minor: value,
+                direction,
+                drill,
+            });
+        } else {
+            omitted.push(spec.id.clone());
+        }
+    }
+    Ok(ReturnDraft {
+        obligation,
+        statutory_period_id: view.statutory_period_id.to_string(),
+        period_code: view.code,
+        start: view.start.to_string(),
+        end,
+        layout_valid_from: layout.valid_from.clone(),
+        boxes: shown,
+        omitted,
+        notes: vec![
+            "Boxes 6 to 9 are shown to the penny; the whole-pound rule is not confirmed (UK-U16).".to_owned(),
+            "Box 7 holds the recoverable-input bases of the layout only; exempt, irrecoverable and blocked purchases are not added to it (UK-U06).".to_owned(),
+        ],
+    })
+}
+
+/// `l3.report_maps.prepare_return`: in one unit builds the draft, stores it, writes
+/// `RETURN_PREPARED` and moves the period Open to Prepared (`STATUTORY_PERIOD_CHANGED`);
+/// any failure leaves nothing written.
+///
+/// Errors: those of `build_return_draft`; `TransitionNotAllowed` unless the period is Open.
+pub fn prepare_return(
+    ledger: &mut LedgerConnection,
+    determiner: &PinnedTaxDeterminer,
+    period: PeriodSelector,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+) -> Result<ReturnDraft, ReturnError> {
+    let PeriodSelector::Statutory(period_id) = period else {
+        return Err(ReturnError::ManagementSliceRejected);
+    };
+    with_unit(ledger, actor, LayerTag::L3, |unit| {
+        let draft = build_return_draft(unit, determiner, period)?;
+        let body = serde_json::to_string(&draft).map_err(|_| LedgerError::ShapeInvalid)?;
+        let appended = unit.append_audit(&AuditEventDraft {
+            action: AuditAction::new("RETURN_PREPARED")?,
+            object_ref: format!("statutory_period:{period_id}"),
+            payload_digest: sha2::Sha256::digest(body.as_bytes())
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect(),
+            utc,
+        })?;
+        unit.sql().execute(
+            "INSERT INTO l3_return_draft (statutory_period_id, obligation, body, audit_seq) \
+             VALUES (?1, ?2, ?3, ?4)",
+            params![raw(period_id)?, draft.obligation, body, appended.seq],
+        )?;
+        unit.prepare_statutory_period(period_id, utc)?;
+        Ok::<ReturnDraft, ReturnError>(draft)
+    })
+}
+
+/// The newest stored draft of a period, as it was when the period was prepared.
+///
+/// Errors: `Ledger` for an unreadable row.
+pub fn stored_draft(
+    ledger: &(impl LedgerRead + ?Sized),
+    period_id: StatutoryPeriodId,
+) -> Result<Option<ReturnDraft>, ReturnError> {
+    let body: Option<String> = ledger
+        .read_sql()
+        .query_row(
+            "SELECT body FROM l3_return_draft WHERE statutory_period_id = ?1 \
+             ORDER BY return_draft_id DESC LIMIT 1",
+            [raw(period_id)?],
+            |row| row.get(0),
+        )
+        .optional()?;
+    body.map(|text| serde_json::from_str(&text).map_err(|_| ReturnError::Ledger(LedgerError::ShapeInvalid)))
+        .transpose()
+}

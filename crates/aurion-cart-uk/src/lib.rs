@@ -31,6 +31,10 @@ pub const COVERS_FROM: &str = "2008-12-01";
 /// The dated rate and regime rules (`rules` content class).
 pub const RULES: &str = include_str!("../data/rules.json");
 
+/// The dated layouts of the VAT return (`report_maps` content, S11): the nine boxes with
+/// their selectors over stored tax components.
+pub const RETURNS: &str = include_str!("../data/returns.json");
+
 /// The VAT accounts of a UK vault (`chart_template` content class, S10): only the
 /// accounts the account-role map names; every other account is the owner's own.
 pub const CHART: &str = include_str!("../data/chart.json");
@@ -157,6 +161,14 @@ impl Cartridge for UkCartridge {
 
     fn obligations(&self) -> Vec<ObligationId> {
         obligations()
+    }
+
+    fn component_name(&self, module_version: u64, tax_code: &str) -> Option<String> {
+        modules::v2::component_name(module_version, tax_code)
+    }
+
+    fn report_map(&self, module_version: u64) -> Option<&'static str> {
+        (module_version == modules::v2::MODULE_VERSION).then_some(RETURNS)
     }
 
     fn statutory_calendar(

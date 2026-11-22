@@ -12,6 +12,7 @@ pub mod error;
 pub mod pin;
 pub mod rate_tables;
 pub mod registry;
+pub mod report_maps;
 pub mod tax_module;
 pub mod verify;
 
@@ -45,13 +46,18 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0016_l3_s10",
         include_str!("../migrations/0016_l3_s10.sql"),
     ),
+    (
+        19,
+        "0019_l3_s11",
+        include_str!("../migrations/0019_l3_s11.sql"),
+    ),
 ];
 
 /// The audit codes L3 writes, declared to L1 and registered by the composition
 /// root at start-up (D-189): `PACK_PINNED` of the pin-set unit (S09).
 #[must_use]
 pub fn audit_action_specs() -> Vec<aurion_l1_ledger::audit::AuditActionSpec> {
-    ["PACK_PINNED"]
+    ["PACK_PINNED", "RETURN_PREPARED"]
         .iter()
         .map(|code| aurion_l1_ledger::audit::AuditActionSpec::Action {
             code: (*code).to_owned(),

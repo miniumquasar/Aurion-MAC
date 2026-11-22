@@ -44,6 +44,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::BuildYearEndClose
         | C::ListUsers
         | C::DocumentTax
+        | C::GetReturnDraft
         | C::ReproduceDocument
         | C::ListPacks
         | C::RuleInForce
@@ -92,6 +93,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::InstallPack
         | C::PinPackSet
         | C::DriftReport
+        | C::PrepareReturn
         | C::AcceptRestore => OWNER,
     }
 }

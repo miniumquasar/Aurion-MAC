@@ -709,6 +709,17 @@ pub fn build_intent(
     draft: DraftId,
     determiner: &dyn TaxDeterminer,
 ) -> Result<BuiltIntent, DocumentError> {
+    build_intent_with(ledger, draft, determiner, false)
+}
+
+/// [`build_intent`], with `strict` for a posting: a date for which a cartridge vault has no
+/// statutory period is then refused (`NoStatutoryPeriod`); a preview leaves the periods out.
+pub(crate) fn build_intent_with(
+    ledger: &(impl LedgerRead + ?Sized),
+    draft: DraftId,
+    determiner: &dyn TaxDeterminer,
+    strict: bool,
+) -> Result<BuiltIntent, DocumentError> {
     let (input, posted) = load_draft(ledger, draft)?;
     if posted.is_some() {
         return Err(LedgerError::NotADraft.into());
@@ -944,6 +955,34 @@ pub fn build_intent(
         postings.insert(0, contact_side);
     }
 
+    // Each component belongs, per obligation, to the statutory period the determiner assigns
+    // for the tax reference date of its line (S11). A vault that has no statutory period for
+    // a date is refused here when its cartridge has an obligation (`NoStatutoryPeriod`).
+    let mut periods_by_date: Vec<(Option<Date>, Vec<aurion_l1_ledger::posting::ObligationPeriod>)> = Vec::new();
+    for entry in &mut components {
+        let index = usize::try_from(entry.line_index).map_err(|_| LedgerError::ShapeInvalid)?;
+        let reference = result.reference_dates.get(index).copied();
+        let found = periods_by_date.iter().position(|(date, _)| *date == reference);
+        let at = match found {
+            Some(at) => at,
+            None => {
+                let assigned = match determiner.statutory_period_for(&PeriodRequest {
+                    document_type,
+                    dates,
+                    reference_date: reference,
+                    cause: PeriodCause::Document,
+                }) {
+                    Ok(assigned) => assigned,
+                    Err(super::DeterminerError::NoStatutoryPeriod) if !strict => Vec::new(),
+                    Err(error) => return Err(error.into()),
+                };
+                periods_by_date.push((reference, assigned));
+                periods_by_date.len() - 1
+            }
+        };
+        entry.component.obligation_periods = periods_by_date[at].1.clone();
+    }
+
     let intent = DocumentIntent {
         header: IntentHeader {
             pin_set_id: result.pin_set_id.clone(),
@@ -1005,7 +1044,7 @@ pub fn post_in(
     if let Some(receipt) = receipt_for_key(unit, key)? {
         return Ok(receipt);
     }
-    let built = build_intent(unit, draft, determiner)?;
+    let built = build_intent_with(unit, draft, determiner, true)?;
     let validated = validate(unit, built.intent, current_date)?;
     let request = CommitRequest {
         intent: validated,

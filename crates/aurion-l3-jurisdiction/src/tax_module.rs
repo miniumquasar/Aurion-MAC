@@ -419,6 +419,31 @@ impl PinnedTaxDeterminer {
         Some((output, find("input_tax").unwrap_or(output)))
     }
 
+    /// The name of the component a tax code of the pinned cartridge gives its line (S11).
+    #[must_use]
+    pub fn component_name(&self, tax_code: &str) -> Option<String> {
+        self.pinned
+            .cartridge
+            .component_name(self.pinned.module_version, tax_code)
+    }
+
+    /// The dated return layouts of the pinned cartridge at its module version (S11).
+    #[must_use]
+    pub fn report_map(&self) -> Option<&'static str> {
+        self.pinned.cartridge.report_map(self.pinned.module_version)
+    }
+
+    /// The obligation codes of the pinned cartridge (S11).
+    #[must_use]
+    pub fn obligations(&self) -> Vec<String> {
+        self.pinned
+            .cartridge
+            .obligations()
+            .into_iter()
+            .map(|obligation| obligation.0)
+            .collect()
+    }
+
     /// The tax codes the pinned cartridge offers.
     #[must_use]
     pub fn tax_codes(&self) -> Vec<aurion_cartridge_api::CartTaxCode> {

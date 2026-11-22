@@ -160,6 +160,18 @@ pub trait Cartridge {
         Err(TaxError::UnsupportedTreatment)
     }
 
+    /// The name of the component a tax code of this cartridge gives a line (`out.std`,
+    /// `rc.srv`, ...), which the box selectors of a return draft use (06 section 7.8).
+    fn component_name(&self, _module_version: u64, _tax_code: &str) -> Option<String> {
+        None
+    }
+
+    /// The text of the dated return layouts of the cartridge at `module_version` (06 section
+    /// 7.8); none for a cartridge that has no return.
+    fn report_map(&self, _module_version: u64) -> Option<&'static str> {
+        None
+    }
+
     /// The obligations the cartridge declares (06 section 7.6); none for a cartridge that
     /// has no statutory periods.
     fn obligations(&self) -> Vec<ObligationId> {

@@ -210,6 +210,37 @@ fn containing(periods: &[CartPeriod], date: &str) -> Option<usize> {
         .position(|period| period.start.as_str() <= date && date <= period.end.as_str())
 }
 
+/// The component name that a UK tax code gives its line (06 "Invoice taxes", "Purchase
+/// taxes"): `uk.s.std` is `out.std`, `uk.p.rcs.std` is `rc.srv`, and so on. A reverse-charge
+/// code names the same component for its output and its input part. `None` for a code the
+/// module does not know.
+#[must_use]
+pub fn component_name(module_version: u64, tax_code: &str) -> Option<String> {
+    if module_version != MODULE_VERSION {
+        return None;
+    }
+    let name = match tax_code {
+        "uk.s.std" => "out.std",
+        "uk.s.red" => "out.red",
+        "uk.s.zero" => "out.zero",
+        "uk.s.ex" => "out.ex",
+        "uk.s.oos" => "out.oos",
+        "uk.s.drc" => "out.drc",
+        code if code.starts_with("uk.s.cat.") => "out.cat",
+        "uk.p.std" => "in.std",
+        "uk.p.red" => "in.red",
+        "uk.p.zero" => "in.zero",
+        "uk.p.ex" => "in.ex",
+        "uk.p.oos" => "in.oos",
+        code if code.starts_with("uk.p.irr.") => "in.irr",
+        code if code.starts_with("uk.p.rcs.") => "rc.srv",
+        code if code.starts_with("uk.p.drc.") => "rc.con",
+        code if code.starts_with("uk.p.pva.") => "rc.imp",
+        _ => return None,
+    };
+    Some(name.to_owned())
+}
+
 /// `statutory_period_of` (06 section 7.6, "Calendar" and "Backdating"): the period of the
 /// obligation `uk.vat_return` that holds a component.
 ///

@@ -175,3 +175,15 @@ pub(crate) fn seed_cartridge_tax_codes(
     }
     Ok(())
 }
+
+/// The pinned determiner of the vault `session` works in, for the return commands (S11).
+///
+/// # Errors
+/// `NotFound` (as `Other`) when the vault pins no cartridge that decides tax; an L1 error.
+pub(crate) fn pinned_for(session: &Session) -> Result<PinnedTaxDeterminer, CommandError> {
+    let ledger = session.connection();
+    PinnedTaxDeterminer::load_with(ledger, |cartridge_id| {
+        configuration_of(ledger.sqlite(), cartridge_id)
+    })?
+    .ok_or_else(|| CommandError::Other("NotFound".to_owned()))
+}

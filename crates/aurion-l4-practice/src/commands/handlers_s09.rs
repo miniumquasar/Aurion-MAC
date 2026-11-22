@@ -755,6 +755,156 @@ where
         .map(|_| ())
 }
 
+/// The arguments of `get_return_draft` and `prepare_return` (S11).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(deny_unknown_fields)]
+pub struct ReturnArgs {
+    /// The statutory period, as id text.
+    pub statutory_period_id: String,
+}
+
+/// One stored component that sums into a box, for the drill (S11).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DrillRefView {
+    pub document_id: String,
+    #[ts(type = "number")]
+    pub line_index: i64,
+    #[ts(type = "number")]
+    pub component_id: i64,
+    pub base: String,
+    pub tax: String,
+}
+
+/// One box of a return draft (S11).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ReturnBoxView {
+    pub box_id: String,
+    pub label: String,
+    pub value: String,
+    pub direction: Option<String>,
+    pub drill: Vec<DrillRefView>,
+}
+
+/// A return draft (S11): the boxes shown, the boxes left out and the notes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ReturnDraftView {
+    pub obligation: String,
+    pub statutory_period_id: String,
+    pub period_code: String,
+    pub start: String,
+    pub end: String,
+    pub layout_valid_from: String,
+    pub boxes: Vec<ReturnBoxView>,
+    pub omitted: Vec<String>,
+    pub notes: Vec<String>,
+}
+
+fn return_error(error: aurion_l3_jurisdiction::report_maps::ReturnError) -> CommandError {
+    use aurion_l3_jurisdiction::report_maps::ReturnError;
+    match error {
+        ReturnError::Ledger(error) => CommandError::Ledger(error),
+        other => CommandError::Other(other.code().to_owned()),
+    }
+}
+
+fn return_view(
+    draft: aurion_l3_jurisdiction::report_maps::ReturnDraft,
+    currency: aurion_money::CurrencyCode,
+) -> ReturnDraftView {
+    let text = |minor: i64| {
+        aurion_l2_subledger::documents::money_text(aurion_money::Money { minor, currency }).text
+    };
+    ReturnDraftView {
+        obligation: draft.obligation,
+        statutory_period_id: draft.statutory_period_id,
+        period_code: draft.period_code,
+        start: draft.start,
+        end: draft.end,
+        layout_valid_from: draft.layout_valid_from,
+        boxes: draft
+            .boxes
+            .into_iter()
+            .map(|entry| ReturnBoxView {
+                box_id: entry.box_id,
+                label: entry.label,
+                value: text(entry.value_minor),
+                direction: entry.direction,
+                drill: entry
+                    .drill
+                    .into_iter()
+                    .map(|part| DrillRefView {
+                        document_id: part.document_id,
+                        line_index: part.line_index,
+                        component_id: part.component_id,
+                        base: text(part.base_minor),
+                        tax: text(part.tax_minor),
+                    })
+                    .collect(),
+            })
+            .collect(),
+        omitted: draft.omitted,
+        notes: draft.notes,
+    }
+}
+
+fn period_selector(
+    text: &str,
+) -> Result<aurion_l3_jurisdiction::report_maps::PeriodSelector, CommandError> {
+    Ok(aurion_l3_jurisdiction::report_maps::PeriodSelector::Statutory(
+        text.parse().map_err(|_| CommandError::ShapeInvalid)?,
+    ))
+}
+
+/// `l3.report_maps.build_return_draft` through a command: the live draft of a statutory
+/// period; it writes nothing.
+fn get_return_draft(
+    session: Option<&mut Session>,
+    arguments: ReturnArgs,
+    _clock: &dyn Clock,
+    _config: &PackConfig,
+) -> Result<ReturnDraftView, CommandError> {
+    let session = session.ok_or(CommandError::NoSession)?;
+    let selector = period_selector(&arguments.statutory_period_id)?;
+    let determiner = super::cartridge_tax::pinned_for(session)?;
+    let currency = aurion_l1_ledger::chart::book(session.connection())?.base_currency;
+    let draft = aurion_l3_jurisdiction::report_maps::build_return_draft(
+        session.connection(),
+        &determiner,
+        selector,
+    )
+    .map_err(return_error)?;
+    Ok(return_view(draft, currency))
+}
+
+/// `l3.report_maps.prepare_return` through a command: builds the draft and moves the period
+/// to Prepared in one unit.
+fn prepare_return(
+    session: Option<&mut Session>,
+    arguments: ReturnArgs,
+    clock: &dyn Clock,
+    _config: &PackConfig,
+) -> Result<ReturnDraftView, CommandError> {
+    let session = session.ok_or(CommandError::NoSession)?;
+    let selector = period_selector(&arguments.statutory_period_id)?;
+    let determiner = super::cartridge_tax::pinned_for(session)?;
+    let currency = aurion_l1_ledger::chart::book(session.connection())?.base_currency;
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    let draft = aurion_l3_jurisdiction::report_maps::prepare_return(
+        ledger,
+        &determiner,
+        selector,
+        actor,
+        utc,
+    )
+    .map_err(return_error)?;
+    Ok(return_view(draft, currency))
+}
+
 /// Registers the S09 handlers. Every role set here is also the table of
 /// `l4.permissions.roles_of`, which `authorize` applies.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
@@ -763,6 +913,8 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add_pack(commands, CommandName::DriftReport, OWNER, false, drift)?;
     add_pack(commands, CommandName::DocumentTax, READERS, false, document_tax)?;
     add_pack(commands, CommandName::ReproduceDocument, READERS, false, reproduce_document)?;
+    add_pack(commands, CommandName::GetReturnDraft, READERS, false, get_return_draft)?;
+    add_pack(commands, CommandName::PrepareReturn, OWNER, false, prepare_return)?;
     add_pack(commands, CommandName::ListPacks, READERS, true, list_packs)?;
     add_pack(commands, CommandName::RuleInForce, READERS, false, rule_in_force)?;
     add_pack(commands, CommandName::ListRuleVersions, READERS, false, list_rule_versions)?;

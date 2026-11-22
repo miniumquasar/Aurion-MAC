@@ -48,6 +48,7 @@ use aurion_l4_practice::commands::{
     CommandName, CommandOutcome, CommandPayload, CommandRequest, DriftReportArgs, DriftReportView,
     DocumentTaxArgs, DocumentTaxView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,
     PackInfoArgs, PackInfoView, PackView, PinPackSetArgs, PinReceiptView, ReproduceView,
+    ReturnArgs, ReturnDraftView,
     RuleInForceArgs, RuleVersionListView, RuleVersionSetView, SelfcheckReport, SelfcheckRequest,
 };
 use aurion_l4_practice::permissions::SessionView;
@@ -229,6 +230,10 @@ pub enum CommandArgs {
     DocumentTax(DocumentTaxArgs),
     /// A posted document recomputed from what it stored.
     ReproduceDocument(DocumentTaxArgs),
+    /// The live return draft of a statutory period.
+    GetReturnDraft(ReturnArgs),
+    /// Builds the return draft of a statutory period and marks it Prepared.
+    PrepareReturn(ReturnArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -363,6 +368,8 @@ pub enum CommandResult {
     DocumentTax(DocumentTaxView),
     /// The answer of `reproduce_document`.
     ReproduceDocument(ReproduceView),
+    /// The answer of `get_return_draft` and `prepare_return`.
+    ReturnDraft(ReturnDraftView),
 }
 
 /// The five account types.
@@ -1415,6 +1422,8 @@ impl CommandArgs {
             CommandArgs::PackInfo(_) => CommandName::PackInfo,
             CommandArgs::DocumentTax(_) => CommandName::DocumentTax,
             CommandArgs::ReproduceDocument(_) => CommandName::ReproduceDocument,
+            CommandArgs::GetReturnDraft(_) => CommandName::GetReturnDraft,
+            CommandArgs::PrepareReturn(_) => CommandName::PrepareReturn,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1522,6 +1531,8 @@ impl CommandArgs {
             CommandArgs::PackInfo(request) => payload(&request)?,
             CommandArgs::DocumentTax(request) => payload(&request)?,
             CommandArgs::ReproduceDocument(request) => payload(&request)?,
+            CommandArgs::GetReturnDraft(request) => payload(&request)?,
+            CommandArgs::PrepareReturn(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1714,6 +1725,9 @@ impl CommandResult {
             CommandName::ListRuleVersions => CommandResult::RuleVersionList(read::<RuleVersionListView>(outcome)?),
             CommandName::PackInfo => CommandResult::PackInfo(read::<PackInfoView>(outcome)?),
             CommandName::DocumentTax => CommandResult::DocumentTax(read::<DocumentTaxView>(outcome)?),
+            CommandName::GetReturnDraft | CommandName::PrepareReturn => {
+                CommandResult::ReturnDraft(read::<ReturnDraftView>(outcome)?)
+            }
             CommandName::ReproduceDocument => {
                 CommandResult::ReproduceDocument(read::<ReproduceView>(outcome)?)
             }

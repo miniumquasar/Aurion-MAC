@@ -134,3 +134,108 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod return_tests {
+    use super::*;
+    use aurion_l1_ledger::period::{StatutoryPeriodState, StatutoryPeriodView};
+    use aurion_l4_practice::commands::args::ListStatutoryPeriodsArgs;
+    use aurion_l4_practice::commands::{ReturnArgs, ReturnDraftView};
+
+    fn period_of(uk: &mut UkLab, day: &str) -> Result<StatutoryPeriodView, String> {
+        let views: Vec<StatutoryPeriodView> = uk.lab.send(
+            CommandName::ListStatutoryPeriods,
+            &ListStatutoryPeriodsArgs {
+                obligation: Some("uk.vat_return".to_owned()),
+                containing: Some(
+                    day.parse()
+                        .map_err(|error| format!("{day} is not a date: {error}"))?,
+                ),
+                state: None,
+            },
+        )?;
+        views
+            .into_iter()
+            .next()
+            .ok_or_else(|| format!("no VAT return period holds {day}"))
+    }
+
+    fn bill(uk: &mut UkLab, on_date: &str, net: &str) -> Result<DocumentId, String> {
+        let args = uk.draft(
+            DocumentType::PurchaseBill,
+            PriceMode::Exclusive,
+            on(on_date)?,
+            &[("5000", net, "uk.p.std")],
+        )?;
+        let (draft, _) = uk.preview(&args)?;
+        Ok(uk.post(draft)?.document_id)
+    }
+
+    fn box_value<'a>(draft: &'a ReturnDraftView, id: &str) -> &'a str {
+        &draft
+            .boxes
+            .iter()
+            .find(|entry| entry.box_id == id)
+            .unwrap_or_else(|| panic!("box {id}"))
+            .value
+    }
+
+    /// The standard-scheme month: sales net 1,000.00 (VAT 200.00) and a purchase net 400.00
+    /// (VAT 80.00), worked by hand: box 1 200.00, box 3 200.00, box 4 80.00, box 5 120.00
+    /// to pay, box 6 1,000.00, box 7 400.00.
+    #[test]
+    fn the_standard_return_draft_of_a_month_prepares_and_reopens() {
+        let mut uk = module_two_lab().expect("a lab");
+        let sale = g19_invoice(&mut uk).expect("sale");
+        let purchase = bill(&mut uk, "2030-02-05", "400.00").expect("bill");
+        let period = period_of(&mut uk, "2030-02-15").expect("a period");
+        assert_eq!(period.state, StatutoryPeriodState::Open);
+        let args = ReturnArgs {
+            statutory_period_id: period.statutory_period_id.to_string(),
+        };
+        let live: ReturnDraftView = uk.lab.send(CommandName::GetReturnDraft, &args).expect("draft");
+        assert_eq!(box_value(&live, "1"), "200.00");
+        assert_eq!(box_value(&live, "2"), "0.00");
+        assert_eq!(box_value(&live, "3"), "200.00");
+        assert_eq!(box_value(&live, "4"), "80.00");
+        assert_eq!(box_value(&live, "5"), "120.00");
+        assert_eq!(
+            live.boxes.iter().find(|entry| entry.box_id == "5").expect("5").direction.as_deref(),
+            Some("pay")
+        );
+        assert_eq!(box_value(&live, "6"), "1000.00");
+        assert_eq!(box_value(&live, "7"), "400.00");
+        // Every box drills to the documents whose components sum to it.
+        let drill_of = |id: &str| -> Vec<String> {
+            live.boxes
+                .iter()
+                .find(|entry| entry.box_id == id)
+                .expect("a box")
+                .drill
+                .iter()
+                .map(|part| part.document_id.clone())
+                .collect()
+        };
+        assert_eq!(drill_of("1"), vec![sale.to_string()]);
+        assert_eq!(drill_of("4"), vec![purchase.to_string()]);
+        assert!(live.omitted.is_empty());
+        // Preparing stores the draft and marks the period Prepared.
+        let prepared: ReturnDraftView = uk.lab.send(CommandName::PrepareReturn, &args).expect("prepares");
+        assert_eq!(prepared, live);
+        assert_eq!(
+            period_of(&mut uk, "2030-02-15").expect("a period").state,
+            StatutoryPeriodState::Prepared
+        );
+        // A second preparation of a Prepared period is refused.
+        assert_eq!(
+            uk.lab.outcome(CommandName::PrepareReturn, &args),
+            "TransitionNotAllowed"
+        );
+        // A tax-affecting posting into it returns it to Open.
+        bill(&mut uk, "2030-02-20", "100.00").expect("bill");
+        assert_eq!(
+            period_of(&mut uk, "2030-02-15").expect("a period").state,
+            StatutoryPeriodState::Open
+        );
+    }
+}

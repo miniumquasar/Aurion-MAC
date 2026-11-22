@@ -7,9 +7,12 @@
 #![forbid(unsafe_code)]
 
 use aurion_cartridge_api::{
-    Cartridge, CartridgeKind, ConfigIssue, ConfigKey, ConfigKind, ConfigurationSchema,
-    ConfigurationValues, ObligationId, check_against_schema,
+    CartTaxCode, Cartridge, CartridgeKind, ComputedComponent, ConfigIssue, ConfigKey, ConfigKind,
+    ConfigurationSchema, ConfigurationValues, LineRules, ObligationId, RuleNeeds, TaxError,
+    TaxFacts, TaxTreatment, check_against_schema,
 };
+
+pub mod tax;
 
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "uk";
@@ -23,6 +26,14 @@ pub const COVERS_FROM: &str = "2008-12-01";
 
 /// The dated rate and regime rules (`rules` content class).
 pub const RULES: &str = include_str!("../data/rules.json");
+
+/// The VAT accounts of a UK vault (`chart_template` content class, S10): only the
+/// accounts the account-role map names; every other account is the owner's own.
+pub const CHART: &str = include_str!("../data/chart.json");
+
+/// The account-role map (`account_roles` content class, S10): which VAT account
+/// each tax component posts to.
+pub const ROLES: &str = include_str!("../data/roles.json");
 
 /// Announced changes that are not law yet (`watch_list` content class). They
 /// alter no computed value.
@@ -100,6 +111,33 @@ impl Cartridge for UkCartridge {
             });
         }
         issues
+    }
+
+    fn tax_codes(&self) -> Vec<CartTaxCode> {
+        tax::tax_codes()
+    }
+
+    fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
+        tax::rule_needs(module_version, facts)
+    }
+
+    fn determine_tax(
+        &self,
+        module_version: u64,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<TaxTreatment, TaxError> {
+        tax::determine_tax(module_version, facts, rules)
+    }
+
+    fn compute_tax(
+        &self,
+        module_version: u64,
+        treatment: &TaxTreatment,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<Vec<ComputedComponent>, TaxError> {
+        tax::compute_tax(module_version, treatment, facts, rules)
     }
 }
 

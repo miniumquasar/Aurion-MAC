@@ -1,0 +1,9 @@
+{"entries": [
+  {"role": "output_tax", "account": "2210"},
+  {"role": "input_tax", "account": "1210"},
+  {"role": "reverse_charge_output_tax", "account": "2211"},
+  {"role": "reverse_charge_input_tax", "account": "1211"},
+  {"role": "deferred_output_tax", "account": "2220"},
+  {"role": "deferred_input_tax", "account": "1220"},
+  {"role": "rounding_difference", "account": "7990"}
+]}

@@ -1,0 +1,9 @@
+{"accounts": [
+  {"code": "1210", "name": "VAT input tax", "type": "asset"},
+  {"code": "1211", "name": "VAT reverse charge input tax", "type": "asset"},
+  {"code": "1220", "name": "VAT deferred input tax", "type": "asset"},
+  {"code": "2210", "name": "VAT output tax", "type": "liability"},
+  {"code": "2211", "name": "VAT reverse charge output tax", "type": "liability"},
+  {"code": "2220", "name": "VAT deferred output tax", "type": "liability"},
+  {"code": "7990", "name": "Rounding difference", "type": "expense"}
+]}

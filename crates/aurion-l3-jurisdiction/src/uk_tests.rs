@@ -5,7 +5,7 @@
 //! CONSTRUCTED in 06_CARTRIDGE_CONTRACT.md: they have no worked example in the
 //! research, only the dates and rates of the enacted measures.
 
-use aurion_cart_uk::{COVERS_FROM, ID, RULES, WATCH_LIST, configuration_schema};
+use aurion_cart_uk::{CHART, COVERS_FROM, ID, ROLES, RULES, WATCH_LIST, configuration_schema};
 use aurion_cartridge_api::{ConfigKind, ContentClass};
 use aurion_l0_platform::updates::testing::{PackBuilder, trusted_for_tests};
 use rusqlite::{Connection, params};
@@ -43,6 +43,8 @@ fn uk_database() -> (Connection, LoadedPack) {
         .field("covers_from", json!(COVERS_FROM))
         .field("obligations", json!(["uk.vat_return"]))
         .field("configuration_schema", schema_value())
+        .file("data/chart.json", "chart_template", CHART.as_bytes())
+        .file("data/roles.json", "account_roles", ROLES.as_bytes())
         .file("data/rules.json", "rules", RULES.as_bytes())
         .file("data/watch.json", "watch_list", WATCH_LIST.as_bytes())
         .write(dir.path(), "uk.aurpack");
@@ -184,4 +186,35 @@ fn every_version_starts_on_or_after_covers_from_and_none_is_dated_by_an_open_ite
         )
         .expect("a count");
     assert_eq!(open, 0, "the UK-U19 rules are not shipped");
+}
+
+#[test]
+fn the_uk_pack_carries_the_vat_accounts_and_the_role_map_that_names_them() {
+    let (_, loaded) = uk_database();
+    let data = crate::book_data::pack_book_data(&loaded.pack).expect("book data");
+    let codes: Vec<&str> = data
+        .chart
+        .iter()
+        .map(|account| account.code.as_str())
+        .collect();
+    assert_eq!(
+        codes,
+        ["1210", "1211", "1220", "2210", "2211", "2220", "7990"]
+    );
+    // Every one of the seven role keys resolves to an account of the template.
+    for (role, account) in [
+        ("output_tax", "2210"),
+        ("input_tax", "1210"),
+        ("reverse_charge_output_tax", "2211"),
+        ("reverse_charge_input_tax", "1211"),
+        ("deferred_output_tax", "2220"),
+        ("deferred_input_tax", "1220"),
+        ("rounding_difference", "7990"),
+    ] {
+        assert_eq!(
+            data.roles.resolve(role, None, None),
+            Some(account),
+            "{role}"
+        );
+    }
 }

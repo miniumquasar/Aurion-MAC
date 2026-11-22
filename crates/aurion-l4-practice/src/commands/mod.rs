@@ -26,6 +26,7 @@ use crate::permissions::{self, Role, Session, SessionView};
 pub mod args;
 mod handlers;
 mod handlers_s08;
+mod handlers_s09;
 mod selfcheck;
 pub mod vault;
 
@@ -161,6 +162,20 @@ pub enum CommandName {
     ChangePassphrase,
     /// Removes a user's key slot (S08).
     RemoveKeySlot,
+    /// Loads a signed cartridge pack from disk and stores it (S09).
+    InstallPack,
+    /// Replaces the vault's pinned pack set as a whole (S09).
+    PinPackSet,
+    /// The documents a pin-set change would re-price; empty until S10 (S09).
+    DriftReport,
+    /// Lists the packs stored on this computer (S09).
+    ListPacks,
+    /// Reads the rule versions in force on a date (S09).
+    RuleInForce,
+    /// Lists every version of one rule (S09).
+    ListRuleVersions,
+    /// Reads a pack's obligations, configuration keys and watch list (S09).
+    PackInfo,
 }
 
 impl CommandName {
@@ -226,6 +241,13 @@ impl CommandName {
         CommandName::SetRole,
         CommandName::ChangePassphrase,
         CommandName::RemoveKeySlot,
+        CommandName::InstallPack,
+        CommandName::PinPackSet,
+        CommandName::DriftReport,
+        CommandName::ListPacks,
+        CommandName::RuleInForce,
+        CommandName::ListRuleVersions,
+        CommandName::PackInfo,
     ];
 
     /// The name as it is written on the channel.
@@ -291,6 +313,13 @@ impl CommandName {
             CommandName::SetRole => "set_role",
             CommandName::ChangePassphrase => "change_passphrase",
             CommandName::RemoveKeySlot => "remove_key_slot",
+            CommandName::InstallPack => "install_pack",
+            CommandName::PinPackSet => "pin_pack_set",
+            CommandName::DriftReport => "drift_report",
+            CommandName::ListPacks => "list_packs",
+            CommandName::RuleInForce => "rule_in_force",
+            CommandName::ListRuleVersions => "list_rule_versions",
+            CommandName::PackInfo => "pack_info",
         }
     }
 
@@ -360,7 +389,14 @@ impl CommandName {
             | CommandName::DisableUser
             | CommandName::SetRole
             | CommandName::ChangePassphrase
-            | CommandName::RemoveKeySlot => None,
+            | CommandName::RemoveKeySlot
+            | CommandName::InstallPack
+            | CommandName::PinPackSet
+            | CommandName::DriftReport
+            | CommandName::ListPacks
+            | CommandName::RuleInForce
+            | CommandName::ListRuleVersions
+            | CommandName::PackInfo => None,
         }
     }
 }
@@ -602,6 +638,8 @@ pub struct Commands {
     migration_fault: Option<u32>,
     /// The restores `restore_vault` recorded, by session (D-175).
     restores: self::vault::Restores,
+    /// Where installed cartridge packs are kept (S09).
+    pack_config: std::sync::Arc<handlers_s09::PackConfig>,
 }
 
 impl fmt::Debug for Commands {
@@ -641,6 +679,19 @@ impl Commands {
     /// `l4.commands.set_clock`: sets the clock every handler reads. The
     /// composition root calls it once at start-up; a later call replaces
     /// the clock.
+    /// `l4.commands.set_pack_store`: the folder where installed cartridge packs
+    /// are kept. The composition root sets it once at start-up.
+    pub fn set_pack_store(&mut self, path: std::path::PathBuf) {
+        self.pack_config.set(path);
+    }
+
+    /// Test builds: verifies packs against `set` instead of the compiled key
+    /// set, so a test can sign with the public test key (RFC 8032 TEST 1).
+    #[cfg(any(test, feature = "test-fixtures"))]
+    pub fn trust_keys_for_tests(&mut self, set: aurion_l0_platform::crypto::TrustedKeySet) {
+        self.pack_config.trust_for_tests(set);
+    }
+
     pub fn set_clock(&mut self, clock: Box<dyn Clock + Send>) {
         self.clock = Some(clock);
     }
@@ -758,3 +809,12 @@ mod tests;
 
 #[cfg(test)]
 mod vault_tests;
+
+#[cfg(test)]
+mod s09_tests;
+
+pub use self::handlers_s09::{
+    DriftReportArgs, DriftReportView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,
+    PackInfoArgs, PackInfoView, PackRef, PackView, PinPackSetArgs, PinReceiptView,
+    RuleInForceArgs, RuleVersionListView, RuleVersionSetView, RuleVersionView, WatchEntryView,
+};

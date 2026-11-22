@@ -45,7 +45,10 @@ use aurion_l4_practice::commands::vault::{
     RestoreVaultArgs, SaveVaultSettingArgs,
 };
 use aurion_l4_practice::commands::{
-    CommandName, CommandOutcome, CommandPayload, CommandRequest, SelfcheckReport, SelfcheckRequest,
+    CommandName, CommandOutcome, CommandPayload, CommandRequest, DriftReportArgs, DriftReportView,
+    InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs, PackInfoArgs, PackInfoView, PackView,
+    PinPackSetArgs, PinReceiptView, RuleInForceArgs, RuleVersionListView, RuleVersionSetView,
+    SelfcheckReport, SelfcheckRequest,
 };
 use aurion_l4_practice::permissions::SessionView;
 use aurion_money::MoneyText;
@@ -208,6 +211,20 @@ pub enum CommandArgs {
     LedgerPolicy(LedgerPolicyRequest),
     /// The wire form of `applyledgerpolicy`.
     ApplyLedgerPolicy(ApplyLedgerPolicyRequest),
+    /// Loads a signed cartridge pack from disk.
+    InstallPack(InstallPackArgs),
+    /// Replaces the pinned pack set as a whole.
+    PinPackSet(PinPackSetArgs),
+    /// The documents a pin-set change would re-price.
+    DriftReport(DriftReportArgs),
+    /// Lists the stored packs.
+    ListPacks(ListPacksArgs),
+    /// The rule versions in force on a date.
+    RuleInForce(RuleInForceArgs),
+    /// Every version of one rule.
+    ListRuleVersions(ListRuleVersionsArgs),
+    /// A pack's obligations, keys and watch list.
+    PackInfo(PackInfoArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -324,6 +341,20 @@ pub enum CommandResult {
     ManagementSliceList(Vec<ManagementSliceRecord>),
     /// The answer of `list_users`.
     UserList(Vec<UserRecord>),
+    /// The answer of `install_pack`.
+    PackView(PackView),
+    /// The answer of `list_packs`.
+    PackList(Vec<PackView>),
+    /// The answer of `pin_pack_set`.
+    PinReceipt(PinReceiptView),
+    /// The answer of `drift_report`.
+    DriftReport(DriftReportView),
+    /// The answer of `rule_in_force`.
+    RuleVersionSet(RuleVersionSetView),
+    /// The answer of `list_rule_versions`.
+    RuleVersionList(RuleVersionListView),
+    /// The answer of `pack_info`.
+    PackInfo(PackInfoView),
 }
 
 /// The five account types.
@@ -1367,6 +1398,13 @@ impl CommandArgs {
             CommandArgs::ListFiscalYears(_) => CommandName::ListFiscalYears,
             CommandArgs::LedgerPolicy(_) => CommandName::LedgerPolicy,
             CommandArgs::ApplyLedgerPolicy(_) => CommandName::ApplyLedgerPolicy,
+            CommandArgs::InstallPack(_) => CommandName::InstallPack,
+            CommandArgs::PinPackSet(_) => CommandName::PinPackSet,
+            CommandArgs::DriftReport(_) => CommandName::DriftReport,
+            CommandArgs::ListPacks(_) => CommandName::ListPacks,
+            CommandArgs::RuleInForce(_) => CommandName::RuleInForce,
+            CommandArgs::ListRuleVersions(_) => CommandName::ListRuleVersions,
+            CommandArgs::PackInfo(_) => CommandName::PackInfo,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1465,6 +1503,13 @@ impl CommandArgs {
             CommandArgs::ListFiscalYears(request) => payload(&request.into_args())?,
             CommandArgs::LedgerPolicy(request) => payload(&request.into_args()?)?,
             CommandArgs::ApplyLedgerPolicy(request) => payload(&request.into_args())?,
+            CommandArgs::InstallPack(request) => payload(&request)?,
+            CommandArgs::PinPackSet(request) => payload(&request)?,
+            CommandArgs::DriftReport(request) => payload(&request)?,
+            CommandArgs::ListPacks(request) => payload(&request)?,
+            CommandArgs::RuleInForce(request) => payload(&request)?,
+            CommandArgs::ListRuleVersions(request) => payload(&request)?,
+            CommandArgs::PackInfo(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1649,6 +1694,13 @@ impl CommandResult {
                     .map(UserRecord::try_from)
                     .collect::<Result<Vec<_>, _>>()?,
             ),
+            CommandName::InstallPack => CommandResult::PackView(read::<PackView>(outcome)?),
+            CommandName::ListPacks => CommandResult::PackList(read::<Vec<PackView>>(outcome)?),
+            CommandName::PinPackSet => CommandResult::PinReceipt(read::<PinReceiptView>(outcome)?),
+            CommandName::DriftReport => CommandResult::DriftReport(read::<DriftReportView>(outcome)?),
+            CommandName::RuleInForce => CommandResult::RuleVersionSet(read::<RuleVersionSetView>(outcome)?),
+            CommandName::ListRuleVersions => CommandResult::RuleVersionList(read::<RuleVersionListView>(outcome)?),
+            CommandName::PackInfo => CommandResult::PackInfo(read::<PackInfoView>(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::AddUser
             | CommandName::DisableUser

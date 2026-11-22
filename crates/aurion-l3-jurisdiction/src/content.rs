@@ -369,6 +369,18 @@ pub fn check_tracking_categories(bytes: &[u8]) -> Result<(), Problem> {
     Ok(())
 }
 
+/// `watch_list`: `{"entries": [{"date", "description", "source"}]}`. Announced
+/// changes that are not enacted: they change no computed value (06 section 3).
+pub fn check_watch_list(bytes: &[u8]) -> Result<(), Problem> {
+    let value = parse(bytes)?;
+    for entry in array(&value, "entries")? {
+        date(entry, "date")?;
+        text(entry, "description")?;
+        text(entry, "source")?;
+    }
+    Ok(())
+}
+
 /// The cross-file checks: the accounts the role map and the close plan name
 /// must be in the chart template.
 pub fn check_facts(facts: &Facts) -> Result<(), Problem> {

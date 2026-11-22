@@ -136,6 +136,7 @@ pub enum ContentClass {
     Numbering,
     ChecklistRules,
     TrackingCategories,
+    WatchList,
 }
 
 impl ContentClass {
@@ -151,6 +152,7 @@ impl ContentClass {
             ContentClass::Numbering => "numbering",
             ContentClass::ChecklistRules => "checklist_rules",
             ContentClass::TrackingCategories => "tracking_categories",
+            ContentClass::WatchList => "watch_list",
         }
     }
 
@@ -166,6 +168,7 @@ impl ContentClass {
             ContentClass::Numbering,
             ContentClass::ChecklistRules,
             ContentClass::TrackingCategories,
+            ContentClass::WatchList,
         ]
         .into_iter()
         .find(|class| class.as_str() == text)

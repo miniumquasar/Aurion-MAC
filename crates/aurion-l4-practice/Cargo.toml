@@ -8,12 +8,13 @@ publish = false
 [features]
 # Fault points and the stated frozen list for scripts, selfcheck and tests.
 # A release build never enables it.
-test-fixtures = ["aurion-l0-platform/test-fixtures", "aurion-l1-ledger/test-fixtures", "aurion-l2-subledger/test-fixtures"]
+test-fixtures = ["aurion-l0-platform/test-fixtures", "aurion-l1-ledger/test-fixtures", "aurion-l2-subledger/test-fixtures", "aurion-l3-jurisdiction/test-fixtures"]
 
 [dependencies]
 aurion-l0-platform = { workspace = true }
 aurion-l1-ledger = { workspace = true }
 aurion-l2-subledger = { workspace = true }
+aurion-cartridge-api = { workspace = true }
 aurion-l3-jurisdiction = { workspace = true }
 aurion-money = { workspace = true }
 rusqlite = { workspace = true }
@@ -24,4 +25,5 @@ ts-rs = { workspace = true }
 
 [dev-dependencies]
 aurion-l0-platform = { workspace = true, features = ["test-fixtures"] }
+aurion-l3-jurisdiction = { workspace = true, features = ["test-fixtures"] }
 tempfile = { workspace = true }

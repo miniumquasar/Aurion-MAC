@@ -288,7 +288,7 @@ fn selfcheck_returns_the_report_of_the_registered_handler() {
 }
 
 #[test]
-fn command_names_are_the_closed_list_of_s08() {
+fn command_names_are_the_closed_list_of_s09() {
     let names: Vec<&str> = CommandName::ALL.iter().map(|name| name.as_str()).collect();
     assert_eq!(
         names,
@@ -353,6 +353,13 @@ fn command_names_are_the_closed_list_of_s08() {
             "set_role",
             "change_passphrase",
             "remove_key_slot",
+            "install_pack",
+            "pin_pack_set",
+            "drift_report",
+            "list_packs",
+            "rule_in_force",
+            "list_rule_versions",
+            "pack_info",
         ]
     );
     for name in CommandName::ALL {

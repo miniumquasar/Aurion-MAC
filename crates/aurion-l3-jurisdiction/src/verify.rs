@@ -219,6 +219,7 @@ fn check_contents(
             ContentClass::Numbering => content::check_numbering(bytes),
             ContentClass::ChecklistRules => content::check_checklist_rules(bytes),
             ContentClass::TrackingCategories => content::check_tracking_categories(bytes),
+            ContentClass::WatchList => content::check_watch_list(bytes),
         };
         checked.map_err(|why| invalid(&member.path, why))?;
         data.push(DataFile {

@@ -765,5 +765,6 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         WRITERS,
         finalise_reconciliation,
     )?;
-    super::handlers_s08::register(commands)
+    super::handlers_s08::register(commands)?;
+    super::handlers_s09::register(commands)
 }

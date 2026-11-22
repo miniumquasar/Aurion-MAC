@@ -1,0 +1,11 @@
+{
+  "script": "s09-configuration",
+  "steps": [
+    {"step": "a key the schema does not declare", "result": "ConfigurationInvalid"},
+    {"step": "a value of the wrong kind", "result": "ConfigurationInvalid"},
+    {"step": "a valid value by a Preparer", "result": "RedLine"},
+    {"step": "POLICY_CHANGED rows written by the refusals", "result": "0"},
+    {"step": "a valid value by the Owner", "result": "ok"},
+    {"step": "POLICY_CHANGED rows written by the Owner", "result": "1"}
+  ]
+}

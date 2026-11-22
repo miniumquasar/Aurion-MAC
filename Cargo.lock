@@ -168,11 +168,13 @@ dependencies = [
  "aurion-l0-platform",
  "aurion-l1-ledger",
  "aurion-l2-subledger",
+ "aurion-l3-jurisdiction",
  "aurion-l4-practice",
  "aurion-money",
  "rusqlite",
  "serde",
  "serde_json",
+ "tar",
  "tempfile",
 ]
 

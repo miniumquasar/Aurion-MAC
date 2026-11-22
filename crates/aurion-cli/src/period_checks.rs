@@ -132,6 +132,34 @@ impl Lab {
         Ok(lab)
     }
 
+    /// A lab around a vault whose chart came from a cartridge's template (S09): the
+    /// accounts are read from the vault, not saved.
+    pub(crate) fn around(mut fresh: FreshLedger) -> Result<Lab, String> {
+        let accounts: Vec<aurion_l1_ledger::chart::Account> = fresh
+            .dispatch(
+                CommandName::ListAccounts,
+                &aurion_l4_practice::commands::args::ListAccountsArgs::default(),
+            )
+            .map_err(|error| format!("list_accounts: {error}"))?;
+        Ok(Lab {
+            fresh,
+            accounts: accounts
+                .into_iter()
+                .map(|account| (account.code, account.account_id))
+                .collect(),
+            keys: 0,
+            users: BTreeMap::new(),
+            owner_pass: TEST_PASSPHRASE.to_owned(),
+        })
+    }
+
+    /// The digest D of the ledger as it is now.
+    pub(crate) fn digest(&mut self) -> Result<String, String> {
+        let session = self.fresh.session()?;
+        aurion_l1_ledger::fixtures::ledger_digest(session.connection())
+            .map_err(|error| format!("the digest D: {error}"))
+    }
+
     pub(crate) fn at(&mut self, instant: &str) -> Result<(), String> {
         self.fresh.clock.set(utc(instant)?);
         Ok(())
@@ -734,8 +762,8 @@ pub(crate) fn strict_source() -> PolicySource {
 }
 
 /// INV-L15 ledger_policy_is_enforced, under the default policy (vault A) and the strict
-/// fixture (vault B), without the long-year cases of S09.
-pub fn inv_l15(_slice: Slice) -> Result<(), String> {
+/// fixture (vault B), and, from S09, the pack cases.
+pub fn inv_l15(slice: Slice) -> Result<(), String> {
     // A: the default policy allows every action.
     let mut a = Lab::new(None)?;
     a.js()?;
@@ -818,6 +846,10 @@ pub fn inv_l15(_slice: Slice) -> Result<(), String> {
     );
     let after: LedgerPolicy = b.send(CommandName::LedgerPolicy, &LedgerPolicyArgs::default())?;
     ensure!(after == before && after == strict(), "B: the policy changed");
+    // From S09: the pack-driven policy and its long-year cases.
+    if Slice::parse("S09").is_some_and(|from| from <= slice) {
+        crate::pack_checks::l15_pack_cases()?;
+    }
     Ok(())
 }
 

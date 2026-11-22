@@ -391,13 +391,23 @@ pub mod testing {
             manifest
         }
 
+        /// The exact manifest bytes that the signature covers.
+        pub fn manifest_bytes(&self) -> Vec<u8> {
+            serde_json::to_vec(&self.manifest_value()).expect("a manifest serialises")
+        }
+
+        /// The signature of this builder's key over `manifest_bytes`.
+        pub fn sign(&self, manifest_bytes: &[u8]) -> Vec<u8> {
+            SigningKey::from_bytes(&self.secret)
+                .sign(manifest_bytes)
+                .to_bytes()
+                .to_vec()
+        }
+
         /// The signed pack as tar bytes.
         pub fn build(&self) -> Vec<u8> {
-            let manifest_bytes =
-                serde_json::to_vec(&self.manifest_value()).expect("a manifest serialises");
-            let signature = SigningKey::from_bytes(&self.secret)
-                .sign(&manifest_bytes)
-                .to_bytes();
+            let manifest_bytes = self.manifest_bytes();
+            let signature = self.sign(&manifest_bytes);
             tar_of(&manifest_bytes, &signature, &self.files)
         }
 

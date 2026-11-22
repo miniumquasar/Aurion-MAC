@@ -234,6 +234,8 @@ pub struct FreshLedger {
     pub clock: FixtureClock,
     plain_copies: std::cell::Cell<u32>,
     directory: TempDir,
+    /// The pack folder of this ledger alone, beside the vault directory.
+    _pack_store: TempDir,
 }
 
 impl FreshLedger {
@@ -253,6 +255,45 @@ impl FreshLedger {
         start: UtcTimestamp,
         policy_source: Option<aurion_l1_ledger::period::PolicySource>,
     ) -> Result<Self, String> {
+        Self::build(start, policy_source, &[], None, false)
+    }
+
+    /// Composes a new vault created with the cartridge `cartridge_id`. The packs in
+    /// `packs` are installed first, into a pack folder of this ledger alone, which
+    /// trusts the public test key (S09).
+    #[cfg(feature = "test-fixtures")]
+    pub fn new_with_cartridge(
+        start: UtcTimestamp,
+        packs: &[&Path],
+        cartridge_id: &str,
+    ) -> Result<Self, String> {
+        Self::build(start, None, packs, Some(cartridge_id), false)
+    }
+
+    /// Like `new_with_cartridge`, with both setup answers yes (INV-C07).
+    #[cfg(feature = "test-fixtures")]
+    pub fn new_with_cartridge_unified_answers(
+        start: UtcTimestamp,
+        packs: &[&Path],
+        cartridge_id: &str,
+    ) -> Result<Self, String> {
+        Self::build(start, None, packs, Some(cartridge_id), true)
+    }
+
+    /// Composes a new vault with no cartridge, in a pack folder of its own that
+    /// trusts the public test key, with `packs` installed (S09).
+    #[cfg(feature = "test-fixtures")]
+    pub fn new_with_installed(start: UtcTimestamp, packs: &[&Path]) -> Result<Self, String> {
+        Self::build(start, None, packs, None, false)
+    }
+
+    fn build(
+        start: UtcTimestamp,
+        policy_source: Option<aurion_l1_ledger::period::PolicySource>,
+        packs: &[&Path],
+        cartridge_id: Option<&str>,
+        unified_answers: bool,
+    ) -> Result<Self, String> {
         let directory = tempfile::tempdir()
             .map_err(|error| format!("no temporary directory for a vault: {error}"))?;
         let clock = FixtureClock::new(start);
@@ -261,18 +302,37 @@ impl FreshLedger {
             KdfProfile::Floor,
             &paths::app_dir(),
         )?;
+        // A ledger never reads or writes the pack folder of the person running it.
+        let store = tempfile::tempdir()
+            .map_err(|error| format!("the pack folder cannot be made: {error}"))?;
+        commands.set_pack_store(store.path().to_path_buf());
+        #[cfg(feature = "test-fixtures")]
+        commands.trust_keys_for_tests(aurion_l0_platform::updates::testing::trusted_for_tests());
+        for pack in packs {
+            let response = commands.dispatch(CommandRequest {
+                session_id: None,
+                command: CommandName::InstallPack,
+                payload: CommandPayload::of(&aurion_l4_practice::commands::InstallPackArgs {
+                    path: pack.display().to_string(),
+                })
+                .map_err(|error| error.to_string())?,
+            });
+            response
+                .result
+                .map_err(|error| format!("the pack {} is not installed: {error}", pack.display()))?;
+        }
         let args = CreateVaultArgs {
             path: directory.path().join(Self::VAULT).display().to_string(),
             name: DEVELOPMENT_ENTITY.to_owned(),
             base_currency: DEVELOPMENT_CURRENCY.to_owned(),
             owner_name: TEST_OWNER.to_owned(),
             setup_answers: SetupAnswers {
-                multi_country: false,
-                multi_currency: false,
+                multi_country: unified_answers,
+                multi_currency: unified_answers,
             },
             passphrase: TEST_PASSPHRASE.to_owned(),
             policy_source,
-            cartridge_id: None,
+            cartridge_id: cartridge_id.map(str::to_owned),
         };
         let response = commands.dispatch(CommandRequest {
             session_id: None,
@@ -290,6 +350,7 @@ impl FreshLedger {
             clock,
             plain_copies: std::cell::Cell::new(0),
             directory,
+            _pack_store: store,
         })
     }
 

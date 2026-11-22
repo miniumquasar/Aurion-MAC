@@ -46,6 +46,8 @@ pub const SCRIPTS: &[&str] = &[
     "s07-bank",
     "s08-toy-year",
     "s08-strict-policy",
+    "s09-tampered-pack",
+    "s09-configuration",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -62,6 +64,8 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s07-bank" => Some(compare(GOLDEN_S07, s07::s07_bank)),
         "s08-toy-year" => Some(compare(GOLDEN_S08_TOY, s08::s08_toy_year)),
         "s08-strict-policy" => Some(compare(GOLDEN_S08_STRICT, s08::s08_strict_policy)),
+        "s09-tampered-pack" => Some(compare(GOLDEN_S09_TAMPERED, s09::s09_tampered_pack)),
+        "s09-configuration" => Some(compare(GOLDEN_S09_CONFIGURATION, s09::s09_configuration)),
         _ => None,
     }
 }
@@ -92,6 +96,7 @@ mod s05;
 mod s06;
 mod s07;
 mod s08;
+mod s09;
 
 /// The golden file of `s06-settle`, worked by hand from the allocation rules of
 /// D-58 and the aged buckets of D-179 (never from the program's output).
@@ -110,6 +115,14 @@ const GOLDEN_S08_TOY: &str = include_str!("../golden/s08-toy-year.json");
 /// The golden file of `s08-strict-policy`, worked by hand from the strict policy of
 /// INV-L15 and the tightening-only rule of D-187 (never from the program's output).
 const GOLDEN_S08_STRICT: &str = include_str!("../golden/s08-strict-policy.json");
+
+/// The golden file of `s09-tampered-pack`, worked by hand from the refusal codes of
+/// INV-C02 (never from the program's output).
+const GOLDEN_S09_TAMPERED: &str = include_str!("../golden/s09-tampered-pack.json");
+
+/// The golden file of `s09-configuration`, worked by hand from the three cases of the S09
+/// gate (never from the program's output).
+const GOLDEN_S09_CONFIGURATION: &str = include_str!("../golden/s09-configuration.json");
 
 /// The golden file of `s05-bills`, worked by hand from the tax rules of D-56 and
 /// D-156 and the posting rules of the supplier bill (never from the program's
@@ -1318,7 +1331,9 @@ mod tests {
                 "s06-settle",
                 "s07-bank",
                 "s08-toy-year",
-                "s08-strict-policy"
+                "s08-strict-policy",
+                "s09-tampered-pack",
+                "s09-configuration"
             ]
         );
     }
@@ -1389,6 +1404,13 @@ mod tests {
     #[test]
     fn s08_strict_policy_matches_its_golden_file() {
         assert_eq!(run("s08-strict-policy"), Some(Vec::new()));
+    }
+
+    #[cfg(feature = "test-fixtures")]
+    #[test]
+    fn the_s09_scripts_match_their_golden_files() {
+        assert_eq!(run("s09-tampered-pack"), Some(Vec::new()));
+        assert_eq!(run("s09-configuration"), Some(Vec::new()));
     }
 
     #[test]

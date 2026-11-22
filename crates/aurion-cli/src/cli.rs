@@ -25,6 +25,15 @@ pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write)
         ["selfcheck"] => run_selfcheck(false, stdout, stderr),
         ["selfcheck", "--json"] => run_selfcheck(true, stdout, stderr),
         ["script", name] => run_script(name, stderr),
+        // The development-only pack tool: writes one signed test pack.
+        #[cfg(feature = "test-fixtures")]
+        ["make-test-pack", name, file] => match crate::pack_tool::write_named(name, std::path::Path::new(file)) {
+            Ok(()) => 0,
+            Err(cause) => {
+                let _ = writeln!(stderr, "{cause}");
+                2
+            }
+        },
         // The second process of the vault rows and scripts; not for people.
         #[cfg(feature = "test-fixtures")]
         ["vault-child", rest @ ..] => crate::vault_child::run(rest, stdout, stderr),

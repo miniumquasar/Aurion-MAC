@@ -11,6 +11,10 @@ pub mod compose;
 pub mod harness;
 #[cfg(feature = "test-fixtures")]
 pub mod ledger_checks;
+#[cfg(feature = "test-fixtures")]
+pub mod pack_checks;
+#[cfg(feature = "test-fixtures")]
+pub mod pack_tool;
 pub mod paths;
 #[cfg(feature = "test-fixtures")]
 pub mod period_checks;

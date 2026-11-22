@@ -1,0 +1,21 @@
+{
+  "script": "s09-tampered-pack",
+  "variants": [
+    {"variant": "a", "result": "SignatureInvalid"},
+    {"variant": "b", "result": "SignatureInvalid"},
+    {"variant": "c", "result": "SignatureInvalid"},
+    {"variant": "d", "result": "HashMismatch"},
+    {"variant": "e", "result": "UnexpectedMember"},
+    {"variant": "f", "result": "UnexpectedMember"},
+    {"variant": "g", "result": "Unreadable"},
+    {"variant": "h", "result": "FormatNewer"},
+    {"variant": "i", "result": "UnknownModuleVersion"},
+    {"variant": "j", "result": "ContentInvalid"},
+    {"variant": "k", "result": "ContentInvalid"},
+    {"variant": "l", "result": "ContentInvalid"},
+    {"variant": "m", "result": "ContentInvalid"}
+  ],
+  "packs_installed": 1,
+  "audit_rows_added": 0,
+  "pin_sets": 1
+}

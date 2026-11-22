@@ -8,11 +8,13 @@
 pub mod book_data;
 pub mod content;
 pub mod error;
+pub mod pin;
 pub mod rate_tables;
 pub mod registry;
 pub mod verify;
 
 pub use crate::error::PackError;
+pub use crate::pin::{DriftReport, PinError, PinReceipt, drift_report, pin_pack_set};
 pub use crate::rate_tables::{RateError, RuleVersionRecord, RuleVersionSet};
 pub use crate::registry::compiled_cartridges;
 pub use crate::verify::{LoadedPack, verify_pack};
@@ -25,3 +27,16 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[(
     "0012_l3_s09",
     include_str!("../migrations/0012_l3_s09.sql"),
 )];
+
+/// The audit codes L3 writes, declared to L1 and registered by the composition
+/// root at start-up (D-189): `PACK_PINNED` of the pin-set unit (S09).
+#[must_use]
+pub fn audit_action_specs() -> Vec<aurion_l1_ledger::audit::AuditActionSpec> {
+    ["PACK_PINNED"]
+        .iter()
+        .map(|code| aurion_l1_ledger::audit::AuditActionSpec::Action {
+            code: (*code).to_owned(),
+            declared_by: "aurion-l3-jurisdiction".to_owned(),
+        })
+        .collect()
+}

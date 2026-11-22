@@ -150,6 +150,37 @@ impl UnitHandle<'_, '_> {
         })
     }
 
+    /// `l1.period.apply_ledger_policy` inside this unit (D-194): the pin-set
+    /// unit of L3 applies a pack's policy with the pin. It writes `l1_` rows
+    /// and a `POLICY_CHANGED` audit row, whatever the unit's own layer.
+    ///
+    /// Errors: `RelaxationRefused`, which rolls the whole unit back.
+    pub fn apply_ledger_policy(
+        &mut self,
+        book: crate::posting::BookId,
+        policy: &crate::period::LedgerPolicy,
+        source: &crate::period::PolicySource,
+        utc: UtcTimestamp,
+    ) -> Result<crate::audit::MasterDataReceipt, LedgerError> {
+        let actor = self.actor;
+        self.as_layer(LayerTag::L1, |unit| {
+            crate::period::apply_ledger_policy_in(unit, book, policy, source, actor, utc)
+        })
+    }
+
+    /// `l1.journal.set_numbering_scheme` inside this unit: the one caller is
+    /// `l3.rate_tables.pin_pack_set`, covered by its `PACK_PINNED` row.
+    pub fn set_numbering_scheme(
+        &mut self,
+        book: crate::posting::BookId,
+        scheme: crate::journal::NumberingScheme,
+        valid_from: crate::Date,
+    ) -> Result<(), LedgerError> {
+        self.as_layer(LayerTag::L1, |unit| {
+            crate::journal::set_numbering_scheme(unit.connection, book, scheme, valid_from)
+        })
+    }
+
     /// `l1.audit.append` inside this unit, as the unit's human.
     pub fn append_audit(&mut self, draft: &AuditEventDraft) -> Result<AuditEventRef, LedgerError> {
         let actor = self.actor.actor_ref();

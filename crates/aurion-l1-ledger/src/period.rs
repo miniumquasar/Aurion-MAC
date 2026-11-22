@@ -1010,58 +1010,70 @@ pub fn apply_ledger_policy(
     actor: &HumanActor,
     utc: UtcTimestamp,
 ) -> Result<MasterDataReceipt, LedgerError> {
-    ledger.unit(|unit| {
-        let connection = unit.connection;
-        chart::book_in(connection)?
-            .filter(|found| found.book_id == book)
-            .ok_or(LedgerError::NotFound)?;
-        let current = policy_in(connection, book, utc.date())?;
-        if current.relaxed_by(policy) {
-            return Err(LedgerError::RelaxationRefused);
-        }
-        let before = policy_digest(&current);
-        let after = policy_digest(policy);
-        let seq = append(
-            unit,
-            "POLICY_CHANGED",
-            "ledger_policy".to_owned(),
-            ObjectBuilder::new()
-                .text("before_digest", before.clone())
-                .text("after_digest", after.clone()),
-            actor,
-            utc,
-        )?;
-        connection.execute(
-            "INSERT INTO l1_ledger_policy_version (book_id, valid_from, year_reopen_allowed, \
-             adjustment_period_allowed, lock_move_back_allowed, back_posting_limit, \
-             max_year_months, source, audit_seq, first_year_max_months, cessation_max_months) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            params![
-                book.0,
-                utc.date().to_string(),
-                policy.year_reopen_allowed,
-                policy.adjustment_period_allowed,
-                policy.lock_move_back_allowed,
-                limit_text(policy.back_posting_limit),
-                policy.max_year_months,
-                source.as_text(),
-                seq,
-                policy.first_year_max_months,
-                policy.cessation_max_months
-            ],
-        )?;
-        let version: i64 = connection.query_row(
-            "SELECT COUNT(*) FROM l1_ledger_policy_version WHERE book_id = ?1",
-            [book.0],
-            |row| row.get(0),
-        )?;
-        Ok(MasterDataReceipt {
-            object_ref: "ledger_policy".to_owned(),
-            version,
-            before_digest: Some(before),
-            after_digest: after,
-            audit_seq: seq,
-        })
+    ledger.unit(|unit| apply_ledger_policy_in(unit, book, policy, source, actor, utc))
+}
+
+/// `apply_ledger_policy` inside a unit that is already open, so that
+/// `l3.rate_tables.pin_pack_set` can apply a pack's policy in the same
+/// transaction as the pin (D-194).
+pub(crate) fn apply_ledger_policy_in(
+    unit: &Unit<'_>,
+    book: BookId,
+    policy: &LedgerPolicy,
+    source: &PolicySource,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+) -> Result<MasterDataReceipt, LedgerError> {
+    let connection = unit.connection;
+    chart::book_in(connection)?
+        .filter(|found| found.book_id == book)
+        .ok_or(LedgerError::NotFound)?;
+    let current = policy_in(connection, book, utc.date())?;
+    if current.relaxed_by(policy) {
+        return Err(LedgerError::RelaxationRefused);
+    }
+    let before = policy_digest(&current);
+    let after = policy_digest(policy);
+    let seq = append(
+        unit,
+        "POLICY_CHANGED",
+        "ledger_policy".to_owned(),
+        ObjectBuilder::new()
+            .text("before_digest", before.clone())
+            .text("after_digest", after.clone()),
+        actor,
+        utc,
+    )?;
+    connection.execute(
+        "INSERT INTO l1_ledger_policy_version (book_id, valid_from, year_reopen_allowed, \
+         adjustment_period_allowed, lock_move_back_allowed, back_posting_limit, \
+         max_year_months, source, audit_seq, first_year_max_months, cessation_max_months) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        params![
+            book.0,
+            utc.date().to_string(),
+            policy.year_reopen_allowed,
+            policy.adjustment_period_allowed,
+            policy.lock_move_back_allowed,
+            limit_text(policy.back_posting_limit),
+            policy.max_year_months,
+            source.as_text(),
+            seq,
+            policy.first_year_max_months,
+            policy.cessation_max_months
+        ],
+    )?;
+    let version: i64 = connection.query_row(
+        "SELECT COUNT(*) FROM l1_ledger_policy_version WHERE book_id = ?1",
+        [book.0],
+        |row| row.get(0),
+    )?;
+    Ok(MasterDataReceipt {
+        object_ref: "ledger_policy".to_owned(),
+        version,
+        before_digest: Some(before),
+        after_digest: after,
+        audit_seq: seq,
     })
 }
 

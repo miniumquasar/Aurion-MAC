@@ -199,6 +199,7 @@ pub fn registered_audit_action_specs() -> Vec<AuditActionSpec> {
     audit_action_specs()
         .into_iter()
         .chain(aurion_l2_subledger::audit_action_specs())
+        .chain(aurion_l3_jurisdiction::audit_action_specs())
         .collect()
 }
 

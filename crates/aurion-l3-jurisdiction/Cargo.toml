@@ -22,4 +22,5 @@ sha2 = { workspace = true }
 
 [dev-dependencies]
 aurion-l0-platform = { workspace = true, features = ["test-fixtures"] }
+aurion-l1-ledger = { workspace = true, features = ["test-fixtures"] }
 tempfile = { workspace = true }

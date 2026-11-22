@@ -40,7 +40,12 @@ impl AccountRoleMap {
     /// of the line. The most specific matching entry wins, in this order:
     /// role + component + tax code; role + tax code; role + component; role.
     #[must_use]
-    pub fn resolve(&self, role: &str, component: Option<&str>, tax_code: Option<&str>) -> Option<&str> {
+    pub fn resolve(
+        &self,
+        role: &str,
+        component: Option<&str>,
+        tax_code: Option<&str>,
+    ) -> Option<&str> {
         let matching = |entry: &&RoleEntry| entry.role == role;
         let candidates = self.entries.iter().filter(matching);
         let rank = |entry: &RoleEntry| -> Option<u8> {
@@ -126,7 +131,10 @@ fn optional_text(value: &Value, key: &str) -> Option<String> {
 }
 
 fn list<'a>(value: &'a Value, key: &str) -> Result<&'a Vec<Value>, PackError> {
-    value.get(key).and_then(Value::as_array).ok_or_else(|| bad(key))
+    value
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| bad(key))
 }
 
 /// `l3.rate_tables.pack_book_data`: the typed book data of a verified pack.
@@ -212,7 +220,12 @@ pub fn pack_book_data(pack: &VerifiedPack) -> Result<PackBookData, PackError> {
 /// The L1 policy of a `ledger_policy` file; its exception list becomes the
 /// two optional maxima of `LedgerPolicy`.
 fn policy_of(value: &Value) -> Result<LedgerPolicy, PackError> {
-    let flag = |key: &str| value.get(key).and_then(Value::as_bool).ok_or_else(|| bad(key));
+    let flag = |key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_bool)
+            .ok_or_else(|| bad(key))
+    };
     let months = |value: &Value, key: &str| -> Result<u32, PackError> {
         value
             .get(key)
@@ -226,7 +239,9 @@ fn policy_of(value: &Value) -> Result<LedgerPolicy, PackError> {
         lock_move_back_allowed: flag("lock_move_back_allowed")?,
         back_posting_limit: match text(value, "back_posting_limit")?.as_str() {
             "none" => BackPostingLimit::None,
-            "refused_after_following_period_ends" => BackPostingLimit::RefusedAfterFollowingPeriodEnds,
+            "refused_after_following_period_ends" => {
+                BackPostingLimit::RefusedAfterFollowingPeriodEnds
+            }
             _ => return Err(bad("back_posting_limit")),
         },
         max_year_months: months(value, "max_year_months")?,
@@ -251,7 +266,12 @@ mod tests {
     use crate::verify::verify_pack_with_keys;
     use aurion_l0_platform::updates::testing::{PackBuilder, trusted_for_tests};
 
-    fn entry(role: &str, component: Option<&str>, tax_code: Option<&str>, account: &str) -> RoleEntry {
+    fn entry(
+        role: &str,
+        component: Option<&str>,
+        tax_code: Option<&str>,
+        account: &str,
+    ) -> RoleEntry {
         RoleEntry {
             role: role.to_owned(),
             component: component.map(str::to_owned),
@@ -271,13 +291,25 @@ mod tests {
             ],
         };
         // role + component + tax code
-        assert_eq!(map.resolve("output_tax", Some("vat"), Some("S")), Some("2203"));
+        assert_eq!(
+            map.resolve("output_tax", Some("vat"), Some("S")),
+            Some("2203")
+        );
         // role + tax code beats role + component
-        assert_eq!(map.resolve("output_tax", Some("other"), Some("S")), Some("2202"));
+        assert_eq!(
+            map.resolve("output_tax", Some("other"), Some("S")),
+            Some("2202")
+        );
         // role + component
-        assert_eq!(map.resolve("output_tax", Some("vat"), Some("Z")), Some("2201"));
+        assert_eq!(
+            map.resolve("output_tax", Some("vat"), Some("Z")),
+            Some("2201")
+        );
         // role alone
-        assert_eq!(map.resolve("output_tax", Some("other"), Some("Z")), Some("2200"));
+        assert_eq!(
+            map.resolve("output_tax", Some("other"), Some("Z")),
+            Some("2200")
+        );
         assert_eq!(map.resolve("output_tax", None, None), Some("2200"));
         // another role has no entry
         assert_eq!(map.resolve("input_tax", None, None), None);
@@ -302,7 +334,8 @@ mod tests {
             "lock_move_back_allowed":true,"back_posting_limit":"none","max_year_months":18,
             "long_year_exceptions":[{"kind":"first_year","max_months":24}]}"#;
         let numbering = br#"{"scheme":"continuous"}"#;
-        let tracking = br#"{"categories":[{"category_id":"c","kind":"tax_fact","values":["a","b"]}]}"#;
+        let tracking =
+            br#"{"categories":[{"category_id":"c","kind":"tax_fact","values":["a","b"]}]}"#;
         let dir = tempfile::tempdir().expect("a directory");
         let file = PackBuilder::new(TP_ID, "national", 1)
             .file("data/chart.json", "chart_template", chart)
@@ -311,7 +344,8 @@ mod tests {
             .file("data/numbering.json", "numbering", numbering)
             .file("data/tracking.json", "tracking_categories", tracking)
             .write(dir.path(), "tp.aurpack");
-        let loaded = verify_pack_with_keys(&file, &trusted_for_tests(), &compiled_cartridges()).expect("valid");
+        let loaded = verify_pack_with_keys(&file, &trusted_for_tests(), &compiled_cartridges())
+            .expect("valid");
         let data = pack_book_data(&loaded.pack).expect("book data");
         assert_eq!(data.chart.len(), 2);
         assert_eq!(data.roles.resolve("output_tax", None, None), Some("2200"));
@@ -321,14 +355,18 @@ mod tests {
         assert_eq!(policy.cessation_max_months, None);
         assert_eq!(data.numbering, NumberingScheme::Continuous);
         assert_eq!(data.tracking[0].kind, "tax_fact");
-        assert_eq!(data.tracking[0].values, vec!["a".to_owned(), "b".to_owned()]);
+        assert_eq!(
+            data.tracking[0].values,
+            vec!["a".to_owned(), "b".to_owned()]
+        );
     }
 
     #[test]
     fn a_pack_with_no_policy_or_numbering_gets_the_defaults() {
         let dir = tempfile::tempdir().expect("a directory");
         let file = PackBuilder::new(TP_ID, "national", 1).write(dir.path(), "tp.aurpack");
-        let loaded = verify_pack_with_keys(&file, &trusted_for_tests(), &compiled_cartridges()).expect("valid");
+        let loaded = verify_pack_with_keys(&file, &trusted_for_tests(), &compiled_cartridges())
+            .expect("valid");
         let data = pack_book_data(&loaded.pack).expect("book data");
         assert!(data.ledger_policy.is_none());
         assert!(data.chart.is_empty());

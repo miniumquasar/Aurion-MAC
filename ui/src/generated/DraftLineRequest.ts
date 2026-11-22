@@ -35,4 +35,4 @@ original_document_id?: string,
 /**
  * For a credit note, the line of that document, from 0 (S10).
  */
-original_line_index?: number, };
+original_line_index?: string, };

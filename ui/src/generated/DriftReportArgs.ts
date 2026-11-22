@@ -3,4 +3,12 @@
 /**
  * The arguments of `drift_report`.
  */
-export type DriftReportArgs = { previous_pin_set: number, current_pin_set: number, };
+export type DriftReportArgs = { 
+/**
+ * The pin set number as typed; the kernel reads it (the screens parse no numbers).
+ */
+previous_pin_set: string, 
+/**
+ * The newer pin set number as typed.
+ */
+current_pin_set: string, };

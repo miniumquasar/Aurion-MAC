@@ -273,6 +273,7 @@ pub fn named(name: &str) -> Option<Vec<u8>> {
     match name {
         "tp-1" => Some(tp_pack_1().build()),
         "tp-2" => Some(tp_pack_2().build()),
+        "uk-1" => Some(crate::uk_checks::uk_pack_bytes()),
         other => {
             let letter = other.strip_prefix("variant-")?;
             let mut letters = letter.chars();
@@ -289,7 +290,7 @@ pub fn named(name: &str) -> Option<Vec<u8>> {
 /// the file cannot be written.
 pub fn write_named(name: &str, file: &Path) -> Result<(), String> {
     let bytes = named(name).ok_or_else(|| {
-        format!("no test pack is named {name:?}; use tp-1, tp-2 or variant-a to variant-m")
+        format!("no test pack is named {name:?}; use tp-1, tp-2, uk-1 or variant-a to variant-m")
     })?;
     std::fs::write(file, bytes).map_err(|error| format!("{}: {error}", file.display()))
 }

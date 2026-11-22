@@ -421,7 +421,7 @@ pub struct DraftLineRequest {
     /// For a credit note, the line of that document, from 0 (S10).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub original_line_index: Option<u32>,
+    pub original_line_index: Option<String>,
 }
 
 /// The arguments of `save_document_draft`: a sales invoice.
@@ -495,11 +495,11 @@ impl SaveDocumentDraftRequest {
                     },
                     original_line: match (
                         line.original_document_id.as_deref().filter(|id| !id.is_empty()),
-                        line.original_line_index,
+                        line.original_line_index.as_deref().filter(|text| !text.is_empty()),
                     ) {
                         (Some(id), Some(index)) => Some(OriginalLineRef {
                             document_id: parse::<DocumentId>(id)?,
-                            line_index: i64::from(index),
+                            line_index: index.trim().parse().map_err(|_| failure())?,
                         }),
                         _ => None,
                     },

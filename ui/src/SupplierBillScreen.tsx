@@ -13,9 +13,22 @@ import type { TaxCodeRecord } from "./generated/TaxCodeRecord";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
-type LineForm = { key: string; accountId: string; description: string; amount: string; taxCodeId: string };
+type LineForm = {
+  key: string;
+  accountId: string;
+  description: string;
+  amount: string;
+  taxCodeId: string;
+  // A person's override of the tax reference date, with the reason (S10).
+  overrideDate: string;
+  overrideReason: string;
+  // For a credit note: the posted bill and the line it reduces (S10).
+  originalDocumentId: string;
+  originalLineIndex: string;
+};
 
 type Entry = {
+  kind: "purchase_bill" | "purchase_credit_note";
   contactId: string;
   date: string;
   documentDate: string;
@@ -31,11 +44,22 @@ type Entry = {
 };
 
 function emptyLine(): LineForm {
-  return { key: crypto.randomUUID(), accountId: "", description: "", amount: "", taxCodeId: "" };
+  return {
+    key: crypto.randomUUID(),
+    accountId: "",
+    description: "",
+    amount: "",
+    taxCodeId: "",
+    overrideDate: "",
+    overrideReason: "",
+    originalDocumentId: "",
+    originalLineIndex: "",
+  };
 }
 
 function emptyEntry(): Entry {
   return {
+    kind: "purchase_bill",
     contactId: "",
     date: today(),
     documentDate: "",
@@ -146,7 +170,7 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
           command: "save_document_draft",
           args: {
             draft_id: draftId,
-            document_type: "purchase_bill",
+            document_type: entry.kind,
             contact_id: entry.contactId === "" ? undefined : entry.contactId,
             date: entry.date,
             document_date: entry.documentDate === "" ? undefined : entry.documentDate,
@@ -160,6 +184,10 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
               description: line.description,
               amount: line.amount,
               tax_code_id: line.taxCodeId === "" ? undefined : line.taxCodeId,
+              reference_date_override: line.overrideDate === "" ? undefined : line.overrideDate,
+              reference_date_reason: line.overrideDate === "" ? undefined : line.overrideReason,
+              original_document_id: line.originalDocumentId === "" ? undefined : line.originalDocumentId,
+              original_line_index: line.originalDocumentId === "" || line.originalLineIndex === "" ? undefined : line.originalLineIndex,
             })),
           },
         },
@@ -267,7 +295,7 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
   return (
     <main className="screen" hidden={!active} onKeyDown={onScreenKeyDown}>
       <h1 id={titleId} tabIndex={-1}>
-        Supplier bill
+        Supplier bill and credit note
       </h1>
       <p className="summary">
         Ctrl+S saves the draft and shows its tax and totals; Ctrl+Enter posts the draft that is shown. Ctrl+N
@@ -279,6 +307,13 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
       <form className="panel" onSubmit={onSubmit} aria-labelledby="bill-form-title">
         <h2 id="bill-form-title">{draftId === undefined ? "New bill" : `Bill draft ${draftId}`}</h2>
         <div className="fields">
+          <label>
+            Document
+            <select id="bill-kind" value={entry.kind} onChange={(event) => edit({ kind: event.target.value as Entry["kind"] })}>
+              <option value="purchase_bill">Supplier bill</option>
+              <option value="purchase_credit_note">Supplier credit note</option>
+            </select>
+          </label>
           <label>
             Supplier
             <select id="bill-contact" value={entry.contactId} onChange={(event) => edit({ contactId: event.target.value })} required>
@@ -330,6 +365,9 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
               <th scope="col">Description</th>
               <th scope="col">Amount</th>
               <th scope="col">Tax code</th>
+              <th scope="col">Tax date override</th>
+              <th scope="col">Reason</th>
+              {entry.kind === "purchase_credit_note" && <th scope="col">Original bill and line</th>}
               <th scope="col">
                 <span className="visually-hidden">Remove</span>
               </th>
@@ -389,6 +427,49 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
                   </select>
                 </td>
                 <td>
+                  <input
+                    aria-label={`Line ${index + 1} tax date override`}
+                    value={line.overrideDate}
+                    onChange={(event) => editLine(line.key, { overrideDate: event.target.value })}
+                    placeholder="YYYY-MM-DD"
+                    autoComplete="off"
+                  />
+                </td>
+                <td>
+                  <input
+                    aria-label={`Line ${index + 1} override reason`}
+                    value={line.overrideReason}
+                    onChange={(event) => editLine(line.key, { overrideReason: event.target.value })}
+                    autoComplete="off"
+                  />
+                </td>
+                {entry.kind === "purchase_credit_note" && (
+                  <td>
+                    <select
+                      aria-label={`Line ${index + 1} original bill`}
+                      value={line.originalDocumentId}
+                      onChange={(event) => editLine(line.key, { originalDocumentId: event.target.value })}
+                    >
+                      <option value="">No original (own date, flagged)</option>
+                      {items
+                        .filter((item) => item.document_type === "purchase_bill")
+                        .map((item) => (
+                          <option key={item.document_id} value={item.document_id}>
+                            {item.journal_code}-{item.number}
+                          </option>
+                        ))}
+                    </select>
+                    <input
+                      aria-label={`Line ${index + 1} original line`}
+                      value={line.originalLineIndex}
+                      onChange={(event) => editLine(line.key, { originalLineIndex: event.target.value })}
+                      placeholder="line 0, 1, ..."
+                      inputMode="numeric"
+                      autoComplete="off"
+                    />
+                  </td>
+                )}
+                <td>
                   <button type="button" onClick={() => removeLine(line.key)} aria-label={`Remove line ${index + 1}`}>
                     Remove
                   </button>
@@ -430,6 +511,7 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
                 <th scope="col" className="amount">
                   Gross
                 </th>
+                <th scope="col">Tax date</th>
               </tr>
             </thead>
             <tbody>
@@ -439,6 +521,10 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
                   <td className="amount">{line.net}</td>
                   <td className="amount">{line.tax}</td>
                   <td className="amount">{line.gross}</td>
+                  <td>
+                    {line.reference_date ?? ""}
+                    {line.computed_date !== null ? ` (computed ${line.computed_date}, overridden)` : ""}
+                  </td>
                 </tr>
               ))}
             </tbody>

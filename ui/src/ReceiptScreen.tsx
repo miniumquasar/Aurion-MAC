@@ -202,7 +202,11 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
   const invoices = items
     .filter((item) => item.document_type === invoiceType && item.contact_id === contactIdOfSource())
     .sort((a, b) => a.date.localeCompare(b.date) || a.number - b.number);
-  const sources = items.filter((item) => item.document_type === kind && item.contact_id === contactId);
+  // A credit note is an allocation source beside a receipt or payment (S10).
+  const creditType = kind === "customer_receipt" ? "sales_credit_note" : "purchase_credit_note";
+  const sources = items.filter(
+    (item) => (item.document_type === kind || item.document_type === creditType) && item.contact_id === contactId,
+  );
   const current = items.find((item) => item.document_id === source);
 
   function contactIdOfSource(): string {

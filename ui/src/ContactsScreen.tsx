@@ -8,14 +8,39 @@ import type { ContactState } from "./generated/ContactState";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
-type Form = { contactId: string | undefined; name: string; state: ContactState };
+type Form = {
+  contactId: string | undefined;
+  name: string;
+  state: ContactState;
+  country: string;
+  taxIdentifier: string;
+  // unchecked, syntax_valid or validated:YYYY-MM-DD: set by a person (S10).
+  identifierState: string;
+  partyKind: string;
+};
 
-const EMPTY_FORM: Form = { contactId: undefined, name: "", state: "active" };
+const EMPTY_FORM: Form = {
+  contactId: undefined,
+  name: "",
+  state: "active",
+  country: "",
+  taxIdentifier: "",
+  identifierState: "unchecked",
+  partyKind: "business",
+};
 
 const STATE_LABEL: Record<ContactState, string> = { active: "Active", archived: "Archived" };
 
 function formOf(contact: ContactRecord): Form {
-  return { contactId: contact.contact_id, name: contact.name, state: contact.state };
+  return {
+    contactId: contact.contact_id,
+    name: contact.name,
+    state: contact.state,
+    country: contact.country ?? "",
+    taxIdentifier: contact.tax_identifier ?? "",
+    identifierState: contact.tax_identifier_state,
+    partyKind: contact.party_kind,
+  };
 }
 
 // The Contacts screen: the customers, and one form that creates a contact or
@@ -57,7 +82,18 @@ export function ContactsScreen({ active, titleId }: ScreenProps) {
       setBusy(false);
     };
     const reply = await send(
-      { command: "save_contact", args: { contact_id: form.contactId, name: form.name, state: form.state } },
+      {
+        command: "save_contact",
+        args: {
+          contact_id: form.contactId,
+          name: form.name,
+          state: form.state,
+          country: form.country === "" ? undefined : form.country,
+          tax_identifier: form.taxIdentifier === "" ? undefined : form.taxIdentifier,
+          tax_identifier_state: form.identifierState,
+          party_kind: form.partyKind,
+        },
+      },
       "master_data_receipt",
     );
     if (!reply.ok) {
@@ -142,6 +178,40 @@ export function ContactsScreen({ active, titleId }: ScreenProps) {
               <option value="archived">Archived</option>
             </select>
           </label>
+          <label>
+            Country
+            <input
+              id="contact-country"
+              value={form.country}
+              onChange={(event) => setForm({ ...form, country: event.target.value })}
+              placeholder="GB"
+              autoComplete="off"
+            />
+          </label>
+          <label>
+            Tax identifier
+            <input
+              id="contact-tax-identifier"
+              value={form.taxIdentifier}
+              onChange={(event) => setForm({ ...form, taxIdentifier: event.target.value })}
+              autoComplete="off"
+            />
+          </label>
+          <label>
+            Identifier state
+            <select value={form.identifierState.startsWith("validated:") ? "validated" : form.identifierState} onChange={(event) => setForm({ ...form, identifierState: event.target.value === "validated" ? "validated:" + new Date().toISOString().slice(0, 10) : event.target.value })}>
+              <option value="unchecked">Not checked</option>
+              <option value="syntax_valid">Looks right</option>
+              <option value="validated">Validated today</option>
+            </select>
+          </label>
+          <label>
+            Business or consumer
+            <select value={form.partyKind} onChange={(event) => setForm({ ...form, partyKind: event.target.value })}>
+              <option value="business">Business</option>
+              <option value="consumer">Consumer</option>
+            </select>
+          </label>
         </div>
         <div className="actions">
           <button type="submit" className="primary" disabled={busy}>
@@ -162,6 +232,8 @@ export function ContactsScreen({ active, titleId }: ScreenProps) {
             <tr>
               <th scope="col">Name</th>
               <th scope="col">Status</th>
+              <th scope="col">Country</th>
+              <th scope="col">Tax identifier</th>
               <th scope="col">Version</th>
             </tr>
           </thead>
@@ -181,6 +253,8 @@ export function ContactsScreen({ active, titleId }: ScreenProps) {
               >
                 <th scope="row">{contact.name}</th>
                 <td>{STATE_LABEL[contact.state]}</td>
+                <td>{contact.country ?? ""}</td>
+                <td>{contact.tax_identifier ?? ""} ({contact.tax_identifier_state})</td>
                 <td>{contact.version}</td>
               </tr>
             ))}

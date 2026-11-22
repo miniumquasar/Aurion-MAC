@@ -105,14 +105,14 @@ pub struct PinPackSetArgs {
 }
 
 /// The arguments of `drift_report`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(deny_unknown_fields)]
 pub struct DriftReportArgs {
-    #[ts(type = "number")]
-    pub previous_pin_set: i64,
-    #[ts(type = "number")]
-    pub current_pin_set: i64,
+    /// The pin set number as typed; the kernel reads it (the screens parse no numbers).
+    pub previous_pin_set: String,
+    /// The newer pin set number as typed.
+    pub current_pin_set: String,
 }
 
 /// The arguments of `list_packs`: none.
@@ -456,10 +456,12 @@ fn drift(
     _config: &PackConfig,
 ) -> Result<DriftReportView, CommandError> {
     let session = session.ok_or(CommandError::NoSession)?;
-    let entries = aurion_l3_jurisdiction::tax_module::drift_report(
-        session.connection(),
-        arguments.current_pin_set,
-    )?;
+    let current: i64 = arguments
+        .current_pin_set
+        .trim()
+        .parse()
+        .map_err(|_| CommandError::ShapeInvalid)?;
+    let entries = aurion_l3_jurisdiction::tax_module::drift_report(session.connection(), current)?;
     Ok(DriftReportView {
         documents: entries
             .into_iter()

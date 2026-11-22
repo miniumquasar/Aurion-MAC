@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import type { ScreenProps } from "./App";
 import { send, today } from "./channel";
+import type { DriftDocumentView } from "./generated/DriftDocumentView";
 import type { PackInfoView } from "./generated/PackInfoView";
 import type { PackView } from "./generated/PackView";
 import type { RuleVersionView } from "./generated/RuleVersionView";
@@ -45,6 +46,9 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
   const [onDate, setOnDate] = useState(today());
   const [inForce, setInForce] = useState<{ date: string; pinSet: number; versions: RuleVersionView[] } | undefined>(undefined);
   const [allVersions, setAllVersions] = useState<RuleVersionView[]>([]);
+  const [driftPrevious, setDriftPrevious] = useState("1");
+  const [driftCurrent, setDriftCurrent] = useState("2");
+  const [drift, setDrift] = useState<DriftDocumentView[] | undefined>(undefined);
   const [settingCartridge, setSettingCartridge] = useState("");
   const [settingKey, setSettingKey] = useState("");
   const [settingValue, setSettingValue] = useState("");
@@ -171,6 +175,28 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
     });
   };
 
+  // The drift report: the posted documents that would price differently under the newer pin
+  // set. It changes nothing; only the Owner may read it (S10).
+  const showDrift = (event: FormEvent) => {
+    event.preventDefault();
+    void once(async () => {
+      const reply = await send(
+        {
+          command: "drift_report",
+          args: { previous_pin_set: driftPrevious, current_pin_set: driftCurrent },
+        },
+        "drift_report",
+      );
+      if (!reply.ok) {
+        setDrift(undefined);
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      setDrift(reply.value.documents);
+      setNotice({ kind: "done", text: `${reply.value.documents.length} posted document(s) would price differently. Nothing was changed.` });
+    });
+  };
+
   return (
     <main className="screen" hidden={!active}>
       <h1 id={titleId} tabIndex={-1}>
@@ -202,6 +228,52 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
             Install pack
           </button>
         </div>
+      </form>
+
+      <form className="panel" onSubmit={showDrift} aria-labelledby="drift-title">
+        <h2 id="drift-title">Drift report after a pin-set change</h2>
+        <div className="fields">
+          <label>
+            Earlier pin set
+            <input id="drift-previous" value={driftPrevious} onChange={(event) => setDriftPrevious(event.target.value)} inputMode="numeric" autoComplete="off" />
+          </label>
+          <label>
+            Newer pin set
+            <input id="drift-current" value={driftCurrent} onChange={(event) => setDriftCurrent(event.target.value)} inputMode="numeric" autoComplete="off" />
+          </label>
+        </div>
+        <div className="actions">
+          <button type="submit" className="primary">
+            Show drift report
+          </button>
+        </div>
+        {drift !== undefined &&
+          (drift.length === 0 ? (
+            <p className="summary">No posted document would price differently.</p>
+          ) : (
+            <table aria-labelledby="drift-title">
+              <thead>
+                <tr>
+                  <th scope="col">Document</th>
+                  <th scope="col">Stored rule versions</th>
+                  <th scope="col">Now resolves</th>
+                  <th scope="col">Module stored / latest</th>
+                </tr>
+              </thead>
+              <tbody>
+                {drift.map((entry) => (
+                  <tr key={entry.document_id}>
+                    <th scope="row">{entry.document_id}</th>
+                    <td>{entry.stored.join(", ")}</td>
+                    <td>{entry.now_resolves.join(", ")}</td>
+                    <td>
+                      {entry.stored_module} / {entry.latest_module}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ))}
       </form>
 
       <h2 id="packs-title">Installed packs</h2>

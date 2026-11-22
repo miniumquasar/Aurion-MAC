@@ -127,7 +127,7 @@ fn an_owner_installs_pins_and_reads_the_version_in_force_on_two_dates() {
     assert_eq!(info["watch_list"][0]["source"], "TP-W");
 
     let drift = b
-        .call(CommandName::DriftReport, json!({"previous_pin_set": 1, "current_pin_set": 1}))
+        .call(CommandName::DriftReport, json!({"previous_pin_set": "1", "current_pin_set": "1"}))
         .expect("drift");
     assert_eq!(drift["documents"], json!([]));
 }

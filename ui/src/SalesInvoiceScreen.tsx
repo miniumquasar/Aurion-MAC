@@ -6,6 +6,7 @@ import { send, today } from "./channel";
 import type { AccountRecord } from "./generated/AccountRecord";
 import type { CommitReceiptRecord } from "./generated/CommitReceiptRecord";
 import type { ContactRecord } from "./generated/ContactRecord";
+import type { DocumentTaxView } from "./generated/DocumentTaxView";
 import type { OpenItemRecord } from "./generated/OpenItemRecord";
 import type { PreviewRecord } from "./generated/PreviewRecord";
 import type { PriceMode } from "./generated/PriceMode";
@@ -13,9 +14,22 @@ import type { TaxCodeRecord } from "./generated/TaxCodeRecord";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
-type LineForm = { key: string; accountId: string; description: string; amount: string; taxCodeId: string };
+type LineForm = {
+  key: string;
+  accountId: string;
+  description: string;
+  amount: string;
+  taxCodeId: string;
+  // A person's override of the tax reference date, with the reason (S10).
+  overrideDate: string;
+  overrideReason: string;
+  // For a credit note: the posted invoice and the line it reduces (S10).
+  originalDocumentId: string;
+  originalLineIndex: string;
+};
 
 type Entry = {
+  kind: "sales_invoice" | "sales_credit_note";
   contactId: string;
   date: string;
   documentDate: string;
@@ -30,11 +44,22 @@ type Entry = {
 };
 
 function emptyLine(): LineForm {
-  return { key: crypto.randomUUID(), accountId: "", description: "", amount: "", taxCodeId: "" };
+  return {
+    key: crypto.randomUUID(),
+    accountId: "",
+    description: "",
+    amount: "",
+    taxCodeId: "",
+    overrideDate: "",
+    overrideReason: "",
+    originalDocumentId: "",
+    originalLineIndex: "",
+  };
 }
 
 function emptyEntry(): Entry {
   return {
+    kind: "sales_invoice",
     contactId: "",
     date: today(),
     documentDate: "",
@@ -65,6 +90,8 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
   const [items, setItems] = useState<OpenItemRecord[]>([]);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
   const [preview, setPreview] = useState<PreviewRecord | undefined>(undefined);
+  // What the last posted document stored about its tax (S10).
+  const [proof, setProof] = useState<DocumentTaxView | undefined>(undefined);
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -144,7 +171,7 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
           command: "save_document_draft",
           args: {
             draft_id: draftId,
-            document_type: "sales_invoice",
+            document_type: entry.kind,
             contact_id: entry.contactId === "" ? undefined : entry.contactId,
             date: entry.date,
             document_date: entry.documentDate === "" ? undefined : entry.documentDate,
@@ -157,6 +184,10 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
               description: line.description,
               amount: line.amount,
               tax_code_id: line.taxCodeId === "" ? undefined : line.taxCodeId,
+              reference_date_override: line.overrideDate === "" ? undefined : line.overrideDate,
+              reference_date_reason: line.overrideDate === "" ? undefined : line.overrideReason,
+              original_document_id: line.originalDocumentId === "" ? undefined : line.originalDocumentId,
+              original_line_index: line.originalDocumentId === "" || line.originalLineIndex === "" ? undefined : line.originalLineIndex,
             })),
           },
         },
@@ -198,6 +229,8 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
       }
       const replayed = reply.value.replayed ? " This was a repeat of an earlier post; nothing new was written." : "";
       setNotice({ kind: "done", text: `Posted ${receiptName(reply.value)}.${replayed}` });
+      const shownProof = await send({ command: "document_tax", args: { document_id: reply.value.document_id } }, "document_tax");
+      setProof(shownProof.ok ? shownProof.value : undefined);
       // The next invoice is a new form with a new key.
       setEntry(emptyEntry());
       setDraftId(undefined);
@@ -264,7 +297,7 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
   return (
     <main className="screen" hidden={!active} onKeyDown={onScreenKeyDown}>
       <h1 id={titleId} tabIndex={-1}>
-        Sales invoice
+        Sales invoice and credit note
       </h1>
       <p className="summary">
         Ctrl+S saves the draft and shows its tax and totals; Ctrl+Enter posts the draft that is shown. Ctrl+N
@@ -276,6 +309,13 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
       <form className="panel" onSubmit={onSubmit} aria-labelledby="invoice-form-title">
         <h2 id="invoice-form-title">{draftId === undefined ? "New invoice" : `Invoice draft ${draftId}`}</h2>
         <div className="fields">
+          <label>
+            Document
+            <select id="invoice-kind" value={entry.kind} onChange={(event) => edit({ kind: event.target.value as Entry["kind"] })}>
+              <option value="sales_invoice">Sales invoice</option>
+              <option value="sales_credit_note">Sales credit note</option>
+            </select>
+          </label>
           <label>
             Customer
             <select id="invoice-contact" value={entry.contactId} onChange={(event) => edit({ contactId: event.target.value })} required>
@@ -323,6 +363,9 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
               <th scope="col">Description</th>
               <th scope="col">Amount</th>
               <th scope="col">Tax code</th>
+              <th scope="col">Tax date override</th>
+              <th scope="col">Reason</th>
+              {entry.kind === "sales_credit_note" && <th scope="col">Original invoice and line</th>}
               <th scope="col">
                 <span className="visually-hidden">Remove</span>
               </th>
@@ -382,6 +425,49 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
                   </select>
                 </td>
                 <td>
+                  <input
+                    aria-label={`Line ${index + 1} tax date override`}
+                    value={line.overrideDate}
+                    onChange={(event) => editLine(line.key, { overrideDate: event.target.value })}
+                    placeholder="YYYY-MM-DD"
+                    autoComplete="off"
+                  />
+                </td>
+                <td>
+                  <input
+                    aria-label={`Line ${index + 1} override reason`}
+                    value={line.overrideReason}
+                    onChange={(event) => editLine(line.key, { overrideReason: event.target.value })}
+                    autoComplete="off"
+                  />
+                </td>
+                {entry.kind === "sales_credit_note" && (
+                  <td>
+                    <select
+                      aria-label={`Line ${index + 1} original invoice`}
+                      value={line.originalDocumentId}
+                      onChange={(event) => editLine(line.key, { originalDocumentId: event.target.value })}
+                    >
+                      <option value="">No original (own date, flagged)</option>
+                      {items
+                        .filter((item) => item.document_type === "sales_invoice")
+                        .map((item) => (
+                          <option key={item.document_id} value={item.document_id}>
+                            {item.journal_code}-{item.number}
+                          </option>
+                        ))}
+                    </select>
+                    <input
+                      aria-label={`Line ${index + 1} original line`}
+                      value={line.originalLineIndex}
+                      onChange={(event) => editLine(line.key, { originalLineIndex: event.target.value })}
+                      placeholder="line 0, 1, ..."
+                      inputMode="numeric"
+                      autoComplete="off"
+                    />
+                  </td>
+                )}
+                <td>
                   <button type="button" onClick={() => removeLine(line.key)} aria-label={`Remove line ${index + 1}`}>
                     Remove
                   </button>
@@ -423,6 +509,7 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
                 <th scope="col" className="amount">
                   Gross
                 </th>
+                <th scope="col">Tax date</th>
               </tr>
             </thead>
             <tbody>
@@ -432,6 +519,10 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
                   <td className="amount">{line.net}</td>
                   <td className="amount">{line.tax}</td>
                   <td className="amount">{line.gross}</td>
+                  <td>
+                    {line.reference_date ?? ""}
+                    {line.computed_date !== null ? ` (computed ${line.computed_date}, overridden)` : ""}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -444,6 +535,50 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
               </tr>
             </tfoot>
           </table>
+        </section>
+      )}
+
+      {proof !== undefined && (
+        <section className="panel" aria-labelledby="proof-title">
+          <h2 id="proof-title">What the posted document stored about its tax</h2>
+          <p className="summary">
+            Pin set {proof.pin_set_id ?? "none"}; module {proof.module_versions.join(", ") || "none"}.
+          </p>
+          <table aria-labelledby="proof-title">
+            <thead>
+              <tr>
+                <th scope="col">Line</th>
+                <th scope="col">Role</th>
+                <th scope="col" className="amount">
+                  Base
+                </th>
+                <th scope="col" className="amount">
+                  Tax
+                </th>
+                <th scope="col">Rate</th>
+                <th scope="col">Rule versions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {proof.components.map((component) => (
+                <tr key={component.component_id}>
+                  <th scope="row">{component.line_index + 1}</th>
+                  <td>{component.role}</td>
+                  <td className="amount">{component.base}</td>
+                  <td className="amount">{component.tax}</td>
+                  <td>{component.rate}</td>
+                  <td>{component.rule_version_ids.join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {proof.reference_dates.map((record) => (
+            <p key={record.line_index} className="summary">
+              Line {record.line_index + 1}: tax date {record.reference_date}
+              {record.computed_date !== null ? ` (computed ${record.computed_date}; overridden: ${record.override_reason ?? ""})` : ""}
+              {record.no_original ? " - credit note with no original line" : ""}
+            </p>
+          ))}
         </section>
       )}
 

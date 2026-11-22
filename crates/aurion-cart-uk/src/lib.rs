@@ -14,7 +14,8 @@ use aurion_cartridge_api::{
 
 #[cfg(test)]
 mod golden_tests;
-pub mod tax;
+pub mod modules;
+pub use modules::v1 as tax;
 
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "uk";

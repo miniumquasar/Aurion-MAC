@@ -40,8 +40,13 @@ fn date(text: &str) -> Result<aurion_l1_ledger::Date, String> {
         .map_err(|error| format!("{text} is not a date: {error}"))
 }
 
-/// The UK pack, version 1, signed with the public test key.
-fn uk_pack(dir: &TempDir) -> Result<PathBuf, String> {
+/// The UK pack, version 1, signed with the public test key, as file bytes.
+#[must_use]
+pub fn uk_pack_bytes() -> Vec<u8> {
+    uk_pack_builder().build()
+}
+
+fn uk_pack_builder() -> PackBuilder {
     let keys: Vec<Value> = aurion_cart_uk::configuration_schema()
         .keys
         .iter()
@@ -57,7 +62,7 @@ fn uk_pack(dir: &TempDir) -> Result<PathBuf, String> {
             }
         })
         .collect();
-    let file = PackBuilder::new(ID, "national", 1)
+    PackBuilder::new(ID, "national", 1)
         .field("covers_from", json!(COVERS_FROM))
         .field("obligations", json!(["uk.vat_return"]))
         .field("configuration_schema", json!({ "keys": keys }))
@@ -65,8 +70,11 @@ fn uk_pack(dir: &TempDir) -> Result<PathBuf, String> {
         .file("data/roles.json", "account_roles", ROLES.as_bytes())
         .file("data/rules.json", "rules", RULES.as_bytes())
         .file("data/watch.json", "watch_list", WATCH_LIST.as_bytes())
-        .write(dir.path(), "uk.aurpack");
-    Ok(file.0)
+}
+
+/// The UK pack written to `dir`.
+fn uk_pack(dir: &TempDir) -> Result<PathBuf, String> {
+    Ok(uk_pack_builder().write(dir.path(), "uk.aurpack").0)
 }
 
 /// A vault created with the UK pack pinned, with the test accounts added beside the pack's

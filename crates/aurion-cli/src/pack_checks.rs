@@ -366,8 +366,8 @@ pub fn inv_c03(_slice: Slice) -> Result<(), String> {
     let drift: aurion_l4_practice::commands::DriftReportView = lab.send(
         CommandName::DriftReport,
         &aurion_l4_practice::commands::DriftReportArgs {
-            previous_pin_set: 1,
-            current_pin_set: 2,
+            previous_pin_set: "1".to_owned(),
+            current_pin_set: "2".to_owned(),
         },
     )?;
     ensure!(
@@ -769,8 +769,8 @@ fn c03_posted() -> Result<(), String> {
     let report: DriftReportView = uk.lab.send(
         CommandName::DriftReport,
         &DriftReportArgs {
-            previous_pin_set: 1,
-            current_pin_set: 2,
+            previous_pin_set: "1".to_owned(),
+            current_pin_set: "2".to_owned(),
         },
     )?;
     ensure!(report.documents.len() == 1, "the drift report lists {} documents", report.documents.len());
@@ -923,12 +923,17 @@ pub fn inv_c12(_slice: Slice) -> Result<(), String> {
     c12()
 }
 
+/// Two tests that run the same rows must not run at once: both open the vault of the same name.
+#[cfg(test)]
+pub(crate) static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod s10_tests {
     use super::*;
 
     #[test]
     fn the_rows_of_s10_pass() {
+        let _guard = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let slice = Slice::parse("S10").expect("a slice");
         for (name, check) in [
             ("INV-C01", inv_c01_s10 as fn(Slice) -> Result<(), String>),
@@ -948,6 +953,7 @@ mod tests {
 
     #[test]
     fn the_rows_of_s09_pass() {
+        let _guard = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         for (name, check) in [
             ("INV-C01", inv_c01 as fn(Slice) -> Result<(), String>),
             ("INV-C02", inv_c02),

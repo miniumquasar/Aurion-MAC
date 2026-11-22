@@ -16,6 +16,7 @@ aurion-cartridge-api = { workspace = true }
 aurion-l0-platform = { workspace = true }
 aurion-l1-ledger = { workspace = true }
 aurion-money = { workspace = true }
+rusqlite = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 

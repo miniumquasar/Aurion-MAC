@@ -941,6 +941,11 @@ pub fn migration_units() -> Vec<MigrationUnit> {
             .iter()
             .map(|(number, _, text)| unit("l2", *number, text)),
     );
+    units.extend(
+        aurion_l3_jurisdiction::MIGRATIONS
+            .iter()
+            .map(|(number, _, text)| unit("l3", *number, text)),
+    );
     units
 }
 

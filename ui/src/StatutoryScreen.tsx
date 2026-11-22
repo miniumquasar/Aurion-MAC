@@ -66,8 +66,7 @@ export function StatutoryScreen({ active, titleId }: ScreenProps) {
     });
   };
 
-  const move = (period: StatutoryPeriodRecord) => {
-    const to = period.state === "open" ? "finalised" : "open";
+  const move = (period: StatutoryPeriodRecord, to: "finalised" | "open") => {
     const reason = reasons[period.statutory_period_id] ?? "";
     void once(async () => {
       const reply = await send(
@@ -151,9 +150,9 @@ export function StatutoryScreen({ active, titleId }: ScreenProps) {
                 <td>{period.obligation}</td>
                 <td>{period.start}</td>
                 <td>{period.end}</td>
-                <td>{period.state === "open" ? "Open" : "Finalised"}</td>
+                <td>{period.state === "open" ? "Open" : period.state === "prepared" ? "Prepared" : "Finalised"}</td>
                 <td>
-                  {period.state === "finalised" ? (
+                  {period.state !== "open" ? (
                     <input
                       aria-label={`Reason to reopen ${period.code}`}
                       value={reasons[period.statutory_period_id] ?? ""}
@@ -163,9 +162,16 @@ export function StatutoryScreen({ active, titleId }: ScreenProps) {
                   ) : null}
                 </td>
                 <td>
-                  <button type="button" onClick={() => move(period)}>
-                    {period.state === "open" ? "Finalise" : "Return to Open"}
-                  </button>
+                  {period.state !== "finalised" ? (
+                    <button type="button" onClick={() => move(period, "finalised")}>
+                      Finalise
+                    </button>
+                  ) : null}
+                  {period.state !== "open" ? (
+                    <button type="button" onClick={() => move(period, "open")}>
+                      Return to Open
+                    </button>
+                  ) : null}
                 </td>
               </tr>
             ))}

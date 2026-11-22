@@ -11,8 +11,8 @@ use aurion_l1_ledger::chart::{self, AccountFlag, AccountId, ChartFilter};
 use aurion_l1_ledger::posting::{
     CommitReceipt, CommitRequest, CurrentDate, DocumentDates, DocumentFilter, DocumentId,
     DocumentIntent, DocumentType, DocumentView, IdempotencyKey, IntentHeader, IntentLine, LayerTag,
-    LineTaxComponent, PostingLine, ProvenanceFacts, ReversalRequest, UnitHandle, list_documents,
-    receipt_for_key, validate, with_unit,
+    LineTaxComponent, PostingLine, ProvenanceFacts, ReversalRequest, TaxRole, UnitHandle,
+    list_documents, receipt_for_key, validate, with_unit,
 };
 use aurion_l1_ledger::{Date, LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 use aurion_money::{Decimal, Money, MoneyText};
@@ -267,6 +267,40 @@ pub fn save_draft(
     with_unit(ledger, actor, LayerTag::L2, |unit| save_draft_in(unit, input))
 }
 
+/// The draft a posted document was built from: what the person typed, kept so that a posted
+/// document can be recomputed for audit (S10). `None` for a document no draft posted.
+pub fn posted_draft(
+    ledger: &(impl LedgerRead + ?Sized),
+    document: DocumentId,
+) -> Result<Option<DocumentDraftInput>, DocumentError> {
+    let row: Option<String> = ledger
+        .read_sql()
+        .query_row(
+            "SELECT input FROM l2_document_draft WHERE posted_document_id = ?1",
+            [raw_id(document)?],
+            |row| row.get(0),
+        )
+        .optional()?;
+    row.map(|text| serde_json::from_str(&text).map_err(|_| corrupt("draft").into()))
+        .transpose()
+}
+
+/// The contact a posted document names, if any.
+pub fn document_contact(
+    ledger: &(impl LedgerRead + ?Sized),
+    document: DocumentId,
+) -> Result<Option<ContactId>, DocumentError> {
+    let row: Option<i64> = ledger
+        .read_sql()
+        .query_row(
+            "SELECT contact_id FROM l2_document_contact WHERE document_id = ?1",
+            [raw_id(document)?],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(row.map(ContactId::from_row))
+}
+
 /// A draft as stored, with its posted document when it has one.
 fn load_draft(
     ledger: &(impl LedgerRead + ?Sized),
@@ -347,7 +381,7 @@ fn cartridge_code_of(
 }
 
 /// The neutral party facts of a contact's newest version.
-fn party_facts(
+pub fn party_facts(
     ledger: &(impl LedgerRead + ?Sized),
     contact: ContactId,
 ) -> Result<PartyFacts, DocumentError> {
@@ -837,10 +871,20 @@ pub fn build_intent(
         let mut own = net;
         let mut tax_postings = Vec::new();
         for entry in &outcome.components {
+            // The side a component posts to follows its role, not the document: output
+            // and reverse-charge output are credits, every input role is a debit. A credit
+            // note's components are negative, which turns each posting around.
+            let role_sign: i64 = match entry.component.role {
+                TaxRole::Output | TaxRole::ReverseChargeOutput | TaxRole::DeferredOutput => -1,
+                TaxRole::InputRecoverable
+                | TaxRole::InputIrrecoverable
+                | TaxRole::ReverseChargeInput
+                | TaxRole::DeferredInput => 1,
+            };
             let tax = entry
                 .component
                 .tax_minor
-                .checked_mul(sign)
+                .checked_mul(role_sign)
                 .ok_or_else(overflow)?;
             match entry.account {
                 Some(account) => {

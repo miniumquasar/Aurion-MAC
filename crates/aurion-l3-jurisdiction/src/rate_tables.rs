@@ -113,6 +113,24 @@ pub fn store_pack_versions(connection: &Connection, loaded: &LoadedPack) -> Resu
             ],
         )
         .map_err(store)?;
+    // The account-role map stays with the rule versions too (S10), so tax can be
+    // computed and recomputed without the pack file.
+    if let Some(file) = pack
+        .data
+        .iter()
+        .find(|file| file.class == ContentClass::AccountRoles)
+    {
+        connection
+            .execute(
+                "INSERT INTO l3_pack_roles (cartridge_id, pack_version, roles_json) VALUES (?1, ?2, ?3)",
+                params![
+                    pack.cartridge_id,
+                    to_i64(pack.pack_version),
+                    String::from_utf8_lossy(&file.bytes).into_owned()
+                ],
+            )
+            .map_err(store)?;
+    }
     for file in pack
         .data
         .iter()

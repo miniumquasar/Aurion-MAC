@@ -21,8 +21,8 @@ pub use self::coding::{CodingReceipt, LineCoding, code_statement_line, code_stat
 pub(crate) use self::invoice::money_text;
 pub use self::invoice::{
     BuiltIntent, DocumentDraftInput, DocumentPreview, DraftLine, OriginalLineRef, PreviewLine,
-    ReferenceDateOverrideInput, build_intent, post, post_in, preview_document, reverse, reverse_in,
-    save_draft,
+    ReferenceDateOverrideInput, build_intent, document_contact, party_facts, post, post_in, posted_draft,
+    preview_document, reverse, reverse_in, save_draft,
 };
 pub(crate) use self::master::digest_of;
 pub use self::master::{list_contacts, list_tax_codes, save_contact, save_tax_code};

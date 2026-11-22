@@ -12,8 +12,11 @@ pub mod error;
 pub mod pin;
 pub mod rate_tables;
 pub mod registry;
+pub mod tax_module;
 pub mod verify;
 
+#[cfg(test)]
+mod tax_module_tests;
 #[cfg(test)]
 mod uk_tests;
 
@@ -36,6 +39,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         14,
         "0014_l3_s09_config",
         include_str!("../migrations/0014_l3_s09_config.sql"),
+    ),
+    (
+        16,
+        "0016_l3_s10",
+        include_str!("../migrations/0016_l3_s10.sql"),
     ),
 ];
 

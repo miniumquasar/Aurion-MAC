@@ -387,6 +387,9 @@ fn build_payment_intent(
     };
     let intent = DocumentIntent {
         header: IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
             document_type,
             book_id: book.book_id,
             dates,
@@ -464,6 +467,9 @@ fn build_transfer_intent(
     };
     let intent = DocumentIntent {
         header: IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
             document_type: DocumentType::BankTransfer,
             book_id: book.book_id,
             dates,
@@ -714,6 +720,9 @@ pub fn build_intent(
 
     let intent = DocumentIntent {
         header: IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
             document_type,
             book_id: book.book_id,
             dates,

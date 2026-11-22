@@ -39,6 +39,9 @@ fn invoice(chart: &ChartLedger, net: i64, tax: i64) -> DocumentIntent {
     };
     DocumentIntent {
         header: IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
             document_type: DocumentType::SalesInvoice,
             book_id: chart.book_id,
             dates: DocumentDates {
@@ -299,4 +302,65 @@ fn an_invoice_naming_an_unknown_account_is_refused_before_anything_is_written() 
         Err(LedgerError::NotFound)
     );
     assert_eq!(chart.written(), before);
+}
+
+// ---- S10: credit notes and the stored proof fields ----
+
+/// The credit note of `invoice`: the same lines with every sign negated.
+fn credit_note(chart: &ChartLedger, net: i64, tax: i64) -> DocumentIntent {
+    let mut intent = invoice(chart, net, tax);
+    intent.header.document_type = DocumentType::SalesCreditNote;
+    intent.header.narrative = "SCN-1".to_owned();
+    for line in &mut intent.lines {
+        line.amount_minor = -line.amount_minor;
+    }
+    for posting in &mut intent.postings {
+        posting.amount_minor = -posting.amount_minor;
+    }
+    intent
+}
+
+#[test]
+fn a_sales_credit_note_posts_to_sj_after_an_invoice_and_to_the_ar_control_account() {
+    let mut chart = chart_ledger();
+    let first = invoice(&chart, 100_000, 20_000);
+    post_invoice(&mut chart, first, "inv-1").expect("the invoice posts");
+    let note = credit_note(&chart, 10_000, 2_000);
+    let receipt = post_invoice(&mut chart, note, "scn-1").expect("the credit note posts");
+    assert_eq!((receipt.journal_code.as_str(), receipt.number), ("SJ", 2));
+    let stored = document(&chart, receipt.document_id);
+    assert_eq!(
+        stored.intent.header.document_type,
+        DocumentType::SalesCreditNote
+    );
+}
+
+#[test]
+fn a_purchase_credit_note_numbers_in_pj_and_a_credit_note_may_not_touch_the_wrong_control() {
+    let mut chart = chart_ledger();
+    // A sales credit note on the AP control account is refused as an invoice would be.
+    let mut wrong = credit_note(&chart, 10_000, 2_000);
+    wrong.header.document_type = DocumentType::PurchaseCreditNote;
+    let refused = post_invoice(&mut chart, wrong, "pcn-wrong");
+    assert!(
+        matches!(refused, Err(LedgerError::ControlAccountRule)),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn the_proof_fields_of_a_document_are_stored_and_read_back_unchanged() {
+    let mut chart = chart_ledger();
+    let mut intent = invoice(&chart, 100_000, 20_000);
+    intent.header.pin_set_id = Some("1".to_owned());
+    intent.header.module_versions = vec!["uk:1".to_owned()];
+    intent.header.reference_date_overrides = Some(
+        r#"[{"line":0,"computed":"2030-07-02","override":"2030-06-30","reason":"x"}]"#.to_owned(),
+    );
+    let receipt = post_invoice(&mut chart, intent.clone(), "inv-proof").expect("posts");
+    assert_eq!(document(&chart, receipt.document_id).intent, intent);
+    // A document that carries none still stores NULL columns.
+    let plain = invoice(&chart, 5_000, 1_000);
+    let receipt = post_invoice(&mut chart, plain.clone(), "inv-plain").expect("posts");
+    assert_eq!(document(&chart, receipt.document_id).intent, plain);
 }

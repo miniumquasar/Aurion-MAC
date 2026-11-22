@@ -515,6 +515,9 @@ pub fn inv_l01(_slice: Slice) -> Result<(), String> {
     };
     let intent = DocumentIntent {
         header: IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
             document_type: DocumentType::ManualJournal,
             book_id: bench.fresh.session.book_id,
             dates: DocumentDates::on(date("2030-01-15")?),

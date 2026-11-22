@@ -76,6 +76,12 @@ pub enum DocumentType {
     /// A supplier bill (S05); numbered in journal PJ, posts to the AP control
     /// account, with tax determination.
     PurchaseBill,
+    /// A sales credit note (S10): numbered in journal SJ, posts to the AR control
+    /// account with the opposite sign of an invoice, with tax determination.
+    SalesCreditNote,
+    /// A purchase credit note (S10): numbered in journal PJ, posts to the AP control
+    /// account with the opposite sign of a bill, with tax determination.
+    PurchaseCreditNote,
     /// Money received from a customer (S06): debits a bank account, credits the
     /// AR control account; numbered in the journal of its bank account.
     CustomerReceipt,
@@ -103,6 +109,8 @@ impl DocumentType {
             DocumentType::ManualJournal => "manual_journal",
             DocumentType::SalesInvoice => "sales_invoice",
             DocumentType::PurchaseBill => "purchase_bill",
+            DocumentType::SalesCreditNote => "sales_credit_note",
+            DocumentType::PurchaseCreditNote => "purchase_credit_note",
             DocumentType::CustomerReceipt => "customer_receipt",
             DocumentType::SupplierPayment => "supplier_payment",
             DocumentType::BankSpend => "bank_spend",
@@ -171,6 +179,16 @@ pub struct IntentHeader {
     pub reverses_document_id: Option<DocumentId>,
     /// The document's narrative.
     pub narrative: String,
+    /// The pin set whose rule versions produced the tax (S10), kept as an opaque
+    /// copy; L1 never interprets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pin_set_id: Option<String>,
+    /// The module version of every cartridge whose code ran (S10), an opaque copy.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub module_versions: Vec<String>,
+    /// The reference-date overrides a human set (S10), as opaque JSON text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_date_overrides: Option<String>,
 }
 
 /// One line of an intent, as the user entered it.
@@ -585,6 +603,8 @@ impl DocumentType {
             DocumentType::ManualJournal,
             DocumentType::SalesInvoice,
             DocumentType::PurchaseBill,
+            DocumentType::SalesCreditNote,
+            DocumentType::PurchaseCreditNote,
             DocumentType::CustomerReceipt,
             DocumentType::SupplierPayment,
             DocumentType::BankSpend,
@@ -604,8 +624,10 @@ impl DocumentType {
     fn journal_code(self) -> Option<&'static str> {
         match self {
             DocumentType::ManualJournal => Some(GENERAL_JOURNAL),
-            DocumentType::SalesInvoice => Some(SALES_JOURNAL),
-            DocumentType::PurchaseBill => Some(PURCHASE_JOURNAL),
+            DocumentType::SalesInvoice | DocumentType::SalesCreditNote => Some(SALES_JOURNAL),
+            DocumentType::PurchaseBill | DocumentType::PurchaseCreditNote => {
+                Some(PURCHASE_JOURNAL)
+            }
             DocumentType::YearEndClose => Some(CLOSING_JOURNAL),
             DocumentType::CustomerReceipt
             | DocumentType::SupplierPayment
@@ -703,11 +725,13 @@ fn check_control_accounts(
     }
     let accepts_ar = matches!(
         intent.header.document_type,
-        DocumentType::SalesInvoice | DocumentType::CustomerReceipt
+        DocumentType::SalesInvoice | DocumentType::SalesCreditNote | DocumentType::CustomerReceipt
     );
     let accepts_ap = matches!(
         intent.header.document_type,
-        DocumentType::PurchaseBill | DocumentType::SupplierPayment
+        DocumentType::PurchaseBill
+            | DocumentType::PurchaseCreditNote
+            | DocumentType::SupplierPayment
     );
     let accepts_bank = matches!(
         intent.header.document_type,
@@ -822,6 +846,16 @@ pub fn receipt_for_key(
     replayed(ledger.read_sql(), key)
 }
 
+/// The module versions as the JSON text that is stored; `None` when there are none,
+/// so a document with no cartridge code keeps a NULL column.
+fn module_versions_text(versions: &[String]) -> Option<String> {
+    if versions.is_empty() {
+        None
+    } else {
+        serde_json::to_string(versions).ok()
+    }
+}
+
 /// The canonical JSON of a document as it is stored: the header, the lines
 /// and the postings, each with every non-null column of its row (D-147).
 /// Its digest is the payload digest of the document's audit row.
@@ -854,6 +888,15 @@ fn document_payload(
         .optional_text(
             "received_date",
             header.dates.received_date.map(|d| d.to_string()),
+        )
+        .optional_text("pin_set_id", header.pin_set_id.clone())
+        .optional_text(
+            "module_versions",
+            module_versions_text(&header.module_versions),
+        )
+        .optional_text(
+            "reference_date_overrides",
+            header.reference_date_overrides.clone(),
         )
         .flag("adjustment", header.adjustment)
         .flag("reversal", header.reversal)
@@ -987,9 +1030,10 @@ fn write_document(
         "INSERT INTO l1_document (book_id, journal_id, number, document_type, date, \
          adjustment, reversal, reverses_document_id, narrative, origin, source_ref, \
          decision, approved_by, approved_at, group_ref, guardrails_clear, idempotency_key, \
-         document_date, supply_date, due_date, received_date) \
+         document_date, supply_date, due_date, received_date, pin_set_id, module_versions, \
+         reference_date_overrides) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
-         ?18, ?19, ?20, ?21)",
+         ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
         params![
             header.book_id.0,
             journal_id.0,
@@ -1012,6 +1056,9 @@ fn write_document(
             header.dates.supply_date.map(|d| d.to_string()),
             header.dates.due_date.map(|d| d.to_string()),
             header.dates.received_date.map(|d| d.to_string()),
+            header.pin_set_id,
+            module_versions_text(&header.module_versions),
+            header.reference_date_overrides,
         ],
     )?;
     let document_id = connection.last_insert_rowid();
@@ -1324,6 +1371,9 @@ pub(crate) fn commit_reversal_core(
     }
     let intent = DocumentIntent {
         header: IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
             document_type: header.document_type,
             book_id: header.book_id,
             dates: DocumentDates {
@@ -1469,7 +1519,8 @@ const DOCUMENT_SELECT: &str = "SELECT document.document_id, document.book_id, \
      (SELECT reversal.document_id FROM l1_document AS reversal \
       WHERE reversal.reverses_document_id = document.document_id), \
      document.document_date, document.supply_date, document.due_date, \
-     document.received_date \
+     document.received_date, document.pin_set_id, document.module_versions, \
+     document.reference_date_overrides \
      FROM l1_document AS document JOIN l1_journal AS journal USING (journal_id)";
 
 /// The header columns of one row of [`DOCUMENT_SELECT`], as stored.
@@ -1497,6 +1548,9 @@ struct HeaderRow {
     supply_date: Option<String>,
     due_date: Option<String>,
     received_date: Option<String>,
+    pin_set_id: Option<String>,
+    module_versions: Option<String>,
+    reference_date_overrides: Option<String>,
 }
 
 impl HeaderRow {
@@ -1525,6 +1579,9 @@ impl HeaderRow {
             supply_date: row.get(20)?,
             due_date: row.get(21)?,
             received_date: row.get(22)?,
+            pin_set_id: row.get(23)?,
+            module_versions: row.get(24)?,
+            reference_date_overrides: row.get(25)?,
         })
     }
 
@@ -1587,7 +1644,16 @@ impl HeaderRow {
             text.map(|text| text.parse().map_err(|_| corrupt(what)))
                 .transpose()
         };
+        let module_versions: Vec<String> = match &self.module_versions {
+            Some(text) => {
+                serde_json::from_str(text).map_err(|_| corrupt("module versions"))?
+            }
+            None => Vec::new(),
+        };
         let header = IntentHeader {
+            pin_set_id: self.pin_set_id,
+            module_versions,
+            reference_date_overrides: self.reference_date_overrides,
             document_type: DocumentType::from_stored(&self.document_type)
                 .ok_or_else(|| corrupt("document type"))?,
             book_id: BookId(self.book_id),

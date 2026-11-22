@@ -1463,6 +1463,9 @@ pub(crate) fn build_close_in(
         .collect();
     Ok(DocumentIntent {
         header: IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
             document_type: DocumentType::YearEndClose,
             book_id: book,
             dates: DocumentDates::on(row.end),

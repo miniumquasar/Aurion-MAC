@@ -688,6 +688,9 @@ fn manual_journal_intent(sales: &mut Sales) -> Result<DocumentIntent, String> {
     let book_id = sales.bench.fresh.session.book_id;
     Ok(DocumentIntent {
         header: IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
             document_type: DocumentType::ManualJournal,
             book_id,
             dates: DocumentDates::on(date("2030-02-15")?),

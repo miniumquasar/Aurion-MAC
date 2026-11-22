@@ -291,6 +291,9 @@ fn build_in(
         .collect();
     Ok(DocumentIntent {
         header: IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
             document_type: DocumentType::ManualJournal,
             book_id: input.book_id,
             dates: input.dates,
@@ -350,6 +353,8 @@ pub fn reverse_manual_journal(
             // intent; this function reverses manual journals only.
             DocumentType::SalesInvoice
             | DocumentType::PurchaseBill
+            | DocumentType::SalesCreditNote
+            | DocumentType::PurchaseCreditNote
             | DocumentType::CustomerReceipt
             | DocumentType::SupplierPayment
             | DocumentType::BankSpend

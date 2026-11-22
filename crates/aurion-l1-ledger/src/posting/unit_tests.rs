@@ -44,6 +44,9 @@ fn invoice_request(chart: &ChartLedger) -> CommitRequest {
     };
     let intent = DocumentIntent {
         header: IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
             document_type: DocumentType::SalesInvoice,
             book_id: chart.book_id,
             dates: DocumentDates::on(date("2030-02-01")),

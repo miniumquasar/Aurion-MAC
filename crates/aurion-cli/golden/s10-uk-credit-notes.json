@@ -1,0 +1,12 @@
+{
+  "script": "s10-uk-credit-notes",
+  "steps": [
+    {"step": "invoice proof: pin set, module, rule versions", "result": "true [\"uk:1\"] [[\"uk/1/uk.vat.rate.standard/V3\"]]"},
+    {"step": "invoice component", "result": "100.00 20.00 Output"},
+    {"step": "credit note preview", "result": "-40.00 +-8.00 =-48.00"},
+    {"step": "credit note component", "result": "-40.00 -8.00 Output"},
+    {"step": "credit note tax reference date", "result": "2030-03-01"},
+    {"step": "credit note reproduces", "result": "true"},
+    {"step": "invoice reproduces", "result": "true"}
+  ]
+}

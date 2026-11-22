@@ -18,6 +18,8 @@ pub mod pack_tool;
 pub mod paths;
 #[cfg(feature = "test-fixtures")]
 pub mod period_checks;
+#[cfg(feature = "test-fixtures")]
+pub mod uk_checks;
 pub mod registry;
 #[cfg(feature = "test-fixtures")]
 pub mod sales_checks;

@@ -48,6 +48,8 @@ pub const SCRIPTS: &[&str] = &[
     "s08-strict-policy",
     "s09-tampered-pack",
     "s09-configuration",
+    "s10-uk-rounding-examples",
+    "s10-uk-credit-notes",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -66,6 +68,8 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s08-strict-policy" => Some(compare(GOLDEN_S08_STRICT, s08::s08_strict_policy)),
         "s09-tampered-pack" => Some(compare(GOLDEN_S09_TAMPERED, s09::s09_tampered_pack)),
         "s09-configuration" => Some(compare(GOLDEN_S09_CONFIGURATION, s09::s09_configuration)),
+        "s10-uk-rounding-examples" => Some(compare(GOLDEN_S10_ROUNDING, s10::s10_uk_rounding_examples)),
+        "s10-uk-credit-notes" => Some(compare(GOLDEN_S10_CREDIT_NOTES, s10::s10_uk_credit_notes)),
         _ => None,
     }
 }
@@ -97,6 +101,7 @@ mod s06;
 mod s07;
 mod s08;
 mod s09;
+mod s10;
 
 /// The golden file of `s06-settle`, worked by hand from the allocation rules of
 /// D-58 and the aged buckets of D-179 (never from the program's output).
@@ -123,6 +128,15 @@ const GOLDEN_S09_TAMPERED: &str = include_str!("../golden/s09-tampered-pack.json
 /// The golden file of `s09-configuration`, worked by hand from the three cases of the S09
 /// gate (never from the program's output).
 const GOLDEN_S09_CONFIGURATION: &str = include_str!("../golden/s09-configuration.json");
+
+/// The golden file of `s10-uk-rounding-examples`, worked by hand from the UK golden tests
+/// of 06_CARTRIDGE_CONTRACT.md and the rounding rules of D-56 (never from the program's
+/// output).
+const GOLDEN_S10_ROUNDING: &str = include_str!("../golden/s10-uk-rounding-examples.json");
+
+/// The golden file of `s10-uk-credit-notes`, worked by hand: an invoice of 100.00 standard
+/// rated and a credit note of 40.00 against it (never from the program's output).
+const GOLDEN_S10_CREDIT_NOTES: &str = include_str!("../golden/s10-uk-credit-notes.json");
 
 /// The golden file of `s05-bills`, worked by hand from the tax rules of D-56 and
 /// D-156 and the posting rules of the supplier bill (never from the program's
@@ -1333,7 +1347,9 @@ mod tests {
                 "s08-toy-year",
                 "s08-strict-policy",
                 "s09-tampered-pack",
-                "s09-configuration"
+                "s09-configuration",
+                "s10-uk-rounding-examples",
+                "s10-uk-credit-notes"
             ]
         );
     }
@@ -1411,6 +1427,13 @@ mod tests {
     fn the_s09_scripts_match_their_golden_files() {
         assert_eq!(run("s09-tampered-pack"), Some(Vec::new()));
         assert_eq!(run("s09-configuration"), Some(Vec::new()));
+    }
+
+    #[cfg(feature = "test-fixtures")]
+    #[test]
+    fn the_s10_scripts_match_their_golden_files() {
+        assert_eq!(run("s10-uk-rounding-examples"), Some(Vec::new()));
+        assert_eq!(run("s10-uk-credit-notes"), Some(Vec::new()));
     }
 
     #[test]

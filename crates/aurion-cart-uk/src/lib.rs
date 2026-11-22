@@ -12,6 +12,8 @@ use aurion_cartridge_api::{
     TaxFacts, TaxTreatment, check_against_schema,
 };
 
+#[cfg(test)]
+mod golden_tests;
 pub mod tax;
 
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.

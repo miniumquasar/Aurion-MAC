@@ -373,7 +373,8 @@ impl Sales {
 /// INV-S02 ar_control_equals_open_items: SD posted; 1100 and the open items
 /// are 172500 on both sides (C1 120000, C2 52500); after SI-2 is reversed
 /// through `l2.documents.reverse`, 120000 on both sides.
-pub fn inv_s02(_slice: Slice) -> Result<(), String> {
+pub fn inv_s02(slice: Slice) -> Result<(), String> {
+    crate::uk_checks::credit_note_gate_from_s10(slice)?;
     let mut sales = Sales::new()?;
     let (first, second) = sales.sd()?;
     let one = sales.view(&first)?;
@@ -436,6 +437,7 @@ pub fn inv_s02(_slice: Slice) -> Result<(), String> {
 /// refused with `ControlAccountRule` and writes nothing; SI-1 posts to 1100; a
 /// manual journal on the Tax control account 2200 commits.
 pub fn inv_s10(slice: Slice) -> Result<(), String> {
+    crate::uk_checks::credit_note_gate_from_s10(slice)?;
     let mut sales = Sales::new()?;
     let ar_journal = sales.bench.input(
         "2030-02-01",
@@ -534,7 +536,8 @@ pub fn inv_s10(slice: Slice) -> Result<(), String> {
 /// no contact is refused and takes no number; a draft left unposted takes none;
 /// the valid invoice is 3; a ManualJournal is numbered in GJ; every journal
 /// runs 1 to n.
-pub fn inv_l09(_slice: Slice) -> Result<(), String> {
+pub fn inv_l09(slice: Slice) -> Result<(), String> {
+    crate::uk_checks::credit_note_gate_from_s10(slice)?;
     let mut sales = Sales::new()?;
     let (first, second) = sales.sd()?;
     ensure!(
@@ -893,6 +896,7 @@ fn money(minor: i64) -> Result<Money, String> {
 /// grosses being the exclusive line grosses), then the named cases posted as
 /// invoices.
 pub fn inv_s01(slice: Slice) -> Result<(), String> {
+    crate::uk_checks::uk_sweep_from_s10(slice)?;
     for rate_text in ["0.20", "0.05"] {
         let rate: Decimal = rate_text
             .parse()
@@ -1315,7 +1319,8 @@ impl Sales {
 /// and 12000; 2200 is +8000 (InputRecoverable); 5000 is +52000, PB-2's tax of 2000
 /// being InputIrrecoverable and in cost; a bill with no contact is refused with
 /// `ShapeInvalid` and takes no number.
-pub fn inv_s03(_slice: Slice) -> Result<(), String> {
+pub fn inv_s03(slice: Slice) -> Result<(), String> {
+    crate::uk_checks::credit_note_gate_from_s10(slice)?;
     let mut sales = Sales::new()?;
     let v1 = Sales::contact(&mut sales.bench, "V1")?;
     let t20 = Sales::tax_code_with(
@@ -1833,7 +1838,8 @@ fn amounts(texts: &[MoneyText]) -> Result<Vec<i64>, String> {
 /// `ExceedsOpenAmount`, 100000 is accepted (SI-1 open 20000, CR-1 open 0, one
 /// `ALLOCATION_MADE`); allocating CR-2 to SI-1: 20001 is `ExceedsOpenAmount`, 20000
 /// is accepted (SI-1 open 0, CR-2 open 10000). No allocation writes a posting.
-pub fn inv_s04(_slice: Slice) -> Result<(), String> {
+pub fn inv_s04(slice: Slice) -> Result<(), String> {
+    crate::uk_checks::credit_note_gate_from_s10(slice)?;
     let mut sales = Sales::new()?;
     let (si1, _si2) = sales.sd()?;
     let cr1 = sales.receipt("2030-02-15", "1000.00")?;
@@ -1919,7 +1925,8 @@ pub fn inv_s04(_slice: Slice) -> Result<(), String> {
 /// un-allocation is a new row (`ALLOCATION_REMOVED`); the first row is unchanged;
 /// SI-1 is open for 120000 and CR-1 for 100000; no posting; raw UPDATE and DELETE on
 /// the first row abort; the second reversal of SI-1 commits.
-pub fn inv_s05(_slice: Slice) -> Result<(), String> {
+pub fn inv_s05(slice: Slice) -> Result<(), String> {
+    crate::uk_checks::credit_note_gate_from_s10(slice)?;
     let mut sales = Sales::new()?;
     let (si1, _) = sales.sd()?;
     let cr1 = sales.receipt("2030-02-15", "1000.00")?;

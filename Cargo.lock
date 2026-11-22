@@ -165,6 +165,8 @@ dependencies = [
 name = "aurion-cli"
 version = "0.1.0"
 dependencies = [
+ "aurion-cart-uk",
+ "aurion-cartridge-api",
  "aurion-l0-platform",
  "aurion-l1-ledger",
  "aurion-l2-subledger",
@@ -231,6 +233,7 @@ dependencies = [
  "aurion-cartridge-api",
  "aurion-l0-platform",
  "aurion-l1-ledger",
+ "aurion-l2-subledger",
  "aurion-money",
  "rusqlite",
  "serde_json",

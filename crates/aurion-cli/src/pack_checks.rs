@@ -40,7 +40,7 @@ macro_rules! ensure {
 pub const BINDINGS: &[Binding] = &[
     Binding {
         id: "INV-C01",
-        check: inv_c01,
+        check: inv_c01_s10,
     },
     Binding {
         id: "INV-C02",
@@ -48,7 +48,7 @@ pub const BINDINGS: &[Binding] = &[
     },
     Binding {
         id: "INV-C03",
-        check: inv_c03,
+        check: inv_c03_s10,
     },
     Binding {
         id: "INV-C07",
@@ -56,7 +56,15 @@ pub const BINDINGS: &[Binding] = &[
     },
     Binding {
         id: "INV-C08",
-        check: inv_c08,
+        check: inv_c08_s10,
+    },
+    Binding {
+        id: "INV-C04",
+        check: inv_c04,
+    },
+    Binding {
+        id: "INV-C12",
+        check: inv_c12,
     },
 ];
 
@@ -648,6 +656,290 @@ pub fn configuration_cases() -> Result<Vec<(String, String)>, String> {
         (policy_rows(&lab)? - rows).to_string(),
     ));
     Ok(results)
+}
+
+
+// ---------------------------------------------------------------------------------------
+// S10: the rows of INV-C01, C03, C04, C08 and C12 on posted documents. Each works on a
+// vault pinned to TP pack 1 (TP-S is `rate.standard`: V1 20 percent from 2030-01-01, V2 5
+// percent from 2030-07-01; TP-R is `rate.reduced`), driven through `l4.commands.dispatch`.
+// ---------------------------------------------------------------------------------------
+
+use aurion_l1_ledger::posting::{DocumentType, IdempotencyKey};
+use aurion_l2_subledger::documents::{PriceMode, ReferenceDateOverrideInput};
+use aurion_l4_practice::commands::args::ReverseDocumentArgs;
+use aurion_l4_practice::commands::{DriftReportArgs, DriftReportView};
+
+use crate::uk_checks::{UkLab, on};
+
+fn from_s10(slice: Slice) -> bool {
+    Slice::parse("S10").is_some_and(|first| slice >= first)
+}
+
+/// TP books on 2030-09-01 with the pack file `pack` of the pack tool installed.
+fn tp_books(incoming: &Incoming, pack: &str) -> Result<UkLab, String> {
+    let first = incoming.tool_pack(pack)?;
+    let fresh = FreshLedger::new_with_cartridge(utc("2030-09-01T09:00:00Z")?, &[&first], "tp")?;
+    UkLab::from_fresh(fresh, Box::new(()), "2030-09-01T09:00:00Z")
+}
+
+/// A draft of a 100.00 invoice, `code` (TP-S or TP-R), dated `date`.
+fn tp_invoice(
+    uk: &mut UkLab,
+    date: &str,
+    code: &str,
+) -> Result<aurion_l4_practice::commands::args::SaveDocumentDraftArgs, String> {
+    uk.draft(
+        DocumentType::SalesInvoice,
+        PriceMode::Exclusive,
+        on(date)?,
+        &[("4000", "100.00", code)],
+    )
+}
+
+fn rule_ids(view: &aurion_l4_practice::commands::DocumentTaxView) -> Vec<Vec<String>> {
+    view.components
+        .iter()
+        .map(|component| component.rule_version_ids.clone())
+        .collect()
+}
+
+/// The part of INV-C01 from S10: an invoice dated 2030-06-30 after one dated 2030-08-01
+/// takes V1 although the later date has V2, stores [V1], the pin set and the module version.
+fn c01_posted() -> Result<(), String> {
+    let incoming = Incoming::new()?;
+    let mut uk = tp_books(&incoming, "tp-1")?;
+    let later = tp_invoice(&mut uk, "2030-08-01", "TP-S")?;
+    let (draft, preview) = uk.preview(&later)?;
+    ensure!(preview.tax_total.text == "5.00", "2030-08-01 taxes {} not 5.00", preview.tax_total.text);
+    uk.post(draft)?;
+    let backdated = tp_invoice(&mut uk, "2030-06-30", "TP-S")?;
+    let (draft, preview) = uk.preview(&backdated)?;
+    ensure!(
+        preview.tax_total.text == "20.00",
+        "the backdated invoice taxes {} not 20.00",
+        preview.tax_total.text
+    );
+    let receipt = uk.post(draft)?;
+    let proof = uk.tax_of(receipt.document_id)?;
+    ensure!(
+        rule_ids(&proof) == [vec!["tp/1/rate.standard/V1".to_owned()]],
+        "the backdated component stores {:?}",
+        rule_ids(&proof)
+    );
+    ensure!(proof.pin_set_id.is_some(), "no pin set is stored");
+    ensure!(
+        proof.module_versions == ["tp:1"],
+        "the module versions are {:?}",
+        proof.module_versions
+    );
+    Ok(())
+}
+
+/// The part of INV-C08 from S10: an invoice dated 2029-12-31 on `TP-R` is refused with
+/// `NoRuleInForce` and nothing is written.
+fn c08_posted() -> Result<(), String> {
+    let incoming = Incoming::new()?;
+    let mut uk = tp_books(&incoming, "tp-1")?;
+    let before = uk.lab.digest()?;
+    let args = tp_invoice(&mut uk, "2029-12-31", "TP-R")?;
+    let outcome = uk.try_post(&args)?;
+    ensure!(
+        outcome.as_ref().err().map(String::as_str) == Some("NoRuleInForce"),
+        "the invoice outcome is {outcome:?}, not NoRuleInForce"
+    );
+    ensure!(uk.lab.digest()? == before, "a refused invoice changed the ledger");
+    Ok(())
+}
+
+/// The part of INV-C03 from S10: an invoice dated 2030-05-10 (tax 20.00, V1); the Owner
+/// upgrades the pin set to pack 2; the ledger digest and the trial balance do not move; the
+/// drift report lists exactly that invoice (stored V1, now V3).
+fn c03_posted() -> Result<(), String> {
+    let incoming = Incoming::new()?;
+    let mut uk = tp_books(&incoming, "tp-1")?;
+    let args = tp_invoice(&mut uk, "2030-05-10", "TP-S")?;
+    let (draft, _) = uk.preview(&args)?;
+    let receipt = uk.post(draft)?;
+    let before = uk.lab.digest()?;
+    let second = incoming.tool_pack("tp-2")?;
+    ensure!(install(&mut uk.lab, &second) == "ok", "pack 2 is not installed");
+    ensure!(pin(&mut uk.lab, 2) == "ok", "the Owner could not pin pack 2");
+    ensure!(uk.lab.digest()? == before, "the pin set change moved the ledger digest");
+    let report: DriftReportView = uk.lab.send(
+        CommandName::DriftReport,
+        &DriftReportArgs {
+            previous_pin_set: 1,
+            current_pin_set: 2,
+        },
+    )?;
+    ensure!(report.documents.len() == 1, "the drift report lists {} documents", report.documents.len());
+    let entry = &report.documents[0];
+    ensure!(entry.document_id == receipt.document_id.to_string(), "the drift report lists another document");
+    ensure!(
+        entry.stored == ["tp/1/rate.standard/V1"] && entry.now_resolves == ["tp/2/rate.standard/V3"],
+        "the drift entry is {:?} now {:?}",
+        entry.stored,
+        entry.now_resolves
+    );
+    Ok(())
+}
+
+/// INV-C04 stored_rule_version_reproduces_amounts.
+fn c04() -> Result<(), String> {
+    let incoming = Incoming::new()?;
+    let mut uk = tp_books(&incoming, "tp-1")?;
+    let args = tp_invoice(&mut uk, "2030-05-10", "TP-S")?;
+    let (draft, _) = uk.preview(&args)?;
+    let receipt = uk.post(draft)?;
+    let second = incoming.tool_pack("tp-2")?;
+    ensure!(install(&mut uk.lab, &second) == "ok", "pack 2 is not installed");
+    ensure!(pin(&mut uk.lab, 2) == "ok", "the Owner could not pin pack 2");
+    let again = uk.reproduce(receipt.document_id)?;
+    ensure!(again.equals_stored, "reproduce does not equal the stored components");
+    ensure!(
+        again.components.len() == 1
+            && again.components[0].base == "100.00"
+            && again.components[0].tax == "20.00",
+        "reproduce returns {:?}, not base 100.00 and tax 20.00 (it must not return 5.00)",
+        again.components
+    );
+    // The reversal negates the stored components; nothing is recomputed.
+    let key = IdempotencyKey::new("c04-reversal").map_err(|error| format!("a bad key: {error}"))?;
+    let reversal: aurion_l1_ledger::posting::CommitReceipt = uk.lab.send(
+        CommandName::ReverseDocument,
+        &ReverseDocumentArgs {
+            document_id: receipt.document_id,
+            date: Some(
+                "2030-05-20"
+                    .parse()
+                    .map_err(|error| format!("a bad date: {error}"))?,
+            ),
+            idempotency_key: key,
+        },
+    )?;
+    let proof = uk.tax_of(reversal.document_id)?;
+    ensure!(
+        proof.components.len() == 1
+            && proof.components[0].tax == "-20.00"
+            && proof.components[0].base == "-100.00"
+            && rule_ids(&proof) == [vec!["tp/1/rate.standard/V1".to_owned()]],
+        "the reversal stores {:?}",
+        proof.components
+    );
+    Ok(())
+}
+
+/// INV-C12 reference_date_override_is_human_only_and_audited (the cases up to S36).
+fn c12() -> Result<(), String> {
+    let incoming = Incoming::new()?;
+    let mut uk = tp_books(&incoming, "tp-1")?;
+    // No override: the computed date 2030-07-02 takes V2, tax 5.00.
+    let args = tp_invoice(&mut uk, "2030-07-02", "TP-S")?;
+    let (draft, preview) = uk.preview(&args)?;
+    ensure!(
+        preview.lines[0].reference_date.as_deref() == Some("2030-07-02"),
+        "the computed reference date is {:?}",
+        preview.lines[0].reference_date
+    );
+    let plain = uk.post(draft)?;
+    let proof = uk.tax_of(plain.document_id)?;
+    ensure!(
+        proof.components[0].tax == "5.00" && rule_ids(&proof) == [vec!["tp/1/rate.standard/V2".to_owned()]],
+        "the first post stores {:?}",
+        proof.components
+    );
+    // An override without a reason is refused and nothing is written.
+    let before = uk.lab.digest()?;
+    let mut overridden = tp_invoice(&mut uk, "2030-07-02", "TP-S")?;
+    overridden.draft.lines[0].reference_date_override = Some(ReferenceDateOverrideInput {
+        date: "2030-06-30"
+            .parse()
+            .map_err(|error| format!("a bad date: {error}"))?,
+        reason: String::new(),
+    });
+    let outcome = uk.try_post(&overridden)?;
+    ensure!(outcome.is_err(), "an override with no reason was accepted");
+    ensure!(uk.lab.digest()? == before, "a refused override changed the ledger");
+    // With a reason it posts at V1, and the document stores the computed date, the override and the reason.
+    if let Some(record) = overridden.draft.lines[0].reference_date_override.as_mut() {
+        record.reason = "supply completed 2030-06-30".to_owned();
+    }
+    let (draft, preview) = uk.preview(&overridden)?;
+    ensure!(
+        preview.lines[0].computed_date.as_deref() == Some("2030-07-02")
+            && preview.lines[0].reference_date.as_deref() == Some("2030-06-30"),
+        "the overridden preview shows {:?} over {:?}",
+        preview.lines[0].reference_date,
+        preview.lines[0].computed_date
+    );
+    let posted = uk.post(draft)?;
+    let proof = uk.tax_of(posted.document_id)?;
+    ensure!(
+        proof.components[0].tax == "20.00"
+            && rule_ids(&proof) == [vec!["tp/1/rate.standard/V1".to_owned()]],
+        "the override post stores {:?}",
+        proof.components
+    );
+    let record = proof
+        .reference_dates
+        .first()
+        .ok_or("no reference date is stored")?;
+    ensure!(
+        record.computed_date.as_deref() == Some("2030-07-02")
+            && record.reference_date == "2030-06-30"
+            && record.override_reason.as_deref() == Some("supply completed 2030-06-30"),
+        "the stored record is {record:?}"
+    );
+    ensure!(uk.reproduce(posted.document_id)?.equals_stored, "reproduce does not use the stored override");
+    Ok(())
+}
+
+/// INV-C01 with its S10 part.
+pub fn inv_c01_s10(slice: Slice) -> Result<(), String> {
+    inv_c01(slice)?;
+    if from_s10(slice) { c01_posted() } else { Ok(()) }
+}
+
+/// INV-C03 with its S10 part.
+pub fn inv_c03_s10(slice: Slice) -> Result<(), String> {
+    inv_c03(slice)?;
+    if from_s10(slice) { c03_posted() } else { Ok(()) }
+}
+
+/// INV-C08 with its S10 part.
+pub fn inv_c08_s10(slice: Slice) -> Result<(), String> {
+    inv_c08(slice)?;
+    if from_s10(slice) { c08_posted() } else { Ok(()) }
+}
+
+/// INV-C04 stored_rule_version_reproduces_amounts.
+pub fn inv_c04(_slice: Slice) -> Result<(), String> {
+    c04()
+}
+
+/// INV-C12 reference_date_override_is_human_only_and_audited.
+pub fn inv_c12(_slice: Slice) -> Result<(), String> {
+    c12()
+}
+
+#[cfg(test)]
+mod s10_tests {
+    use super::*;
+
+    #[test]
+    fn the_rows_of_s10_pass() {
+        let slice = Slice::parse("S10").expect("a slice");
+        for (name, check) in [
+            ("INV-C01", inv_c01_s10 as fn(Slice) -> Result<(), String>),
+            ("INV-C03", inv_c03_s10),
+            ("INV-C04", inv_c04),
+            ("INV-C08", inv_c08_s10),
+            ("INV-C12", inv_c12),
+        ] {
+            assert_eq!(check(slice), Ok(()), "{name}");
+        }
+    }
 }
 
 #[cfg(test)]

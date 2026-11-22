@@ -1,0 +1,26 @@
+{
+  "script": "s10-uk-rounding-examples",
+  "steps": [
+    {"step": "UK-G01 gross 2.40 standard inclusive", "lines": ["2.00 +0.40 =2.40"], "net": "2.00", "tax": "0.40", "gross": "2.40"},
+    {"step": "UK-G02 paragraph 16.7, line rounding", "lines": ["151.20 +30.24 =181.44", "94.40 +18.88 =113.28", "93.30 +18.66 =111.96", "10.00 +2.00 =12.00"], "net": "348.90", "tax": "69.78", "gross": "418.68"},
+    {"step": "vat.rounding set to document_down", "result": "ok"},
+    {"step": "UK-G02 paragraph 16.7, document round-down", "lines": ["151.20 +30.24 =181.44", "94.40 +18.88 =113.28", "93.30 +18.66 =111.96", "10.00 +2.00 =12.00"], "net": "348.90", "tax": "69.78", "gross": "418.68"},
+    {"step": "UK-G06 two lines of 0.08, document round-down", "lines": ["0.08 +0.02 =0.10", "0.08 +0.01 =0.09"], "net": "0.16", "tax": "0.03", "gross": "0.19"},
+    {"step": "UK-G06 retailer chooses document round-down", "result": "ConfigurationInvalid"},
+    {"step": "vat.rounding set to line", "result": "ok"},
+    {"step": "UK-G06 two lines of 0.08, line rounding", "lines": ["0.08 +0.02 =0.10", "0.08 +0.02 =0.10"], "net": "0.16", "tax": "0.04", "gross": "0.20"},
+    {"step": "UK-G03 net 433.80", "lines": ["433.80 +86.76 =520.56"], "net": "433.80", "tax": "86.76", "gross": "520.56"},
+    {"step": "UK-G03 net 4.34 (86.8 pence)", "lines": ["4.34 +0.87 =5.21"], "net": "4.34", "tax": "0.87", "gross": "5.21"},
+    {"step": "UK-G04 inclusive standard 1.80 and zero 1.20", "lines": ["1.50 +0.30 =1.80", "1.20 +0.00 =1.20"], "net": "2.70", "tax": "0.30", "gross": "3.00"},
+    {"step": "UK-G18 net 0.10 at 5 percent (0.5 pence)", "lines": ["0.10 +0.01 =0.11"], "net": "0.10", "tax": "0.01", "gross": "0.11"},
+    {"step": "UK-G17 gross 6.00 at 20 percent", "lines": ["5.00 +1.00 =6.00"], "net": "5.00", "tax": "1.00", "gross": "6.00"},
+    {"step": "UK-G17 gross 21.00 at 5 percent", "lines": ["20.00 +1.00 =21.00"], "net": "20.00", "tax": "1.00", "gross": "21.00"},
+    {"step": "UK-G17 gross 9.00 at 12.5 percent (hospitality, 2022-01-15)", "lines": ["8.00 +1.00 =9.00"], "net": "8.00", "tax": "1.00", "gross": "9.00"},
+    {"step": "UK-G17 gross 4.70 at 17.5 percent (2010-06-01)", "lines": ["4.00 +0.70 =4.70"], "net": "4.00", "tax": "0.70", "gross": "4.70"},
+    {"step": "UK-G17 gross 2.30 at 15 percent (2009-06-01)", "lines": ["2.00 +0.30 =2.30"], "net": "2.00", "tax": "0.30", "gross": "2.30"},
+    {"step": "UK-G14 domestic reverse charge sale", "lines": ["100.00 +0.00 =100.00"], "net": "100.00", "tax": "0.00", "gross": "100.00"},
+    {"step": "UK-G05a invoice 2026-09-10, supply 2026-09-01", "reference_date": "2026-09-10", "tax": "20.00"},
+    {"step": "UK-G05b invoice 2026-09-01, supply 2026-09-10", "reference_date": "2026-09-01", "tax": "5.00"},
+    {"step": "UK-G16 supply 2026-08-28, invoice 2026-09-05", "reference_date": "2026-09-05", "tax": "20.00"}
+  ]
+}

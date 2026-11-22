@@ -1208,6 +1208,7 @@ pub fn inv_l14(_slice: Slice) -> Result<(), String> {
 /// digest; raw UPDATE and DELETE on both version rows and raw DELETE of
 /// the account abort; no command deletes an account; D is unchanged.
 pub fn inv_l16(slice: Slice) -> Result<(), String> {
+    crate::uk_checks::credit_note_gate_from_s10(slice)?;
     let mut bench = Bench::with_ch()?;
     bench.post(&J2, "inv-l16-j2")?;
     let digest = bench.digest()?;

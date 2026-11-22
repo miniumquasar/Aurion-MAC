@@ -20,6 +20,8 @@ export function PeriodsScreen({ active, titleId }: ScreenProps) {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [adjustment, setAdjustment] = useState(false);
+  // "" is a plain year; the two kinds are the long-year exceptions of the pinned pack's policy.
+  const [longYear, setLongYear] = useState("");
   const [lockDate, setLockDate] = useState(today());
   const [lockReason, setLockReason] = useState("");
   const inFlight = useRef(false);
@@ -60,7 +62,10 @@ export function PeriodsScreen({ active, titleId }: ScreenProps) {
     event.preventDefault();
     void once(async () => {
       const reply = await send(
-        { command: "create_fiscal_year", args: { start, end, adjustment_period: adjustment, long_year: null } },
+        {
+          command: "create_fiscal_year",
+          args: { start, end, adjustment_period: adjustment, long_year: longYear === "" ? null : longYear },
+        },
         "created",
       );
       if (!reply.ok) {
@@ -71,6 +76,7 @@ export function PeriodsScreen({ active, titleId }: ScreenProps) {
       setStart("");
       setEnd("");
       setAdjustment(false);
+      setLongYear("");
       await reload();
     });
   };
@@ -166,6 +172,14 @@ export function PeriodsScreen({ active, titleId }: ScreenProps) {
             <input type="checkbox" checked={adjustment} onChange={(event) => setAdjustment(event.target.checked)} />
             Has an adjustment period
           </label>
+          <label>
+            Longer than the usual year
+            <select id="long-year" value={longYear} onChange={(event) => setLongYear(event.target.value)}>
+              <option value="">No, a plain year</option>
+              <option value="first_year">Yes, the first year of the business</option>
+              <option value="cessation">Yes, the final year of a business that ceases</option>
+            </select>
+          </label>
         </div>
         <div className="actions">
           <button type="submit" className="primary">
@@ -248,6 +262,12 @@ export function PeriodsScreen({ active, titleId }: ScreenProps) {
               </select>
             </label>
             <p className="summary">Longest fiscal year: {policy.max_year_months} months.</p>
+            <p className="summary">
+              First year of a business:{" "}
+              {policy.first_year_max_months === null ? "no longer year allowed" : `up to ${policy.first_year_max_months} months`}
+              . Final year of a business that ceases:{" "}
+              {policy.cessation_max_months === null ? "no longer year allowed" : `up to ${policy.cessation_max_months} months`}.
+            </p>
           </div>
         </div>
       )}

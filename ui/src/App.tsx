@@ -10,6 +10,7 @@ import { CreateVaultScreen } from "./CreateVaultScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
 import { JournalScreen } from "./JournalScreen";
 import { OpenVaultScreen } from "./OpenVaultScreen";
+import { PacksScreen } from "./PacksScreen";
 import { PayablesScreen } from "./PayablesScreen";
 import { PeriodsScreen } from "./PeriodsScreen";
 import { PostingListScreen } from "./PostingListScreen";
@@ -57,6 +58,7 @@ export type Screen =
   | "postings"
   | "create_vault"
   | "open_vault"
+  | "packs"
   | "vault";
 
 // What a report cell asks the Posting list to open, and where Esc returns:
@@ -105,6 +107,7 @@ const START_SCREENS: Entry[] = [
   { screen: "open_vault", label: "Open vault", key: "8" },
 ];
 const COMMON_SCREENS: Entry[] = [
+  { screen: "packs", label: "Packs and rates", key: "N" },
   { screen: "vault", label: "Backup and restore", key: "9" },
   { screen: "selfcheck", label: "Self-check", key: "4" },
 ];
@@ -141,6 +144,7 @@ const BY_KEY_CODE: Record<string, Screen> = {
   KeyG: "slices",
   KeyY: "year_end",
   KeyU: "users",
+  KeyN: "packs",
 };
 
 export function titleId(screen: Screen): string {
@@ -301,6 +305,7 @@ export function App() {
           <PostingListScreen active={screen === "postings"} titleId={titleId("postings")} drill={drill} onBack={closeDrill} />
         </Fragment>
       )}
+      <PacksScreen key={sessionId ?? "no-vault"} active={screen === "packs"} titleId={titleId("packs")} />
       <VaultScreen active={screen === "vault"} titleId={titleId("vault")} onNavigate={show} />
       <SelfcheckScreen active={screen === "selfcheck"} titleId={titleId("selfcheck")} />
     </>

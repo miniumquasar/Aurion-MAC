@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import type { ScreenProps } from "./App";
 import { send } from "./channel";
 import type { NewVaultSession } from "./generated/NewVaultSession";
+import type { PackView } from "./generated/PackView";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 import { setSession } from "./session";
@@ -31,6 +32,22 @@ export function CreateVaultScreen({ active, titleId }: ScreenProps) {
   const [created, setCreated] = useState<NewVaultSession | undefined>(undefined);
   const [written, setWritten] = useState(false);
   const inFlight = useRef(false);
+  // "" is a vault with no cartridge; otherwise the id of an installed cartridge, whose latest
+  // pack the vault pins at creation.
+  const [cartridge, setCartridge] = useState("");
+  const [packs, setPacks] = useState<PackView[]>([]);
+
+  // The installed packs are offered each time the screen is shown: installing one needs no vault.
+  useEffect(() => {
+    if (active) {
+      void send({ command: "list_packs", args: {} }, "pack_list").then((reply) => {
+        if (reply.ok) {
+          setPacks(reply.value);
+        }
+      });
+    }
+  }, [active]);
+  const cartridges = [...new Set(packs.map((pack) => pack.cartridge_id))].sort();
 
   const refuse = (code: string, detail?: string) => setNotice({ kind: "refused", code, detail });
 
@@ -63,7 +80,7 @@ export function CreateVaultScreen({ active, titleId }: ScreenProps) {
           owner_name: ownerName.trim(),
           setup_answers: { multi_country: multiCountry, multi_currency: multiCurrency },
           passphrase,
-          cartridge_id: null,
+          cartridge_id: cartridge === "" ? null : cartridge,
         },
       },
       "new_vault_session",
@@ -132,6 +149,21 @@ export function CreateVaultScreen({ active, titleId }: ScreenProps) {
               Your name, as the Owner
               <input value={ownerName} onChange={(event) => setOwnerName(event.target.value)} autoComplete="off" />
             </label>
+            <label>
+              Cartridge (the country rules)
+              <select id="cartridge" value={cartridge} onChange={(event) => setCartridge(event.target.value)}>
+                <option value="">None: a plain set of books</option>
+                {cartridges.map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="summary">
+              A cartridge brings its chart of accounts, rates and rules from an installed pack. Install a pack on the
+              Packs and rates screen first (Alt+N).
+            </p>
           </div>
           <fieldset>
             <legend>Two questions</legend>

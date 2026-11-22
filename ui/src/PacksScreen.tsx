@@ -1,0 +1,394 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+
+import type { ScreenProps } from "./App";
+import { send, today } from "./channel";
+import type { PackInfoView } from "./generated/PackInfoView";
+import type { PackView } from "./generated/PackView";
+import type { RuleVersionView } from "./generated/RuleVersionView";
+import { NO_NOTICE, Notices } from "./Notices";
+import type { Notice } from "./Notices";
+import { useAppState } from "./session";
+
+// The rate on a version, or its words when it is a tombstone or has no rate.
+function rateOf(version: RuleVersionView): string {
+  if (version.tombstone) {
+    return "No longer in force";
+  }
+  try {
+    const payload: unknown = JSON.parse(version.payload);
+    if (typeof payload === "object" && payload !== null && "rate" in payload && typeof payload.rate === "string") {
+      return payload.rate;
+    }
+  } catch {
+    // The payload is shown as text below.
+  }
+  return version.payload;
+}
+
+function versionId(version: RuleVersionView): string {
+  return `${version.cartridge_id}/${version.pack_version}/${version.rule_id}/V${version.version}`;
+}
+
+// The Packs and rates screen: load a signed pack from disk, see what the
+// installed packs hold, and, in a vault, see the rule version in force on a
+// date, set the cartridge's configuration values and upgrade the pin set.
+// Installing a pack changes no vault; only the Owner's upgrade pins one.
+export function PacksScreen({ active, titleId }: ScreenProps) {
+  const { session } = useAppState();
+  const inVault = session !== undefined;
+  const [notice, setNotice] = useState<Notice>(NO_NOTICE);
+  const [path, setPath] = useState("");
+  const [packs, setPacks] = useState<PackView[]>([]);
+  const [info, setInfo] = useState<PackInfoView | undefined>(undefined);
+  const [ruleId, setRuleId] = useState("");
+  const [onDate, setOnDate] = useState(today());
+  const [inForce, setInForce] = useState<{ date: string; pinSet: number; versions: RuleVersionView[] } | undefined>(undefined);
+  const [allVersions, setAllVersions] = useState<RuleVersionView[]>([]);
+  const [settingCartridge, setSettingCartridge] = useState("");
+  const [settingKey, setSettingKey] = useState("");
+  const [settingValue, setSettingValue] = useState("");
+  const inFlight = useRef(false);
+
+  const reload = useCallback(async () => {
+    const listed = await send({ command: "list_packs", args: {} }, "pack_list");
+    if (listed.ok) {
+      setPacks(listed.value);
+    } else {
+      setNotice({ kind: "refused", code: listed.code, detail: listed.detail });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (active) {
+      void reload();
+    }
+  }, [active, reload]);
+
+  // One command at a time: a second press while one is running does nothing.
+  const once = async (work: () => Promise<void>) => {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    try {
+      await work();
+    } finally {
+      inFlight.current = false;
+    }
+  };
+
+  const install = (event: FormEvent) => {
+    event.preventDefault();
+    void once(async () => {
+      const reply = await send({ command: "install_pack", args: { path: path.trim() } }, "pack_view");
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      setNotice({
+        kind: "done",
+        text: `Installed ${reply.value.cartridge_id} pack version ${reply.value.pack_version}. No vault was changed.`,
+      });
+      setPath("");
+      await reload();
+    });
+  };
+
+  const showInfo = (pack: PackView) => {
+    void once(async () => {
+      const reply = await send(
+        { command: "pack_info", args: { cartridge_id: pack.cartridge_id, pack_version: pack.pack_version } },
+        "pack_info",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      setInfo(reply.value);
+      setSettingCartridge(reply.value.cartridge_id);
+    });
+  };
+
+  const pin = (pack: PackView) => {
+    void once(async () => {
+      const reply = await send(
+        { command: "pin_pack_set", args: { packs: [{ cartridge_id: pack.cartridge_id, pack_version: pack.pack_version }] } },
+        "pin_receipt",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      setNotice({
+        kind: "done",
+        text: `The vault now pins ${pack.cartridge_id} pack version ${pack.pack_version} (pin set ${reply.value.pin_set_id}).`,
+      });
+      setInForce(undefined);
+      setAllVersions([]);
+    });
+  };
+
+  const lookUp = (event: FormEvent) => {
+    event.preventDefault();
+    void once(async () => {
+      const rule = ruleId.trim();
+      const found = await send({ command: "rule_in_force", args: { rule_ids: [rule], date: onDate } }, "rule_version_set");
+      if (!found.ok) {
+        setInForce(undefined);
+        setNotice({ kind: "refused", code: found.code, detail: found.detail });
+      } else {
+        setInForce({ date: found.value.date, pinSet: found.value.pin_set_id, versions: found.value.versions });
+        setNotice({ kind: "done", text: `The rule version in force on ${found.value.date} is shown below.` });
+      }
+      const every = await send({ command: "list_rule_versions", args: { rule_id: rule } }, "rule_version_list");
+      setAllVersions(every.ok ? every.value.versions : []);
+    });
+  };
+
+  const saveSetting = (event: FormEvent) => {
+    event.preventDefault();
+    void once(async () => {
+      const reply = await send(
+        {
+          command: "save_vault_setting",
+          args: {
+            change: {
+              kind: "cartridge_setting",
+              cartridge_id: settingCartridge.trim(),
+              key: settingKey.trim(),
+              value: settingValue,
+            },
+          },
+        },
+        "master_data_receipt",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      setNotice({ kind: "done", text: `Saved ${settingKey.trim()} for ${settingCartridge.trim()}.` });
+    });
+  };
+
+  return (
+    <main className="screen" hidden={!active}>
+      <h1 id={titleId} tabIndex={-1}>
+        Packs and rates
+      </h1>
+      <p className="summary">
+        A pack is a signed file that carries a country&apos;s chart of accounts, rates and rules. Installing one changes no
+        vault: only the Owner pins it to a vault. An unsigned or changed pack is refused whole, with its code.
+      </p>
+      <Notices notice={notice} />
+
+      <form className="panel" onSubmit={install} aria-labelledby="install-title">
+        <h2 id="install-title">Install a pack</h2>
+        <div className="fields">
+          <label>
+            Pack file, ending in .aurpack
+            <input
+              id="pack-path"
+              value={path}
+              onChange={(event) => setPath(event.target.value)}
+              placeholder="/Users/you/Downloads/uk-1.aurpack"
+              autoComplete="off"
+              required
+            />
+          </label>
+        </div>
+        <div className="actions">
+          <button type="submit" className="primary">
+            Install pack
+          </button>
+        </div>
+      </form>
+
+      <h2 id="packs-title">Installed packs</h2>
+      {packs.length === 0 ? (
+        <p className="summary">No pack is installed yet.</p>
+      ) : (
+        <table aria-labelledby="packs-title">
+          <thead>
+            <tr>
+              <th scope="col">Cartridge</th>
+              <th scope="col">Kind</th>
+              <th scope="col">Pack version</th>
+              <th scope="col">Module version</th>
+              <th scope="col">Covers from</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {packs.map((pack) => (
+              <tr key={`${pack.cartridge_id}-${pack.pack_version}`}>
+                <th scope="row">{pack.cartridge_id}</th>
+                <td>{pack.kind}</td>
+                <td>{pack.pack_version}</td>
+                <td>{pack.module_version}</td>
+                <td>{pack.covers_from}</td>
+                <td>
+                  <button type="button" onClick={() => showInfo(pack)}>
+                    Details
+                  </button>{" "}
+                  {inVault && (
+                    <button type="button" onClick={() => pin(pack)}>
+                      Pin to this vault
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {info !== undefined && (
+        <section className="panel" aria-labelledby="info-title">
+          <h2 id="info-title">
+            {info.cartridge_id} pack version {info.pack_version}
+          </h2>
+          <p className="summary">
+            Obligations: {info.obligations.length === 0 ? "none" : info.obligations.join(", ")}. Settings the pack
+            declares: {info.configuration_keys.length === 0 ? "none" : info.configuration_keys.join(", ")}.
+          </p>
+          <h3 id="watch-title">Watch list: announced changes that are not law yet</h3>
+          {info.watch_list.length === 0 ? (
+            <p className="summary">The pack lists no announced change.</p>
+          ) : (
+            <table aria-labelledby="watch-title">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Change</th>
+                  <th scope="col">Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                {info.watch_list.map((entry) => (
+                  <tr key={`${entry.date}-${entry.description}`}>
+                    <th scope="row">{entry.date}</th>
+                    <td>{entry.description}</td>
+                    <td>{entry.source}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="summary">A watch-list entry changes no computed value until a pack update makes it a rule.</p>
+        </section>
+      )}
+
+      {inVault && (
+        <>
+          <form className="panel" onSubmit={lookUp} aria-labelledby="lookup-title">
+            <h2 id="lookup-title">Rule version in force on a date</h2>
+            <div className="fields">
+              <label>
+                Rule id
+                <input
+                  id="rule-id"
+                  value={ruleId}
+                  onChange={(event) => setRuleId(event.target.value)}
+                  placeholder="uk.vat.rate.standard"
+                  autoComplete="off"
+                  required
+                />
+              </label>
+              <label>
+                Date
+                <input id="rule-date" value={onDate} onChange={(event) => setOnDate(event.target.value)} autoComplete="off" required />
+              </label>
+            </div>
+            <div className="actions">
+              <button type="submit" className="primary">
+                Show the version in force
+              </button>
+            </div>
+          </form>
+
+          {inForce !== undefined && (
+            <section aria-labelledby="inforce-title">
+              <h3 id="inforce-title">
+                In force on {inForce.date} (pin set {inForce.pinSet})
+              </h3>
+              <table aria-labelledby="inforce-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Rule version id</th>
+                    <th scope="col">Valid from</th>
+                    <th scope="col">Rate</th>
+                    <th scope="col">Source</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inForce.versions.map((version) => (
+                    <tr key={versionId(version)}>
+                      <th scope="row">{versionId(version)}</th>
+                      <td>{version.valid_from}</td>
+                      <td>{rateOf(version)}</td>
+                      <td>{version.source}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          {allVersions.length > 0 && (
+            <section aria-labelledby="versions-title">
+              <h3 id="versions-title">Every version of {allVersions[0].rule_id}</h3>
+              <table aria-labelledby="versions-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Rule version id</th>
+                    <th scope="col">Valid from</th>
+                    <th scope="col">Rate</th>
+                    <th scope="col">Source</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {allVersions.map((version) => (
+                    <tr key={versionId(version)}>
+                      <th scope="row">{versionId(version)}</th>
+                      <td>{version.valid_from}</td>
+                      <td>{rateOf(version)}</td>
+                      <td>{version.source}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          <form className="panel" onSubmit={saveSetting} aria-labelledby="setting-title">
+            <h2 id="setting-title">Cartridge settings</h2>
+            <p className="summary">
+              The Owner sets the values a pack declares. A key the pack does not declare, or a value of the wrong kind, is
+              refused. Choose Details on a pack to see its keys.
+            </p>
+            <div className="fields">
+              <label>
+                Cartridge
+                <input id="setting-cartridge" value={settingCartridge} onChange={(event) => setSettingCartridge(event.target.value)} autoComplete="off" required />
+              </label>
+              <label>
+                Key
+                <input id="setting-key" value={settingKey} onChange={(event) => setSettingKey(event.target.value)} placeholder="vat.scheme" autoComplete="off" required />
+              </label>
+              <label>
+                Value
+                <input id="setting-value" value={settingValue} onChange={(event) => setSettingValue(event.target.value)} autoComplete="off" required />
+              </label>
+            </div>
+            <div className="actions">
+              <button type="submit" className="primary">
+                Save setting
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+    </main>
+  );
+}

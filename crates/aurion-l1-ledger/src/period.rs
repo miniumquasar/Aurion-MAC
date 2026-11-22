@@ -257,12 +257,16 @@ pub struct LockReceipt {
     pub audit_seq: i64,
 }
 
-/// The state of a statutory period; Prepared arrives in S11.
+/// The state of a statutory period: Open, Prepared (a return draft was built for it)
+/// or Finalised.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StatutoryPeriodState {
     /// Open to tax-affecting postings.
     Open,
+    /// Prepared: a return draft was built (S11). A tax-affecting posting into it
+    /// returns it to Open.
+    Prepared,
     /// Finalised: a tax-affecting posting into it is refused.
     Finalised,
 }
@@ -271,6 +275,7 @@ impl StatutoryPeriodState {
     fn as_text(self) -> &'static str {
         match self {
             StatutoryPeriodState::Open => "open",
+            StatutoryPeriodState::Prepared => "prepared",
             StatutoryPeriodState::Finalised => "finalised",
         }
     }
@@ -278,6 +283,7 @@ impl StatutoryPeriodState {
     fn from_text(text: &str) -> Option<Self> {
         match text {
             "open" => Some(StatutoryPeriodState::Open),
+            "prepared" => Some(StatutoryPeriodState::Prepared),
             "finalised" => Some(StatutoryPeriodState::Finalised),
             _ => None,
         }
@@ -1235,64 +1241,182 @@ pub fn define_statutory_period(
     })
 }
 
-/// `l1.period.transition_statutory_period`: Open to Finalised, or Finalised to Open
-/// with a reason; writes `STATUTORY_PERIOD_CHANGED`. Who may do which is decided by
-/// L4 `permissions`.
+/// `l1.period.transition_statutory_period`: Open or Prepared to Finalised, Prepared or
+/// Finalised to Open with a reason; writes `STATUTORY_PERIOD_CHANGED`. Moving to Prepared
+/// is not allowed here: only `prepare_statutory_period_in` does it (S11). Who may do
+/// which is decided by L4 `permissions`.
 ///
-/// Errors: `NotFound`; `TransitionNotAllowed` for the state it is in;
-/// `ReasonRequired` for Finalised to Open with no reason.
+/// Errors: `NotFound`; `TransitionNotAllowed` for the state it is in or for Prepared;
+/// `ReasonRequired` for a move to Open with no reason.
 pub fn transition_statutory_period(
     ledger: &mut LedgerConnection,
     transition: &StatutoryTransition,
     actor: &HumanActor,
     utc: UtcTimestamp,
 ) -> Result<StatutoryPeriodState, LedgerError> {
-    ledger.unit(|unit| {
-        let connection = unit.connection;
-        let current: Option<String> = connection
-            .query_row(
-                "SELECT state FROM l1_statutory_period_state WHERE statutory_period_id = ?1 \
-                 ORDER BY state_id DESC LIMIT 1",
-                [transition.statutory_period_id.0],
+    if transition.to == StatutoryPeriodState::Prepared {
+        return Err(LedgerError::TransitionNotAllowed);
+    }
+    ledger.unit(|unit| transition_in(unit, transition, actor, utc))
+}
+
+/// `l3.report_maps.prepare_return` moves the period Open to Prepared inside its own unit;
+/// this is the one L1 step it uses (`UnitHandle::prepare_statutory_period`).
+///
+/// Errors: `NotFound`; `TransitionNotAllowed` unless the period is Open.
+pub(crate) fn prepare_statutory_period_in(
+    unit: &mut Unit<'_>,
+    statutory_period_id: StatutoryPeriodId,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+) -> Result<(), LedgerError> {
+    let current = current_state(unit.connection, statutory_period_id)?;
+    if current != StatutoryPeriodState::Open {
+        return Err(LedgerError::TransitionNotAllowed);
+    }
+    write_state(
+        unit,
+        statutory_period_id,
+        current,
+        StatutoryPeriodState::Prepared,
+        None,
+        actor,
+        utc,
+    )
+}
+
+/// A tax-affecting posting into a Prepared period returns it to Open (S11), with the
+/// reason that a posting landed in it. Called by the commit pipeline.
+pub(crate) fn reopen_prepared_in(
+    unit: &mut Unit<'_>,
+    intent: &DocumentIntent,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+) -> Result<(), LedgerError> {
+    if intent.tax_components.is_empty() {
+        return Ok(());
+    }
+    let mut hit: Vec<StatutoryPeriodId> = Vec::new();
+    let mut obligations: Vec<String> = Vec::new();
+    for entry in &intent.tax_components {
+        let named: Vec<String> = entry
+            .component
+            .obligation_periods
+            .iter()
+            .map(|period| period.obligation.clone())
+            .collect();
+        let names = if named.is_empty() { vec![MANUAL_OBLIGATION.to_owned()] } else { named };
+        for name in names {
+            if !obligations.contains(&name) {
+                obligations.push(name);
+            }
+        }
+    }
+    for obligation in &obligations {
+        let mut statement = unit.connection.prepare(
+            "SELECT period.statutory_period_id FROM l1_statutory_period AS period \
+             WHERE period.book_id = ?1 AND period.obligation = ?2 AND period.start_date <= ?3 \
+             AND period.end_date >= ?3 AND (SELECT state FROM l1_statutory_period_state AS state \
+             WHERE state.statutory_period_id = period.statutory_period_id \
+             ORDER BY state.state_id DESC LIMIT 1) = 'prepared'",
+        )?;
+        let ids: Vec<i64> = statement
+            .query_map(
+                params![intent.header.book_id.0, obligation, intent.header.dates.date.to_string()],
                 |row| row.get(0),
-            )
-            .optional()?;
-        let current = current
-            .as_deref()
-            .and_then(StatutoryPeriodState::from_text)
-            .ok_or(LedgerError::NotFound)?;
-        if current == transition.to {
-            return Err(LedgerError::TransitionNotAllowed);
+            )?
+            .collect::<Result<_, _>>()?;
+        for id in ids {
+            let id = StatutoryPeriodId(id);
+            if !hit.contains(&id) {
+                hit.push(id);
+            }
         }
-        if transition.to == StatutoryPeriodState::Open && transition.reason.is_none() {
-            return Err(LedgerError::ReasonRequired);
-        }
-        let seq = append(
+    }
+    let reason = Reason::new("a tax-affecting posting landed in the period").map_err(|_| LedgerError::ShapeInvalid)?;
+    for id in hit {
+        write_state(
             unit,
-            "STATUTORY_PERIOD_CHANGED",
-            format!("statutory_period:{}", transition.statutory_period_id),
-            ObjectBuilder::new()
-                .text("from", current.as_text())
-                .text("to", transition.to.as_text())
-                .optional_text(
-                    "reason",
-                    transition.reason.as_ref().map(|reason| reason.as_str().to_owned()),
-                ),
+            id,
+            StatutoryPeriodState::Prepared,
+            StatutoryPeriodState::Open,
+            Some(&reason),
             actor,
             utc,
         )?;
-        connection.execute(
-            "INSERT INTO l1_statutory_period_state (statutory_period_id, state, reason, audit_seq) \
-             VALUES (?1, ?2, ?3, ?4)",
-            params![
-                transition.statutory_period_id.0,
-                transition.to.as_text(),
-                transition.reason.as_ref().map(Reason::as_str),
-                seq
-            ],
-        )?;
-        Ok(transition.to)
-    })
+    }
+    Ok(())
+}
+
+fn current_state(
+    connection: &Connection,
+    statutory_period_id: StatutoryPeriodId,
+) -> Result<StatutoryPeriodState, LedgerError> {
+    let current: Option<String> = connection
+        .query_row(
+            "SELECT state FROM l1_statutory_period_state WHERE statutory_period_id = ?1 \
+             ORDER BY state_id DESC LIMIT 1",
+            [statutory_period_id.0],
+            |row| row.get(0),
+        )
+        .optional()?;
+    current
+        .as_deref()
+        .and_then(StatutoryPeriodState::from_text)
+        .ok_or(LedgerError::NotFound)
+}
+
+fn write_state(
+    unit: &Unit<'_>,
+    statutory_period_id: StatutoryPeriodId,
+    from: StatutoryPeriodState,
+    to: StatutoryPeriodState,
+    reason: Option<&Reason>,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+) -> Result<(), LedgerError> {
+    let seq = append(
+        unit,
+        "STATUTORY_PERIOD_CHANGED",
+        format!("statutory_period:{statutory_period_id}"),
+        ObjectBuilder::new()
+            .text("from", from.as_text())
+            .text("to", to.as_text())
+            .optional_text("reason", reason.map(|reason| reason.as_str().to_owned())),
+        actor,
+        utc,
+    )?;
+    unit.connection.execute(
+        "INSERT INTO l1_statutory_period_state (statutory_period_id, state, reason, audit_seq) \
+         VALUES (?1, ?2, ?3, ?4)",
+        params![statutory_period_id.0, to.as_text(), reason.map(Reason::as_str), seq],
+    )?;
+    Ok(())
+}
+
+fn transition_in(
+    unit: &mut Unit<'_>,
+    transition: &StatutoryTransition,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+) -> Result<StatutoryPeriodState, LedgerError> {
+    let current = current_state(unit.connection, transition.statutory_period_id)?;
+    if current == transition.to {
+        return Err(LedgerError::TransitionNotAllowed);
+    }
+    if transition.to == StatutoryPeriodState::Open && transition.reason.is_none() {
+        return Err(LedgerError::ReasonRequired);
+    }
+    write_state(
+        unit,
+        transition.statutory_period_id,
+        current,
+        transition.to,
+        transition.reason.as_ref(),
+        actor,
+        utc,
+    )?;
+    Ok(transition.to)
 }
 
 /// `l1.period.define_management_slice` (D-50): a named date range for management

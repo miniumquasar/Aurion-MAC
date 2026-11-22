@@ -181,6 +181,22 @@ impl UnitHandle<'_, '_> {
         })
     }
 
+    /// `l1.period.prepare_statutory_period` inside this unit (S11): the one caller is
+    /// `l3.report_maps.prepare_return`. It moves an Open period to Prepared and writes
+    /// `STATUTORY_PERIOD_CHANGED`, whatever the unit's own layer.
+    ///
+    /// Errors: `NotFound`; `TransitionNotAllowed` unless the period is Open.
+    pub fn prepare_statutory_period(
+        &mut self,
+        statutory_period_id: crate::period::StatutoryPeriodId,
+        utc: UtcTimestamp,
+    ) -> Result<(), LedgerError> {
+        let actor = self.actor;
+        self.as_layer(LayerTag::L1, |unit| {
+            crate::period::prepare_statutory_period_in(unit, statutory_period_id, actor, utc)
+        })
+    }
+
     /// `l1.audit.append` inside this unit, as the unit's human.
     pub fn append_audit(&mut self, draft: &AuditEventDraft) -> Result<AuditEventRef, LedgerError> {
         let actor = self.actor.actor_ref();

@@ -364,3 +364,52 @@ fn the_proof_fields_of_a_document_are_stored_and_read_back_unchanged() {
     let receipt = post_invoice(&mut chart, plain.clone(), "inv-plain").expect("posts");
     assert_eq!(document(&chart, receipt.document_id).intent, plain);
 }
+
+#[test]
+fn a_tax_posting_into_a_prepared_period_returns_it_to_open_with_an_audit_row() {
+    use crate::period::{
+        StatutoryPeriodFilter, StatutoryPeriodSpec, StatutoryPeriodState, define_statutory_period,
+        list_statutory_periods, MANUAL_OBLIGATION,
+    };
+    let mut chart = chart_ledger();
+    let id = define_statutory_period(
+        &mut chart.test.ledger,
+        &StatutoryPeriodSpec {
+            book_id: chart.book_id,
+            obligation: MANUAL_OBLIGATION.to_owned(),
+            code: "2030-Q1".to_owned(),
+            start: date("2030-01-01"),
+            end: date("2030-03-31"),
+        },
+        &test_actor(),
+        utc("2030-01-01T09:00:00Z"),
+    )
+    .expect("defines");
+    with_unit(&mut chart.test.ledger, &test_actor(), LayerTag::L3, |unit| {
+        unit.prepare_statutory_period(id, utc("2030-01-02T09:00:00Z"))
+    })
+    .expect("prepares");
+    let state = |chart: &ChartLedger| {
+        list_statutory_periods(
+            &chart.test.ledger,
+            &StatutoryPeriodFilter {
+                book_id: chart.book_id,
+                obligation: None,
+                containing: Some(date("2030-02-01")),
+                state: None,
+            },
+        )
+        .expect("lists")[0]
+            .state
+    };
+    assert_eq!(state(&chart), StatutoryPeriodState::Prepared);
+    // A posting with no tax component leaves the period Prepared.
+    let mut plain = invoice(&chart, 100_000, 0);
+    plain.tax_components.clear();
+    post_invoice(&mut chart, plain, "inv-plain").expect("posts");
+    assert_eq!(state(&chart), StatutoryPeriodState::Prepared);
+    // A tax posting returns it to Open.
+    let intent = invoice(&chart, 100_000, 20_000);
+    post_invoice(&mut chart, intent, "inv-tax").expect("posts");
+    assert_eq!(state(&chart), StatutoryPeriodState::Open);
+}

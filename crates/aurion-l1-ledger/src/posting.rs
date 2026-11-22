@@ -1256,6 +1256,7 @@ pub(crate) fn commit_in(
     check_postings(&intent.intent)?;
     check_control_accounts(unit.connection, &intent.intent)?;
     check_provenance(provenance)?;
+    crate::period::reopen_prepared_in(unit, &intent.intent, actor, utc)?;
     write_document(
         unit,
         &intent.intent,

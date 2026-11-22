@@ -3,4 +3,4 @@
 /**
  * A statutory period's state.
  */
-export type StatutoryStateKind = "open" | "finalised";
+export type StatutoryStateKind = "open" | "prepared" | "finalised";

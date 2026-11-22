@@ -899,3 +899,87 @@ fn the_numbering_scheme_is_continuous_and_only_continuous_until_s12() {
     let update = connection.execute("UPDATE l1_numbering_scheme_version SET scheme = 'per_fiscal_year'", []);
     assert!(update.expect_err("insert-only").to_string().contains("insert-only"));
 }
+
+#[test]
+fn a_statutory_period_is_prepared_only_through_the_prepare_step() {
+    use crate::posting::{LayerTag, with_unit};
+    let mut c = chart_ledger();
+    let spec = StatutoryPeriodSpec {
+        book_id: c.book_id,
+        obligation: MANUAL_OBLIGATION.to_owned(),
+        code: "2030-Q1".to_owned(),
+        start: date("2030-01-01"),
+        end: date("2030-03-31"),
+    };
+    let id = define_statutory_period(&mut c.test.ledger, &spec, &test_actor(), utc("2030-01-01T09:00:00Z"))
+        .expect("defines");
+    let to = |state, reason: Option<&str>| StatutoryTransition {
+        statutory_period_id: id,
+        to: state,
+        reason: reason.map(|text| Reason::new(text).expect("a reason")),
+    };
+    // A person cannot move a period to Prepared directly.
+    assert_eq!(
+        transition_statutory_period(
+            &mut c.test.ledger,
+            &to(StatutoryPeriodState::Prepared, None),
+            &test_actor(),
+            utc("2030-04-01T09:00:00Z"),
+        )
+        .expect_err("not directly")
+        .code(),
+        "TransitionNotAllowed"
+    );
+    let state_of = |c: &ChartLedger| {
+        let filter = StatutoryPeriodFilter {
+            book_id: c.book_id,
+            obligation: None,
+            containing: Some(date("2030-02-15")),
+            state: None,
+        };
+        list_statutory_periods(&c.test.ledger, &filter).expect("lists")[0].state
+    };
+    with_unit(&mut c.test.ledger, &test_actor(), LayerTag::L3, |unit| {
+        unit.prepare_statutory_period(id, utc("2030-04-01T09:01:00Z"))
+    })
+    .expect("prepares");
+    assert_eq!(state_of(&c), StatutoryPeriodState::Prepared);
+    // Preparing twice is refused.
+    assert_eq!(
+        with_unit(&mut c.test.ledger, &test_actor(), LayerTag::L3, |unit| {
+            unit.prepare_statutory_period(id, utc("2030-04-01T09:02:00Z"))
+        })
+        .expect_err("already prepared")
+        .code(),
+        "TransitionNotAllowed"
+    );
+    // Prepared goes to Finalised without a reason, and back to Open only with one.
+    transition_statutory_period(
+        &mut c.test.ledger,
+        &to(StatutoryPeriodState::Finalised, None),
+        &test_actor(),
+        utc("2030-04-02T09:00:00Z"),
+    )
+    .expect("finalises a prepared period");
+    assert_eq!(state_of(&c), StatutoryPeriodState::Finalised);
+    // Open goes to Finalised directly too (INV-S11 step 4).
+    let other = define_statutory_period(
+        &mut c.test.ledger,
+        &StatutoryPeriodSpec {
+            code: "2030-Q2".to_owned(),
+            start: date("2030-04-01"),
+            end: date("2030-06-30"),
+            ..spec
+        },
+        &test_actor(),
+        utc("2030-04-03T09:00:00Z"),
+    )
+    .expect("defines Q2");
+    transition_statutory_period(
+        &mut c.test.ledger,
+        &StatutoryTransition { statutory_period_id: other, to: StatutoryPeriodState::Finalised, reason: None },
+        &test_actor(),
+        utc("2030-04-03T09:01:00Z"),
+    )
+    .expect("open finalises");
+}

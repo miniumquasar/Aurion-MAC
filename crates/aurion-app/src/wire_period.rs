@@ -460,6 +460,8 @@ impl ReopenYearRequest {
 pub enum StatutoryStateKind {
     /// Open to tax-affecting postings.
     Open,
+    /// A return draft was built for the period.
+    Prepared,
     /// Finalised.
     Finalised,
 }
@@ -468,6 +470,7 @@ impl From<StatutoryPeriodState> for StatutoryStateKind {
     fn from(state: StatutoryPeriodState) -> Self {
         match state {
             StatutoryPeriodState::Open => StatutoryStateKind::Open,
+            StatutoryPeriodState::Prepared => StatutoryStateKind::Prepared,
             StatutoryPeriodState::Finalised => StatutoryStateKind::Finalised,
         }
     }
@@ -477,6 +480,7 @@ impl From<StatutoryStateKind> for StatutoryPeriodState {
     fn from(state: StatutoryStateKind) -> Self {
         match state {
             StatutoryStateKind::Open => StatutoryPeriodState::Open,
+            StatutoryStateKind::Prepared => StatutoryPeriodState::Prepared,
             StatutoryStateKind::Finalised => StatutoryPeriodState::Finalised,
         }
     }

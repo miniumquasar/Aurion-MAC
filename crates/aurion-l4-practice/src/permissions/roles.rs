@@ -165,6 +165,7 @@ pub fn authorize_act(session: &Session, facts: &ActFacts) -> Result<(), CommandE
     if let Some((from, to)) = facts.statutory_transition {
         let allowed = match (from, to) {
             (StatutoryPeriodState::Finalised, StatutoryPeriodState::Open) => OWNER,
+            (StatutoryPeriodState::Prepared, StatutoryPeriodState::Open) => REVIEWER_OR_OWNER,
             (_, StatutoryPeriodState::Finalised) => REVIEWER_OR_OWNER,
             _ => POSTING_RIGHTS,
         };

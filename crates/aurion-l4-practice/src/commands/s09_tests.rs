@@ -188,11 +188,17 @@ fn no_rule_in_force_is_reported_not_substituted() {
 #[test]
 fn only_the_owner_installs_and_pins_and_every_user_reads() {
     use crate::permissions::{Role, roles_of};
-    for command in [CommandName::InstallPack, CommandName::PinPackSet] {
+    // The drift report is an Owner act from S10: it reads every posted document (S10).
+    for command in [
+        CommandName::InstallPack,
+        CommandName::PinPackSet,
+        CommandName::DriftReport,
+    ] {
         assert_eq!(roles_of(command), &[Role::Owner], "{command}");
     }
     for command in [
-        CommandName::DriftReport,
+        CommandName::DocumentTax,
+        CommandName::ReproduceDocument,
         CommandName::ListPacks,
         CommandName::RuleInForce,
         CommandName::ListRuleVersions,

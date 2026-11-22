@@ -13,8 +13,8 @@ use aurion_l1_ledger::Date;
 use aurion_l1_ledger::chart::AccountId;
 use aurion_l1_ledger::posting::{DocumentDates, DocumentId, DocumentType, IdempotencyKey};
 use aurion_l2_subledger::documents::{
-    ContactInput, ContactView, DocumentDraftInput, DocumentPreview, DraftLine, TaxCodeInput,
-    TaxCodeView,
+    ContactInput, ContactView, DocumentDraftInput, DocumentPreview, DraftLine, IdentifierState,
+    OriginalLineRef, PartyKind, ReferenceDateOverrideInput, TaxCodeInput, TaxCodeView,
 };
 use aurion_l2_subledger::ids::{AllocationId, ContactId, DraftId, TaxCodeId};
 use aurion_l2_subledger::open_items::{
@@ -138,6 +138,10 @@ pub enum DocumentKind {
     BankReceive,
     /// A transfer between two bank accounts.
     BankTransfer,
+    /// A sales credit note: reduces what a customer owes (S10).
+    SalesCreditNote,
+    /// A purchase credit note: reduces what is owed to a supplier (S10).
+    PurchaseCreditNote,
 }
 
 /// Which side the open items are read for.
@@ -164,6 +168,22 @@ pub struct SaveContactRequest {
     pub name: String,
     /// The state.
     pub state: ContactState,
+    /// The country as typed (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub country: Option<String>,
+    /// The tax identifier as typed (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tax_identifier: Option<String>,
+    /// `unchecked`, `syntax_valid` or `validated:YYYY-MM-DD` (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tax_identifier_state: Option<String>,
+    /// `business` or `consumer` (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub party_kind: Option<String>,
 }
 
 impl SaveContactRequest {
@@ -171,10 +191,23 @@ impl SaveContactRequest {
     pub fn into_args(self) -> Result<SaveContactArgs, CommandFailure> {
         Ok(SaveContactArgs {
             contact: ContactInput {
-                country: None,
-                tax_identifier: None,
-                tax_identifier_state: Default::default(),
-                party_kind: Default::default(),
+                country: self.country.clone(),
+                tax_identifier: self.tax_identifier.clone(),
+                tax_identifier_state: match self.tax_identifier_state.as_deref() {
+                    None | Some("") | Some("unchecked") => IdentifierState::Unchecked,
+                    Some("syntax_valid") => IdentifierState::SyntaxValid,
+                    Some(text) => match text.strip_prefix("validated:") {
+                        Some(on) if on.parse::<Date>().is_ok() => IdentifierState::Validated {
+                            on: on.to_owned(),
+                        },
+                        _ => return Err(failure()),
+                    },
+                },
+                party_kind: match self.party_kind.as_deref() {
+                    None | Some("") | Some("business") => PartyKind::Business,
+                    Some("consumer") => PartyKind::Consumer,
+                    _ => return Err(failure()),
+                },
                 contact_id: self
                     .contact_id
                     .as_deref()
@@ -212,6 +245,14 @@ pub struct ContactRecord {
     pub name: String,
     /// The state.
     pub state: ContactState,
+    /// The country (S10).
+    pub country: Option<String>,
+    /// The tax identifier (S10).
+    pub tax_identifier: Option<String>,
+    /// `unchecked`, `syntax_valid` or `validated:YYYY-MM-DD` (S10).
+    pub tax_identifier_state: String,
+    /// `business` or `consumer` (S10).
+    pub party_kind: String,
 }
 
 impl TryFrom<ContactView> for ContactRecord {
@@ -223,6 +264,17 @@ impl TryFrom<ContactView> for ContactRecord {
             version: counter(view.version)?,
             name: view.name,
             state: by_name(&view.state)?,
+            country: view.country,
+            tax_identifier: view.tax_identifier,
+            tax_identifier_state: match &view.tax_identifier_state {
+                IdentifierState::Unchecked => "unchecked".to_owned(),
+                IdentifierState::SyntaxValid => "syntax_valid".to_owned(),
+                IdentifierState::Validated { on } => format!("validated:{on}"),
+            },
+            party_kind: match view.party_kind {
+                PartyKind::Business => "business".to_owned(),
+                PartyKind::Consumer => "consumer".to_owned(),
+            },
         })
     }
 }
@@ -315,6 +367,8 @@ pub struct TaxCodeRecord {
     pub rounding_level: RoundingLevel,
     /// The state.
     pub state: TaxCodeState,
+    /// The cartridge's own code this code stands for (S10).
+    pub cartridge_code: Option<String>,
 }
 
 impl TryFrom<TaxCodeView> for TaxCodeRecord {
@@ -332,6 +386,7 @@ impl TryFrom<TaxCodeView> for TaxCodeRecord {
             rounding_mode: by_name(&view.rounding_mode)?,
             rounding_level: by_name(&view.rounding_level)?,
             state: by_name(&view.state)?,
+            cartridge_code: view.cartridge_code,
         })
     }
 }
@@ -351,6 +406,22 @@ pub struct DraftLineRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub tax_code_id: Option<String>,
+    /// A human's override of the tax reference date, `YYYY-MM-DD` (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reference_date_override: Option<String>,
+    /// Why the date is overridden; required with an override (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reference_date_reason: Option<String>,
+    /// For a credit note, the posted document whose line this reduces (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub original_document_id: Option<String>,
+    /// For a credit note, the line of that document, from 0 (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub original_line_index: Option<u32>,
 }
 
 /// The arguments of `save_document_draft`: a sales invoice.
@@ -411,8 +482,27 @@ impl SaveDocumentDraftRequest {
             .iter()
             .map(|line| {
                 Ok(DraftLine {
-                    reference_date_override: None,
-                    original_line: None,
+                    reference_date_override: match line
+                        .reference_date_override
+                        .as_deref()
+                        .filter(|text| !text.is_empty())
+                    {
+                        Some(text) => Some(ReferenceDateOverrideInput {
+                            date: parse(text)?,
+                            reason: line.reference_date_reason.clone().unwrap_or_default(),
+                        }),
+                        None => None,
+                    },
+                    original_line: match (
+                        line.original_document_id.as_deref().filter(|id| !id.is_empty()),
+                        line.original_line_index,
+                    ) {
+                        (Some(id), Some(index)) => Some(OriginalLineRef {
+                            document_id: parse::<DocumentId>(id)?,
+                            line_index: i64::from(index),
+                        }),
+                        _ => None,
+                    },
                     account_id: parse::<AccountId>(&line.account_id)?,
                     description: line.description.clone(),
                     amount: MoneyText {
@@ -451,6 +541,8 @@ impl SaveDocumentDraftRequest {
                     DocumentKind::BankSpend => DocumentType::BankSpend,
                     DocumentKind::BankReceive => DocumentType::BankReceive,
                     DocumentKind::BankTransfer => DocumentType::BankTransfer,
+                    DocumentKind::SalesCreditNote => DocumentType::SalesCreditNote,
+                    DocumentKind::PurchaseCreditNote => DocumentType::PurchaseCreditNote,
                 },
                 contact_id: self
                     .contact_id
@@ -503,6 +595,10 @@ pub struct PreviewLineRecord {
     pub tax: String,
     /// Net plus tax.
     pub gross: String,
+    /// The tax reference date applied, when a cartridge computed one (S10).
+    pub reference_date: Option<String>,
+    /// The computed date a human's override replaced (S10).
+    pub computed_date: Option<String>,
 }
 
 /// What the kernel computed for a draft.
@@ -536,6 +632,8 @@ impl TryFrom<DocumentPreview> for PreviewRecord {
                         net: line.net.text,
                         tax: line.tax.text,
                         gross: line.gross.text,
+                        reference_date: line.reference_date,
+                        computed_date: line.computed_date,
                     })
                 })
                 .collect::<Result<Vec<_>, CommandFailure>>()?,

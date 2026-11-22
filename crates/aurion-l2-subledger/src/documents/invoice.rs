@@ -113,6 +113,12 @@ pub struct PreviewLine {
     pub tax: MoneyText,
     /// Net plus tax.
     pub gross: MoneyText,
+    /// The tax reference date applied to the line, when a cartridge computed one (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_date: Option<String>,
+    /// The date the cartridge computed before a human's override, when there is one (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub computed_date: Option<String>,
 }
 
 /// What the kernel computed for a draft; nothing was written.
@@ -175,7 +181,7 @@ fn ensure_bank(
     }
 }
 
-pub(crate) fn money_text(money: Money) -> MoneyText {
+pub fn money_text(money: Money) -> MoneyText {
     let exponent = usize::from(money.currency.exponent());
     let digits = money.minor.unsigned_abs().to_string();
     let body = if exponent == 0 {
@@ -585,6 +591,8 @@ fn build_payment_intent(
             net: shown.clone(),
             tax: zero.clone(),
             gross: shown.clone(),
+            reference_date: None,
+            computed_date: None,
         }],
         net_total: shown.clone(),
         tax_total: zero,
@@ -674,6 +682,8 @@ fn build_transfer_intent(
             net: shown.clone(),
             tax: zero.clone(),
             gross: shown.clone(),
+            reference_date: None,
+            computed_date: None,
         }],
         net_total: shown.clone(),
         tax_total: zero,
@@ -912,6 +922,11 @@ pub fn build_intent(
             net: money_text(outcome.net),
             tax: money_text(outcome.tax),
             gross: money_text(outcome.gross),
+            reference_date: result.reference_dates.get(index).map(ToString::to_string),
+            computed_date: match (&line.reference_date_override, result.computed_dates.get(index)) {
+                (Some(_), Some(computed)) => Some(computed.to_string()),
+                _ => None,
+            },
         });
     }
     // The contact side carries the gross: debited for a sale, credited for a purchase.

@@ -35,7 +35,9 @@ impl ConfigError {
 }
 
 /// Checks `value` for `key` of `cartridge_id` against the schema of the pack
-/// the vault's current pin set holds, through the compiled cartridge.
+/// the vault's current pin set holds, through the compiled cartridge. `current` holds the
+/// values already saved for the cartridge: the cartridge sees them with the new value, so a
+/// rule between two keys is checked (S10).
 ///
 /// # Errors
 /// `CartridgeNotPinned`, `UnknownCartridge` and `ConfigurationInvalid`.
@@ -43,6 +45,7 @@ pub fn check_cartridge_configuration(
     connection: &Connection,
     cartridges: &[&dyn Cartridge],
     cartridge_id: &str,
+    current: &ConfigurationValues,
     key: &str,
     value: &str,
 ) -> Result<(), ConfigError> {
@@ -69,7 +72,7 @@ pub fn check_cartridge_configuration(
     let schema = schema_from_value(&parsed).map_err(|error| {
         ConfigError::Store(format!("a stored schema is invalid: {}", error.code()))
     })?;
-    let mut values = ConfigurationValues::default();
+    let mut values = current.clone();
     values.0.insert(key.to_owned(), value.to_owned());
     let issues = cartridge.check_configuration(&schema, &values);
     if let Some(issue) = issues.first() {
@@ -138,7 +141,14 @@ mod tests {
     }
 
     fn check(ledger: &LedgerConnection, key: &str, value: &str) -> Result<(), ConfigError> {
-        check_cartridge_configuration(ledger.sqlite(), &compiled_cartridges(), TP_ID, key, value)
+        check_cartridge_configuration(
+            ledger.sqlite(),
+            &compiled_cartridges(),
+            TP_ID,
+            &ConfigurationValues::default(),
+            key,
+            value,
+        )
     }
 
     #[test]
@@ -164,6 +174,7 @@ mod tests {
             ledger.sqlite(),
             &compiled_cartridges(),
             crate::registry::TP_OVERLAY_ID,
+            &ConfigurationValues::default(),
             "cash",
             "true",
         )
@@ -173,6 +184,7 @@ mod tests {
             ledger.sqlite(),
             &compiled_cartridges(),
             "nowhere",
+            &ConfigurationValues::default(),
             "cash",
             "true",
         )

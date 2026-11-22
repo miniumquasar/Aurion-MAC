@@ -177,11 +177,87 @@ pub struct PinReceiptView {
     pub audit_seq: i64,
 }
 
-/// The documents a pin-set change would re-price. Empty until S10.
+/// One posted document that would price differently under the newer pin set (S10).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DriftDocumentView {
+    pub document_id: String,
+    /// The rule version ids the document stored.
+    pub stored: Vec<String>,
+    /// The ids the newer pin set resolves for the same reference dates; `none` for a rule
+    /// with no version in force.
+    pub now_resolves: Vec<String>,
+    /// The module version the document stored, `<cartridge>:<number>`.
+    pub stored_module: String,
+    #[ts(type = "number")]
+    pub latest_module: u64,
+}
+
+/// The documents a pin-set change would re-price.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct DriftReportView {
-    pub documents: Vec<String>,
+    pub documents: Vec<DriftDocumentView>,
+}
+
+/// The arguments of `document_tax` and `reproduce_document`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentTaxArgs {
+    /// The posted document, as the id text of its receipt.
+    pub document_id: String,
+}
+
+/// One tax component as the screens show it (S10).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TaxComponentView {
+    #[ts(type = "number")]
+    pub line_index: i64,
+    #[ts(type = "number")]
+    pub component_id: i64,
+    pub role: String,
+    pub base: String,
+    pub tax: String,
+    pub rate: String,
+    pub rule_version_ids: Vec<String>,
+}
+
+/// The tax reference date of one line, with the override or the mark that applies.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ReferenceDateView {
+    #[ts(type = "number")]
+    pub line_index: i64,
+    pub reference_date: String,
+    /// The date the cartridge computed, when a human overrode it.
+    pub computed_date: Option<String>,
+    /// Why, when a human overrode it.
+    pub override_reason: Option<String>,
+    /// A credit note line with no original line.
+    pub no_original: bool,
+}
+
+/// What a posted document stored about its tax.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DocumentTaxView {
+    pub document_id: String,
+    pub pin_set_id: Option<String>,
+    pub module_versions: Vec<String>,
+    pub reference_dates: Vec<ReferenceDateView>,
+    pub components: Vec<TaxComponentView>,
+}
+
+/// What `reproduce_document` recomputed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ReproduceView {
+    pub document_id: String,
+    /// Whether the recomputed components equal the stored ones.
+    pub equals_stored: bool,
+    pub components: Vec<TaxComponentView>,
 }
 
 /// One rule version as the screens show it.
@@ -365,6 +441,8 @@ fn pin_set(
     let book = session.book_id();
     let (ledger, actor) = session.parts();
     let receipt = pin_pack_set(ledger, book, &loaded, actor, clock.now()).map_err(pin_failure)?;
+    // The new pin set may offer cartridge tax codes the vault does not have yet (S10).
+    super::cartridge_tax::seed_cartridge_tax_codes(ledger, actor, clock.now())?;
     Ok(PinReceiptView {
         pin_set_id: receipt.pin_set_id,
         audit_seq: receipt.audit_seq,
@@ -372,17 +450,126 @@ fn pin_set(
 }
 
 fn drift(
-    _session: Option<&mut Session>,
+    session: Option<&mut Session>,
     arguments: DriftReportArgs,
     _clock: &dyn Clock,
     _config: &PackConfig,
 ) -> Result<DriftReportView, CommandError> {
-    let report = aurion_l3_jurisdiction::drift_report(
-        arguments.previous_pin_set,
+    let session = session.ok_or(CommandError::NoSession)?;
+    let entries = aurion_l3_jurisdiction::tax_module::drift_report(
+        session.connection(),
         arguments.current_pin_set,
-    );
+    )?;
     Ok(DriftReportView {
-        documents: report.documents,
+        documents: entries
+            .into_iter()
+            .map(|entry| DriftDocumentView {
+                document_id: entry.document_id.to_string(),
+                stored: entry.stored,
+                now_resolves: entry.now_resolves,
+                stored_module: entry.stored_module,
+                latest_module: entry.latest_module,
+            })
+            .collect(),
+    })
+}
+
+fn document_id_of(text: &str) -> Result<aurion_l1_ledger::posting::DocumentId, CommandError> {
+    text.parse().map_err(|_| CommandError::ShapeInvalid)
+}
+
+fn component_views(
+    components: &[(i64, aurion_l1_ledger::posting::TaxComponent)],
+    currency: aurion_money::CurrencyCode,
+) -> Vec<TaxComponentView> {
+    let text = |minor: i64| {
+        aurion_l2_subledger::documents::money_text(aurion_money::Money { minor, currency }).text
+    };
+    components
+        .iter()
+        .map(|(line_index, component)| TaxComponentView {
+            line_index: *line_index,
+            component_id: component.component_id,
+            role: format!("{:?}", component.role),
+            base: text(component.base_minor),
+            tax: text(component.tax_minor),
+            rate: component.rate.clone(),
+            rule_version_ids: component.rule_version_ids.clone(),
+        })
+        .collect()
+}
+
+fn document_tax(
+    session: Option<&mut Session>,
+    arguments: DocumentTaxArgs,
+    _clock: &dyn Clock,
+    _config: &PackConfig,
+) -> Result<DocumentTaxView, CommandError> {
+    let session = session.ok_or(CommandError::NoSession)?;
+    let document = document_id_of(&arguments.document_id)?;
+    let book = aurion_l1_ledger::chart::book(session.connection())?;
+    let view = aurion_l1_ledger::posting::list_documents(
+        session.connection(),
+        &aurion_l1_ledger::posting::DocumentFilter {
+            book_id: book.book_id,
+            document_type: None,
+            journal_code: None,
+            range: None,
+        },
+    )?
+    .into_iter()
+    .find(|candidate| candidate.document_id == document)
+    .ok_or(CommandError::Ledger(aurion_l1_ledger::LedgerError::NotFound))?;
+    let header = &view.intent.header;
+    let records: serde_json::Value = header
+        .reference_date_overrides
+        .as_deref()
+        .and_then(|text| serde_json::from_str(text).ok())
+        .unwrap_or_else(|| serde_json::json!([]));
+    let reference_dates = records
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|record| {
+            Some(ReferenceDateView {
+                line_index: record["line"].as_i64()?,
+                reference_date: record["reference_date"].as_str()?.to_owned(),
+                computed_date: record["computed"].as_str().map(str::to_owned),
+                override_reason: record["override_reason"].as_str().map(str::to_owned),
+                no_original: record["no_original"].as_bool().unwrap_or(false),
+            })
+        })
+        .collect();
+    let components: Vec<(i64, aurion_l1_ledger::posting::TaxComponent)> = view
+        .intent
+        .tax_components
+        .iter()
+        .map(|entry| (entry.line_index, entry.component.clone()))
+        .collect();
+    Ok(DocumentTaxView {
+        document_id: arguments.document_id,
+        pin_set_id: header.pin_set_id.clone(),
+        module_versions: header.module_versions.clone(),
+        reference_dates,
+        components: component_views(&components, book.base_currency),
+    })
+}
+
+fn reproduce_document(
+    session: Option<&mut Session>,
+    arguments: DocumentTaxArgs,
+    _clock: &dyn Clock,
+    _config: &PackConfig,
+) -> Result<ReproduceView, CommandError> {
+    let session = session.ok_or(CommandError::NoSession)?;
+    let document = document_id_of(&arguments.document_id)?;
+    let currency = aurion_l1_ledger::chart::book(session.connection())?.base_currency;
+    let reproduced = aurion_l3_jurisdiction::tax_module::reproduce(session.connection(), document)
+        .map_err(|error| CommandError::Other(format!("{error:?}")))?;
+    Ok(ReproduceView {
+        document_id: arguments.document_id,
+        equals_stored: reproduced.equals_stored,
+        components: component_views(&reproduced.components, currency),
     })
 }
 
@@ -571,7 +758,9 @@ where
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add_pack(commands, CommandName::InstallPack, OWNER, true, install)?;
     add_pack(commands, CommandName::PinPackSet, OWNER, false, pin_set)?;
-    add_pack(commands, CommandName::DriftReport, READERS, true, drift)?;
+    add_pack(commands, CommandName::DriftReport, OWNER, false, drift)?;
+    add_pack(commands, CommandName::DocumentTax, READERS, false, document_tax)?;
+    add_pack(commands, CommandName::ReproduceDocument, READERS, false, reproduce_document)?;
     add_pack(commands, CommandName::ListPacks, READERS, true, list_packs)?;
     add_pack(commands, CommandName::RuleInForce, READERS, false, rule_in_force)?;
     add_pack(commands, CommandName::ListRuleVersions, READERS, false, list_rule_versions)?;

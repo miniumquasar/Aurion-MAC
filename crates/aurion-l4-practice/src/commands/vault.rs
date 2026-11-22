@@ -637,6 +637,8 @@ impl Commands {
                 }
                 other_error => other(other_error.code()),
             })?;
+            // One vault tax code for each code the cartridge offers (S10).
+            super::cartridge_tax::seed_cartridge_tax_codes(&mut ledger, &actor, utc)?;
         }
         // The row's reference and digest derive only from the fixed creation
         // inputs and the book: no vault id, key, salt or nonce (D-173).
@@ -1013,13 +1015,20 @@ fn template_accounts(
                 "expense" => AccountType::Expense,
                 _ => return Err(other("ContentInvalid")),
             };
+            // An account the pack's role map names for a tax role carries the Tax control flag.
+            let mut flags = std::collections::BTreeSet::new();
+            if data.roles.entries.iter().any(|entry| {
+                entry.account == account.code && entry.role != "rounding_difference"
+            }) {
+                flags.insert(aurion_l1_ledger::chart::AccountFlag::ControlTax);
+            }
             Ok(AccountInput {
                 account_id: None,
                 code: account.code.clone(),
                 name: account.name.clone(),
                 alt_name: None,
                 account_type,
-                flags: std::collections::BTreeSet::new(),
+                flags,
                 analysis_class: None,
                 active: true,
             })

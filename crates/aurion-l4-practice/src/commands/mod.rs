@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::permissions::{self, Role, Session, SessionView};
 
 pub mod args;
+pub(crate) mod cartridge_tax;
 mod handlers;
 mod handlers_s08;
 mod handlers_s09;
@@ -176,6 +177,10 @@ pub enum CommandName {
     ListRuleVersions,
     /// Reads a pack's obligations, configuration keys and watch list (S09).
     PackInfo,
+    /// Reads the tax components, proof fields and reference dates of a posted document (S10).
+    DocumentTax,
+    /// Recomputes a posted document from its stored module version and rule versions (S10).
+    ReproduceDocument,
 }
 
 impl CommandName {
@@ -248,6 +253,8 @@ impl CommandName {
         CommandName::RuleInForce,
         CommandName::ListRuleVersions,
         CommandName::PackInfo,
+        CommandName::DocumentTax,
+        CommandName::ReproduceDocument,
     ];
 
     /// The name as it is written on the channel.
@@ -320,6 +327,8 @@ impl CommandName {
             CommandName::RuleInForce => "rule_in_force",
             CommandName::ListRuleVersions => "list_rule_versions",
             CommandName::PackInfo => "pack_info",
+            CommandName::DocumentTax => "document_tax",
+            CommandName::ReproduceDocument => "reproduce_document",
         }
     }
 
@@ -396,7 +405,9 @@ impl CommandName {
             | CommandName::ListPacks
             | CommandName::RuleInForce
             | CommandName::ListRuleVersions
-            | CommandName::PackInfo => None,
+            | CommandName::PackInfo
+            | CommandName::DocumentTax
+            | CommandName::ReproduceDocument => None,
         }
     }
 }
@@ -816,5 +827,7 @@ mod s09_tests;
 pub use self::handlers_s09::{
     DriftReportArgs, DriftReportView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,
     PackInfoArgs, PackInfoView, PackRef, PackView, PinPackSetArgs, PinReceiptView,
-    RuleInForceArgs, RuleVersionListView, RuleVersionSetView, RuleVersionView, WatchEntryView,
+    DocumentTaxArgs, DocumentTaxView, DriftDocumentView, ReferenceDateView, ReproduceView,
+    RuleInForceArgs, RuleVersionListView, RuleVersionSetView, RuleVersionView, TaxComponentView,
+    WatchEntryView,
 };

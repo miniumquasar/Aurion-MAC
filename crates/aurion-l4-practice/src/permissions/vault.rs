@@ -271,10 +271,16 @@ pub fn save_vault_setting(
             key,
             value,
         } => {
+            let current = crate::commands::cartridge_tax::configuration_of(
+                session.connection().sqlite(),
+                cartridge_id,
+            )
+            .map_err(|_| CommandError::Other("Store".to_owned()))?;
             aurion_l3_jurisdiction::config::check_cartridge_configuration(
                 session.connection().sqlite(),
                 &aurion_l3_jurisdiction::registry::compiled_cartridges(),
                 cartridge_id,
+                &current,
                 key,
                 value,
             )

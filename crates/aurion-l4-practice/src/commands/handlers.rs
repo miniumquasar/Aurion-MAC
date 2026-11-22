@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use aurion_l1_ledger::posting::ProvenanceFacts;
 use aurion_l2_subledger::documents::{
-    self, ContactView, DocumentPreview, ManualTaxDeterminer, TaxCodeView,
+    self, ContactView, DocumentPreview, TaxCodeView,
 };
 use aurion_l2_subledger::ids::{DraftId, MatchId};
 use aurion_l2_subledger::matching::{
@@ -29,6 +29,7 @@ use aurion_l2_subledger::open_items::{
     self, AgedBuckets, AgedList, AgedListQuery, AllocationReceipt, OpenItem,
 };
 
+use super::cartridge_tax::determiner_for;
 use super::args::{
     AgedListArgs, AllocateArgs, CodeStatementLineArgs, ConfirmMatchArgs, FinaliseReconciliationArgs,
     FindCandidatesArgs, ImportBankCsvArgs, ListReconciliationsArgs, ListStatementLinesArgs,
@@ -275,7 +276,6 @@ fn drill_down(
     )?)
 }
 
-const DETERMINER: ManualTaxDeterminer = ManualTaxDeterminer;
 
 fn save_contact(
     session: &mut Session,
@@ -337,10 +337,11 @@ fn preview_document(
     arguments: PreviewDocumentArgs,
     _clock: &dyn Clock,
 ) -> Result<DocumentPreview, CommandError> {
+    let determiner = determiner_for(session)?;
     Ok(documents::preview_document(
         session.connection(),
         arguments.draft_id,
-        &DETERMINER,
+        &determiner,
     )?)
 }
 
@@ -350,7 +351,8 @@ fn post_document(
     clock: &dyn Clock,
 ) -> Result<CommitReceipt, CommandError> {
     let (today, utc) = (clock.today(), clock.now());
-    if let Ok(built) = documents::build_intent(session.connection(), arguments.draft_id, &DETERMINER) {
+    let determiner = determiner_for(session)?;
+    if let Ok(built) = documents::build_intent(session.connection(), arguments.draft_id, &determiner) {
         let accounts: Vec<_> = built.intent.postings.iter().map(|line| line.account_id).collect();
         let mut facts = ActFacts::of(CommandName::PostDocument);
         facts.adjustment = built.intent.header.adjustment;
@@ -367,7 +369,7 @@ fn post_document(
         &arguments.idempotency_key,
         utc,
         today,
-        &DETERMINER,
+        &determiner,
     )?)
 }
 
@@ -377,6 +379,7 @@ fn reverse_document(
     clock: &dyn Clock,
 ) -> Result<CommitReceipt, CommandError> {
     let utc = clock.now();
+    let determiner = determiner_for(session)?;
     let facts = reversal_facts(session, arguments.document_id, CommandName::ReverseDocument)?;
     permissions::authorize_act(session, &facts)?;
     let (ledger, actor) = session.parts();
@@ -387,7 +390,7 @@ fn reverse_document(
         actor,
         &arguments.idempotency_key,
         utc,
-        &DETERMINER,
+        &determiner,
     )?)
 }
 
@@ -476,6 +479,7 @@ fn code_statement_line(
     clock: &dyn Clock,
 ) -> Result<documents::CodingReceipt, CommandError> {
     let (today, utc) = (clock.today(), clock.now());
+    let determiner = determiner_for(session)?;
     let mut facts = ActFacts::of(CommandName::CodeStatementLine);
     facts.restricted_equity = touches_restricted(session, &[arguments.coding.account_id])?;
     permissions::authorize_act(session, &facts)?;
@@ -489,7 +493,7 @@ fn code_statement_line(
         &arguments.idempotency_key,
         utc,
         today,
-        &DETERMINER,
+        &determiner,
     )?)
 }
 

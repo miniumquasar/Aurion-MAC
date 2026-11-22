@@ -289,15 +289,56 @@ impl PinnedTaxDeterminer {
         ledger: &(impl LedgerRead + ?Sized),
         configuration: ConfigurationValues,
     ) -> Result<Option<PinnedTaxDeterminer>, LedgerError> {
+        Self::load_with(ledger, |_| Ok(configuration))
+    }
+
+    /// Like [`PinnedTaxDeterminer::load`], taking the configuration values from
+    /// `configuration`, which is given the id of the pinned cartridge.
+    ///
+    /// # Errors
+    /// An L1 error when the vault cannot be read, or the one `configuration` returns.
+    pub fn load_with(
+        ledger: &(impl LedgerRead + ?Sized),
+        configuration: impl FnOnce(&str) -> Result<ConfigurationValues, LedgerError>,
+    ) -> Result<Option<PinnedTaxDeterminer>, LedgerError> {
         let Some(pin_set_id) = current_pin_set(ledger)? else {
             return Ok(None);
         };
-        Ok(
-            load_pinned(ledger, pin_set_id)?.map(|pinned| PinnedTaxDeterminer {
-                pinned,
-                configuration,
-            }),
-        )
+        let Some(pinned) = load_pinned(ledger, pin_set_id)? else {
+            return Ok(None);
+        };
+        let configuration = configuration(&pinned.cartridge_id)?;
+        Ok(Some(PinnedTaxDeterminer {
+            pinned,
+            configuration,
+        }))
+    }
+
+    /// The vault accounts of the output-tax and input-tax roles of the pinned pack: where
+    /// the vault tax codes that stand for the cartridge's codes keep their accounts. The
+    /// input role falls back to the output one when the pack names none.
+    #[must_use]
+    pub fn tax_accounts(&self) -> Option<(AccountId, AccountId)> {
+        let find = |role: &str| {
+            self.pinned
+                .roles
+                .resolve(role, None, None)
+                .and_then(|code| self.pinned.accounts.get(code).copied())
+        };
+        let output = find("output_tax")?;
+        Some((output, find("input_tax").unwrap_or(output)))
+    }
+
+    /// The tax codes the pinned cartridge offers.
+    #[must_use]
+    pub fn tax_codes(&self) -> Vec<aurion_cartridge_api::CartTaxCode> {
+        self.pinned.cartridge.tax_codes()
+    }
+
+    /// The id of the pinned cartridge.
+    #[must_use]
+    pub fn cartridge_id(&self) -> &str {
+        &self.pinned.cartridge_id
     }
 
     /// The pin set this determiner computes under.

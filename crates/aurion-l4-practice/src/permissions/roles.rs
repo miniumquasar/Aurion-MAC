@@ -43,7 +43,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListManagementSlices
         | C::BuildYearEndClose
         | C::ListUsers
-        | C::DriftReport
+        | C::DocumentTax
+        | C::ReproduceDocument
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
@@ -90,6 +91,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::SaveVaultSetting
         | C::InstallPack
         | C::PinPackSet
+        | C::DriftReport
         | C::AcceptRestore => OWNER,
     }
 }

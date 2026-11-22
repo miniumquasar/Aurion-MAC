@@ -20,4 +20,20 @@ name: string,
 /**
  * The state.
  */
-state: ContactState, };
+state: ContactState, 
+/**
+ * The country (S10).
+ */
+country: string | null, 
+/**
+ * The tax identifier (S10).
+ */
+tax_identifier: string | null, 
+/**
+ * `unchecked`, `syntax_valid` or `validated:YYYY-MM-DD` (S10).
+ */
+tax_identifier_state: string, 
+/**
+ * `business` or `consumer` (S10).
+ */
+party_kind: string, };

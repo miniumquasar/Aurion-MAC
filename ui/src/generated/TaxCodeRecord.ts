@@ -46,4 +46,8 @@ rounding_level: RoundingLevel,
 /**
  * The state.
  */
-state: TaxCodeState, };
+state: TaxCodeState, 
+/**
+ * The cartridge's own code this code stands for (S10).
+ */
+cartridge_code: string | null, };

@@ -19,4 +19,12 @@ tax: string,
 /**
  * Net plus tax.
  */
-gross: string, };
+gross: string, 
+/**
+ * The tax reference date applied, when a cartridge computed one (S10).
+ */
+reference_date: string | null, 
+/**
+ * The computed date a human's override replaced (S10).
+ */
+computed_date: string | null, };

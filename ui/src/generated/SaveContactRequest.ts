@@ -16,4 +16,20 @@ name: string,
 /**
  * The state.
  */
-state: ContactState, };
+state: ContactState, 
+/**
+ * The country as typed (S10).
+ */
+country?: string, 
+/**
+ * The tax identifier as typed (S10).
+ */
+tax_identifier?: string, 
+/**
+ * `unchecked`, `syntax_valid` or `validated:YYYY-MM-DD` (S10).
+ */
+tax_identifier_state?: string, 
+/**
+ * `business` or `consumer` (S10).
+ */
+party_kind?: string, };

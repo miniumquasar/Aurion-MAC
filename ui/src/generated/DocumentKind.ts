@@ -3,4 +3,4 @@
 /**
  * The document types a draft can be. A purchase bill enters at S05.
  */
-export type DocumentKind = "sales_invoice" | "purchase_bill" | "customer_receipt" | "supplier_payment" | "bank_spend" | "bank_receive" | "bank_transfer";
+export type DocumentKind = "sales_invoice" | "purchase_bill" | "customer_receipt" | "supplier_payment" | "bank_spend" | "bank_receive" | "bank_transfer" | "sales_credit_note" | "purchase_credit_note";

@@ -360,6 +360,8 @@ fn command_names_are_the_closed_list_of_s09() {
             "rule_in_force",
             "list_rule_versions",
             "pack_info",
+            "document_tax",
+            "reproduce_document",
         ]
     );
     for name in CommandName::ALL {
@@ -408,7 +410,6 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
             CommandName::InstallPack
                 | CommandName::ListPacks
                 | CommandName::PackInfo
-                | CommandName::DriftReport
         ) {
             continue;
         }

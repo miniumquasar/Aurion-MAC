@@ -46,9 +46,9 @@ use aurion_l4_practice::commands::vault::{
 };
 use aurion_l4_practice::commands::{
     CommandName, CommandOutcome, CommandPayload, CommandRequest, DriftReportArgs, DriftReportView,
-    InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs, PackInfoArgs, PackInfoView, PackView,
-    PinPackSetArgs, PinReceiptView, RuleInForceArgs, RuleVersionListView, RuleVersionSetView,
-    SelfcheckReport, SelfcheckRequest,
+    DocumentTaxArgs, DocumentTaxView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,
+    PackInfoArgs, PackInfoView, PackView, PinPackSetArgs, PinReceiptView, ReproduceView,
+    RuleInForceArgs, RuleVersionListView, RuleVersionSetView, SelfcheckReport, SelfcheckRequest,
 };
 use aurion_l4_practice::permissions::SessionView;
 use aurion_money::MoneyText;
@@ -225,6 +225,10 @@ pub enum CommandArgs {
     ListRuleVersions(ListRuleVersionsArgs),
     /// A pack's obligations, keys and watch list.
     PackInfo(PackInfoArgs),
+    /// The tax components and proof fields of a posted document.
+    DocumentTax(DocumentTaxArgs),
+    /// A posted document recomputed from what it stored.
+    ReproduceDocument(DocumentTaxArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -355,6 +359,10 @@ pub enum CommandResult {
     RuleVersionList(RuleVersionListView),
     /// The answer of `pack_info`.
     PackInfo(PackInfoView),
+    /// The answer of `document_tax`.
+    DocumentTax(DocumentTaxView),
+    /// The answer of `reproduce_document`.
+    ReproduceDocument(ReproduceView),
 }
 
 /// The five account types.
@@ -1405,6 +1413,8 @@ impl CommandArgs {
             CommandArgs::RuleInForce(_) => CommandName::RuleInForce,
             CommandArgs::ListRuleVersions(_) => CommandName::ListRuleVersions,
             CommandArgs::PackInfo(_) => CommandName::PackInfo,
+            CommandArgs::DocumentTax(_) => CommandName::DocumentTax,
+            CommandArgs::ReproduceDocument(_) => CommandName::ReproduceDocument,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1510,6 +1520,8 @@ impl CommandArgs {
             CommandArgs::RuleInForce(request) => payload(&request)?,
             CommandArgs::ListRuleVersions(request) => payload(&request)?,
             CommandArgs::PackInfo(request) => payload(&request)?,
+            CommandArgs::DocumentTax(request) => payload(&request)?,
+            CommandArgs::ReproduceDocument(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1701,6 +1713,10 @@ impl CommandResult {
             CommandName::RuleInForce => CommandResult::RuleVersionSet(read::<RuleVersionSetView>(outcome)?),
             CommandName::ListRuleVersions => CommandResult::RuleVersionList(read::<RuleVersionListView>(outcome)?),
             CommandName::PackInfo => CommandResult::PackInfo(read::<PackInfoView>(outcome)?),
+            CommandName::DocumentTax => CommandResult::DocumentTax(read::<DocumentTaxView>(outcome)?),
+            CommandName::ReproduceDocument => {
+                CommandResult::ReproduceDocument(read::<ReproduceView>(outcome)?)
+            }
             CommandName::ApplyLedgerPolicy
             | CommandName::AddUser
             | CommandName::DisableUser

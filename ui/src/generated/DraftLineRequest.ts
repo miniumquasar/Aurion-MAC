@@ -19,4 +19,20 @@ amount: string,
 /**
  * The line's tax code; absent when the line has none.
  */
-tax_code_id?: string, };
+tax_code_id?: string, 
+/**
+ * A human's override of the tax reference date, `YYYY-MM-DD` (S10).
+ */
+reference_date_override?: string, 
+/**
+ * Why the date is overridden; required with an override (S10).
+ */
+reference_date_reason?: string, 
+/**
+ * For a credit note, the posted document whose line this reduces (S10).
+ */
+original_document_id?: string, 
+/**
+ * For a credit note, the line of that document, from 0 (S10).
+ */
+original_line_index?: number, };

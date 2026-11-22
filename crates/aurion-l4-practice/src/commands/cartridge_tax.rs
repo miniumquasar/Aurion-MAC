@@ -9,7 +9,7 @@ use aurion_l1_ledger::audit::HumanActor;
 use aurion_l1_ledger::posting::ObligationPeriod;
 use aurion_l1_ledger::{LedgerConnection, LedgerError, UtcTimestamp};
 use aurion_l2_subledger::documents::{
-    self, DeterminerError, ManualTaxDeterminer, PeriodRequest, RoundingLevel, RoundingModeName,
+    self, DeterminerError, ManualTaxDeterminer, PeriodRequest, ReleaseAccounts, RoundingLevel, RoundingModeName,
     TaxCodeInput, TaxCodeState, TaxDeterminer, TaxRequest, TaxResult,
 };
 use aurion_l3_jurisdiction::tax_module::PinnedTaxDeterminer;
@@ -27,6 +27,13 @@ pub(crate) enum VaultDeterminer {
 }
 
 impl TaxDeterminer for VaultDeterminer {
+    fn release_accounts(&self) -> Result<ReleaseAccounts, DeterminerError> {
+        match self {
+            VaultDeterminer::Manual(manual) => manual.release_accounts(),
+            VaultDeterminer::Pinned(pinned) => pinned.release_accounts(),
+        }
+    }
+
     fn tax_for_document(&self, request: &TaxRequest) -> Result<TaxResult, DeterminerError> {
         match self {
             VaultDeterminer::Manual(manual) => manual.tax_for_document(request),

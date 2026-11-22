@@ -2350,7 +2350,7 @@ fn allocation_unit_run(
     let provenance = ProvenanceFacts::authored(actor, utc);
     Ok(with_unit(ledger, actor, LayerTag::L2, |unit| {
         let made =
-            aurion_l2_subledger::open_items::allocate_in(unit, &input, &allocation_key, utc)?;
+            aurion_l2_subledger::open_items::allocate_in(unit, &input, &allocation_key, utc, &aurion_l2_subledger::documents::ManualTaxDeterminer)?;
         unit.step_done()?;
         let validated = validate(unit, intent, today)?;
         let journal = unit.commit(

@@ -433,6 +433,14 @@ pub(crate) fn years_in(connection: &Connection, book: BookId) -> Result<Vec<Year
     Ok(years)
 }
 
+/// The lock date of a book, when one is set.
+pub fn lock_date(
+    ledger: &(impl crate::LedgerRead + ?Sized),
+    book: BookId,
+) -> Result<Option<Date>, LedgerError> {
+    lock_in(ledger.read_sql(), book)
+}
+
 pub(crate) fn lock_in(connection: &Connection, book: BookId) -> Result<Option<Date>, LedgerError> {
     let text: Option<String> = connection
         .query_row(

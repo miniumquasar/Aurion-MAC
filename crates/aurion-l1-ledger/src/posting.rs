@@ -100,6 +100,10 @@ pub enum DocumentType {
     /// The year-end close (S08): numbered in journal CL, dated the fiscal year
     /// end, flagged closing, built by `l1.period` and never by a subledger.
     YearEndClose,
+    /// A payment-basis release of deferred tax (S11): numbered in journal GJ, moves
+    /// stored deferred components to the output or input tax account, computes no
+    /// tax and is never reversed directly.
+    TaxRelease,
 }
 
 impl DocumentType {
@@ -117,6 +121,7 @@ impl DocumentType {
             DocumentType::BankReceive => "bank_receive",
             DocumentType::BankTransfer => "bank_transfer",
             DocumentType::YearEndClose => "year_end_close",
+            DocumentType::TaxRelease => "tax_release",
         }
     }
 }
@@ -611,6 +616,7 @@ impl DocumentType {
             DocumentType::BankReceive,
             DocumentType::BankTransfer,
             DocumentType::YearEndClose,
+            DocumentType::TaxRelease,
         ]
         .into_iter()
         .find(|document_type| document_type.as_str() == text)
@@ -623,7 +629,7 @@ impl DocumentType {
     /// of its bank account, which `journal_for` finds.
     fn journal_code(self) -> Option<&'static str> {
         match self {
-            DocumentType::ManualJournal => Some(GENERAL_JOURNAL),
+            DocumentType::ManualJournal | DocumentType::TaxRelease => Some(GENERAL_JOURNAL),
             DocumentType::SalesInvoice | DocumentType::SalesCreditNote => Some(SALES_JOURNAL),
             DocumentType::PurchaseBill | DocumentType::PurchaseCreditNote => {
                 Some(PURCHASE_JOURNAL)

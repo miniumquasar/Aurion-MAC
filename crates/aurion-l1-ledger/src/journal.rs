@@ -360,6 +360,7 @@ pub fn reverse_manual_journal(
             | DocumentType::BankSpend
             | DocumentType::BankReceive
             | DocumentType::BankTransfer
+            | DocumentType::TaxRelease
             | DocumentType::YearEndClose => {
                 return Err(LedgerError::NotAManualJournal);
             }

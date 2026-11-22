@@ -17,9 +17,10 @@ use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use super::release::{Change, release_for};
 use super::{OpenItemSide, open_documents, raw};
 use crate::DocumentError;
-use crate::documents::digest_of;
+use crate::documents::{TaxDeterminer, digest_of};
 use crate::ids::AllocationId;
 
 /// What a person types to allocate: the payment, the invoice or bill, an amount
@@ -44,7 +45,7 @@ pub struct AllocationReceipt {
     pub allocation_id: AllocationId,
     /// The sequence number of its audit row.
     pub audit_seq: i64,
-    /// The tax release committed with it; none before S11.
+    /// The tax release committed with it, when a deferred document was released (S11).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tax_release: Option<CommitReceipt>,
 }
@@ -104,6 +105,7 @@ pub fn allocate_in(
     input: &AllocationInput,
     key: &IdempotencyKey,
     utc: UtcTimestamp,
+    determiner: &dyn TaxDeterminer,
 ) -> Result<AllocationReceipt, DocumentError> {
     if let Some(receipt) = replayed(unit, key)? {
         return Ok(receipt);
@@ -178,14 +180,30 @@ pub fn allocate_in(
          cancels_allocation_id, idempotency_key, audit_seq) VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7)",
         params![id, from_id, to_id, amount, input.date.to_string(), key.as_str(), appended.seq],
     )?;
+    let tax_release = release_for(
+        unit,
+        determiner,
+        &Change {
+            allocation_id: id,
+            key,
+            from,
+            to,
+            amount,
+            direction: 1,
+            allocation_date: input.date,
+            side,
+        },
+        utc,
+    )?;
     Ok(AllocationReceipt {
         allocation_id: AllocationId::from_row(id),
         audit_seq: appended.seq,
-        tax_release: None,
+        tax_release,
     })
 }
 
-/// `l2.open_items.allocate`: [`allocate_in`] in a unit of its own.
+/// `l2.open_items.allocate`: [`allocate_in`] in a unit of its own, for a vault that
+/// defers no tax.
 pub fn allocate(
     ledger: &mut LedgerConnection,
     input: &AllocationInput,
@@ -193,8 +211,21 @@ pub fn allocate(
     key: &IdempotencyKey,
     utc: UtcTimestamp,
 ) -> Result<AllocationReceipt, DocumentError> {
+    allocate_with(ledger, input, actor, key, utc, &crate::documents::ManualTaxDeterminer)
+}
+
+/// `l2.open_items.allocate` with the vault's tax determiner, which a deferred document
+/// needs to post its TaxRelease in the same unit (S11).
+pub fn allocate_with(
+    ledger: &mut LedgerConnection,
+    input: &AllocationInput,
+    actor: &HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+    determiner: &dyn TaxDeterminer,
+) -> Result<AllocationReceipt, DocumentError> {
     with_unit(ledger, actor, LayerTag::L2, |unit| {
-        allocate_in(unit, input, key, utc)
+        allocate_in(unit, input, key, utc, determiner)
     })
 }
 
@@ -209,6 +240,7 @@ pub fn unallocate_in(
     allocation: AllocationId,
     key: &IdempotencyKey,
     utc: UtcTimestamp,
+    determiner: &dyn TaxDeterminer,
 ) -> Result<AllocationReceipt, DocumentError> {
     if let Some(receipt) = replayed(unit, key)? {
         return Ok(receipt);
@@ -249,14 +281,52 @@ pub fn unallocate_in(
          cancels_allocation_id, idempotency_key, audit_seq) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![id, from, to, amount, date.to_string(), allocation.raw(), key.as_str(), appended.seq],
     )?;
+    let book = chart::book(unit)?;
+    let documents = list_documents(
+        unit,
+        &DocumentFilter {
+            book_id: book.book_id,
+            document_type: None,
+            journal_code: None,
+            range: None,
+        },
+    )?;
+    let find = |raw_id: i64| {
+        documents
+            .iter()
+            .find(|document| raw(document.document_id).is_ok_and(|value| value == raw_id))
+            .ok_or(LedgerError::NotFound)
+    };
+    let (from_view, to_view) = (find(from)?, find(to)?);
+    let side = if to_view.intent.header.document_type == DocumentType::SalesInvoice {
+        OpenItemSide::Receivable
+    } else {
+        OpenItemSide::Payable
+    };
+    let tax_release = release_for(
+        unit,
+        determiner,
+        &Change {
+            allocation_id: id,
+            key,
+            from: from_view,
+            to: to_view,
+            amount,
+            direction: -1,
+            allocation_date: date,
+            side,
+        },
+        utc,
+    )?;
     Ok(AllocationReceipt {
         allocation_id: AllocationId::from_row(id),
         audit_seq: appended.seq,
-        tax_release: None,
+        tax_release,
     })
 }
 
-/// `l2.open_items.unallocate`: [`unallocate_in`] in a unit of its own.
+/// `l2.open_items.unallocate`: [`unallocate_in`] in a unit of its own, for a vault that
+/// defers no tax.
 pub fn unallocate(
     ledger: &mut LedgerConnection,
     allocation: AllocationId,
@@ -264,7 +334,19 @@ pub fn unallocate(
     key: &IdempotencyKey,
     utc: UtcTimestamp,
 ) -> Result<AllocationReceipt, DocumentError> {
+    unallocate_with(ledger, allocation, actor, key, utc, &crate::documents::ManualTaxDeterminer)
+}
+
+/// `l2.open_items.unallocate` with the vault's tax determiner (S11).
+pub fn unallocate_with(
+    ledger: &mut LedgerConnection,
+    allocation: AllocationId,
+    actor: &HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+    determiner: &dyn TaxDeterminer,
+) -> Result<AllocationReceipt, DocumentError> {
     with_unit(ledger, actor, LayerTag::L2, |unit| {
-        unallocate_in(unit, allocation, key, utc)
+        unallocate_in(unit, allocation, key, utc, determiner)
     })
 }

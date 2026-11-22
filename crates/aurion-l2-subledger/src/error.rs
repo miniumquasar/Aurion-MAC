@@ -57,6 +57,8 @@ pub enum DocumentError {
     AlreadySuperseded,
     /// A reconciliation that a later one supersedes is read-only (S08).
     Superseded,
+    /// A TaxRelease changes only through un-allocation (S11).
+    TaxReleaseNotReversible,
 }
 
 impl DocumentError {
@@ -81,6 +83,7 @@ impl DocumentError {
             DocumentError::NotFinalised => "NotFinalised",
             DocumentError::AlreadySuperseded => "AlreadySuperseded",
             DocumentError::Superseded => "Superseded",
+            DocumentError::TaxReleaseNotReversible => "TaxReleaseNotReversible",
             DocumentError::AccountNotTaxControl => "AccountNotTaxControl",
             DocumentError::CurrencyMismatch => "CurrencyMismatch",
             DocumentError::Determiner(error) => error.code(),

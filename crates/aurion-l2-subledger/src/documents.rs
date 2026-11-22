@@ -14,7 +14,7 @@ mod types;
 
 pub use self::determiner::{
     DeterminerError, LineComponent, LineTaxResult, ManualTaxDeterminer, PartyFacts, PeriodCause,
-    PeriodRequest, TaxCodeRef, TaxDeterminer, TaxRequest, TaxRequestLine, TaxResult, manual_statutory_period_for,
+    PeriodRequest, ReleaseAccounts, TaxCodeRef, TaxDeterminer, TaxRequest, TaxRequestLine, TaxResult, manual_statutory_period_for,
     manual_statutory_periods, manual_tax_for_document,
 };
 pub use self::coding::{CodingReceipt, LineCoding, code_statement_line, code_statement_line_in};

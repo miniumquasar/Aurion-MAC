@@ -180,9 +180,28 @@ impl From<TaxError> for DeterminerError {
     }
 }
 
+/// The four accounts a TaxRelease posts between (S11): per side, the deferred account
+/// and the account the release moves the tax to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReleaseAccounts {
+    /// The deferred output tax account.
+    pub deferred_output: AccountId,
+    /// The output tax account.
+    pub output: AccountId,
+    /// The deferred input tax account.
+    pub deferred_input: AccountId,
+    /// The input tax account.
+    pub input: AccountId,
+}
+
 /// The only way L2 obtains tax (D-20). L3 implements it over a pinned
 /// cartridge; until then [`ManualTaxDeterminer`] does.
 pub trait TaxDeterminer {
+    /// The accounts a TaxRelease posts between; a determiner that never defers tax
+    /// has none.
+    fn release_accounts(&self) -> Result<ReleaseAccounts, DeterminerError> {
+        Err(DeterminerError::UnsupportedTreatment)
+    }
     /// The tax of every line of a document.
     fn tax_for_document(&self, request: &TaxRequest) -> Result<TaxResult, DeterminerError>;
     /// The statutory periods a document belongs to, per obligation.

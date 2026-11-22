@@ -1078,6 +1078,9 @@ pub fn reverse_in(
     }
     let original = find_document(unit, document)?;
     let document_type = original.intent.header.document_type;
+    if document_type == DocumentType::TaxRelease {
+        return Err(DocumentError::TaxReleaseNotReversible);
+    }
     if !is_supported(document_type) {
         return Err(LedgerError::ShapeInvalid.into());
     }

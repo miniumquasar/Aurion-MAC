@@ -10,6 +10,9 @@
 
 mod aged;
 mod allocation;
+mod release;
+#[cfg(test)]
+mod release_tests;
 #[cfg(test)]
 mod settle_tests;
 
@@ -29,7 +32,8 @@ use crate::ids::ContactId;
 
 pub use self::aged::{AgedBuckets, AgedItem, AgedList, AgedListQuery, AgedRow, aged_list};
 pub use self::allocation::{
-    AllocationInput, AllocationReceipt, allocate, allocate_in, unallocate, unallocate_in,
+    AllocationInput, AllocationReceipt, allocate, allocate_in, allocate_with, unallocate,
+    unallocate_in, unallocate_with,
 };
 
 /// Which side of the ledger a query reads.

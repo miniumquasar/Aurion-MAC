@@ -28,7 +28,7 @@ use aurion_l1_ledger::posting::{
 use aurion_l1_ledger::{Date, LedgerError, LedgerRead};
 use aurion_l2_subledger::documents::{
     DeterminerError, IdentifierState, LineComponent, LineTaxResult, ManualTaxDeterminer,
-    PartyFacts, PartyKind, PeriodRequest, PriceMode, TaxDeterminer, TaxError as L2TaxError,
+    PartyFacts, PartyKind, PeriodRequest, PriceMode, ReleaseAccounts, TaxDeterminer, TaxError as L2TaxError,
     TaxRequest, TaxResult, document_contact, party_facts, posted_draft,
 };
 use aurion_money::Money;
@@ -370,7 +370,31 @@ impl PinnedTaxDeterminer {
     }
 }
 
+impl PinnedTaxDeterminer {
+    fn release_account(&self, role: &str) -> Result<AccountId, DeterminerError> {
+        let code = self
+            .pinned
+            .roles
+            .resolve(role, None, None)
+            .ok_or(DeterminerError::UnsupportedTreatment)?;
+        self.pinned
+            .accounts
+            .get(code)
+            .copied()
+            .ok_or(DeterminerError::UnsupportedTreatment)
+    }
+}
+
 impl TaxDeterminer for PinnedTaxDeterminer {
+    fn release_accounts(&self) -> Result<ReleaseAccounts, DeterminerError> {
+        Ok(ReleaseAccounts {
+            deferred_output: self.release_account("deferred_output_tax")?,
+            output: self.release_account("output_tax")?,
+            deferred_input: self.release_account("deferred_input_tax")?,
+            input: self.release_account("input_tax")?,
+        })
+    }
+
     fn tax_for_document(&self, request: &TaxRequest) -> Result<TaxResult, DeterminerError> {
         let pinned = &self.pinned;
         let kind = kind_of(request.document_type).ok_or(DeterminerError::UnsupportedTreatment)?;
@@ -461,7 +485,10 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                         tax_minor: component.tax.minor,
                         rate: component.rate.clone(),
                         rule_version_ids: component.rule_version_ids.clone(),
-                        deferred: false,
+                        deferred: matches!(
+                            component.role,
+                            CartRole::DeferredOutput | CartRole::DeferredInput
+                        ),
                         obligation_periods: Vec::<ObligationPeriod>::new(),
                     },
                     account: self.account_for(component, &line.tax_code)?,
@@ -674,7 +701,10 @@ pub fn reproduce(
                     tax_minor: component.tax.minor,
                     rate: component.rate.clone(),
                     rule_version_ids: component.rule_version_ids.clone(),
-                    deferred: false,
+                    deferred: matches!(
+                        component.role,
+                        CartRole::DeferredOutput | CartRole::DeferredInput
+                    ),
                     obligation_periods: Vec::new(),
                 },
             )

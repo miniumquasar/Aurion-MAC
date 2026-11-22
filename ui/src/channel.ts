@@ -98,6 +98,7 @@ const MESSAGES: Record<string, string> = {
   ExceedsOpenAmount: "The amount is more than what is still open on the receipt or payment, or on the invoice or bill.",
   SideMismatch: "A receipt can be allocated to an invoice, and a payment to a bill, and no other pairing is allowed.",
   AlreadyUnallocated: "This allocation was already cancelled.",
+  TaxReleaseNotReversible: "A tax release cannot be reversed. Un-allocate the payment instead and the release is undone.",
   LiveAllocations: "This document has allocations. Un-allocate them first, then reverse it.",
   AccountNotBank: "The account is not a bank account. Choose an account with the Bank control flag.",
   AlreadyMatched: "A statement line or ledger item in this match is matched already. Remove that match first.",

@@ -411,13 +411,15 @@ fn allocate(
     clock: &dyn Clock,
 ) -> Result<AllocationReceipt, CommandError> {
     let utc = clock.now();
+    let determiner = determiner_for(session)?;
     let (ledger, actor) = session.parts();
-    Ok(open_items::allocate(
+    Ok(open_items::allocate_with(
         ledger,
         &arguments.allocation,
         actor,
         &arguments.idempotency_key,
         utc,
+        &determiner,
     )?)
 }
 
@@ -427,13 +429,15 @@ fn unallocate(
     clock: &dyn Clock,
 ) -> Result<AllocationReceipt, CommandError> {
     let utc = clock.now();
+    let determiner = determiner_for(session)?;
     let (ledger, actor) = session.parts();
-    Ok(open_items::unallocate(
+    Ok(open_items::unallocate_with(
         ledger,
         arguments.allocation_id,
         actor,
         &arguments.idempotency_key,
         utc,
+        &determiner,
     )?)
 }
 

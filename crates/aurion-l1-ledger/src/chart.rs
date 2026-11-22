@@ -15,7 +15,8 @@ use crate::audit::{self, AuditAction, AuditEventDraft, HumanActor, MasterDataRec
 use crate::canonical::{Canonical, ObjectBuilder};
 use crate::ids::opaque_id;
 use crate::journal::{
-    BANK_JOURNAL_PREFIX, CLOSING_JOURNAL, GENERAL_JOURNAL, PURCHASE_JOURNAL, SALES_JOURNAL,
+    BANK_JOURNAL_PREFIX, CLOSING_JOURNAL, GENERAL_JOURNAL, OPENING_JOURNAL, PURCHASE_JOURNAL,
+    SALES_JOURNAL,
 };
 use crate::period::LedgerPolicy;
 use crate::posting::BookId;
@@ -512,6 +513,10 @@ pub fn create_book_with_policy(
     transaction.execute(
         "INSERT INTO l1_journal (book_id, code, name) VALUES (?1, ?2, 'Closing')",
         params![book_id, CLOSING_JOURNAL],
+    )?;
+    transaction.execute(
+        "INSERT INTO l1_journal (book_id, code, name) VALUES (?1, ?2, 'Opening balances')",
+        params![book_id, OPENING_JOURNAL],
     )?;
     crate::period::seed_policy(&transaction, BookId(book_id), policy, source)?;
     transaction.commit()?;

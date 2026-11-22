@@ -19,3 +19,4 @@ f8510ab8e5f32d25e45ef66b1a493f62705100745b7c27a2c03c318fa5807901  crates/aurion-
 aed7ec566fb92aae00e9e4157b045d4a6a43328a1ae6b1ee4777019ee7e9947c  crates/aurion-l2-subledger/migrations/0018_l2_s11.sql
 c8e06f93ebc065dd2acc75019442f586e78a412462065ee7dee684bac8f4141d  crates/aurion-l3-jurisdiction/migrations/0019_l3_s11.sql
 d288fdbf55000b585ab3a972f86637059d95661d895918d39752d29571dd24ad  crates/aurion-cart-uk/src/modules/v2.rs
+b7ad5c000cf572266110698c8ba7e9e6d01e402e54197a78010b653ed8c9ac5a  crates/aurion-l1-ledger/migrations/0020_l1_s12.sql

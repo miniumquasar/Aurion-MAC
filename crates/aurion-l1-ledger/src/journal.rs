@@ -44,6 +44,9 @@ pub const BANK_JOURNAL_PREFIX: &str = "BK-";
 /// The code of the journal that numbers year-end closes (S08).
 pub const CLOSING_JOURNAL: &str = "CL";
 
+/// The code of the journal that numbers opening balances (S12).
+pub const OPENING_JOURNAL: &str = "OB";
+
 /// One line of a manual journal. The amount is signed text in the book's
 /// base currency: positive is debit, negative is credit (D-39).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -361,6 +364,7 @@ pub fn reverse_manual_journal(
             | DocumentType::BankReceive
             | DocumentType::BankTransfer
             | DocumentType::TaxRelease
+            | DocumentType::OpeningBalance
             | DocumentType::YearEndClose => {
                 return Err(LedgerError::NotAManualJournal);
             }

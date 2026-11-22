@@ -61,6 +61,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0017_l1_s11",
         sql: include_str!("../migrations/0017_l1_s11.sql"),
     },
+    Migration {
+        number: 20,
+        name: "0020_l1_s12",
+        sql: include_str!("../migrations/0020_l1_s12.sql"),
+    },
 ];
 
 /// The migrations of L1 as units for `l0.vault_container.migrate`: opaque

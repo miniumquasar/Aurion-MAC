@@ -20,7 +20,8 @@ use crate::connection::{LedgerRead, Unit};
 use crate::fixtures::FaultPoint;
 use crate::ids::opaque_id;
 use crate::journal::{
-    BANK_JOURNAL_PREFIX, CLOSING_JOURNAL, GENERAL_JOURNAL, JournalId, PURCHASE_JOURNAL, SALES_JOURNAL,
+    BANK_JOURNAL_PREFIX, CLOSING_JOURNAL, GENERAL_JOURNAL, JournalId, OPENING_JOURNAL,
+    PURCHASE_JOURNAL, SALES_JOURNAL,
 };
 use crate::{Date, LedgerConnection, LedgerError, UtcTimestamp};
 
@@ -104,6 +105,10 @@ pub enum DocumentType {
     /// stored deferred components to the output or input tax account, computes no
     /// tax and is never reversed directly.
     TaxRelease,
+    /// The opening balances of a book (S12): numbered in journal OB, balanced with
+    /// no suspense line, accepted on AR, AP, Bank and Tax control accounts, built by
+    /// L2 `documents` and reversed there.
+    OpeningBalance,
 }
 
 impl DocumentType {
@@ -122,6 +127,7 @@ impl DocumentType {
             DocumentType::BankTransfer => "bank_transfer",
             DocumentType::YearEndClose => "year_end_close",
             DocumentType::TaxRelease => "tax_release",
+            DocumentType::OpeningBalance => "opening_balance",
         }
     }
 }
@@ -617,6 +623,7 @@ impl DocumentType {
             DocumentType::BankTransfer,
             DocumentType::YearEndClose,
             DocumentType::TaxRelease,
+            DocumentType::OpeningBalance,
         ]
         .into_iter()
         .find(|document_type| document_type.as_str() == text)
@@ -631,10 +638,9 @@ impl DocumentType {
         match self {
             DocumentType::ManualJournal | DocumentType::TaxRelease => Some(GENERAL_JOURNAL),
             DocumentType::SalesInvoice | DocumentType::SalesCreditNote => Some(SALES_JOURNAL),
-            DocumentType::PurchaseBill | DocumentType::PurchaseCreditNote => {
-                Some(PURCHASE_JOURNAL)
-            }
+            DocumentType::PurchaseBill | DocumentType::PurchaseCreditNote => Some(PURCHASE_JOURNAL),
             DocumentType::YearEndClose => Some(CLOSING_JOURNAL),
+            DocumentType::OpeningBalance => Some(OPENING_JOURNAL),
             DocumentType::CustomerReceipt
             | DocumentType::SupplierPayment
             | DocumentType::BankSpend
@@ -731,13 +737,17 @@ fn check_control_accounts(
     }
     let accepts_ar = matches!(
         intent.header.document_type,
-        DocumentType::SalesInvoice | DocumentType::SalesCreditNote | DocumentType::CustomerReceipt
+        DocumentType::SalesInvoice
+            | DocumentType::SalesCreditNote
+            | DocumentType::CustomerReceipt
+            | DocumentType::OpeningBalance
     );
     let accepts_ap = matches!(
         intent.header.document_type,
         DocumentType::PurchaseBill
             | DocumentType::PurchaseCreditNote
             | DocumentType::SupplierPayment
+            | DocumentType::OpeningBalance
     );
     let accepts_bank = matches!(
         intent.header.document_type,
@@ -746,6 +756,7 @@ fn check_control_accounts(
             | DocumentType::BankSpend
             | DocumentType::BankReceive
             | DocumentType::BankTransfer
+            | DocumentType::OpeningBalance
     );
     for posting in &intent.postings {
         let kind: Option<String> = connection
@@ -1652,9 +1663,7 @@ impl HeaderRow {
                 .transpose()
         };
         let module_versions: Vec<String> = match &self.module_versions {
-            Some(text) => {
-                serde_json::from_str(text).map_err(|_| corrupt("module versions"))?
-            }
+            Some(text) => serde_json::from_str(text).map_err(|_| corrupt("module versions"))?,
             None => Vec::new(),
         };
         let header = IntentHeader {
@@ -1768,6 +1777,8 @@ pub use self::statements::{
 
 #[cfg(test)]
 mod invoice_tests;
+#[cfg(test)]
+mod opening_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

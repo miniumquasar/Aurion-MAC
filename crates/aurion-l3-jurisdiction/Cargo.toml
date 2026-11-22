@@ -12,6 +12,7 @@ publish = false
 test-fixtures = ["aurion-l0-platform/test-fixtures", "aurion-l1-ledger/test-fixtures"]
 
 [dependencies]
+aurion-cart-uk = { workspace = true }
 aurion-cartridge-api = { workspace = true }
 aurion-l0-platform = { workspace = true }
 aurion-l1-ledger = { workspace = true }

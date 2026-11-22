@@ -225,6 +225,7 @@ dependencies = [
 name = "aurion-l3-jurisdiction"
 version = "0.1.0"
 dependencies = [
+ "aurion-cart-uk",
  "aurion-cartridge-api",
  "aurion-l0-platform",
  "aurion-l1-ledger",

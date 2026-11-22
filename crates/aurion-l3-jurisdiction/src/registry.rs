@@ -13,7 +13,7 @@ pub use self::test_cartridge::{TP_ID, TP_OVERLAY_ID};
 /// Every cartridge compiled into this build.
 pub fn compiled_cartridges() -> Vec<&'static dyn Cartridge> {
     #[allow(unused_mut)]
-    let mut cartridges: Vec<&'static dyn Cartridge> = Vec::new();
+    let mut cartridges: Vec<&'static dyn Cartridge> = vec![&aurion_cart_uk::UK];
     #[cfg(any(test, feature = "test-fixtures"))]
     {
         cartridges.push(&test_cartridge::TP);

@@ -1,0 +1,32 @@
+{"rules": [
+  {"rule_id": "uk.vat.rate.standard", "versions": [
+    {"version": 1, "valid_from": "2008-12-01", "payload": {"rate": "0.15"}, "source": "[01 §1.7 #93 para 3.3.1]"},
+    {"version": 2, "valid_from": "2010-01-01", "payload": {"rate": "0.175"}, "source": "[01 §1.7 #93 para 3.3.1][01 §1.7 #94 para 7.1]"},
+    {"version": 3, "valid_from": "2011-01-04", "payload": {"rate": "0.20"}, "source": "[01 §1.7 #94 para 7.1][01 §1.7 #53]"}
+  ]},
+  {"rule_id": "uk.vat.rate.reduced", "versions": [
+    {"version": 1, "valid_from": "2008-12-01", "payload": {"rate": "0.05"}, "source": "[01 §1.7 #93 para 3.3.1]"}
+  ]},
+  {"rule_id": "uk.vat.rate.zero", "versions": [
+    {"version": 1, "valid_from": "2008-12-01", "payload": {"rate": "0.00"}, "source": "[01 §1.7 #93 para 3.3.1]"}
+  ]},
+  {"rule_id": "uk.vat.rate.hospitality", "versions": [
+    {"version": 1, "valid_from": "2020-07-15", "payload": {"rate": "0.05"}, "source": "[01 §1.7 #56]"},
+    {"version": 2, "valid_from": "2021-10-01", "payload": {"rate": "0.125"}, "source": "[01 §1.7 #56]"},
+    {"version": 3, "valid_from": "2022-04-01", "payload": {"rate": "0.20", "follows": "uk.vat.rate.standard"}, "source": "[01 §1.7 #56]"}
+  ]},
+  {"rule_id": "uk.vat.rate.children_family", "versions": [
+    {"version": 1, "valid_from": "2026-06-25", "payload": {"rate": "0.05"}, "source": "[01 §1.7 #57]"},
+    {"version": 2, "valid_from": "2026-09-02", "payload": {"rate": "0.20"}, "source": "[01 §1.7 #57]"}
+  ]},
+  {"rule_id": "uk.vat.rate.dom_elec_gb", "versions": [
+    {"version": 1, "valid_from": "2026-10-01", "payload": {"rate": "0.00"}, "source": "[01 §1.7 #58][01 §1.7 #103]"},
+    {"version": 2, "valid_from": "2027-04-01", "tombstone": true, "source": "[01 §1.7 #58][01 §1.7 #103]"}
+  ]},
+  {"rule_id": "uk.vat.drc_construction", "versions": [
+    {"version": 1, "valid_from": "2021-03-01", "payload": {"in_force": true}, "source": "[01 §1.7 #77][01 §1.7 #98]"}
+  ]},
+  {"rule_id": "uk.vat.pva", "versions": [
+    {"version": 1, "valid_from": "2021-01-01", "payload": {"in_force": true}, "source": "[01 §1.7 #80]"}
+  ]}
+]}

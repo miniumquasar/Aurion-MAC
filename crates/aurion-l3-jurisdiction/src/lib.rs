@@ -14,6 +14,9 @@ pub mod rate_tables;
 pub mod registry;
 pub mod verify;
 
+#[cfg(test)]
+mod uk_tests;
+
 pub use crate::error::PackError;
 pub use crate::pin::{DriftReport, PinError, PinReceipt, drift_report, pin_pack_set};
 pub use crate::rate_tables::{RateError, RuleVersionRecord, RuleVersionSet};

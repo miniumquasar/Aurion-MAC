@@ -275,9 +275,123 @@ pub fn unwrap_key(slots: &KeySlotSet, credential: &Credential) -> Result<Unlocke
     Err(L0Error::WrongKey)
 }
 
+/// One key that may sign a pack: an id and an Ed25519 public key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TrustedKey {
+    pub key_id: &'static str,
+    pub public_key: [u8; 32],
+}
+
+/// The id of the test pack signing key.
+#[cfg(feature = "test-keys")]
+pub const TEST_KEY_ID: &str = "aurion-test-1";
+
+/// The public key of the test pack signing key: RFC 8032 section 7.1,
+/// TEST 1. Its secret key is published in that RFC, so a build that trusts
+/// this key trusts any forged pack; only the `test-keys` feature compiles
+/// it in, and `xtask` fails a release build that enables the feature.
+#[cfg(any(test, feature = "test-keys"))]
+pub const TEST_PUBLIC_KEY: [u8; 32] = [
+    0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe, 0xd3, 0xc9, 0x64, 0x07, 0x3a,
+    0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6, 0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a,
+];
+
+/// The compiled-in set of pack-signing public keys (D-75). It is changed only
+/// by a new app release: no key is loaded at run time or carried in a pack.
+/// The publisher's release key is not yet part of the set (it arrives with
+/// the first release); under `test-keys` the test key is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrustedKeySet {
+    keys: Vec<TrustedKey>,
+}
+
+impl TrustedKeySet {
+    /// The set compiled into this build.
+    pub fn compiled() -> TrustedKeySet {
+        #[allow(unused_mut)]
+        let mut keys: Vec<TrustedKey> = Vec::new();
+        #[cfg(feature = "test-keys")]
+        keys.push(TrustedKey {
+            key_id: TEST_KEY_ID,
+            public_key: TEST_PUBLIC_KEY,
+        });
+        TrustedKeySet { keys }
+    }
+
+    /// A set of the given keys, for the tests of this crate only.
+    #[cfg(test)]
+    pub(crate) fn of(keys: Vec<TrustedKey>) -> TrustedKeySet {
+        TrustedKeySet { keys }
+    }
+
+    /// The key ids of the set.
+    pub fn key_ids(&self) -> Vec<&'static str> {
+        self.keys.iter().map(|key| key.key_id).collect()
+    }
+
+    /// Whether `signature` is a valid Ed25519 signature of `message` by the
+    /// key `key_id` of this set. An id outside the set, a signature of the
+    /// wrong length and a signature that does not verify are all `false`.
+    pub fn verify(&self, key_id: &str, message: &[u8], signature: &[u8]) -> bool {
+        let Some(trusted) = self.keys.iter().find(|key| key.key_id == key_id) else {
+            return false;
+        };
+        let Ok(signature) = <[u8; 64]>::try_from(signature) else {
+            return false;
+        };
+        let Ok(key) = ed25519_dalek::VerifyingKey::from_bytes(&trusted.public_key) else {
+            return false;
+        };
+        key.verify_strict(message, &ed25519_dalek::Signature::from_bytes(&signature))
+            .is_ok()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// RFC 8032 section 7.1, TEST 1: the signature of the empty message.
+    const TEST_SIGNATURE_OF_EMPTY: [u8; 64] = [
+        0xe5, 0x56, 0x43, 0x00, 0xc3, 0x60, 0xac, 0x72, 0x90, 0x86, 0xe2, 0xcc, 0x80, 0x6e, 0x82,
+        0x8a, 0x84, 0x87, 0x7f, 0x1e, 0xb8, 0xe5, 0xd9, 0x74, 0xd8, 0x73, 0xe0, 0x65, 0x22, 0x49,
+        0x01, 0x55, 0x5f, 0xb8, 0x82, 0x15, 0x90, 0xa3, 0x3b, 0xac, 0xc6, 0x1e, 0x39, 0x70, 0x1c,
+        0xf9, 0xb4, 0x6b, 0xd2, 0x5b, 0xf5, 0xf0, 0x59, 0x5b, 0xbe, 0x24, 0x65, 0x51, 0x41, 0x43,
+        0x8e, 0x7a, 0x10, 0x0b,
+    ];
+
+    fn test_set() -> TrustedKeySet {
+        TrustedKeySet::of(vec![TrustedKey {
+            key_id: "k1",
+            public_key: TEST_PUBLIC_KEY,
+        }])
+    }
+
+    #[test]
+    fn the_rfc_8032_test_1_signature_verifies_under_its_key() {
+        assert!(test_set().verify("k1", b"", &TEST_SIGNATURE_OF_EMPTY));
+    }
+
+    #[test]
+    fn a_wrong_message_key_id_or_signature_does_not_verify() {
+        let set = test_set();
+        assert!(!set.verify("k1", b"x", &TEST_SIGNATURE_OF_EMPTY));
+        assert!(!set.verify("other", b"", &TEST_SIGNATURE_OF_EMPTY));
+        let mut flipped = TEST_SIGNATURE_OF_EMPTY;
+        flipped[10] ^= 1;
+        assert!(!set.verify("k1", b"", &flipped));
+        assert!(!set.verify("k1", b"", &TEST_SIGNATURE_OF_EMPTY[..63]));
+    }
+
+    #[test]
+    fn the_compiled_set_holds_the_test_key_only_under_the_test_keys_feature() {
+        let ids = TrustedKeySet::compiled().key_ids();
+        if cfg!(feature = "test-keys") {
+            assert_eq!(ids, vec!["aurion-test-1"]);
+        } else {
+            assert!(ids.is_empty(), "{ids:?}");
+        }
+    }
 
     fn floor() -> KdfParams {
         KdfParams::floor([7; 16])

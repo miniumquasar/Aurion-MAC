@@ -33,6 +33,7 @@ aurion-money = { path = "crates/aurion-money" }
 aes-gcm = "=0.11.1"
 argon2 = "=0.6.0"
 cargo_metadata = "=0.23.1"
+ed25519-dalek = { version = "=3.0.0", default-features = false }
 getrandom = "=0.4.3"
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 rusqlite = { version = "=0.42.0", default-features = false, features = ["bundled-sqlcipher", "backup", "hooks"] }

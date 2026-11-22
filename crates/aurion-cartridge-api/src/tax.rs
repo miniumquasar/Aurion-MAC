@@ -226,6 +226,8 @@ pub enum TaxError {
     RuleMissing(String),
     /// An amount or product was too large.
     Overflow,
+    /// The cartridge has no statutory period for the date (06 section 7.6).
+    NoStatutoryPeriod,
     /// An error of the money type.
     Money(MoneyError),
 }
@@ -272,7 +274,11 @@ pub fn days_between(earlier: &str, later: &str) -> Option<i64> {
 
 /// `numerator / denominator` rounded to a whole number in the direction of
 /// `mode`; the denominator is positive and the arithmetic exact.
-fn round_ratio(numerator: i128, denominator: i128, mode: RoundingMode) -> Result<i64, TaxError> {
+pub(crate) fn round_ratio(
+    numerator: i128,
+    denominator: i128,
+    mode: RoundingMode,
+) -> Result<i64, TaxError> {
     let quotient = numerator / denominator;
     let remainder = numerator % denominator;
     let away = if numerator < 0 {

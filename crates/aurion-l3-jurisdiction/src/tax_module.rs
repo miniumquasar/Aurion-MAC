@@ -234,6 +234,7 @@ fn error_of(error: CartTaxError) -> DeterminerError {
     match error {
         CartTaxError::UnsupportedTreatment => DeterminerError::UnsupportedTreatment,
         CartTaxError::RuleMissing(_) => DeterminerError::NoRuleInForce,
+        CartTaxError::NoStatutoryPeriod => DeterminerError::NoStatutoryPeriod,
         CartTaxError::Overflow => DeterminerError::Tax(L2TaxError::Overflow),
         CartTaxError::Money(error) => DeterminerError::Tax(L2TaxError::Money(error)),
     }

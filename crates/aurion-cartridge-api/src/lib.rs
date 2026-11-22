@@ -7,8 +7,13 @@
 
 use std::collections::BTreeMap;
 
+pub mod release;
 pub mod tax;
 
+pub use crate::release::{
+    CartPeriod, CartPeriodState, PeriodAssignment, PeriodEvent, PeriodFacts, ReturnFacts,
+    ReturnLine, RoutedAmount, release_step, released_to_date,
+};
 pub use crate::tax::{
     CartDates, CartDocumentKind, CartIdentifierState, CartLevel, CartLine, CartPartyFacts,
     CartPartyKind, CartPriceMode, CartRole, CartTaxCode, ComputedComponent, LineNeed, LineRules,
@@ -152,6 +157,28 @@ pub trait Cartridge {
         _facts: &TaxFacts,
         _rules: &[LineRules],
     ) -> Result<TaxTreatment, TaxError> {
+        Err(TaxError::UnsupportedTreatment)
+    }
+
+    /// `l3.cartridge_api.statutory_period_of` (06 section 7.6): the period of
+    /// `obligation` that a component belongs to, with the late-document rule.
+    fn statutory_period_of(
+        &self,
+        _module_version: u64,
+        _obligation: &ObligationId,
+        _facts: &PeriodFacts,
+    ) -> Result<PeriodAssignment, TaxError> {
+        Err(TaxError::UnsupportedTreatment)
+    }
+
+    /// `l3.cartridge_api.return_lines` (06 section 7.8): the lines a box marked
+    /// `code` (the corrections annex) adds to a return draft.
+    fn return_lines(
+        &self,
+        _module_version: u64,
+        _obligation: &ObligationId,
+        _facts: &ReturnFacts,
+    ) -> Result<Vec<ReturnLine>, TaxError> {
         Err(TaxError::UnsupportedTreatment)
     }
 

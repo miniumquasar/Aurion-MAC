@@ -20,10 +20,12 @@ use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use super::determiner::{
-    PeriodCause, PeriodRequest, TaxCodeRef, TaxDeterminer, TaxRequest, TaxRequestLine,
+    PartyFacts, PeriodCause, PeriodRequest, TaxCodeRef, TaxDeterminer, TaxRequest, TaxRequestLine,
 };
 use super::tax::PriceMode;
-use super::types::{ContactState, RoundingModeName, TaxCodeState, level_from_stored};
+use super::types::{
+    ContactState, IdentifierState, PartyKind, RoundingModeName, TaxCodeState, level_from_stored,
+};
 use crate::DocumentError;
 use crate::ids::{ContactId, DraftId, TaxCodeId};
 
@@ -41,6 +43,32 @@ pub struct DraftLine {
     /// The line's tax code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tax_code_id: Option<TaxCodeId>,
+    /// A human's override of the tax reference date, with its reason (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_date_override: Option<ReferenceDateOverrideInput>,
+    /// For a credit note, the line of the invoice or bill it reduces (S10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_line: Option<OriginalLineRef>,
+}
+
+/// A human's override of a line's tax reference date.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceDateOverrideInput {
+    /// The date to use.
+    pub date: Date,
+    /// Why; required.
+    pub reason: String,
+}
+
+/// The line of a posted document that a credit note line reduces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OriginalLineRef {
+    /// The posted document.
+    pub document_id: DocumentId,
+    /// The line within it, from 0.
+    pub line_index: i64,
 }
 
 /// What a person types to save a document draft.
@@ -119,6 +147,8 @@ fn is_supported(document_type: DocumentType) -> bool {
         document_type,
         DocumentType::SalesInvoice
             | DocumentType::PurchaseBill
+            | DocumentType::SalesCreditNote
+            | DocumentType::PurchaseCreditNote
             | DocumentType::CustomerReceipt
             | DocumentType::SupplierPayment
             | DocumentType::BankSpend
@@ -297,6 +327,109 @@ fn tax_code_ref(
         retired: TaxCodeState::from_stored(&state).ok_or_else(|| corrupt("tax code state"))?
             == TaxCodeState::Retired,
     })
+}
+
+/// The key of the cartridge's own tax code a vault tax code stands for.
+fn cartridge_code_of(
+    ledger: &(impl LedgerRead + ?Sized),
+    id: TaxCodeId,
+) -> Result<Option<String>, DocumentError> {
+    let code: Option<Option<String>> = ledger
+        .read_sql()
+        .query_row(
+            "SELECT cartridge_code FROM l2_tax_code_version WHERE tax_code_id = ?1 \
+             ORDER BY version DESC LIMIT 1",
+            [id.raw()],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(code.flatten())
+}
+
+/// The neutral party facts of a contact's newest version.
+fn party_facts(
+    ledger: &(impl LedgerRead + ?Sized),
+    contact: ContactId,
+) -> Result<PartyFacts, DocumentError> {
+    type Row = (Option<String>, Option<String>, String, String);
+    let row: Option<Row> = ledger
+        .read_sql()
+        .query_row(
+            "SELECT country, tax_identifier, tax_identifier_state, party_kind \
+             FROM l2_contact_version WHERE contact_id = ?1 ORDER BY version DESC LIMIT 1",
+            [contact.raw()],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .optional()?;
+    let (country, tax_identifier, state, kind) = row.ok_or(LedgerError::NotFound)?;
+    Ok(PartyFacts {
+        country,
+        tax_identifier,
+        identifier_state: IdentifierState::from_stored(&state)
+            .ok_or_else(|| corrupt("identifier state"))?,
+        kind: PartyKind::from_stored(&kind).ok_or_else(|| corrupt("party kind"))?,
+    })
+}
+
+/// The tax reference date stored for a line of a posted document, read from the
+/// document's reference-date record. A line with no record is `ShapeInvalid`:
+/// the original must itself have been taxed by a cartridge.
+fn original_reference_date(
+    ledger: &(impl LedgerRead + ?Sized),
+    original: OriginalLineRef,
+) -> Result<Date, DocumentError> {
+    let document = find_document(ledger, original.document_id)?;
+    let text = document
+        .intent
+        .header
+        .reference_date_overrides
+        .ok_or(LedgerError::ShapeInvalid)?;
+    let records: serde_json::Value =
+        serde_json::from_str(&text).map_err(|_| corrupt("reference date record"))?;
+    let date = records
+        .as_array()
+        .and_then(|list| {
+            list.iter()
+                .find(|record| record["line"].as_i64() == Some(original.line_index))
+        })
+        .and_then(|record| record["reference_date"].as_str())
+        .ok_or(LedgerError::ShapeInvalid)?;
+    Ok(date.parse().map_err(|_| corrupt("reference date"))?)
+}
+
+/// The record of each line's tax reference date that the document stores as an
+/// opaque copy: the date applied, and, where a human overrode the computed one,
+/// the computed date and the reason; a credit note line with no original is
+/// marked. `None` for a document no cartridge taxed.
+fn reference_date_record(
+    input: &DocumentDraftInput,
+    result: &super::determiner::TaxResult,
+    no_original: &[bool],
+) -> Result<Option<String>, DocumentError> {
+    if result.reference_dates.is_empty() {
+        return Ok(None);
+    }
+    let mut records = Vec::new();
+    for (index, line) in input.lines.iter().enumerate() {
+        let applied = result
+            .reference_dates
+            .get(index)
+            .ok_or(LedgerError::ShapeInvalid)?;
+        let mut record = serde_json::json!({"line": index, "reference_date": applied.to_string()});
+        if let (Some(over), Some(computed)) =
+            (&line.reference_date_override, result.computed_dates.get(index))
+        {
+            record["computed"] = serde_json::json!(computed.to_string());
+            record["override_reason"] = serde_json::json!(over.reason.trim());
+        }
+        if no_original.get(index).copied().unwrap_or(false) {
+            record["no_original"] = serde_json::json!(true);
+        }
+        records.push(record);
+    }
+    Ok(Some(
+        serde_json::to_string(&records).map_err(|_| LedgerError::ShapeInvalid)?,
+    ))
 }
 
 /// The intent of a receipt or a payment (D-178): exactly one line on the book's
@@ -596,7 +729,10 @@ pub fn build_intent(
             ensure_bank(ledger, bank)?;
             bank
         } else {
-            let control_flag = if document_type == DocumentType::PurchaseBill {
+            let control_flag = if matches!(
+                document_type,
+                DocumentType::PurchaseBill | DocumentType::PurchaseCreditNote
+            ) {
                 AccountFlag::ControlAp
             } else {
                 AccountFlag::ControlAr
@@ -612,6 +748,11 @@ pub fn build_intent(
             *control_account
         };
 
+    let credit = matches!(
+        document_type,
+        DocumentType::SalesCreditNote | DocumentType::PurchaseCreditNote
+    );
+    let mut no_original = Vec::with_capacity(input.lines.len());
     let mut request_lines = Vec::with_capacity(input.lines.len());
     for line in &input.lines {
         if line.amount.currency != base.alpha3() {
@@ -622,11 +763,35 @@ pub fn build_intent(
             return Err(LedgerError::ShapeInvalid.into());
         }
         let code_id = line.tax_code_id.ok_or(LedgerError::ShapeInvalid)?;
+        // An original line belongs to a credit note only (S10).
+        if line.original_line.is_some() && !credit {
+            return Err(LedgerError::ShapeInvalid.into());
+        }
+        let original_reference_date = match line.original_line {
+            Some(original) => Some(original_reference_date(ledger, original)?),
+            None => None,
+        };
+        // A human's override needs a reason; without one nothing is built.
+        let reference_date_override = match &line.reference_date_override {
+            Some(over) if over.reason.trim().is_empty() => {
+                return Err(LedgerError::ReasonRequired.into());
+            }
+            Some(over) => Some(over.date),
+            None => None,
+        };
+        no_original.push(credit && line.original_line.is_none());
         request_lines.push(TaxRequestLine {
             amount,
             code: tax_code_ref(ledger, code_id)?,
+            cartridge_code: cartridge_code_of(ledger, code_id)?,
+            original_reference_date,
+            reference_date_override,
         });
     }
+    let party = match contact {
+        Some(contact) => Some(party_facts(ledger, contact)?),
+        None => None,
+    };
     let dates = DocumentDates {
         document_date: input.dates.document_date.or(Some(input.dates.date)),
         ..input.dates
@@ -636,7 +801,9 @@ pub fn build_intent(
         price_mode: input.price_mode,
         lines: request_lines,
         dates,
+        party,
     })?;
+    let reference_record = reference_date_record(&input, &result, &no_original)?;
 
     let sum = |left: Money, right: Money| aurion_money::add(left, right);
     let zero = Money {
@@ -646,7 +813,7 @@ pub fn build_intent(
     let (mut net_total, mut tax_total, mut gross_total) = (zero, zero, zero);
     let purchase = matches!(
         document_type,
-        DocumentType::PurchaseBill | DocumentType::BankSpend
+        DocumentType::PurchaseBill | DocumentType::PurchaseCreditNote | DocumentType::BankSpend
     );
     let mut lines = Vec::new();
     let mut postings = Vec::new();
@@ -720,9 +887,9 @@ pub fn build_intent(
 
     let intent = DocumentIntent {
         header: IntentHeader {
-            pin_set_id: None,
-            module_versions: Vec::new(),
-            reference_date_overrides: None,
+            pin_set_id: result.pin_set_id.clone(),
+            module_versions: result.module_versions.clone(),
+            reference_date_overrides: reference_record,
             document_type,
             book_id: book.book_id,
             dates,
@@ -930,6 +1097,10 @@ mod tests {
     fn contact(b: &mut Bench, name: &str) -> ContactId {
         let at = b.tick();
         let input = ContactInput {
+            country: None,
+            tax_identifier: None,
+            tax_identifier_state: Default::default(),
+            party_kind: Default::default(),
             contact_id: None,
             name: name.to_owned(),
             state: ContactState::Active,
@@ -945,6 +1116,7 @@ mod tests {
     fn code(b: &mut Bench, name: &str, rate: &str, level: RoundingLevel) -> TaxCodeId {
         let at = b.tick();
         let input = TaxCodeInput {
+            cartridge_code: None,
             tax_code_id: None,
             name: name.to_owned(),
             rate: rate.to_owned(),
@@ -972,6 +1144,8 @@ mod tests {
         let lines = lines
             .iter()
             .map(|(text, amount, tax)| DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: b.account("4000"),
                 description: (*text).to_owned(),
                 amount: gbp(amount),
@@ -1295,6 +1469,7 @@ mod tests {
         // A retired tax code.
         let at = b.tick();
         let mut retired = TaxCodeInput {
+            cartridge_code: None,
             tax_code_id: Some(vat),
             name: "T20".to_owned(),
             rate: "0.20".to_owned(),
@@ -1324,6 +1499,10 @@ mod tests {
         save_tax_code(&mut b.ledger, &retired, &b.actor, at).expect("reactivates");
         let at = b.tick();
         let archived = ContactInput {
+            country: None,
+            tax_identifier: None,
+            tax_identifier_state: Default::default(),
+            party_kind: Default::default(),
             contact_id: Some(who),
             name: "Customer".to_owned(),
             state: ContactState::Archived,
@@ -1348,6 +1527,10 @@ mod tests {
         // The next invoice after seven refusals is number 1.
         let at = b.tick();
         let active = ContactInput {
+            country: None,
+            tax_identifier: None,
+            tax_identifier_state: Default::default(),
+            party_kind: Default::default(),
             contact_id: Some(who),
             name: "Customer".to_owned(),
             state: ContactState::Active,

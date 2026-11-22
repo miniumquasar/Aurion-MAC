@@ -136,8 +136,13 @@ pub fn allocate_in(
         from.intent.header.document_type,
         to.intent.header.document_type,
     ) {
-        (DocumentType::CustomerReceipt, DocumentType::SalesInvoice) => OpenItemSide::Receivable,
-        (DocumentType::SupplierPayment, DocumentType::PurchaseBill) => OpenItemSide::Payable,
+        (DocumentType::CustomerReceipt | DocumentType::SalesCreditNote, DocumentType::SalesInvoice) => {
+            OpenItemSide::Receivable
+        }
+        (
+            DocumentType::SupplierPayment | DocumentType::PurchaseCreditNote,
+            DocumentType::PurchaseBill,
+        ) => OpenItemSide::Payable,
         _ => return Err(DocumentError::SideMismatch),
     };
     let (from_id, to_id) = (raw(input.from)?, raw(input.to)?);

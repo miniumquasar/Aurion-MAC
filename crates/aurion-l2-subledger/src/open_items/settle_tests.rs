@@ -42,6 +42,10 @@ struct Fixture {
 fn contact(b: &mut Bench, name: &str) -> ContactId {
     let at = b.tick();
     let input = ContactInput {
+        country: None,
+        tax_identifier: None,
+        tax_identifier_state: Default::default(),
+        party_kind: Default::default(),
         contact_id: None,
         name: name.to_owned(),
         state: ContactState::Active,
@@ -58,6 +62,7 @@ fn code(b: &mut Bench, name: &str, rate: &str, recoverable: &str) -> TaxCodeId {
     let at = b.tick();
     let tax = b.account("2200");
     let input = TaxCodeInput {
+        cartridge_code: None,
         tax_code_id: None,
         name: name.to_owned(),
         rate: rate.to_owned(),
@@ -149,6 +154,8 @@ impl Fixture {
             price_mode: PriceMode::Exclusive,
             narrative: String::new(),
             lines: vec![DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: account,
                 description: String::new(),
                 amount: gbp(net),
@@ -182,6 +189,8 @@ impl Fixture {
             price_mode: PriceMode::Exclusive,
             narrative: String::new(),
             lines: vec![DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: counter,
                 description: String::new(),
                 amount: gbp(amount),
@@ -333,6 +342,8 @@ fn a_receipt_or_payment_of_the_wrong_shape_is_refused_and_writes_nothing() {
         lines,
     };
     let line = |account, amount: &str, tax| DraftLine {
+        reference_date_override: None,
+        original_line: None,
         account_id: account,
         description: String::new(),
         amount: gbp(amount),
@@ -668,6 +679,8 @@ fn inv_s06_aged_lists_sum_to_the_control_accounts_under_both_bucket_settings() {
         price_mode: PriceMode::Exclusive,
         narrative: String::new(),
         lines: vec![DraftLine {
+            reference_date_override: None,
+            original_line: None,
             account_id: income,
             description: String::new(),
             amount: gbp("100.00"),

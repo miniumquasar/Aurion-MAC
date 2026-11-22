@@ -158,6 +158,10 @@ impl Sales {
         let utc = bench.tick()?;
         let (ledger, actor) = bench.session()?.parts();
         let input = ContactInput {
+            country: None,
+            tax_identifier: None,
+            tax_identifier_state: Default::default(),
+            party_kind: Default::default(),
             contact_id: None,
             name: name.to_owned(),
             state: ContactState::Active,
@@ -193,6 +197,7 @@ impl Sales {
         let tax = bench.account("2200")?;
         let (ledger, actor) = bench.session()?.parts();
         let input = TaxCodeInput {
+            cartridge_code: None,
             tax_code_id: None,
             name: name.to_owned(),
             rate: rate.to_owned(),
@@ -230,6 +235,8 @@ impl Sales {
         let lines = amounts
             .iter()
             .map(|amount| DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: sales,
                 description: String::new(),
                 amount: gbp(amount),
@@ -1137,6 +1144,10 @@ pub fn master_data_cases() -> Result<(), String> {
     let utc = sales.bench.tick()?;
     let (ledger, actor) = sales.bench.session()?.parts();
     let archived = ContactInput {
+        country: None,
+        tax_identifier: None,
+        tax_identifier_state: Default::default(),
+        party_kind: Default::default(),
         contact_id: Some(c1),
         name: "C1".to_owned(),
         state: ContactState::Archived,
@@ -1154,6 +1165,7 @@ pub fn master_data_cases() -> Result<(), String> {
     let tax = sales.bench.account("2200")?;
     let (ledger, actor) = sales.bench.session()?.parts();
     let retired = TaxCodeInput {
+        cartridge_code: None,
         tax_code_id: Some(t5),
         name: "T5".to_owned(),
         rate: "0.05".to_owned(),
@@ -1249,6 +1261,8 @@ impl Sales {
         let lines = amounts
             .iter()
             .map(|amount| DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: expense,
                 description: String::new(),
                 amount: gbp(amount),
@@ -1474,9 +1488,13 @@ fn bill_sweep() -> Result<(), String> {
                             .map(|amount| TaxRequestLine {
                                 amount: *amount,
                                 code,
+                                cartridge_code: None,
+                                original_reference_date: None,
+                                reference_date_override: None,
                             })
                             .collect(),
                         dates: DocumentDates::on(date("2030-02-03").map_err(|e| e.to_string())?),
+                        party: None,
                     };
                     let result = manual_tax_for_document(&request)
                         .map_err(|error| format!("{name} {mode:?} {level:?}: {error:?}"))?;
@@ -1684,6 +1702,8 @@ impl Sales {
             price_mode: PriceMode::Exclusive,
             narrative: String::new(),
             lines: vec![DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: counter,
                 description: String::new(),
                 amount: gbp(amount),

@@ -34,6 +34,10 @@ fn gbp(text: &str) -> MoneyText {
 fn supplier(b: &mut Bench, name: &str) -> ContactId {
     let at = b.tick();
     let input = ContactInput {
+        country: None,
+        tax_identifier: None,
+        tax_identifier_state: Default::default(),
+        party_kind: Default::default(),
         contact_id: None,
         name: name.to_owned(),
         state: ContactState::Active,
@@ -57,6 +61,7 @@ fn code(
     let at = b.tick();
     let tax = b.account("2200");
     let input = TaxCodeInput {
+        cartridge_code: None,
         tax_code_id: None,
         name: name.to_owned(),
         rate: rate.to_owned(),
@@ -86,6 +91,8 @@ fn bill_draft(
     let lines = amounts
         .iter()
         .map(|amount| DraftLine {
+            reference_date_override: None,
+            original_line: None,
             account_id: expense,
             description: String::new(),
             amount: gbp(amount),
@@ -464,6 +471,8 @@ fn a_retired_code_and_a_foreign_currency_refuse_a_bill() {
         price_mode: PriceMode::Exclusive,
         narrative: String::new(),
         lines: vec![DraftLine {
+            reference_date_override: None,
+            original_line: None,
             account_id: b.account("5000"),
             description: String::new(),
             amount: MoneyText {
@@ -483,6 +492,7 @@ fn a_retired_code_and_a_foreign_currency_refuse_a_bill() {
     let at = b.tick();
     let tax = b.account("2200");
     let retired = TaxCodeInput {
+        cartridge_code: None,
         tax_code_id: Some(t20),
         name: "T20".to_owned(),
         rate: "0.20".to_owned(),

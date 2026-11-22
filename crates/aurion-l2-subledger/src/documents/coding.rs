@@ -107,6 +107,8 @@ pub fn code_statement_line_in(
             price_mode: PriceMode::Inclusive,
             narrative: coding.narrative.clone(),
             lines: vec![DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: coding.account_id,
                 description: facts.description.clone(),
                 amount: money_text(gross),

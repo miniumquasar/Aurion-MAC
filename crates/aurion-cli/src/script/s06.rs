@@ -250,6 +250,8 @@ impl DraftDraft {
             price_mode: PriceMode::Exclusive,
             narrative: String::new(),
             lines: vec![DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: account,
                 description: String::new(),
                 amount: money(amount),
@@ -282,6 +284,10 @@ pub(super) fn s06_settle(actual: &mut Map<String, Value>) -> Result<(), String> 
     run.at("2030-02-01T09:00:00Z")?;
     for name in ["Acme Ltd", "Birch Co", "Supplier One"] {
         let contact = ContactInput {
+            country: None,
+            tax_identifier: None,
+            tax_identifier_state: Default::default(),
+            party_kind: Default::default(),
             contact_id: None,
             name: name.to_owned(),
             state: ContactState::Active,
@@ -292,6 +298,7 @@ pub(super) fn s06_settle(actual: &mut Map<String, Value>) -> Result<(), String> 
     let tax = run.account("2200")?;
     for (name, rate) in [("T20", "0.20"), ("T5", "0.05")] {
         let tax_code = TaxCodeInput {
+            cartridge_code: None,
             tax_code_id: None,
             name: name.to_owned(),
             rate: rate.to_owned(),

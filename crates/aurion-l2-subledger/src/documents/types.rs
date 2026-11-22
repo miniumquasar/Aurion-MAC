@@ -32,8 +32,72 @@ impl ContactState {
     }
 }
 
-/// What a person types to save a contact: a name and a state. The neutral
-/// party facts that only cartridges interpret join in S10.
+/// Whether a contact is a business or a consumer (a neutral party fact).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PartyKind {
+    /// A business.
+    #[default]
+    Business,
+    /// A consumer.
+    Consumer,
+}
+
+impl PartyKind {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            PartyKind::Business => "business",
+            PartyKind::Consumer => "consumer",
+        }
+    }
+
+    pub(crate) fn from_stored(text: &str) -> Option<Self> {
+        [PartyKind::Business, PartyKind::Consumer]
+            .into_iter()
+            .find(|kind| kind.as_str() == text)
+    }
+}
+
+/// The state of a contact's tax identifier, set by a human in S10 (the pure
+/// prefix check arrives in S24). L2 stores it and never interprets it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "state")]
+pub enum IdentifierState {
+    /// Not checked.
+    #[default]
+    Unchecked,
+    /// The syntax was checked.
+    SyntaxValid,
+    /// Validated on a date, `YYYY-MM-DD`.
+    Validated {
+        /// The date.
+        on: String,
+    },
+}
+
+impl IdentifierState {
+    /// The stored text: `unchecked`, `syntax_valid` or `validated:<date>`.
+    pub(crate) fn to_stored(&self) -> String {
+        match self {
+            IdentifierState::Unchecked => "unchecked".to_owned(),
+            IdentifierState::SyntaxValid => "syntax_valid".to_owned(),
+            IdentifierState::Validated { on } => format!("validated:{on}"),
+        }
+    }
+
+    pub(crate) fn from_stored(text: &str) -> Option<Self> {
+        match text {
+            "unchecked" => Some(IdentifierState::Unchecked),
+            "syntax_valid" => Some(IdentifierState::SyntaxValid),
+            other => other
+                .strip_prefix("validated:")
+                .map(|on| IdentifierState::Validated { on: on.to_owned() }),
+        }
+    }
+}
+
+/// What a person types to save a contact: a name, a state and the neutral party
+/// facts that only cartridges interpret (S10).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ContactInput {
@@ -44,6 +108,18 @@ pub struct ContactInput {
     pub name: String,
     /// The state.
     pub state: ContactState,
+    /// The country, as the person writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+    /// The tax identifier, as the person writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tax_identifier: Option<String>,
+    /// The state of the tax identifier.
+    #[serde(default)]
+    pub tax_identifier_state: IdentifierState,
+    /// Business or consumer.
+    #[serde(default)]
+    pub party_kind: PartyKind,
 }
 
 /// A contact as it is now: its newest version.
@@ -57,6 +133,18 @@ pub struct ContactView {
     pub name: String,
     /// The state.
     pub state: ContactState,
+    /// The country.
+    #[serde(default)]
+    pub country: Option<String>,
+    /// The tax identifier.
+    #[serde(default)]
+    pub tax_identifier: Option<String>,
+    /// The state of the tax identifier.
+    #[serde(default)]
+    pub tax_identifier_state: IdentifierState,
+    /// Business or consumer.
+    #[serde(default)]
+    pub party_kind: PartyKind,
 }
 
 /// A tax code is Active or Retired, never deleted (INV-L16).
@@ -179,6 +267,11 @@ pub struct TaxCodeInput {
     pub rounding_level: RoundingLevel,
     /// The state.
     pub state: TaxCodeState,
+    /// The key of the cartridge's own tax code this code stands for (S10); the
+    /// cartridge then decides the rate and the accounts, and the manual fields
+    /// above are not used. Absent for a manual code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cartridge_code: Option<String>,
 }
 
 /// A tax code as it is now: its newest version.
@@ -204,4 +297,7 @@ pub struct TaxCodeView {
     pub rounding_level: RoundingLevel,
     /// The state.
     pub state: TaxCodeState,
+    /// The cartridge's own code this code stands for, when it has one.
+    #[serde(default)]
+    pub cartridge_code: Option<String>,
 }

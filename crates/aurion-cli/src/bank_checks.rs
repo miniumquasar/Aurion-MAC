@@ -80,6 +80,7 @@ impl Banking {
         let tax = bench.account("2200")?;
         let (ledger, actor) = bench.session()?.parts();
         let input = TaxCodeInput {
+            cartridge_code: None,
             tax_code_id: None,
             name: name.to_owned(),
             rate: rate.to_owned(),
@@ -124,6 +125,8 @@ impl Banking {
             price_mode: PriceMode::Exclusive,
             narrative: String::new(),
             lines: vec![DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: counter,
                 description: String::new(),
                 amount: gbp(amount),

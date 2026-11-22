@@ -86,6 +86,8 @@ impl Run {
             .iter()
             .map(|(text, amount, code)| {
                 Ok(DraftLine {
+                    reference_date_override: None,
+                    original_line: None,
                     account_id: self.account("4000")?,
                     description: (*text).to_owned(),
                     amount: MoneyText {
@@ -172,6 +174,10 @@ pub(super) fn s04_sales(actual: &mut Map<String, Value>) -> Result<(), String> {
     // Master data.
     for name in ["Acme Ltd", "Birch Co"] {
         let contact = ContactInput {
+            country: None,
+            tax_identifier: None,
+            tax_identifier_state: Default::default(),
+            party_kind: Default::default(),
             contact_id: None,
             name: name.to_owned(),
             state: ContactState::Active,
@@ -181,6 +187,7 @@ pub(super) fn s04_sales(actual: &mut Map<String, Value>) -> Result<(), String> {
     }
     let tax_input =
         |name: &str, rate: &str, level: RoundingLevel, output: AccountId| TaxCodeInput {
+            cartridge_code: None,
             tax_code_id: None,
             name: name.to_owned(),
             rate: rate.to_owned(),

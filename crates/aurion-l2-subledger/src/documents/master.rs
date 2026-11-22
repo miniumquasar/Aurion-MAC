@@ -16,8 +16,8 @@ use sha2::{Digest, Sha256};
 
 use super::tax::RoundingLevel;
 use super::types::{
-    ContactInput, ContactState, ContactView, RoundingModeName, TaxCodeInput, TaxCodeState,
-    TaxCodeView, level_as_str, level_from_stored,
+    ContactInput, ContactState, ContactView, IdentifierState, PartyKind, RoundingModeName,
+    TaxCodeInput, TaxCodeState, TaxCodeView, level_as_str, level_from_stored,
 };
 use crate::DocumentError;
 use crate::ids::{ContactId, TaxCodeId};
@@ -47,8 +47,49 @@ fn corrupt(what: &str) -> LedgerError {
     LedgerError::StorageFailed(format!("an l2_ table holds an unreadable {what}"))
 }
 
-fn contact_record(contact_id: i64, version: i64, name: &str, state: ContactState) -> Value {
-    json!({"contact_id": contact_id.to_string(), "version": version, "name": name, "state": state.as_str()})
+/// The neutral party facts of one contact version (S10).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Party {
+    country: Option<String>,
+    tax_identifier: Option<String>,
+    state: IdentifierState,
+    kind: PartyKind,
+}
+
+impl Party {
+    fn of(input: &ContactInput) -> Party {
+        Party {
+            country: input.country.clone().filter(|text| !text.trim().is_empty()),
+            tax_identifier: input
+                .tax_identifier
+                .clone()
+                .filter(|text| !text.trim().is_empty()),
+            state: input.tax_identifier_state.clone(),
+            kind: input.party_kind,
+        }
+    }
+}
+
+/// The record a contact version is digested from. The party facts appear only
+/// when a fact is not the default, so the digest of a contact with none is the
+/// digest it always had.
+fn contact_record(
+    contact_id: i64,
+    version: i64,
+    name: &str,
+    state: ContactState,
+    party: &Party,
+) -> Value {
+    let mut record = json!({"contact_id": contact_id.to_string(), "version": version, "name": name, "state": state.as_str()});
+    if *party != Party::default() {
+        record["party"] = json!({
+            "country": party.country,
+            "tax_identifier": party.tax_identifier,
+            "tax_identifier_state": party.state.to_stored(),
+            "party_kind": party.kind.as_str(),
+        });
+    }
+    record
 }
 
 /// `l2.documents.save_contact`: a new version row and `MASTER_DATA_CHANGED`.
@@ -73,18 +114,38 @@ pub fn save_contact(
     let receipt = with_unit(ledger, actor, LayerTag::L2, |unit| {
         let (contact_id, version, before) = match input.contact_id {
             Some(id) => {
-                let latest: Option<(i64, String, String)> = unit
+                #[allow(clippy::type_complexity)]
+                let latest: Option<(i64, String, String, Option<String>, Option<String>, String, String)> = unit
                     .sql()
                     .query_row(
-                        "SELECT version, name, state FROM l2_contact_version WHERE contact_id = ?1 \
+                        "SELECT version, name, state, country, tax_identifier, tax_identifier_state, \
+                         party_kind FROM l2_contact_version WHERE contact_id = ?1 \
                          ORDER BY version DESC LIMIT 1",
                         [id.raw()],
-                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                        |row| {
+                            Ok((
+                                row.get(0)?,
+                                row.get(1)?,
+                                row.get(2)?,
+                                row.get(3)?,
+                                row.get(4)?,
+                                row.get(5)?,
+                                row.get(6)?,
+                            ))
+                        },
                     )
                     .optional()?;
-                let (version, old_name, old_state) = latest.ok_or(LedgerError::NotFound)?;
+                let (version, old_name, old_state, country, identifier, identifier_state, kind) =
+                    latest.ok_or(LedgerError::NotFound)?;
                 let state = ContactState::from_stored(&old_state)
                     .ok_or_else(|| corrupt("contact state"))?;
+                let old_party = Party {
+                    country,
+                    tax_identifier: identifier,
+                    state: IdentifierState::from_stored(&identifier_state)
+                        .ok_or_else(|| corrupt("identifier state"))?,
+                    kind: PartyKind::from_stored(&kind).ok_or_else(|| corrupt("party kind"))?,
+                };
                 (
                     id.raw(),
                     version + 1,
@@ -93,6 +154,7 @@ pub fn save_contact(
                         version,
                         &old_name,
                         state,
+                        &old_party,
                     ))),
                 )
             }
@@ -102,11 +164,24 @@ pub fn save_contact(
                 (unit.sql().last_insert_rowid(), 1, None)
             }
         };
+        let party = Party::of(input);
         unit.sql().execute(
-            "INSERT INTO l2_contact_version (contact_id, version, name, state) VALUES (?1, ?2, ?3, ?4)",
-            params![contact_id, version, name, input.state.as_str()],
+            "INSERT INTO l2_contact_version (contact_id, version, name, state, country, \
+             tax_identifier, tax_identifier_state, party_kind) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                contact_id,
+                version,
+                name,
+                input.state.as_str(),
+                party.country,
+                party.tax_identifier,
+                party.state.to_stored(),
+                party.kind.as_str()
+            ],
         )?;
-        let after = digest_of(&contact_record(contact_id, version, &name, input.state));
+        let after = digest_of(&contact_record(
+            contact_id, version, &name, input.state, &party,
+        ));
         let payload = match &before {
             Some(before) => json!({"before": before, "after": after}),
             None => json!({"after": after}),
@@ -133,7 +208,8 @@ pub fn save_contact(
 /// order.
 pub fn list_contacts(ledger: &LedgerConnection) -> Result<Vec<ContactView>, DocumentError> {
     let mut statement = ledger.sqlite().prepare(
-        "SELECT v.contact_id, v.version, v.name, v.state FROM l2_contact_version AS v \
+        "SELECT v.contact_id, v.version, v.name, v.state, v.country, v.tax_identifier, \
+         v.tax_identifier_state, v.party_kind FROM l2_contact_version AS v \
          WHERE v.version = (SELECT MAX(version) FROM l2_contact_version WHERE contact_id = v.contact_id) \
          ORDER BY v.contact_id",
     )?;
@@ -143,16 +219,25 @@ pub fn list_contacts(ledger: &LedgerConnection) -> Result<Vec<ContactView>, Docu
             row.get::<_, i64>(1)?,
             row.get::<_, String>(2)?,
             row.get::<_, String>(3)?,
+            row.get::<_, Option<String>>(4)?,
+            row.get::<_, Option<String>>(5)?,
+            row.get::<_, String>(6)?,
+            row.get::<_, String>(7)?,
         ))
     })?;
     let mut views = Vec::new();
     for row in rows {
-        let (id, version, name, state) = row?;
+        let (id, version, name, state, country, identifier, identifier_state, kind) = row?;
         views.push(ContactView {
             contact_id: ContactId::from_row(id),
             version,
             name,
             state: ContactState::from_stored(&state).ok_or_else(|| corrupt("contact state"))?,
+            country,
+            tax_identifier: identifier,
+            tax_identifier_state: IdentifierState::from_stored(&identifier_state)
+                .ok_or_else(|| corrupt("identifier state"))?,
+            party_kind: PartyKind::from_stored(&kind).ok_or_else(|| corrupt("party kind"))?,
         });
     }
     Ok(views)
@@ -170,13 +255,18 @@ fn tax_code_record(
     mode: RoundingModeName,
     level: RoundingLevel,
     state: TaxCodeState,
+    cartridge_code: Option<&str>,
 ) -> Value {
-    json!({
+    let mut record = json!({
         "tax_code_id": id.to_string(), "version": version, "name": input_name, "rate": rate,
         "output_account": output.to_string(), "input_account": input.to_string(),
         "recoverable_percent": recoverable, "rounding_mode": mode.as_str(),
         "rounding_level": level_as_str(level), "state": state.as_str(),
-    })
+    });
+    if let Some(code) = cartridge_code {
+        record["cartridge_code"] = json!(code);
+    }
+    record
 }
 
 /// A decimal in the stated range, as the text the person typed.
@@ -205,6 +295,7 @@ type StoredTaxCode = (
     String,
     String,
     String,
+    Option<String>,
 );
 
 /// `l2.documents.save_tax_code`: a new version row and `MASTER_DATA_CHANGED`.
@@ -266,11 +357,11 @@ pub fn save_tax_code(
                     .sql()
                     .query_row(
                         "SELECT version, name, rate, output_account_id, input_account_id, recoverable_percent, \
-                         rounding_mode, rounding_level, state FROM l2_tax_code_version WHERE tax_code_id = ?1 \
-                         ORDER BY version DESC LIMIT 1",
+                         rounding_mode, rounding_level, state, cartridge_code FROM l2_tax_code_version \
+                         WHERE tax_code_id = ?1 ORDER BY version DESC LIMIT 1",
                         [id.raw()],
                         |row| {
-                            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?))
+                            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?, row.get(9)?))
                         },
                     )
                     .optional()?;
@@ -284,6 +375,7 @@ pub fn save_tax_code(
                     old_mode,
                     old_level,
                     old_state,
+                    old_cartridge,
                 ) = latest.ok_or(LedgerError::NotFound)?;
                 let record = tax_code_record(
                     id.raw(),
@@ -298,6 +390,7 @@ pub fn save_tax_code(
                     level_from_stored(&old_level).ok_or_else(|| corrupt("rounding level"))?,
                     TaxCodeState::from_stored(&old_state)
                         .ok_or_else(|| corrupt("tax code state"))?,
+                    old_cartridge.as_deref(),
                 );
                 (id.raw(), version + 1, Some(digest_of(&record)))
             }
@@ -309,8 +402,8 @@ pub fn save_tax_code(
         };
         unit.sql().execute(
             "INSERT INTO l2_tax_code_version (tax_code_id, version, name, rate, output_account_id, \
-             input_account_id, recoverable_percent, rounding_mode, rounding_level, state) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+             input_account_id, recoverable_percent, rounding_mode, rounding_level, state, \
+             cartridge_code) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 tax_code_id,
                 version,
@@ -322,6 +415,7 @@ pub fn save_tax_code(
                 input.rounding_mode.as_str(),
                 level_as_str(input.rounding_level),
                 input.state.as_str(),
+                input.cartridge_code,
             ],
         )?;
         let after = digest_of(&tax_code_record(
@@ -335,6 +429,7 @@ pub fn save_tax_code(
             input.rounding_mode,
             input.rounding_level,
             input.state,
+            input.cartridge_code.as_deref(),
         ));
         let payload = match &before {
             Some(before) => json!({"before": before, "after": after}),
@@ -363,7 +458,8 @@ pub fn save_tax_code(
 pub fn list_tax_codes(ledger: &LedgerConnection) -> Result<Vec<TaxCodeView>, DocumentError> {
     let mut statement = ledger.sqlite().prepare(
         "SELECT v.tax_code_id, v.version, v.name, v.rate, v.output_account_id, v.input_account_id, \
-         v.recoverable_percent, v.rounding_mode, v.rounding_level, v.state FROM l2_tax_code_version AS v \
+         v.recoverable_percent, v.rounding_mode, v.rounding_level, v.state, v.cartridge_code \
+         FROM l2_tax_code_version AS v \
          WHERE v.version = (SELECT MAX(version) FROM l2_tax_code_version WHERE tax_code_id = v.tax_code_id) \
          ORDER BY v.tax_code_id",
     )?;
@@ -379,11 +475,13 @@ pub fn list_tax_codes(ledger: &LedgerConnection) -> Result<Vec<TaxCodeView>, Doc
             row.get::<_, String>(7)?,
             row.get::<_, String>(8)?,
             row.get::<_, String>(9)?,
+            row.get::<_, Option<String>>(10)?,
         ))
     })?;
     let mut views = Vec::new();
     for row in rows {
-        let (id, version, name, rate, output, input, recoverable, mode, level, state) = row?;
+        let (id, version, name, rate, output, input, recoverable, mode, level, state, cartridge) =
+            row?;
         views.push(TaxCodeView {
             tax_code_id: TaxCodeId::from_row(id),
             version,
@@ -396,6 +494,7 @@ pub fn list_tax_codes(ledger: &LedgerConnection) -> Result<Vec<TaxCodeView>, Doc
                 .ok_or_else(|| corrupt("rounding mode"))?,
             rounding_level: level_from_stored(&level).ok_or_else(|| corrupt("rounding level"))?,
             state: TaxCodeState::from_stored(&state).ok_or_else(|| corrupt("tax code state"))?,
+            cartridge_code: cartridge,
         });
     }
     Ok(views)
@@ -411,6 +510,10 @@ mod tests {
 
     fn contact(name: &str, state: ContactState) -> ContactInput {
         ContactInput {
+            country: None,
+            tax_identifier: None,
+            tax_identifier_state: Default::default(),
+            party_kind: Default::default(),
             contact_id: None,
             name: name.to_owned(),
             state,
@@ -419,6 +522,7 @@ mod tests {
 
     fn tax_code(b: &Bench, name: &str, rate: &str) -> TaxCodeInput {
         TaxCodeInput {
+            cartridge_code: None,
             tax_code_id: None,
             name: name.to_owned(),
             rate: rate.to_owned(),
@@ -455,6 +559,10 @@ mod tests {
         let renamed = save_contact(
             &mut b.ledger,
             &ContactInput {
+                country: None,
+                tax_identifier: None,
+                tax_identifier_state: Default::default(),
+                party_kind: Default::default(),
                 contact_id: Some(id),
                 name: "C1 Ltd".to_owned(),
                 state: ContactState::Active,
@@ -497,6 +605,10 @@ mod tests {
         save_contact(
             &mut b.ledger,
             &ContactInput {
+                country: None,
+                tax_identifier: None,
+                tax_identifier_state: Default::default(),
+                party_kind: Default::default(),
                 contact_id: Some(id),
                 name: "C1".to_owned(),
                 state: ContactState::Archived,
@@ -533,6 +645,10 @@ mod tests {
         );
         assert_eq!(empty.expect_err("refused").code(), "ShapeInvalid");
         let missing = ContactInput {
+            country: None,
+            tax_identifier: None,
+            tax_identifier_state: Default::default(),
+            party_kind: Default::default(),
             contact_id: Some(ContactId::from_row(9)),
             name: "x".to_owned(),
             state: ContactState::Active,

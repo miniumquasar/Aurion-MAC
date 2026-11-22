@@ -171,6 +171,10 @@ impl SaveContactRequest {
     pub fn into_args(self) -> Result<SaveContactArgs, CommandFailure> {
         Ok(SaveContactArgs {
             contact: ContactInput {
+                country: None,
+                tax_identifier: None,
+                tax_identifier_state: Default::default(),
+                party_kind: Default::default(),
                 contact_id: self
                     .contact_id
                     .as_deref()
@@ -255,6 +259,7 @@ impl SaveTaxCodeRequest {
     pub fn into_args(self) -> Result<SaveTaxCodeArgs, CommandFailure> {
         Ok(SaveTaxCodeArgs {
             tax_code: TaxCodeInput {
+                cartridge_code: None,
                 tax_code_id: self
                     .tax_code_id
                     .as_deref()
@@ -406,6 +411,8 @@ impl SaveDocumentDraftRequest {
             .iter()
             .map(|line| {
                 Ok(DraftLine {
+                    reference_date_override: None,
+                    original_line: None,
                     account_id: parse::<AccountId>(&line.account_id)?,
                     description: line.description.clone(),
                     amount: MoneyText {

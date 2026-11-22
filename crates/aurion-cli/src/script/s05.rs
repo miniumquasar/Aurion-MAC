@@ -100,6 +100,8 @@ impl Run {
                 price_mode: mode,
                 narrative: "Bill".to_owned(),
                 lines: vec![DraftLine {
+                    reference_date_override: None,
+                    original_line: None,
                     account_id: self.account(expense)?,
                     description: "Goods".to_owned(),
                     amount: MoneyText {
@@ -194,6 +196,10 @@ pub(super) fn s05_bills(actual: &mut Map<String, Value>) -> Result<(), String> {
     // Master data: two suppliers; T20 is all recoverable, T20N none.
     for name in ["Supplier One", "Supplier Two"] {
         let contact = ContactInput {
+            country: None,
+            tax_identifier: None,
+            tax_identifier_state: Default::default(),
+            party_kind: Default::default(),
             contact_id: None,
             name: name.to_owned(),
             state: ContactState::Active,
@@ -204,6 +210,7 @@ pub(super) fn s05_bills(actual: &mut Map<String, Value>) -> Result<(), String> {
     let tax = run.account("2200")?;
     for (name, recoverable) in [("T20", "100"), ("T20N", "0")] {
         let tax_code = TaxCodeInput {
+            cartridge_code: None,
             tax_code_id: None,
             name: name.to_owned(),
             rate: "0.20".to_owned(),

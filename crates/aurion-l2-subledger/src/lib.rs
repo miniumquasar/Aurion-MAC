@@ -39,6 +39,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0010_l2_s08",
         include_str!("../migrations/0010_l2_s08.sql"),
     ),
+    (
+        15,
+        "0015_l2_s10",
+        include_str!("../migrations/0015_l2_s10.sql"),
+    ),
 ];
 
 /// The audit codes L2 writes, declared to L1 and registered by the composition

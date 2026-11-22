@@ -67,6 +67,15 @@ impl OpenItemSide {
         }
     }
 
+    /// The document type of the side's credit notes (S10): they reduce what is
+    /// owed like a receipt or a payment does.
+    pub(crate) fn credit_note_type(self) -> DocumentType {
+        match self {
+            OpenItemSide::Receivable => DocumentType::SalesCreditNote,
+            OpenItemSide::Payable => DocumentType::PurchaseCreditNote,
+        }
+    }
+
     /// The sign that turns a posting to the control account into the amount
     /// open: a receivable is a debit, a payable a credit.
     pub(crate) fn sign(self) -> i64 {
@@ -258,7 +267,7 @@ pub(crate) fn open_documents(
     for document in documents {
         let kind = document.intent.header.document_type;
         let is_invoice = kind == side.document_type();
-        let is_payment = kind == side.payment_type();
+        let is_payment = kind == side.payment_type() || kind == side.credit_note_type();
         if !(is_invoice || is_payment) || document.intent.header.reversal {
             continue;
         }

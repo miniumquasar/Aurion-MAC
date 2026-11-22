@@ -40,6 +40,7 @@ fn tax_code(b: &mut Bench, name: &str, rate: &str) -> TaxCodeId {
     let at = b.tick();
     let tax = b.account("2200");
     let input = TaxCodeInput {
+        cartridge_code: None,
         tax_code_id: None,
         name: name.to_owned(),
         rate: rate.to_owned(),
@@ -115,6 +116,8 @@ impl Fixture {
             price_mode: mode,
             narrative: String::new(),
             lines: vec![DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: counter,
                 description: String::new(),
                 amount: gbp(amount),
@@ -312,6 +315,8 @@ fn a_transfer_credits_the_source_debits_the_destination_and_is_numbered_in_the_s
             narrative: String::new(),
             lines: (0..lines)
                 .map(|_| DraftLine {
+                    reference_date_override: None,
+                    original_line: None,
                     account_id: to,
                     description: String::new(),
                     amount: gbp("100.00"),
@@ -571,6 +576,8 @@ fn candidates_follow_the_window_and_the_reference() {
             price_mode: PriceMode::Exclusive,
             narrative: String::new(),
             lines: vec![DraftLine {
+                reference_date_override: None,
+                original_line: None,
                 account_id: account,
                 description: description.to_owned(),
                 amount: gbp("100.00"),

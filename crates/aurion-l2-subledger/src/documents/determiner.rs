@@ -36,12 +36,18 @@ pub struct TaxCodeRef {
 }
 
 /// One line of a tax request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaxRequestLine {
     /// The amount: net for an exclusive document, gross for an inclusive one.
     pub amount: Money,
     /// Its tax code.
     pub code: TaxCodeRef,
+    /// The key of the cartridge's own tax code the vault code stands for (S10).
+    pub cartridge_code: Option<String>,
+    /// For a credit note, the tax reference date of the original line (S10).
+    pub original_reference_date: Option<Date>,
+    /// A human's override of the computed tax reference date (S10).
+    pub reference_date_override: Option<Date>,
 }
 
 /// What the determiner is asked.
@@ -55,6 +61,21 @@ pub struct TaxRequest {
     pub lines: Vec<TaxRequestLine>,
     /// The document's dates; only a cartridge interprets them.
     pub dates: DocumentDates,
+    /// The neutral facts about the contact, when the document names one (S10).
+    pub party: Option<PartyFacts>,
+}
+
+/// The neutral party facts a contact carries; only a cartridge interprets them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartyFacts {
+    /// The country as typed.
+    pub country: Option<String>,
+    /// The tax identifier as typed.
+    pub tax_identifier: Option<String>,
+    /// The identifier state.
+    pub identifier_state: super::types::IdentifierState,
+    /// Business or consumer.
+    pub kind: super::types::PartyKind,
 }
 
 /// One component of a line's tax and the account it posts to.
@@ -91,6 +112,12 @@ pub struct TaxResult {
     pub pin_set_id: Option<String>,
     /// The module version of every cartridge whose code ran; empty here.
     pub module_versions: Vec<String>,
+    /// The tax reference date applied to each line (after any override); empty
+    /// for manual codes (S10).
+    pub reference_dates: Vec<Date>,
+    /// The reference date the cartridge computed for each line, before any
+    /// override; empty for manual codes (S10).
+    pub computed_dates: Vec<Date>,
 }
 
 /// Why a statutory period is asked for.
@@ -186,6 +213,10 @@ pub fn manual_tax_for_document(request: &TaxRequest) -> Result<TaxResult, Determ
         if line.code.retired {
             return Err(DeterminerError::TaxCodeRetired);
         }
+        // A cartridge code needs a cartridge determiner; the manual one would tax it at nothing.
+        if line.cartridge_code.is_some() {
+            return Err(DeterminerError::UnsupportedTreatment);
+        }
         let index = match codes
             .iter()
             .position(|code| code.tax_code_id == line.code.tax_code_id)
@@ -258,6 +289,8 @@ pub fn manual_tax_for_document(request: &TaxRequest) -> Result<TaxResult, Determ
         lines: results,
         pin_set_id: None,
         module_versions: Vec::new(),
+        reference_dates: Vec::new(),
+        computed_dates: Vec::new(),
     })
 }
 

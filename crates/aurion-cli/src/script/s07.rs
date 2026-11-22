@@ -171,6 +171,8 @@ impl Run {
                 price_mode: PriceMode::Exclusive,
                 narrative: String::new(),
                 lines: vec![DraftLine {
+                    reference_date_override: None,
+                    original_line: None,
                     account_id: self.account(counter)?,
                     description: String::new(),
                     amount: money(amount),
@@ -336,6 +338,7 @@ pub(super) fn s07_bank(actual: &mut Map<String, Value>) -> Result<(), String> {
     let tax = run.account("2200")?;
     for (name, rate) in [("T0", "0"), ("T20", "0.20")] {
         let tax_code = TaxCodeInput {
+            cartridge_code: None,
             tax_code_id: None,
             name: name.to_owned(),
             rate: rate.to_owned(),

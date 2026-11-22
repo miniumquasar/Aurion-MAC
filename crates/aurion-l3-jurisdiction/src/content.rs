@@ -115,7 +115,9 @@ pub struct Facts {
 
 /// `rules`: `{"rules": [{"rule_id", "versions": [{"version", "valid_from",
 /// "source", "payload" | "tombstone": true}]}]}`. Versions are numbered from 1
-/// without gaps and their `valid_from` dates strictly increase.
+/// without gaps. Their `valid_from` dates need not rise with the number: a
+/// later version may be dated earlier (a backdated enactment, as TP pack 2's
+/// V3), and a tie on the date goes to the higher version at lookup.
 pub fn check_rules(bytes: &[u8]) -> Result<(), Problem> {
     let value = parse(bytes)?;
     let mut seen = BTreeSet::new();
@@ -128,16 +130,11 @@ pub fn check_rules(bytes: &[u8]) -> Result<(), Problem> {
         if versions.is_empty() {
             return Err(format!("the rule {id} has no version"));
         }
-        let mut previous_date = String::new();
         for (index, version) in versions.iter().enumerate() {
             if number(version, "version")? != u64::try_from(index + 1).unwrap_or(0) {
                 return Err(format!("the versions of {id} are not numbered from 1"));
             }
-            let valid_from = date(version, "valid_from")?;
-            if !previous_date.is_empty() && valid_from <= previous_date {
-                return Err(format!("the versions of {id} do not start on rising dates"));
-            }
-            previous_date = valid_from;
+            date(version, "valid_from")?;
             text(version, "source")?;
             let tombstone = version.get("tombstone").and_then(Value::as_bool) == Some(true);
             if !tombstone && version.get("payload").is_none() {
@@ -466,10 +463,12 @@ mod tests {
         let gap = br#"{"rules":[{"rule_id":"r","versions":[
             {"version":2,"valid_from":"2030-01-01","payload":1,"source":"S"}]}]}"#;
         assert!(check_rules(gap).is_err());
-        let backwards = br#"{"rules":[{"rule_id":"r","versions":[
-            {"version":1,"valid_from":"2030-07-01","payload":1,"source":"S"},
-            {"version":2,"valid_from":"2030-01-01","payload":1,"source":"S"}]}]}"#;
-        assert!(check_rules(backwards).is_err());
+        // TP pack 2: V3 is dated before V2.
+        let backdated = br#"{"rules":[{"rule_id":"r","versions":[
+            {"version":1,"valid_from":"2030-01-01","payload":1,"source":"S"},
+            {"version":2,"valid_from":"2030-07-01","payload":1,"source":"S"},
+            {"version":3,"valid_from":"2030-04-01","payload":1,"source":"S"}]}]}"#;
+        assert_eq!(check_rules(backdated), Ok(()));
         let no_source = br#"{"rules":[{"rule_id":"r","versions":[
             {"version":1,"valid_from":"2030-01-01","payload":1}]}]}"#;
         assert!(check_rules(no_source).is_err());

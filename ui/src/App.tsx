@@ -20,6 +20,7 @@ import { ReceivablesScreen } from "./ReceivablesScreen";
 import { SalesInvoiceScreen } from "./SalesInvoiceScreen";
 import { SelfcheckScreen } from "./SelfcheckScreen";
 import { SlicesScreen } from "./SlicesScreen";
+import { ReturnScreen } from "./ReturnScreen";
 import { StatutoryScreen } from "./StatutoryScreen";
 import { useAppState } from "./session";
 import { StatementScreen } from "./StatementScreen";
@@ -51,6 +52,7 @@ export type Screen =
   | "balance_sheet"
   | "periods"
   | "statutory"
+  | "return"
   | "slices"
   | "year_end"
   | "users"
@@ -98,6 +100,7 @@ const LEDGER_SCREENS: Entry[] = [
   { screen: "balance_sheet", label: "Balance sheet", key: "6" },
   { screen: "periods", label: "Periods and lock", key: "L" },
   { screen: "statutory", label: "Statutory periods", key: "S" },
+  { screen: "return", label: "VAT return draft", key: "H" },
   { screen: "slices", label: "Management slices", key: "G" },
   { screen: "year_end", label: "Year-end close", key: "Y" },
   { screen: "users", label: "Users", key: "U" },
@@ -112,7 +115,7 @@ const COMMON_SCREENS: Entry[] = [
   { screen: "selfcheck", label: "Self-check", key: "4" },
 ];
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "reconcile", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "slices", "year_end", "users", "postings"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "reconcile", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "users", "postings"];
 
 // Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+E, Alt+L, Alt+S, Alt+G, Alt+Y and Alt+U by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
@@ -141,6 +144,7 @@ const BY_KEY_CODE: Record<string, Screen> = {
   KeyE: "reconcile",
   KeyL: "periods",
   KeyS: "statutory",
+  KeyH: "return",
   KeyG: "slices",
   KeyY: "year_end",
   KeyU: "users",
@@ -299,6 +303,7 @@ export function App() {
           />
           <PeriodsScreen active={screen === "periods"} titleId={titleId("periods")} />
           <StatutoryScreen active={screen === "statutory"} titleId={titleId("statutory")} />
+          <ReturnScreen active={screen === "return"} titleId={titleId("return")} />
           <SlicesScreen active={screen === "slices"} titleId={titleId("slices")} />
           <YearEndScreen active={screen === "year_end"} titleId={titleId("year_end")} />
           <UsersScreen active={screen === "users"} titleId={titleId("users")} />

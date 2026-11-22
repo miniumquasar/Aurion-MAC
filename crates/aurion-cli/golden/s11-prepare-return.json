@@ -1,0 +1,10 @@
+{
+  "script": "s11-prepare-return",
+  "note": "Preparing writes the draft and the Prepared state together or not at all.",
+  "steps": [
+    {"step": "prepare the first quarter", "state_after": "prepared"},
+    {"step": "prepare it again", "refused": "TransitionNotAllowed", "state_after": "prepared"},
+    {"step": "a tax-affecting bill lands in it", "state_after": "open"},
+    {"step": "a period that ended before the layout began (2020-10-01 to 2020-12-31)", "refused": "NoLayoutInForce", "state_after": "open"}
+  ]
+}

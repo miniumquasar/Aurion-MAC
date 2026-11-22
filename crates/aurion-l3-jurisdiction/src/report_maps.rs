@@ -574,3 +574,53 @@ pub fn stored_draft(
     body.map(|text| serde_json::from_str(&text).map_err(|_| ReturnError::Ledger(LedgerError::ShapeInvalid)))
         .transpose()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn statutory() -> PeriodSelector {
+        PeriodSelector::Statutory("1".parse().expect("an id"))
+    }
+
+    /// INV-L11 from S11: a management slice is refused by `compile_map` before anything is read.
+    #[test]
+    fn inv_l11_a_management_slice_is_rejected() {
+        let slice: ManagementSliceId = "1".parse().expect("an id");
+        assert_eq!(
+            compile_map(PeriodSelector::Slice(slice), "{}").expect_err("rejected").code(),
+            "ManagementSliceRejected"
+        );
+    }
+
+    #[test]
+    fn a_box_may_only_name_a_box_that_comes_before_it() {
+        let cycle = r#"{"layouts":[{"valid_from":"2021-01-01","boxes":[
+            {"id":"1","label":"","checked":true,"add":["2"]},
+            {"id":"2","label":"","checked":true,"terms":[]}]}]}"#;
+        assert_eq!(
+            compile_map(statutory(), cycle).expect_err("refused").code(),
+            "ContentInvalid"
+        );
+        let own = r#"{"layouts":[{"valid_from":"2021-01-01","boxes":[
+            {"id":"1","label":"","checked":true,"abs_sub":["1","1"]}]}]}"#;
+        assert!(compile_map(statutory(), own).is_err());
+    }
+
+    #[test]
+    fn the_uk_layout_has_nine_boxes_valid_from_2021_and_every_one_is_checked() {
+        let layouts = compile_map(statutory(), aurion_cart_uk::RETURNS).expect("compiles");
+        assert_eq!(layouts.len(), 1);
+        assert_eq!(layouts[0].valid_from, "2021-01-01");
+        assert_eq!(layouts[0].boxes.len(), 9);
+        assert!(layouts[0].boxes.iter().all(|entry| entry.checked));
+    }
+
+    #[test]
+    fn an_unchecked_box_is_compiled_as_unchecked() {
+        let text = r#"{"layouts":[{"valid_from":"2021-01-01","boxes":[
+            {"id":"1","label":"x","checked":false,"terms":[]}]}]}"#;
+        let layouts = compile_map(statutory(), text).expect("compiles");
+        assert!(!layouts[0].boxes[0].checked);
+    }
+}

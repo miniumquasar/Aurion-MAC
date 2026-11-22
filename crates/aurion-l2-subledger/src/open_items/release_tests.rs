@@ -462,3 +462,62 @@ fn a_vault_with_nothing_deferred_posts_no_release() {
     assert!(made.tax_release.is_none());
     assert!(run.release_documents().is_empty());
 }
+
+/// A determiner with no release accounts: a deferred document cannot post its release.
+struct Broken;
+
+impl TaxDeterminer for Broken {
+    fn tax_for_document(&self, _request: &TaxRequest) -> Result<TaxResult, DeterminerError> {
+        Err(DeterminerError::UnsupportedTreatment)
+    }
+
+    fn statutory_period_for(
+        &self,
+        request: &PeriodRequest,
+    ) -> Result<Vec<ObligationPeriod>, DeterminerError> {
+        ManualTaxDeterminer.statutory_period_for(request)
+    }
+}
+
+/// INV-L17 from S11: an allocation whose TaxRelease cannot be committed writes no allocation
+/// row, no release and no audit row, and the open amounts do not move.
+#[test]
+fn inv_l17_an_allocation_whose_release_fails_writes_nothing() {
+    let mut run = Run::new();
+    let si9 = run.si9();
+    let cr = run.receipt("2030-02-10", "40.00");
+    let count = |run: &Run, table: &str| -> i64 {
+        run.b
+            .ledger
+            .sqlite()
+            .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
+            .expect("counts")
+    };
+    let (allocations, releases, audit) = (
+        count(&run, "l2_allocation"),
+        count(&run, "l2_tax_release"),
+        count(&run, "l1_audit_event"),
+    );
+    let k = run.next_key();
+    let at = utc("2030-02-10T12:00:00Z");
+    let refused = allocate_with(
+        &mut run.b.ledger,
+        &AllocationInput {
+            from: cr,
+            to: si9,
+            amount: gbp("40.00"),
+            date: date("2030-02-10"),
+        },
+        &run.b.actor,
+        &k,
+        at,
+        &Broken,
+    );
+    assert_eq!(refused.expect_err("no release accounts").code(), "UnsupportedTreatment");
+    assert_eq!(count(&run, "l2_allocation"), allocations);
+    assert_eq!(count(&run, "l2_tax_release"), releases);
+    assert_eq!(count(&run, "l1_audit_event"), audit);
+    // The same allocation then works with the real determiner and takes the next numbers.
+    let made = run.allocate(cr, si9, "40.00", "2030-02-10").expect("allocates");
+    assert!(made.tax_release.is_some());
+}

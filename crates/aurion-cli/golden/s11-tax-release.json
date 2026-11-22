@@ -1,0 +1,14 @@
+{
+  "script": "s11-tax-release",
+  "note": "UK cash scheme, SI net 100.00 at the standard rate, tax 20.00, gross 120.00; receipts of 40.00. Worked by hand: released to date = round(total x paid / 120.00), half up.",
+  "steps": [
+    {"step": "allocate A 40.00 on 2030-02-10", "base": "33.33", "tax": "6.67"},
+    {"step": "allocate B 40.00 on 2030-02-20", "base": "33.34", "tax": "6.66"},
+    {"step": "un-allocate B on 2030-02-25", "base": "-33.34", "tax": "-6.66"},
+    {"step": "allocate B again 40.00 on 2030-02-26", "base": "33.34", "tax": "6.66"},
+    {"step": "allocate C 40.00 on 2030-04-10", "base": "33.33", "tax": "6.67"},
+    {"step": "allocate one more penny", "refused": "ExceedsOpenAmount"},
+    {"step": "reverse the first release", "refused": "TaxReleaseNotReversible"}
+  ],
+  "released_total": {"base": "100.00", "tax": "20.00"}
+}

@@ -1,0 +1,6 @@
+{
+  "script": "s11-uk-return-cash",
+  "note": "Cash scheme, period 2030-01-01 to 2030-03-31 (UK-G12 shape). Sale net 1000.00 (VAT 200.00, gross 1200.00) part-paid by a receipt of 780.00 (65 percent); purchase net 400.00 (VAT 80.00, gross 480.00) part-paid by a payment of 240.00 (50 percent). Boxes follow released amounts only.",
+  "boxes": {"1": "130.00", "3": "130.00", "4": "40.00", "5": "90.00", "6": "650.00", "7": "200.00"},
+  "box5_direction": "pay"
+}

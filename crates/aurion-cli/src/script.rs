@@ -50,6 +50,11 @@ pub const SCRIPTS: &[&str] = &[
     "s09-configuration",
     "s10-uk-rounding-examples",
     "s10-uk-credit-notes",
+    "s11-tax-release",
+    "s11-uk-return-standard",
+    "s11-uk-return-cash",
+    "s11-late-document",
+    "s11-prepare-return",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -70,6 +75,11 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s09-configuration" => Some(compare(GOLDEN_S09_CONFIGURATION, s09::s09_configuration)),
         "s10-uk-rounding-examples" => Some(compare(GOLDEN_S10_ROUNDING, s10::s10_uk_rounding_examples)),
         "s10-uk-credit-notes" => Some(compare(GOLDEN_S10_CREDIT_NOTES, s10::s10_uk_credit_notes)),
+        "s11-tax-release" => Some(compare(GOLDEN_S11_RELEASE, s11::tax_release)),
+        "s11-uk-return-standard" => Some(compare(GOLDEN_S11_STANDARD, s11::return_standard)),
+        "s11-uk-return-cash" => Some(compare(GOLDEN_S11_CASH, s11::return_cash)),
+        "s11-late-document" => Some(compare(GOLDEN_S11_LATE, s11::late_document)),
+        "s11-prepare-return" => Some(compare(GOLDEN_S11_PREPARE, s11::prepare_return)),
         _ => None,
     }
 }
@@ -102,6 +112,14 @@ mod s07;
 mod s08;
 mod s09;
 mod s10;
+mod s11;
+
+/// The golden files of the S11 scripts, worked by hand (never from the program's output).
+const GOLDEN_S11_RELEASE: &str = include_str!("../golden/s11-tax-release.json");
+const GOLDEN_S11_STANDARD: &str = include_str!("../golden/s11-uk-return-standard.json");
+const GOLDEN_S11_CASH: &str = include_str!("../golden/s11-uk-return-cash.json");
+const GOLDEN_S11_LATE: &str = include_str!("../golden/s11-late-document.json");
+const GOLDEN_S11_PREPARE: &str = include_str!("../golden/s11-prepare-return.json");
 
 /// The golden file of `s06-settle`, worked by hand from the allocation rules of
 /// D-58 and the aged buckets of D-179 (never from the program's output).
@@ -1349,7 +1367,12 @@ mod tests {
                 "s09-tampered-pack",
                 "s09-configuration",
                 "s10-uk-rounding-examples",
-                "s10-uk-credit-notes"
+                "s10-uk-credit-notes",
+                "s11-tax-release",
+                "s11-uk-return-standard",
+                "s11-uk-return-cash",
+                "s11-late-document",
+                "s11-prepare-return"
             ]
         );
     }

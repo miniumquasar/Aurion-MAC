@@ -101,7 +101,10 @@ const LEDGER_PERIOD: [Binding; LEDGER_VAULT_SALES.len() + crate::period_checks::
 const LEDGER_ALL: [Binding; LEDGER_PERIOD.len() + crate::pack_checks::BINDINGS.len()] =
     joined(&LEDGER_PERIOD, crate::pack_checks::BINDINGS);
 #[cfg(feature = "test-fixtures")]
-const LEDGER_BINDINGS: &[Binding] = &LEDGER_ALL;
+const LEDGER_S11: [Binding; LEDGER_ALL.len() + crate::release_checks::BINDINGS.len()] =
+    joined(&LEDGER_ALL, crate::release_checks::BINDINGS);
+#[cfg(feature = "test-fixtures")]
+const LEDGER_BINDINGS: &[Binding] = &LEDGER_S11;
 #[cfg(not(feature = "test-fixtures"))]
 const LEDGER_BINDINGS: &[Binding] = &[];
 

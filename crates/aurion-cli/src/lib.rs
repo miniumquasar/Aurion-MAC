@@ -13,13 +13,13 @@ pub mod harness;
 pub mod ledger_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod pack_checks;
+pub mod release_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod pack_tool;
 pub mod paths;
 #[cfg(feature = "test-fixtures")]
 pub mod period_checks;
 #[cfg(feature = "test-fixtures")]
-#[cfg(test)]
 pub mod s11_checks;
 pub mod uk_checks;
 pub mod registry;

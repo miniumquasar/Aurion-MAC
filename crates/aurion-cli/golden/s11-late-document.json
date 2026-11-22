@@ -1,0 +1,8 @@
+{
+  "script": "s11-late-document",
+  "note": "Cash scheme. Sale net 1000.00 dated 2030-02-01; receipt 780.00 dated 2030-02-10. The first quarter is Finalised and the lock date is 2030-03-31. The receipt is allocated on 2030-04-05: the release has reference date 2030-02-10 in a Finalised period, so the cartridge routes it to the next open period (2030-04-01 to 2030-06-30).",
+  "first_quarter_box1_before": "0.00",
+  "first_quarter_box1_after": "0.00",
+  "second_quarter_box1_after": "130.00",
+  "second_quarter_box6_after": "650.00"
+}

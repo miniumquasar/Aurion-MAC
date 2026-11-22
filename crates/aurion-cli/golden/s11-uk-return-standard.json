@@ -1,0 +1,8 @@
+{
+  "script": "s11-uk-return-standard",
+  "note": "Standard scheme, period 2030-01-01 to 2030-03-31. Sale net 1000.00 (VAT 200.00), purchase net 400.00 (VAT 80.00), credit note to a customer net 100.00 (VAT 20.00). Worked by hand from 06 UK Statutory reports.",
+  "boxes": {"1": "180.00", "2": "0.00", "3": "180.00", "4": "80.00", "5": "100.00", "6": "900.00", "7": "400.00", "8": "0.00", "9": "0.00"},
+  "box5_direction": "pay",
+  "omitted": [],
+  "drill": {"1": 2, "4": 1}
+}

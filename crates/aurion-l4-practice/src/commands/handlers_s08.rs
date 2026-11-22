@@ -46,6 +46,7 @@ fn create_fiscal_year(
             start: arguments.start,
             end: arguments.end,
             adjustment_period: arguments.adjustment_period,
+            long_year: arguments.long_year,
         },
         actor,
         utc,

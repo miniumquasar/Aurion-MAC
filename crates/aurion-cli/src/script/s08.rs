@@ -229,6 +229,7 @@ impl Run {
                 start: date(start)?,
                 end: date(end)?,
                 adjustment_period: adjustment,
+                long_year: None,
             },
         ))
     }
@@ -481,6 +482,8 @@ pub(super) fn s08_strict_policy(actual: &mut Map<String, Value>) -> Result<(), S
         lock_move_back_allowed: false,
         back_posting_limit: BackPostingLimit::RefusedAfterFollowingPeriodEnds,
         max_year_months: 12,
+        first_year_max_months: None,
+        cessation_max_months: None,
     };
     let fresh = FreshLedger::new_with_policy(
         utc("2030-01-01T09:00:00Z")?,

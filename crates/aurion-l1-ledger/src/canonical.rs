@@ -62,6 +62,14 @@ impl ObjectBuilder {
         self.set(key, Canonical::Integer(value))
     }
 
+    /// Sets a whole-number field when there is a value, and nothing otherwise.
+    pub(crate) fn optional_integer(self, key: &str, value: Option<i64>) -> Self {
+        match value {
+            Some(value) => self.integer(key, value),
+            None => self,
+        }
+    }
+
     /// Sets a truth-value field.
     pub(crate) fn flag(self, key: &str, value: bool) -> Self {
         self.set(key, Canonical::Flag(value))

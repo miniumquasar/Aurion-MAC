@@ -15,4 +15,9 @@ end: string,
 /**
  * Whether the year has an adjustment period.
  */
-adjustment_period: boolean, };
+adjustment_period: boolean, 
+/**
+ * `first_year` or `cessation`: the kind of longer fiscal year the Owner
+ * applies, where the policy lists it. Absent for a plain year.
+ */
+long_year: string | null, };

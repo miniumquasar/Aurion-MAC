@@ -286,6 +286,7 @@ impl Lab {
                 start: date(start)?,
                 end: date(end)?,
                 adjustment_period: adjustment,
+                long_year: None,
             },
         );
         Ok(outcome)
@@ -722,6 +723,8 @@ fn strict() -> LedgerPolicy {
         lock_move_back_allowed: false,
         back_posting_limit: BackPostingLimit::RefusedAfterFollowingPeriodEnds,
         max_year_months: 12,
+        first_year_max_months: None,
+        cessation_max_months: None,
     }
 }
 
@@ -989,7 +992,7 @@ pub fn role_cases() -> Result<(), String> {
     let reopen_args = |lab: &mut Lab| -> Result<ReopenYearArgs, String> {
         Ok(ReopenYearArgs { fiscal_year_id: year, reason: reason.clone(), idempotency_key: lab.next_key("role-reopen")? })
     };
-    let new_year = CreateFiscalYearArgs { start: date("2031-01-01")?, end: date("2031-12-31")?, adjustment_period: false };
+    let new_year = CreateFiscalYearArgs { start: date("2031-01-01")?, end: date("2031-12-31")?, adjustment_period: false, long_year: None };
     let new_user = AddUserArgs {
         user: UserInput { name: "Zed".to_owned(), role: Role::Viewer, passphrase: "zed-pass-123".to_owned() },
         owner_passphrase: TEST_PASSPHRASE.to_owned(),

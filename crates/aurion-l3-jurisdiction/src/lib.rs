@@ -5,6 +5,7 @@
 //! crate supplies the law (D-189).
 #![forbid(unsafe_code)]
 
+pub mod book_data;
 pub mod content;
 pub mod error;
 pub mod rate_tables;

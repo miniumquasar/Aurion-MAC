@@ -98,15 +98,26 @@ pub struct CreateFiscalYearRequest {
     pub end: String,
     /// Whether the year has an adjustment period.
     pub adjustment_period: bool,
+    /// `first_year` or `cessation`: the kind of longer fiscal year the Owner
+    /// applies, where the policy lists it. Absent for a plain year.
+    #[serde(default)]
+    pub long_year: Option<String>,
 }
 
 impl CreateFiscalYearRequest {
     /// The L4 argument struct.
     pub fn into_args(self) -> Result<CreateFiscalYearArgs, CommandFailure> {
+        let long_year = match self.long_year.as_deref() {
+            None => None,
+            Some("first_year") => Some(aurion_l1_ledger::period::LongYearKind::FirstYear),
+            Some("cessation") => Some(aurion_l1_ledger::period::LongYearKind::Cessation),
+            Some(_) => return Err(failure()),
+        };
         Ok(CreateFiscalYearArgs {
             start: parse(&self.start)?,
             end: parse(&self.end)?,
             adjustment_period: self.adjustment_period,
+            long_year,
         })
     }
 }
@@ -197,6 +208,12 @@ pub struct LedgerPolicyRecord {
     pub back_posting_limit: BackPostingLimitKind,
     /// The longest fiscal year, in months.
     pub max_year_months: u32,
+    /// The longest first fiscal year, where the policy lists that exception.
+    #[serde(default)]
+    pub first_year_max_months: Option<u32>,
+    /// The longest final fiscal year, where the policy lists that exception.
+    #[serde(default)]
+    pub cessation_max_months: Option<u32>,
 }
 
 impl From<LedgerPolicy> for LedgerPolicyRecord {
@@ -212,6 +229,8 @@ impl From<LedgerPolicy> for LedgerPolicyRecord {
                 }
             },
             max_year_months: policy.max_year_months,
+            first_year_max_months: policy.first_year_max_months,
+            cessation_max_months: policy.cessation_max_months,
         }
     }
 }
@@ -229,6 +248,8 @@ impl LedgerPolicyRecord {
                 }
             },
             max_year_months: self.max_year_months,
+            first_year_max_months: self.first_year_max_months,
+            cessation_max_months: self.cessation_max_months,
         }
     }
 }

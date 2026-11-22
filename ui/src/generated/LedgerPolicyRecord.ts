@@ -24,4 +24,12 @@ back_posting_limit: BackPostingLimitKind,
 /**
  * The longest fiscal year, in months.
  */
-max_year_months: number, };
+max_year_months: number, 
+/**
+ * The longest first fiscal year, where the policy lists that exception.
+ */
+first_year_max_months: number | null, 
+/**
+ * The longest final fiscal year, where the policy lists that exception.
+ */
+cessation_max_months: number | null, };

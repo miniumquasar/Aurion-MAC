@@ -21,6 +21,8 @@ fn strict() -> LedgerPolicy {
         lock_move_back_allowed: false,
         back_posting_limit: BackPostingLimit::RefusedAfterFollowingPeriodEnds,
         max_year_months: 12,
+        first_year_max_months: None,
+        cessation_max_months: None,
     }
 }
 
@@ -30,6 +32,7 @@ fn open_year(c: &mut ChartLedger, adjustment: bool) -> FiscalYearId {
         start: date("2030-01-01"),
         end: date("2030-12-31"),
         adjustment_period: adjustment,
+        long_year: None,
     };
     create_fiscal_year(
         &mut c.test.ledger,
@@ -409,6 +412,7 @@ fn inv_l15_a_strict_policy_refuses_what_it_lists() {
         start: date("2031-01-01"),
         end: date("2031-12-31"),
         adjustment_period: true,
+        long_year: None,
     };
     assert_eq!(
         create_fiscal_year(&mut c.test.ledger, &with_adjustment, &test_actor(), utc("2030-01-01T09:00:00Z"))
@@ -421,6 +425,7 @@ fn inv_l15_a_strict_policy_refuses_what_it_lists() {
         start: date("2031-01-01"),
         end: date("2032-06-30"),
         adjustment_period: false,
+        long_year: None,
     };
     assert_eq!(
         create_fiscal_year(&mut c.test.ledger, &long, &test_actor(), utc("2030-01-01T09:00:00Z"))
@@ -745,6 +750,7 @@ fn fiscal_years_may_not_overlap_and_the_period_records_are_insert_only() {
         start: date("2030-12-31"),
         end: date("2031-11-30"),
         adjustment_period: false,
+        long_year: None,
     };
     assert_eq!(
         create_fiscal_year(&mut c.test.ledger, &overlapping, &test_actor(), utc("2030-01-02T09:00:00Z"))
@@ -765,4 +771,131 @@ fn fiscal_years_may_not_overlap_and_the_period_records_are_insert_only() {
         let error = connection.execute(sql, []).expect_err(sql);
         assert!(error.to_string().contains("insert-only"), "{sql}: {error}");
     }
+}
+
+// ---- S09: the long-year exceptions of the policy and the numbering scheme ----
+
+/// A policy that lists a first-year exception of 18 months, as a pack may.
+fn lists_first_year() -> LedgerPolicy {
+    LedgerPolicy {
+        first_year_max_months: Some(18),
+        ..LedgerPolicy::default_policy()
+    }
+}
+
+fn long_year_spec(c: &ChartLedger, start: &str, end: &str, kind: Option<LongYearKind>) -> FiscalYearSpec {
+    FiscalYearSpec {
+        book_id: c.book_id,
+        start: date(start),
+        end: date(end),
+        adjustment_period: false,
+        long_year: kind,
+    }
+}
+
+fn create_year(c: &mut ChartLedger, spec: &FiscalYearSpec) -> Result<FiscalYearId, LedgerError> {
+    create_fiscal_year(&mut c.test.ledger, spec, &test_actor(), utc("2030-01-01T09:00:00Z"))
+}
+
+#[test]
+fn inv_l15_an_eighteen_month_year_needs_an_exception_the_policy_lists() {
+    // Vault B: the default policy lists no exception.
+    let mut b = chart_ledger_with(LedgerPolicy::default_policy());
+    let plain = long_year_spec(&b, "2030-01-01", "2031-06-30", None);
+    assert_eq!(create_year(&mut b, &plain).expect_err("too long").code(), "YearTooLong");
+    let first = long_year_spec(&b, "2030-01-01", "2031-06-30", Some(LongYearKind::FirstYear));
+    assert_eq!(
+        create_year(&mut b, &first).expect_err("not listed").code(),
+        "LongYearExceptionNotAllowed"
+    );
+    // Vault C: a policy that lists FirstYear at 18 months accepts it.
+    let mut c = chart_ledger_with(lists_first_year());
+    let accepted = long_year_spec(&c, "2030-01-01", "2031-06-30", Some(LongYearKind::FirstYear));
+    create_year(&mut c, &accepted).expect("a first year of eighteen months");
+}
+
+#[test]
+fn a_listed_exception_has_its_own_limit_and_other_kinds_stay_unlisted() {
+    let mut c = chart_ledger_with(lists_first_year());
+    let nineteen = long_year_spec(&c, "2030-01-01", "2031-07-31", Some(LongYearKind::FirstYear));
+    assert_eq!(create_year(&mut c, &nineteen).expect_err("over 18").code(), "YearTooLong");
+    let cessation = long_year_spec(&c, "2030-01-01", "2031-06-30", Some(LongYearKind::Cessation));
+    assert_eq!(
+        create_year(&mut c, &cessation).expect_err("not listed").code(),
+        "LongYearExceptionNotAllowed"
+    );
+    let thirteen_plain = long_year_spec(&c, "2030-01-01", "2031-01-31", None);
+    assert_eq!(create_year(&mut c, &thirteen_plain).expect_err("plain").code(), "YearTooLong");
+    // A plain year still passes, with or without the exception named.
+    let plain_ok = long_year_spec(&c, "2030-01-01", "2030-12-31", None);
+    create_year(&mut c, &plain_ok).expect("a plain year");
+}
+
+#[test]
+fn the_long_year_limits_persist_with_the_policy_version() {
+    let c = chart_ledger_with(LedgerPolicy {
+        first_year_max_months: Some(18),
+        cessation_max_months: Some(15),
+        ..LedgerPolicy::default_policy()
+    });
+    let read = ledger_policy(&c.test.ledger, c.book_id, date("2030-01-01")).expect("a policy");
+    assert_eq!(read.first_year_max_months, Some(18));
+    assert_eq!(read.cessation_max_months, Some(15));
+    assert_eq!(
+        read.long_year_max(LongYearKind::FirstYear),
+        Some(18),
+    );
+}
+
+#[test]
+fn adding_or_lengthening_an_exception_relaxes_the_policy_and_removing_one_does_not() {
+    let none = LedgerPolicy::default_policy();
+    let eighteen = lists_first_year();
+    let twenty = LedgerPolicy {
+        first_year_max_months: Some(20),
+        ..LedgerPolicy::default_policy()
+    };
+    assert!(none.relaxed_by(&eighteen));
+    assert!(eighteen.relaxed_by(&twenty));
+    assert!(!eighteen.relaxed_by(&none));
+    assert!(!eighteen.relaxed_by(&eighteen));
+    let cessation = LedgerPolicy {
+        cessation_max_months: Some(15),
+        ..LedgerPolicy::default_policy()
+    };
+    assert!(none.relaxed_by(&cessation));
+}
+
+#[test]
+fn applying_a_policy_that_adds_an_exception_is_refused_as_a_relaxation() {
+    let mut c = chart_ledger();
+    let error = apply_ledger_policy(
+        &mut c.test.ledger,
+        c.book_id,
+        &lists_first_year(),
+        &PolicySource::Pack(lists_first_year()),
+        &test_actor(),
+        utc("2030-02-01T09:00:00Z"),
+    )
+    .expect_err("a relaxation");
+    assert_eq!(error.code(), "RelaxationRefused");
+    // Nothing was written: the policy in force is still the default.
+    let current = ledger_policy(&c.test.ledger, c.book_id, date("2030-02-01")).expect("a policy");
+    assert_eq!(current, LedgerPolicy::default_policy());
+}
+
+#[test]
+fn the_numbering_scheme_is_continuous_and_only_continuous_until_s12() {
+    use crate::journal::{NumberingScheme, numbering_scheme, set_numbering_scheme};
+    let c = chart_ledger();
+    let connection = c.test.ledger.sqlite();
+    assert_eq!(numbering_scheme(connection, c.book_id).expect("a scheme"), NumberingScheme::Continuous);
+    set_numbering_scheme(connection, c.book_id, NumberingScheme::Continuous, date("2030-01-01"))
+        .expect("continuous is accepted");
+    let error = set_numbering_scheme(connection, c.book_id, NumberingScheme::PerFiscalYear, date("2030-01-01"))
+        .expect_err("not before S12");
+    assert_eq!(error.code(), "NumberingSchemeUnavailable");
+    assert_eq!(numbering_scheme(connection, c.book_id).expect("a scheme"), NumberingScheme::Continuous);
+    let update = connection.execute("UPDATE l1_numbering_scheme_version SET scheme = 'per_fiscal_year'", []);
+    assert!(update.expect_err("insert-only").to_string().contains("insert-only"));
 }

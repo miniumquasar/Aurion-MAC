@@ -368,5 +368,71 @@ pub fn reverse_manual_journal(
     })
 }
 
+/// How document numbers are assigned (D-131). Numbers are gapless per
+/// journal and never reused under either scheme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NumberingScheme {
+    /// One running number per journal. The default and, until S12, the only
+    /// scheme.
+    Continuous,
+    /// The number restarts per fiscal year with a year prefix (S12).
+    PerFiscalYear,
+}
+
+impl NumberingScheme {
+    fn as_text(self) -> &'static str {
+        match self {
+            NumberingScheme::Continuous => "continuous",
+            NumberingScheme::PerFiscalYear => "per_fiscal_year",
+        }
+    }
+}
+
+/// `l1.journal.set_numbering_scheme`: records the numbering scheme of the
+/// book from `valid_from`. It is called only by `l3.rate_tables.pin_pack_set`
+/// inside its unit, covered by that unit's `PACK_PINNED` row, so it writes no
+/// audit row of its own. L1 reads no pack: the scheme arrives as a value.
+///
+/// Errors: `NumberingSchemeUnavailable` for `PerFiscalYear` (S12).
+pub fn set_numbering_scheme(
+    connection: &Connection,
+    book: BookId,
+    scheme: NumberingScheme,
+    valid_from: Date,
+) -> Result<(), LedgerError> {
+    if scheme != NumberingScheme::Continuous {
+        return Err(LedgerError::NumberingSchemeUnavailable);
+    }
+    connection.execute(
+        "INSERT INTO l1_numbering_scheme_version (book_id, scheme, valid_from) VALUES (?1, ?2, ?3)",
+        params![book.0, scheme.as_text(), valid_from.to_string()],
+    )?;
+    Ok(())
+}
+
+/// The numbering scheme in force for the book: the latest version, or
+/// `Continuous` when none was ever set.
+pub fn numbering_scheme(
+    connection: &Connection,
+    book: BookId,
+) -> Result<NumberingScheme, LedgerError> {
+    let text: Option<String> = connection
+        .query_row(
+            "SELECT scheme FROM l1_numbering_scheme_version WHERE book_id = ?1 \
+             ORDER BY scheme_version_id DESC LIMIT 1",
+            [book.0],
+            |row| row.get(0),
+        )
+        .optional()?;
+    match text.as_deref() {
+        None | Some("continuous") => Ok(NumberingScheme::Continuous),
+        Some("per_fiscal_year") => Ok(NumberingScheme::PerFiscalYear),
+        Some(_) => Err(LedgerError::StorageFailed(
+            "an l1_ journal table holds an unreadable numbering scheme".to_owned(),
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests;

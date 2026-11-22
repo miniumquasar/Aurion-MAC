@@ -60,7 +60,7 @@ export function PeriodsScreen({ active, titleId }: ScreenProps) {
     event.preventDefault();
     void once(async () => {
       const reply = await send(
-        { command: "create_fiscal_year", args: { start, end, adjustment_period: adjustment } },
+        { command: "create_fiscal_year", args: { start, end, adjustment_period: adjustment, long_year: null } },
         "created",
       );
       if (!reply.ok) {

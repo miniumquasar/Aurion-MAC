@@ -76,9 +76,47 @@ pub struct LedgerPolicy {
     pub back_posting_limit: BackPostingLimit,
     /// The longest fiscal year, in months.
     pub max_year_months: u32,
+    /// The longest first fiscal year the policy allows, when it lists that
+    /// kind of exception (`long_year_exceptions` `FirstYear`, S09).
+    #[serde(default)]
+    pub first_year_max_months: Option<u32>,
+    /// The longest final fiscal year the policy allows, when it lists that
+    /// kind of exception (`long_year_exceptions` `Cessation`, S09).
+    #[serde(default)]
+    pub cessation_max_months: Option<u32>,
+}
+
+/// The kinds of fiscal year longer than the policy's plain maximum (S09).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LongYearKind {
+    /// The first fiscal year of a business.
+    FirstYear,
+    /// The final fiscal year of a business that ceases.
+    Cessation,
+}
+
+impl LongYearKind {
+    /// The text recorded in the audit row.
+    #[must_use]
+    pub fn as_text(self) -> &'static str {
+        match self {
+            LongYearKind::FirstYear => "first_year",
+            LongYearKind::Cessation => "cessation",
+        }
+    }
 }
 
 impl LedgerPolicy {
+    /// The longest year of `kind` this policy allows, if it lists the kind.
+    #[must_use]
+    pub fn long_year_max(&self, kind: LongYearKind) -> Option<u32> {
+        match kind {
+            LongYearKind::FirstYear => self.first_year_max_months,
+            LongYearKind::Cessation => self.cessation_max_months,
+        }
+    }
+
     /// The Default policy of every Horizon 1 vault: reopen, the adjustment
     /// period and Owner lock-date move-back allowed, no back-posting limit, a
     /// twelve-month fiscal year at most.
@@ -90,6 +128,8 @@ impl LedgerPolicy {
             lock_move_back_allowed: true,
             back_posting_limit: BackPostingLimit::None,
             max_year_months: 12,
+            first_year_max_months: None,
+            cessation_max_months: None,
         }
     }
 
@@ -102,15 +142,22 @@ impl LedgerPolicy {
             || (self.back_posting_limit == BackPostingLimit::RefusedAfterFollowingPeriodEnds
                 && newer.back_posting_limit == BackPostingLimit::None)
             || newer.max_year_months > self.max_year_months
+            // A long-year exception that is added or made longer relaxes the
+            // policy; `None` counts as shorter than any `Some`.
+            || newer.first_year_max_months > self.first_year_max_months
+            || newer.cessation_max_months > self.cessation_max_months
     }
 }
 
-/// Where a policy comes from (D-99). `Pack` arrives in S09.
+/// Where a policy comes from (D-99).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PolicySource {
     /// The Default policy.
     Default,
+    /// The policy of a pinned cartridge pack, built by L3 from the pack's
+    /// data (S09). L1 reads no pack.
+    Pack(LedgerPolicy),
     /// A fixture policy, compiled only in test builds.
     #[cfg(feature = "test-fixtures")]
     Fixture(LedgerPolicy),
@@ -122,6 +169,7 @@ impl PolicySource {
     pub fn as_text(&self) -> &'static str {
         match self {
             PolicySource::Default => "default",
+            PolicySource::Pack(_) => "pack",
             #[cfg(feature = "test-fixtures")]
             PolicySource::Fixture(_) => "fixture",
         }
@@ -132,6 +180,7 @@ impl PolicySource {
     pub fn policy(&self) -> LedgerPolicy {
         match self {
             PolicySource::Default => LedgerPolicy::default_policy(),
+            PolicySource::Pack(policy) => *policy,
             #[cfg(feature = "test-fixtures")]
             PolicySource::Fixture(policy) => *policy,
         }
@@ -150,6 +199,10 @@ pub struct FiscalYearSpec {
     pub end: Date,
     /// Whether the year has an adjustment period after its last month.
     pub adjustment_period: bool,
+    /// The kind of longer fiscal year the Owner applies, where the policy
+    /// lists it (S09). `None`: a plain year, at most the policy's maximum.
+    #[serde(default)]
+    pub long_year: Option<LongYearKind>,
 }
 
 /// A fiscal year with whether it is closed.
@@ -407,10 +460,12 @@ pub(crate) fn policy_in(
     book: BookId,
     date: Date,
 ) -> Result<LedgerPolicy, LedgerError> {
-    let row: Option<(bool, bool, bool, String, i64)> = connection
+    type PolicyRow = (bool, bool, bool, String, i64, Option<i64>, Option<i64>);
+    let row: Option<PolicyRow> = connection
         .query_row(
             "SELECT year_reopen_allowed, adjustment_period_allowed, lock_move_back_allowed, \
-             back_posting_limit, max_year_months FROM l1_ledger_policy_version \
+             back_posting_limit, max_year_months, first_year_max_months, cessation_max_months \
+             FROM l1_ledger_policy_version \
              WHERE book_id = ?1 AND valid_from <= ?2 \
              ORDER BY valid_from DESC, policy_version_id DESC LIMIT 1",
             params![book.0, date.to_string()],
@@ -421,11 +476,19 @@ pub(crate) fn policy_in(
                     row.get(2)?,
                     row.get(3)?,
                     row.get(4)?,
+                    row.get(5)?,
+                    row.get(6)?,
                 ))
             },
         )
         .optional()?;
-    let (reopen, adjustment, move_back, limit, months) = row.ok_or_else(|| corrupt("policy"))?;
+    let (reopen, adjustment, move_back, limit, months, first_year, cessation) =
+        row.ok_or_else(|| corrupt("policy"))?;
+    let optional_months = |value: Option<i64>| -> Result<Option<u32>, LedgerError> {
+        value
+            .map(|months| u32::try_from(months).map_err(|_| corrupt("long-year length")))
+            .transpose()
+    };
     Ok(LedgerPolicy {
         year_reopen_allowed: reopen,
         adjustment_period_allowed: adjustment,
@@ -438,6 +501,8 @@ pub(crate) fn policy_in(
             _ => return Err(corrupt("back-posting limit")),
         },
         max_year_months: u32::try_from(months).map_err(|_| corrupt("year length"))?,
+        first_year_max_months: optional_months(first_year)?,
+        cessation_max_months: optional_months(cessation)?,
     })
 }
 
@@ -832,7 +897,18 @@ pub fn create_fiscal_year(
             return Err(LedgerError::AdjustmentPeriodNotAllowed);
         }
         let months = spec.start.months_through(spec.end);
-        if months > i64::from(policy.max_year_months) {
+        // A longer year needs an exception the policy lists (S09): an
+        // unlisted kind is refused, a listed kind has its own maximum.
+        let allowed_months = match spec.long_year {
+            None => i64::from(policy.max_year_months),
+            Some(kind) => i64::from(
+                policy
+                    .long_year_max(kind)
+                    .ok_or(LedgerError::LongYearExceptionNotAllowed)?,
+            )
+            .max(i64::from(policy.max_year_months)),
+        };
+        if months > allowed_months {
             return Err(LedgerError::YearTooLong);
         }
         for year in years_in(connection, spec.book_id)? {
@@ -849,10 +925,16 @@ pub fn create_fiscal_year(
             unit,
             "POLICY_CHANGED",
             format!("fiscal_year:{next}"),
-            ObjectBuilder::new()
-                .text("start", spec.start.to_string())
-                .text("end", spec.end.to_string())
-                .flag("adjustment_period", spec.adjustment_period),
+            {
+                let object = ObjectBuilder::new()
+                    .text("start", spec.start.to_string())
+                    .text("end", spec.end.to_string())
+                    .flag("adjustment_period", spec.adjustment_period);
+                match spec.long_year {
+                    Some(kind) => object.text("long_year_exception", kind.as_text().to_owned()),
+                    None => object,
+                }
+            },
             actor,
             utc,
         )?;
@@ -879,6 +961,10 @@ fn policy_digest(policy: &LedgerPolicy) -> String {
         .flag("lock_move_back_allowed", policy.lock_move_back_allowed)
         .text("back_posting_limit", limit_text(policy.back_posting_limit))
         .integer("max_year_months", i64::from(policy.max_year_months))
+        // The long-year fields join the digest only when set, so the digest
+        // of a policy without exceptions is the one S08 recorded.
+        .optional_integer("first_year_max_months", policy.first_year_max_months.map(i64::from))
+        .optional_integer("cessation_max_months", policy.cessation_max_months.map(i64::from))
         .build()
         .digest()
 }
@@ -894,7 +980,8 @@ pub(crate) fn seed_policy(
     connection.execute(
         "INSERT INTO l1_ledger_policy_version (book_id, valid_from, year_reopen_allowed, \
          adjustment_period_allowed, lock_move_back_allowed, back_posting_limit, \
-         max_year_months, source) VALUES (?1, '0001-01-01', ?2, ?3, ?4, ?5, ?6, ?7)",
+         max_year_months, source, first_year_max_months, cessation_max_months) \
+         VALUES (?1, '0001-01-01', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             book.0,
             policy.year_reopen_allowed,
@@ -902,7 +989,9 @@ pub(crate) fn seed_policy(
             policy.lock_move_back_allowed,
             limit_text(policy.back_posting_limit),
             policy.max_year_months,
-            source
+            source,
+            policy.first_year_max_months,
+            policy.cessation_max_months
         ],
     )?;
     Ok(())
@@ -945,7 +1034,8 @@ pub fn apply_ledger_policy(
         connection.execute(
             "INSERT INTO l1_ledger_policy_version (book_id, valid_from, year_reopen_allowed, \
              adjustment_period_allowed, lock_move_back_allowed, back_posting_limit, \
-             max_year_months, source, audit_seq) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+             max_year_months, source, audit_seq, first_year_max_months, cessation_max_months) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 book.0,
                 utc.date().to_string(),
@@ -955,7 +1045,9 @@ pub fn apply_ledger_policy(
                 limit_text(policy.back_posting_limit),
                 policy.max_year_months,
                 source.as_text(),
-                seq
+                seq,
+                policy.first_year_max_months,
+                policy.cessation_max_months
             ],
         )?;
         let version: i64 = connection.query_row(

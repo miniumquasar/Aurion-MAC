@@ -77,6 +77,11 @@ pub enum LedgerError {
     OverlapsYear,
     /// The fiscal year is longer than the ledger policy allows.
     YearTooLong,
+    /// The ledger policy does not list this kind of longer fiscal year.
+    LongYearExceptionNotAllowed,
+    /// The numbering scheme is not available in this slice (`PerFiscalYear`
+    /// arrives in S12).
+    NumberingSchemeUnavailable,
     /// The statutory period overlaps another of its obligation.
     OverlapsPeriod,
     /// A range whose end is before its start.
@@ -134,6 +139,8 @@ impl LedgerError {
             LedgerError::CloseReversalRefused => "CloseReversalRefused",
             LedgerError::OverlapsYear => "OverlapsYear",
             LedgerError::YearTooLong => "YearTooLong",
+            LedgerError::LongYearExceptionNotAllowed => "LongYearExceptionNotAllowed",
+            LedgerError::NumberingSchemeUnavailable => "NumberingSchemeUnavailable",
             LedgerError::OverlapsPeriod => "OverlapsPeriod",
             LedgerError::InvalidRange => "InvalidRange",
             LedgerError::RelaxationRefused => "RelaxationRefused",

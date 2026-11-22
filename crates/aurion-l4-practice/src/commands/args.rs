@@ -6,7 +6,7 @@
 
 use aurion_l1_ledger::Date;
 use aurion_l1_ledger::audit::{Reason, UserId};
-use aurion_l1_ledger::period::{FiscalYearId, LedgerPolicy, StatutoryPeriodId, StatutoryPeriodState};
+use aurion_l1_ledger::period::{FiscalYearId, LedgerPolicy, LongYearKind, StatutoryPeriodId, StatutoryPeriodState};
 use aurion_l2_subledger::ids::ReconciliationId;
 use crate::permissions::{Role, UserInput};
 use aurion_l1_ledger::chart::{AccountInput, ChartFilter};
@@ -323,6 +323,10 @@ pub struct CreateFiscalYearArgs {
     pub end: Date,
     /// Whether the year has an adjustment period.
     pub adjustment_period: bool,
+    /// The kind of longer fiscal year the Owner applies, where the policy
+    /// lists it (S09).
+    #[serde(default)]
+    pub long_year: Option<LongYearKind>,
 }
 
 /// The arguments of `list_fiscal_years`: none.

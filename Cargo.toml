@@ -6,6 +6,9 @@ members = [
     "crates/aurion-l0-platform",
     "crates/aurion-l1-ledger",
     "crates/aurion-l2-subledger",
+    "crates/aurion-cartridge-api",
+    "crates/aurion-l3-jurisdiction",
+    "crates/aurion-cart-uk",
     "crates/aurion-l4-practice",
     "crates/aurion-cli",
     "crates/aurion-app",
@@ -21,6 +24,9 @@ aurion-cli = { path = "crates/aurion-cli", default-features = false }
 aurion-l0-platform = { path = "crates/aurion-l0-platform" }
 aurion-l1-ledger = { path = "crates/aurion-l1-ledger" }
 aurion-l2-subledger = { path = "crates/aurion-l2-subledger" }
+aurion-cartridge-api = { path = "crates/aurion-cartridge-api" }
+aurion-l3-jurisdiction = { path = "crates/aurion-l3-jurisdiction" }
+aurion-cart-uk = { path = "crates/aurion-cart-uk" }
 aurion-sys-volume = { path = "crates/aurion-sys-volume" }
 aurion-l4-practice = { path = "crates/aurion-l4-practice" }
 aurion-money = { path = "crates/aurion-money" }

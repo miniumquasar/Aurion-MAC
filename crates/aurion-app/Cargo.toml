@@ -11,6 +11,9 @@ default = ["test-fixtures"]
 # Self-check screen can run every invariant. A release build is made with
 # --no-default-features and never enables it.
 test-fixtures = ["aurion-cli/test-fixtures"]
+# The test pack signing key in the trusted key set, for the Self-check screen
+# of a development build. A release build never enables it.
+test-keys = ["aurion-cli/test-keys"]
 
 [dependencies]
 aurion-cli = { workspace = true }

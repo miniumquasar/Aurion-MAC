@@ -64,6 +64,31 @@ impl Checked {
     }
 }
 
+/// The verdict on several fixtures of one check. Each case is the name of a
+/// fixture, the faults the check found on it, and a text that a fault written
+/// for that fixture must contain. Every fixture must fail for its own reason.
+pub fn fixtures_verdict(cases: &[(&str, &[String], &str)]) -> FixtureResult {
+    if cases.iter().all(|(_, faults, _)| faults.is_empty()) {
+        return FixtureResult::DidNotFail;
+    }
+    let mut named = Vec::new();
+    for (name, faults, expected) in cases {
+        if faults.is_empty() {
+            return FixtureResult::FailedOtherwise(format!(
+                "fixture {name}: no fault found where one was written"
+            ));
+        }
+        if !faults.iter().any(|fault| fault.contains(expected)) {
+            return FixtureResult::FailedOtherwise(format!(
+                "fixture {name}: no fault names {expected}: {}",
+                faults.join("; ")
+            ));
+        }
+        named.push(format!("{name}: {}", faults.join("; ")));
+    }
+    FixtureResult::FailedAsIntended(named.join(" | "))
+}
+
 /// Removes the report. `check-all` does this before it runs anything, so
 /// that a run that stops half-way leaves no report, which selfcheck reads
 /// as FAIL, rather than the report of an earlier run.

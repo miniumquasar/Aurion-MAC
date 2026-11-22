@@ -15,6 +15,10 @@ test-fixtures = [
     "aurion-l2-subledger/test-fixtures",
     "aurion-l4-practice/test-fixtures",
 ]
+# The test pack signing key (RFC 8032 TEST 1) in the trusted key set (S09).
+# Its secret is public, so a release build never enables it; `xtask` fails a
+# release build that does.
+test-keys = ["aurion-l0-platform/test-keys"]
 
 [dependencies]
 aurion-l0-platform = { workspace = true }

@@ -226,6 +226,80 @@ pub fn fixture_result(app: &Path) -> FixtureResult {
     FixtureResult::FailedAsIntended(format!("{}; {}", changed.join("; "), below.join("; ")))
 }
 
+/// Whether a path is a released rule module file: `crates/aurion-cart-<id>/modules/...`.
+fn is_released_module(path: &str) -> bool {
+    path.starts_with("crates/aurion-cart-") && path.contains("/modules/")
+}
+
+/// The faults of the released rule module files of the lock (INV-C05): a
+/// frozen module whose bytes changed, and one that is gone. The faults of
+/// the other frozen files belong to INV-V07.
+pub fn module_faults(app: &Path) -> Vec<String> {
+    tree_faults(app)
+        .into_iter()
+        .filter(|fault| is_released_module(fault.split(' ').next().unwrap_or("")))
+        .collect()
+}
+
+/// What the module check finds on its two fixtures (INV-C05), each a scratch
+/// lock and one released module file: one byte changed, and the file removed.
+/// The first must fail with a hash fault on the module, the second with a
+/// fault that says the module cannot be read.
+pub fn module_fixture_result() -> FixtureResult {
+    let scratch = match TreeCopy::fresh_directory() {
+        Ok(scratch) => scratch,
+        Err(error) => {
+            return FixtureResult::FailedOtherwise(format!("no scratch directory: {error}"));
+        }
+    };
+    let root = scratch.path();
+    let module = "crates/aurion-cart-uk/modules/v1/example.rs";
+    let original = b"pub fn rate() {}\n".to_vec();
+    let target = root.join(module);
+    if let Some(parent) = target.parent()
+        && let Err(error) = fs::create_dir_all(parent)
+    {
+        return FixtureResult::FailedOtherwise(format!("{module}: {error}"));
+    }
+    let lock = format!("{}  {module}\n", hex_sha256(&original));
+    if fs::write(root.join("FROZEN.lock"), lock).is_err() || fs::write(&target, &original).is_err()
+    {
+        return FixtureResult::FailedOtherwise("the scratch lock cannot be written".to_owned());
+    }
+    if !module_faults(root).is_empty() {
+        return FixtureResult::FailedOtherwise(
+            "an unchanged released module already fails".to_owned(),
+        );
+    }
+
+    let mut changed_bytes = original;
+    changed_bytes[0] ^= 1;
+    if fs::write(&target, &changed_bytes).is_err() {
+        return FixtureResult::FailedOtherwise(format!("{module} cannot be changed"));
+    }
+    let changed = module_faults(root);
+    if !changed.iter().any(|fault| fault.contains("frozen hash")) {
+        return if changed.is_empty() {
+            FixtureResult::DidNotFail
+        } else {
+            FixtureResult::FailedOtherwise(changed.join("; "))
+        };
+    }
+
+    if fs::remove_file(&target).is_err() {
+        return FixtureResult::FailedOtherwise(format!("{module} cannot be removed"));
+    }
+    let deleted = module_faults(root);
+    if !deleted.iter().any(|fault| fault.contains("cannot be read")) {
+        return if deleted.is_empty() {
+            FixtureResult::DidNotFail
+        } else {
+            FixtureResult::FailedOtherwise(deleted.join("; "))
+        };
+    }
+    FixtureResult::FailedAsIntended(format!("{}; {}", changed.join("; "), deleted.join("; ")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

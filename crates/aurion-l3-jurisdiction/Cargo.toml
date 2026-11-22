@@ -1,0 +1,12 @@
+[package]
+name = "aurion-l3-jurisdiction"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+aurion-cartridge-api = { workspace = true }
+aurion-l0-platform = { workspace = true }
+aurion-l1-ledger = { workspace = true }
+aurion-money = { workspace = true }

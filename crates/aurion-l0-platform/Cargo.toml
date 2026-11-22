@@ -9,6 +9,9 @@ publish = false
 # Fault points for scripts and selfcheck (`restore.swap`, `migration.unit(n)`).
 # A release build never enables it.
 test-fixtures = []
+# The public key of the test pack signing key (RFC 8032 TEST 1, whose secret
+# is public) in the trusted key set. A release build never enables it.
+test-keys = []
 
 [dependencies]
 aes-gcm = { workspace = true }

@@ -225,7 +225,7 @@ pub fn float_source_faults(file: &str, text: &str) -> Vec<String> {
 }
 
 /// Every `.rs` file under `directory`, at any depth, in a fixed order.
-fn rust_files(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+pub(crate) fn rust_files(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
     let entries =
         fs::read_dir(directory).map_err(|error| format!("{}: {error}", directory.display()))?;
     for entry in entries {

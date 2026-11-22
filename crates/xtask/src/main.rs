@@ -6,14 +6,17 @@
 //! report that `aurion-cli selfcheck` reads. xtask reads the repository; it links no AURION crate.
 #![forbid(unsafe_code)]
 
+mod cartridge_pure;
 mod frozen;
 mod human_actor;
+mod kernel_neutral;
 mod layers;
 mod no_float;
 mod no_net;
 mod paths;
 mod report;
 mod source_text;
+mod test_keys;
 mod tree_copy;
 mod ui_money;
 
@@ -33,6 +36,10 @@ const USAGE: &str = "usage: cargo xtask <check>
   check-ui-money                     no money arithmetic in the UI (INV-A04)
   check-human-actor                  one construction site of HumanActor (INV-L13)
   check-frozen                       FROZEN.lock matches the frozen files
+  check-kernel-neutral               no L1 or L2 crate names a jurisdiction (INV-C11)
+  check-cartridge-pure               cartridge crates do no input or output (INV-C09)
+  check-frozen-modules               released rule modules match FROZEN.lock (INV-C05)
+  check-test-keys                    a release build does not trust the test key (INV-C02)
   check-all                          all of them; writes target/aurion-checks.json
 
 With --metadata, the dependency-graph part of the check reads the named
@@ -143,6 +150,16 @@ fn check_all(app: &Path) -> bool {
         fixture: frozen::fixture_result(app),
     };
 
+    // From S09: the cartridge guards (INV-C11, INV-C09, INV-C05) and the
+    // release-build check for the test key (INV-C02).
+    let kernel_neutral = kernel_neutral::check(app, live_metadata(app));
+    let cartridge_pure = cartridge_pure::check(app, live_metadata(app));
+    let frozen_modules = Checked {
+        tree: frozen::module_faults(app),
+        fixture: frozen::module_fixture_result(),
+    };
+    let test_keys = test_keys::check(app);
+
     let entries = [
         layers.entry("INV-A01"),
         no_net.entry("INV-A02"),
@@ -150,6 +167,10 @@ fn check_all(app: &Path) -> bool {
         ui_money.entry("INV-A04"),
         human_actor.entry("INV-L13"),
         frozen.entry("INV-V07"),
+        kernel_neutral.entry("INV-C11"),
+        cartridge_pure.entry("INV-C09"),
+        frozen_modules.entry("INV-C05"),
+        test_keys.entry("INV-C02"),
     ];
     for entry in &entries {
         if entry.cause.is_empty() {
@@ -204,6 +225,22 @@ fn main() -> ExitCode {
                 fixture: frozen::fixture_result(&app),
             },
         ),
+        ["check-kernel-neutral"] => print_checked(
+            "check-kernel-neutral",
+            &kernel_neutral::check(&app, live_metadata(&app)),
+        ),
+        ["check-cartridge-pure"] => print_checked(
+            "check-cartridge-pure",
+            &cartridge_pure::check(&app, live_metadata(&app)),
+        ),
+        ["check-frozen-modules"] => print_checked(
+            "check-frozen-modules",
+            &Checked {
+                tree: frozen::module_faults(&app),
+                fixture: frozen::module_fixture_result(),
+            },
+        ),
+        ["check-test-keys"] => print_checked("check-test-keys", &test_keys::check(&app)),
         ["check-all"] => check_all(&app),
         _ => {
             eprintln!("{USAGE}");

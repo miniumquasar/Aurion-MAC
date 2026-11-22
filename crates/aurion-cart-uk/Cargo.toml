@@ -1,0 +1,10 @@
+[package]
+name = "aurion-cart-uk"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+aurion-cartridge-api = { workspace = true }
+aurion-money = { workspace = true }

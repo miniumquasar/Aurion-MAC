@@ -22,6 +22,12 @@ use crate::period::LedgerPolicy;
 use crate::posting::BookId;
 use crate::{LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 
+mod tracking;
+pub use tracking::{
+    TrackingCategory, TrackingCategoryId, TrackingInput, TrackingValue, TrackingValueId,
+    list_tracking, save_tracking,
+};
+
 opaque_id!(
     /// The id of an account.
     AccountId
@@ -729,6 +735,8 @@ pub fn list_accounts(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tracking_tests;
 
 /// `l1.chart.apply_template`: saves every account of a chart template, in
 /// order, as the acting human (S09). L1 reads no pack: L3 hands the template

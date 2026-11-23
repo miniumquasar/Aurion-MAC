@@ -26,6 +26,8 @@ pub enum LedgerError {
     BookExists,
     /// Another account of the book has this code.
     CodeTaken,
+    /// Another record of the same kind has this name.
+    NameTaken,
     /// A combination of account flags that the chart refuses.
     InvalidFlags,
     /// An input that cannot become an intent or a record: no lines, an
@@ -114,6 +116,7 @@ impl LedgerError {
             LedgerError::StorageFailed(_) => "StorageFailed",
             LedgerError::BookExists => "BookExists",
             LedgerError::CodeTaken => "CodeTaken",
+            LedgerError::NameTaken => "NameTaken",
             LedgerError::InvalidFlags => "InvalidFlags",
             LedgerError::ShapeInvalid => "ShapeInvalid",
             LedgerError::NotADraft => "NotADraft",

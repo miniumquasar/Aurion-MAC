@@ -123,6 +123,13 @@ pub struct OpenItem {
     /// The due date, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_date: Option<Date>,
+    /// For an opening balance line, its index in the document: the item is the line, not the
+    /// whole document (S12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_index: Option<i64>,
+    /// The reference an opening balance line carries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
     /// What the document moved on the control account: positive for an invoice
     /// or bill, negative for a receipt or payment.
     pub original: MoneyText,
@@ -138,6 +145,12 @@ pub(crate) struct OpenDocument {
     pub(crate) original: i64,
     /// Signed like `original`.
     pub(crate) open: i64,
+    /// The line of an opening balance that is this item; `None` for the whole document.
+    pub(crate) line: Option<i64>,
+    /// The reference of an opening balance line.
+    pub(crate) reference: Option<String>,
+    /// The due date: the document's, or the opening balance line's.
+    pub(crate) due_date: Option<Date>,
 }
 
 /// A stored allocation row.
@@ -146,6 +159,10 @@ pub(crate) struct AllocationRow {
     pub(crate) id: i64,
     pub(crate) from: i64,
     pub(crate) to: i64,
+    /// The line of an opening balance on the paying side, when it names one.
+    pub(crate) from_line: Option<i64>,
+    /// The line of an opening balance on the settled side, when it names one.
+    pub(crate) to_line: Option<i64>,
     pub(crate) amount: i64,
     pub(crate) date: Date,
     pub(crate) cancels: Option<i64>,
@@ -183,8 +200,8 @@ pub(crate) fn allocation_rows(
     ledger: &(impl LedgerRead + ?Sized),
 ) -> Result<Vec<AllocationRow>, DocumentError> {
     let mut statement = ledger.read_sql().prepare(
-        "SELECT allocation_id, from_document_id, to_document_id, amount_minor, date, cancels_allocation_id \
-         FROM l2_allocation ORDER BY allocation_id",
+        "SELECT allocation_id, from_document_id, to_document_id, amount_minor, date, cancels_allocation_id, \
+         from_line, to_line FROM l2_allocation ORDER BY allocation_id",
     )?;
     let rows = statement.query_map([], |row| {
         Ok((
@@ -194,11 +211,13 @@ pub(crate) fn allocation_rows(
             row.get::<_, i64>(3)?,
             row.get::<_, String>(4)?,
             row.get::<_, Option<i64>>(5)?,
+            row.get::<_, Option<i64>>(6)?,
+            row.get::<_, Option<i64>>(7)?,
         ))
     })?;
     let mut out = Vec::new();
     for row in rows {
-        let (id, from, to, amount, date, cancels) = row?;
+        let (id, from, to, amount, date, cancels, from_line, to_line) = row?;
         let date = date.parse().map_err(|_| {
             LedgerError::StorageFailed("an l2_ table holds an unreadable date".to_owned())
         })?;
@@ -206,6 +225,8 @@ pub(crate) fn allocation_rows(
             id,
             from,
             to,
+            from_line,
+            to_line,
             amount,
             date,
             cancels,
@@ -261,18 +282,19 @@ pub(crate) fn open_documents(
         .collect();
     let rows = allocation_rows(ledger)?;
     let live = live_allocations(&rows, as_of);
-    let mut to_total: BTreeMap<i64, i64> = BTreeMap::new();
-    let mut from_total: BTreeMap<i64, i64> = BTreeMap::new();
+    let mut to_total: BTreeMap<(i64, Option<i64>), i64> = BTreeMap::new();
+    let mut from_total: BTreeMap<(i64, Option<i64>), i64> = BTreeMap::new();
     for row in live {
-        *to_total.entry(row.to).or_default() += row.amount;
-        *from_total.entry(row.from).or_default() += row.amount;
+        *to_total.entry((row.to, row.to_line)).or_default() += row.amount;
+        *from_total.entry((row.from, row.from_line)).or_default() += row.amount;
     }
     let mut out = Vec::new();
     for document in documents {
         let kind = document.intent.header.document_type;
         let is_invoice = kind == side.document_type();
         let is_payment = kind == side.payment_type() || kind == side.credit_note_type();
-        if !(is_invoice || is_payment) || document.intent.header.reversal {
+        let opening = kind == DocumentType::OpeningBalance;
+        if !(is_invoice || is_payment || opening) || document.intent.header.reversal {
             continue;
         }
         if as_of.is_some_and(|limit| document.intent.header.dates.date > limit) {
@@ -289,6 +311,53 @@ pub(crate) fn open_documents(
             continue;
         }
         let id = raw(document.document_id)?;
+        if opening {
+            for (index, line) in document.intent.lines.iter().enumerate() {
+                if !control.contains(&line.account_id) {
+                    continue;
+                }
+                let index = i64::try_from(index).map_err(|_| LedgerError::ShapeInvalid)?;
+                let stored: Option<(i64, Option<String>, Option<String>)> = ledger
+                    .read_sql()
+                    .query_row(
+                        "SELECT contact_id, reference, due_date FROM l2_opening_line \
+                         WHERE document_id = ?1 AND line_index = ?2",
+                        [id, index],
+                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                    )
+                    .optional()?;
+                let Some((contact, reference, due)) = stored else {
+                    continue;
+                };
+                let due_date = due
+                    .map(|text| text.parse::<Date>())
+                    .transpose()
+                    .map_err(|_| {
+                        LedgerError::StorageFailed(
+                            "an l2_ table holds an unreadable date".to_owned(),
+                        )
+                    })?;
+                let original = line.amount_minor * side.sign();
+                let key = (id, Some(index));
+                let open = if original > 0 {
+                    original - to_total.get(&key).copied().unwrap_or(0)
+                } else {
+                    original + from_total.get(&key).copied().unwrap_or(0)
+                };
+                if open != 0 {
+                    out.push(OpenDocument {
+                        view: document.clone(),
+                        contact: ContactId::from_row(contact),
+                        original,
+                        open,
+                        line: Some(index),
+                        reference,
+                        due_date,
+                    });
+                }
+            }
+            continue;
+        }
         let contact: Option<i64> = ledger
             .read_sql()
             .query_row(
@@ -308,16 +377,20 @@ pub(crate) fn open_documents(
             .map(|posting| posting.amount_minor * side.sign())
             .sum();
         let open = if is_invoice {
-            original - to_total.get(&id).copied().unwrap_or(0)
+            original - to_total.get(&(id, None)).copied().unwrap_or(0)
         } else {
-            original + from_total.get(&id).copied().unwrap_or(0)
+            original + from_total.get(&(id, None)).copied().unwrap_or(0)
         };
         if open != 0 {
+            let due_date = document.intent.header.dates.due_date;
             out.push(OpenDocument {
                 view: document,
                 contact,
                 original,
                 open,
+                line: None,
+                reference: None,
+                due_date,
             });
         }
     }
@@ -346,7 +419,9 @@ pub fn list_open_items(
             number: document.view.number,
             contact_id: document.contact,
             date: document.view.intent.header.dates.date,
-            due_date: document.view.intent.header.dates.due_date,
+            due_date: document.due_date,
+            line_index: document.line,
+            reference: document.reference.clone(),
             original: minor_text(document.original, currency),
             open: minor_text(document.open, currency),
         });

@@ -797,6 +797,8 @@ impl AllocateRequest {
     pub fn into_args(self) -> Result<AllocateArgs, CommandFailure> {
         Ok(AllocateArgs {
             allocation: AllocationInput {
+                from_line: None,
+                to_line: None,
                 from: parse::<DocumentId>(&self.from)?,
                 to: parse::<DocumentId>(&self.to)?,
                 amount: MoneyText {

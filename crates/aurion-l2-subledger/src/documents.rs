@@ -7,6 +7,9 @@ mod credit_note_tests;
 mod determiner;
 mod invoice;
 mod master;
+mod opening;
+#[cfg(test)]
+mod opening_tests;
 #[cfg(test)]
 mod purchase_tests;
 mod tax;
@@ -22,6 +25,10 @@ pub use self::invoice::{
     BuiltIntent, DocumentDraftInput, DocumentPreview, DraftLine, OriginalLineRef, PreviewLine,
     ReferenceDateOverrideInput, build_intent, document_contact, money_text, party_facts, post,
     post_in, posted_draft, preview_document, reverse, reverse_in, save_draft,
+};
+pub use self::opening::{
+    BalanceSide, BuiltOpening, OpeningBalanceInput, OpeningLineInput, OpeningOpenLine, build_opening,
+    post_opening, post_opening_in,
 };
 pub(crate) use self::master::digest_of;
 pub use self::master::{list_contacts, list_tax_codes, save_contact, save_tax_code};

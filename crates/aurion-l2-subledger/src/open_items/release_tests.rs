@@ -216,6 +216,8 @@ impl Run {
         allocate_with(
             &mut self.b.ledger,
             &AllocationInput {
+                from_line: None,
+                to_line: None,
                 from,
                 to,
                 amount: gbp(amount),
@@ -503,6 +505,8 @@ fn inv_l17_an_allocation_whose_release_fails_writes_nothing() {
     let refused = allocate_with(
         &mut run.b.ledger,
         &AllocationInput {
+            from_line: None,
+            to_line: None,
             from: cr,
             to: si9,
             amount: gbp("40.00"),

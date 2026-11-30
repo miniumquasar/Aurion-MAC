@@ -323,6 +323,8 @@ fn a_credit_note_posts_with_the_opposite_sign_and_the_proof_fields_and_allocates
     allocate(
         &mut b.ledger,
         &AllocationInput {
+            from_line: None,
+            to_line: None,
             from: credited.document_id,
             to: posted.document_id,
             amount: gbp("12.00"),

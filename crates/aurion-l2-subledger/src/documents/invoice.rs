@@ -1120,7 +1120,7 @@ pub fn reverse_in(
     if document_type == DocumentType::TaxRelease {
         return Err(DocumentError::TaxReleaseNotReversible);
     }
-    if !is_supported(document_type) {
+    if !is_supported(document_type) && document_type != DocumentType::OpeningBalance {
         return Err(LedgerError::ShapeInvalid.into());
     }
     // The statutory periods of the reversal come from the determiner (empty

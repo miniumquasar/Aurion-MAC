@@ -91,6 +91,8 @@ fn allocate(
         CommandName::Allocate,
         &AllocateArgs {
             allocation: AllocationInput {
+                from_line: None,
+                to_line: None,
                 from,
                 to,
                 amount: money(amount),
@@ -221,6 +223,8 @@ pub fn tax_release_steps() -> Result<Value, String> {
         CommandName::Allocate,
         &AllocateArgs {
             allocation: AllocationInput {
+                from_line: None,
+                to_line: None,
                 from: c,
                 to: invoice,
                 amount: money("0.01"),

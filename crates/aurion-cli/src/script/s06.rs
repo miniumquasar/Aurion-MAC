@@ -150,6 +150,8 @@ impl Run {
         let _ = &*self;
         Ok(AllocateArgs {
             allocation: AllocationInput {
+                from_line: None,
+                to_line: None,
                 from: from.document_id,
                 to: to.document_id,
                 amount: money(amount),

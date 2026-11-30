@@ -219,6 +219,8 @@ impl Fixture {
         let k = self.next_key();
         let at = self.b.tick();
         let input = AllocationInput {
+            from_line: None,
+            to_line: None,
             from,
             to,
             amount: gbp(amount),
@@ -582,6 +584,8 @@ fn a_repeated_key_returns_the_first_allocation_receipt() {
     let k = f.next_key();
     let at = f.b.tick();
     let input = AllocationInput {
+        from_line: None,
+        to_line: None,
         from: cr.document_id,
         to: si1.document_id,
         amount: gbp("40.00"),

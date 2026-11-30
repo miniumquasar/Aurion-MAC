@@ -140,6 +140,9 @@ pub struct AgedItem {
     /// The due date, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_date: Option<Date>,
+    /// For an opening balance line, its index in the document (S12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_index: Option<i64>,
     /// What is open on it as at the date; negative for an unallocated receipt or payment.
     pub open: MoneyText,
     /// The index of its bucket.
@@ -198,7 +201,7 @@ pub fn aged_list(
             continue;
         }
         let dates = document.view.intent.header.dates;
-        let age_from = dates.due_date.unwrap_or(dates.date);
+        let age_from = document.due_date.unwrap_or(dates.date);
         let bucket = query.buckets.index(query.as_of.days_since(age_from));
         per_contact
             .entry(document.contact)
@@ -210,7 +213,8 @@ pub fn aged_list(
             number: document.view.number,
             contact_id: document.contact,
             date: dates.date,
-            due_date: dates.due_date,
+            due_date: document.due_date,
+            line_index: document.line,
             open: minor_text(document.open, currency),
             bucket: u32::try_from(bucket).map_err(|_| LedgerError::ShapeInvalid)?,
         });

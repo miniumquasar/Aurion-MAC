@@ -6,10 +6,10 @@
 //! a new row that cancels the earlier one; no row is ever updated or deleted.
 
 use aurion_l1_ledger::audit::{AuditAction, AuditEventDraft, HumanActor};
-use aurion_l1_ledger::chart;
+use aurion_l1_ledger::chart::{self, ChartFilter};
 use aurion_l1_ledger::posting::{
-    CommitReceipt, DocumentFilter, DocumentId, DocumentType, IdempotencyKey, LayerTag, UnitHandle,
-    list_documents, with_unit,
+    CommitReceipt, DocumentFilter, DocumentId, DocumentType, DocumentView, IdempotencyKey,
+    LayerTag, UnitHandle, list_documents, with_unit,
 };
 use aurion_l1_ledger::{Date, LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 use aurion_money::MoneyText;
@@ -36,6 +36,12 @@ pub struct AllocationInput {
     pub amount: MoneyText,
     /// The date of the allocation.
     pub date: Date,
+    /// When `from` is an opening balance, the line that is the open item (S12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_line: Option<i64>,
+    /// When `to` is an opening balance, the line that is the open item (S12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_line: Option<i64>,
 }
 
 /// What an allocation or un-allocation returns.
@@ -72,15 +78,67 @@ fn replayed(
 fn contact_of(
     ledger: &(impl LedgerRead + ?Sized),
     document: i64,
+    line: Option<i64>,
 ) -> Result<Option<i64>, DocumentError> {
-    Ok(ledger
-        .read_sql()
-        .query_row(
-            "SELECT contact_id FROM l2_document_contact WHERE document_id = ?1",
-            [document],
-            |row| row.get(0),
-        )
-        .optional()?)
+    Ok(match line {
+        None => ledger
+            .read_sql()
+            .query_row(
+                "SELECT contact_id FROM l2_document_contact WHERE document_id = ?1",
+                [document],
+                |row| row.get(0),
+            )
+            .optional()?,
+        Some(line) => ledger
+            .read_sql()
+            .query_row(
+                "SELECT contact_id FROM l2_opening_line WHERE document_id = ?1 AND line_index = ?2",
+                [document, line],
+                |row| row.get(0),
+            )
+            .optional()?,
+    })
+}
+
+/// The side an item belongs to and whether it is invoice-like (to be settled) rather than
+/// payment-like (to settle). An opening balance line is invoice-like when it is a debit on
+/// AR or a credit on AP (S12, DEC-2). `None` for a document that has no open item.
+fn item_role(
+    ledger: &(impl LedgerRead + ?Sized),
+    view: &DocumentView,
+    line: Option<i64>,
+) -> Result<Option<(OpenItemSide, bool)>, DocumentError> {
+    let role = match view.intent.header.document_type {
+        DocumentType::SalesInvoice => Some((OpenItemSide::Receivable, true)),
+        DocumentType::CustomerReceipt | DocumentType::SalesCreditNote => {
+            Some((OpenItemSide::Receivable, false))
+        }
+        DocumentType::PurchaseBill => Some((OpenItemSide::Payable, true)),
+        DocumentType::SupplierPayment | DocumentType::PurchaseCreditNote => {
+            Some((OpenItemSide::Payable, false))
+        }
+        DocumentType::OpeningBalance => {
+            let index = line.ok_or(LedgerError::ShapeInvalid)?;
+            let entry = usize::try_from(index)
+                .ok()
+                .and_then(|index| view.intent.lines.get(index))
+                .ok_or(LedgerError::NotFound)?;
+            let accounts = chart::list_accounts(ledger, &ChartFilter::default())?;
+            let account = accounts
+                .iter()
+                .find(|account| account.account_id == entry.account_id)
+                .ok_or(LedgerError::NotFound)?;
+            [OpenItemSide::Receivable, OpenItemSide::Payable]
+                .into_iter()
+                .find(|side| account.flags.contains(&side.flag()))
+                .map(|side| (side, entry.amount_minor * side.sign() > 0))
+        }
+        _ => None,
+    };
+    if line.is_some() && view.intent.header.document_type != DocumentType::OpeningBalance {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    Ok(role)
 }
 
 fn next_id(ledger: &(impl LedgerRead + ?Sized)) -> Result<i64, DocumentError> {
@@ -135,40 +193,47 @@ pub fn allocate_in(
     };
     let (from, to) = (find(input.from)?, find(input.to)?);
     let side = match (
-        from.intent.header.document_type,
-        to.intent.header.document_type,
+        item_role(unit, from, input.from_line)?,
+        item_role(unit, to, input.to_line)?,
     ) {
-        (DocumentType::CustomerReceipt | DocumentType::SalesCreditNote, DocumentType::SalesInvoice) => {
-            OpenItemSide::Receivable
-        }
-        (
-            DocumentType::SupplierPayment | DocumentType::PurchaseCreditNote,
-            DocumentType::PurchaseBill,
-        ) => OpenItemSide::Payable,
+        (Some((from_side, false)), Some((to_side, true))) if from_side == to_side => from_side,
         _ => return Err(DocumentError::SideMismatch),
     };
     let (from_id, to_id) = (raw(input.from)?, raw(input.to)?);
-    match (contact_of(unit, from_id)?, contact_of(unit, to_id)?) {
+    match (
+        contact_of(unit, from_id, input.from_line)?,
+        contact_of(unit, to_id, input.to_line)?,
+    ) {
         (Some(a), Some(b)) if a == b => {}
         _ => return Err(LedgerError::ShapeInvalid.into()),
     }
     let open = open_documents(unit, side, None)?;
     let open_to = open
         .iter()
-        .find(|d| d.view.document_id == input.to)
+        .find(|d| d.view.document_id == input.to && d.line == input.to_line)
         .map_or(0, |d| d.open);
     let open_from = open
         .iter()
-        .find(|d| d.view.document_id == input.from)
+        .find(|d| d.view.document_id == input.from && d.line == input.from_line)
         .map_or(0, |d| -d.open);
     if amount > open_to || amount > open_from {
         return Err(DocumentError::ExceedsOpenAmount);
     }
     let id = next_id(unit)?;
     let object_ref = format!("allocation:{id}");
-    let payload = json!({
+    let mut payload = json!({
         "from": from_id, "to": to_id, "amount_minor": amount, "date": input.date.to_string(), "key": key.as_str(),
     });
+    // The lines enter the digest only when they exist, so an allocation of two whole
+    // documents hashes as it did before S12.
+    if let Some(map) = payload.as_object_mut() {
+        if let Some(line) = input.from_line {
+            map.insert("from_line".to_owned(), json!(line));
+        }
+        if let Some(line) = input.to_line {
+            map.insert("to_line".to_owned(), json!(line));
+        }
+    }
     let appended = unit.append_audit(&AuditEventDraft {
         action: AuditAction::new("ALLOCATION_MADE")?,
         object_ref,
@@ -177,8 +242,19 @@ pub fn allocate_in(
     })?;
     unit.sql().execute(
         "INSERT INTO l2_allocation (allocation_id, from_document_id, to_document_id, amount_minor, date, \
-         cancels_allocation_id, idempotency_key, audit_seq) VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7)",
-        params![id, from_id, to_id, amount, input.date.to_string(), key.as_str(), appended.seq],
+         cancels_allocation_id, idempotency_key, audit_seq, from_line, to_line) \
+         VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7, ?8, ?9)",
+        params![
+            id,
+            from_id,
+            to_id,
+            amount,
+            input.date.to_string(),
+            key.as_str(),
+            appended.seq,
+            input.from_line,
+            input.to_line
+        ],
     )?;
     let tax_release = release_for(
         unit,
@@ -245,15 +321,26 @@ pub fn unallocate_in(
     if let Some(receipt) = replayed(unit, key)? {
         return Ok(receipt);
     }
-    let row: Option<(i64, i64, i64, Option<i64>)> = unit
+    type Stored = (i64, i64, i64, Option<i64>, Option<i64>, Option<i64>);
+    let row: Option<Stored> = unit
         .sql()
         .query_row(
-            "SELECT from_document_id, to_document_id, amount_minor, cancels_allocation_id FROM l2_allocation WHERE allocation_id = ?1",
+            "SELECT from_document_id, to_document_id, amount_minor, cancels_allocation_id, from_line, to_line \
+             FROM l2_allocation WHERE allocation_id = ?1",
             [allocation.raw()],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                ))
+            },
         )
         .optional()?;
-    let (from, to, amount, cancels) = row.ok_or(LedgerError::NotFound)?;
+    let (from, to, amount, cancels, from_line, to_line) = row.ok_or(LedgerError::NotFound)?;
     if cancels.is_some() {
         return Err(LedgerError::NotFound.into());
     }
@@ -267,9 +354,17 @@ pub fn unallocate_in(
     }
     let id = next_id(unit)?;
     let date = utc.date();
-    let payload = json!({
+    let mut payload = json!({
         "cancels": allocation.raw(), "from": from, "to": to, "amount_minor": amount, "date": date.to_string(), "key": key.as_str(),
     });
+    if let Some(map) = payload.as_object_mut() {
+        if let Some(line) = from_line {
+            map.insert("from_line".to_owned(), json!(line));
+        }
+        if let Some(line) = to_line {
+            map.insert("to_line".to_owned(), json!(line));
+        }
+    }
     let appended = unit.append_audit(&AuditEventDraft {
         action: AuditAction::new("ALLOCATION_REMOVED")?,
         object_ref: format!("allocation:{id}"),
@@ -278,8 +373,20 @@ pub fn unallocate_in(
     })?;
     unit.sql().execute(
         "INSERT INTO l2_allocation (allocation_id, from_document_id, to_document_id, amount_minor, date, \
-         cancels_allocation_id, idempotency_key, audit_seq) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-        params![id, from, to, amount, date.to_string(), allocation.raw(), key.as_str(), appended.seq],
+         cancels_allocation_id, idempotency_key, audit_seq, from_line, to_line) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![
+            id,
+            from,
+            to,
+            amount,
+            date.to_string(),
+            allocation.raw(),
+            key.as_str(),
+            appended.seq,
+            from_line,
+            to_line
+        ],
     )?;
     let book = chart::book(unit)?;
     let documents = list_documents(
@@ -298,10 +405,9 @@ pub fn unallocate_in(
             .ok_or(LedgerError::NotFound)
     };
     let (from_view, to_view) = (find(from)?, find(to)?);
-    let side = if to_view.intent.header.document_type == DocumentType::SalesInvoice {
-        OpenItemSide::Receivable
-    } else {
-        OpenItemSide::Payable
+    let side = match item_role(unit, to_view, to_line)? {
+        Some((side, _)) => side,
+        None => return Err(DocumentError::SideMismatch),
     };
     let tax_release = release_for(
         unit,

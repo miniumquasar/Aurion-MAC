@@ -1737,6 +1737,8 @@ impl Sales {
         let allocation_key = key(&self.next_key("alloc"))?;
         let utc = self.bench.tick()?;
         let input = AllocationInput {
+            from_line: None,
+            to_line: None,
             from: from.document_id,
             to: to.document_id,
             amount: gbp(amount),
@@ -2052,6 +2054,8 @@ pub fn inv_s06(_slice: Slice) -> Result<(), String> {
         )?
         .map_err(|error| format!("posting SP-1: {error}"))?;
     let allocation = AllocationInput {
+        from_line: None,
+        to_line: None,
         from: sp1.document_id,
         to: pb2.document_id,
         amount: gbp("120.00"),
@@ -2338,6 +2342,8 @@ fn allocation_unit_run(
     let (allocation_key, journal_key) = (key("l17-allocation")?, key("l17-journal-2")?);
     let utc: UtcTimestamp = sales.bench.tick()?;
     let input = AllocationInput {
+        from_line: None,
+        to_line: None,
         from: receipt.document_id,
         to: invoice.document_id,
         amount: gbp("1000.00"),

@@ -759,6 +759,8 @@ pub fn credit_note_gates() -> Result<(), String> {
     // INV-S04: an allocation never exceeds the open amount.
     let allocation = |amount: &str| AllocateArgs {
         allocation: AllocationInput {
+            from_line: None,
+            to_line: None,
             from: credit.document_id,
             to: invoice.document_id,
             amount: MoneyText {

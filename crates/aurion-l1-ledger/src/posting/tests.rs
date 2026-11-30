@@ -212,6 +212,7 @@ fn commit_writes_the_document_its_lines_its_postings_and_one_audit_row() {
             document_id: "1".parse().expect("an id"),
             journal_code: "GJ".to_owned(),
             number: 1,
+            number_prefix: None,
             audit_seq: 12,
             replayed: false,
         }
@@ -705,6 +706,7 @@ fn a_reversal_is_a_new_document_that_negates_the_original_exactly() {
             document_id: "2".parse().expect("an id"),
             journal_code: "GJ".to_owned(),
             number: 2,
+            number_prefix: None,
             audit_seq: 13,
             replayed: false,
         }

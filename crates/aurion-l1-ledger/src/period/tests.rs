@@ -885,19 +885,118 @@ fn applying_a_policy_that_adds_an_exception_is_refused_as_a_relaxation() {
 }
 
 #[test]
-fn the_numbering_scheme_is_continuous_and_only_continuous_until_s12() {
+fn the_numbering_scheme_is_continuous_until_per_fiscal_year_is_set_and_each_choice_is_kept() {
     use crate::journal::{NumberingScheme, numbering_scheme, set_numbering_scheme};
     let c = chart_ledger();
     let connection = c.test.ledger.sqlite();
     assert_eq!(numbering_scheme(connection, c.book_id).expect("a scheme"), NumberingScheme::Continuous);
     set_numbering_scheme(connection, c.book_id, NumberingScheme::Continuous, date("2030-01-01"))
         .expect("continuous is accepted");
-    let error = set_numbering_scheme(connection, c.book_id, NumberingScheme::PerFiscalYear, date("2030-01-01"))
-        .expect_err("not before S12");
-    assert_eq!(error.code(), "NumberingSchemeUnavailable");
-    assert_eq!(numbering_scheme(connection, c.book_id).expect("a scheme"), NumberingScheme::Continuous);
-    let update = connection.execute("UPDATE l1_numbering_scheme_version SET scheme = 'per_fiscal_year'", []);
+    set_numbering_scheme(connection, c.book_id, NumberingScheme::PerFiscalYear, date("2030-01-01"))
+        .expect("per fiscal year is accepted from S12");
+    assert_eq!(numbering_scheme(connection, c.book_id).expect("a scheme"), NumberingScheme::PerFiscalYear);
+    let update = connection.execute("UPDATE l1_numbering_scheme_version SET scheme = 'continuous'", []);
     assert!(update.expect_err("insert-only").to_string().contains("insert-only"));
+}
+
+fn year(c: &mut ChartLedger, start: &str, end: &str) {
+    let spec = FiscalYearSpec {
+        book_id: c.book_id,
+        start: date(start),
+        end: date(end),
+        adjustment_period: false,
+        long_year: None,
+    };
+    create_fiscal_year(&mut c.test.ledger, &spec, &test_actor(), utc("2030-01-01T09:00:00Z"))
+        .expect("a fiscal year");
+}
+
+fn per_fiscal_year(c: &mut ChartLedger) {
+    use crate::journal::{NumberingScheme, set_numbering_scheme};
+    let book = c.book_id;
+    set_numbering_scheme(c.test.ledger.sqlite(), book, NumberingScheme::PerFiscalYear, date("2030-01-01"))
+        .expect("per fiscal year");
+}
+
+/// (internal number, prefix, per-year number) of every GJ document, in posting order.
+fn stored_numbers(c: &ChartLedger) -> Vec<(i64, Option<String>, Option<i64>)> {
+    c.test
+        .ledger
+        .connection
+        .prepare("SELECT number, number_prefix, fiscal_number FROM l1_document ORDER BY document_id")
+        .expect("prepares")
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .expect("queries")
+        .map(|row| row.expect("a row"))
+        .collect()
+}
+
+#[test]
+fn per_fiscal_year_numbers_restart_in_each_year_with_the_year_as_prefix() {
+    let mut c = chart_ledger();
+    year(&mut c, "2030-01-01", "2030-12-31");
+    year(&mut c, "2031-01-01", "2031-12-31");
+    per_fiscal_year(&mut c);
+    let current = "2031-06-01";
+    let first = rent(&mut c, "2030-03-01", "10.00", "a", current).expect("posts");
+    let second = rent(&mut c, "2031-03-01", "10.00", "b", current).expect("posts");
+    let third = rent(&mut c, "2030-04-01", "10.00", "c", current).expect("posts");
+    let fourth = rent(&mut c, "2031-04-01", "10.00", "d", current).expect("posts");
+    let seen: Vec<(i64, Option<&str>)> = [&first, &second, &third, &fourth]
+        .iter()
+        .map(|receipt| (receipt.number, receipt.number_prefix.as_deref()))
+        .collect();
+    assert_eq!(
+        seen,
+        vec![(1, Some("2030")), (1, Some("2031")), (2, Some("2030")), (2, Some("2031"))]
+    );
+    // The journal keeps its own gapless running number beside the per-year one.
+    assert_eq!(
+        stored_numbers(&c),
+        vec![
+            (1, Some("2030".to_owned()), Some(1)),
+            (2, Some("2031".to_owned()), Some(1)),
+            (3, Some("2030".to_owned()), Some(2)),
+            (4, Some("2031".to_owned()), Some(2)),
+        ]
+    );
+    // A replay of the same key returns the same displayed number.
+    let again = rent(&mut c, "2030-03-01", "10.00", "a", current).expect("replays");
+    assert!(again.replayed);
+    assert_eq!((again.number, again.number_prefix.as_deref()), (1, Some("2030")));
+}
+
+#[test]
+fn a_refused_post_takes_no_number_and_a_date_outside_every_year_is_no_fiscal_year() {
+    let mut c = chart_ledger();
+    year(&mut c, "2030-01-01", "2030-12-31");
+    per_fiscal_year(&mut c);
+    let current = "2030-06-01";
+    rent(&mut c, "2030-02-01", "10.00", "a", current).expect("posts");
+    let refused = rent(&mut c, "2032-02-01", "10.00", "b", current).expect_err("no year");
+    assert_eq!(refused.code(), "NoFiscalYear");
+    let next = rent(&mut c, "2030-03-01", "10.00", "c", current).expect("posts");
+    assert_eq!((next.number, next.number_prefix.as_deref()), (2, Some("2030")));
+    assert_eq!(stored_numbers(&c).len(), 2);
+    assert_eq!(stored_numbers(&c)[1].0, 2, "the journal number has no gap");
+}
+
+#[test]
+fn a_book_with_no_fiscal_year_cannot_post_under_per_fiscal_year() {
+    let mut c = chart_ledger();
+    per_fiscal_year(&mut c);
+    let refused = rent(&mut c, "2030-02-01", "10.00", "a", "2030-06-01").expect_err("no year");
+    assert_eq!(refused.code(), "NoFiscalYear");
+    assert!(stored_numbers(&c).is_empty());
+}
+
+#[test]
+fn a_continuous_book_leaves_the_prefix_and_the_per_year_number_empty() {
+    let mut c = chart_ledger();
+    year(&mut c, "2030-01-01", "2030-12-31");
+    let receipt = rent(&mut c, "2030-02-01", "10.00", "a", "2030-06-01").expect("posts");
+    assert_eq!((receipt.number, receipt.number_prefix), (1, None));
+    assert_eq!(stored_numbers(&c), vec![(1, None, None)]);
 }
 
 #[test]

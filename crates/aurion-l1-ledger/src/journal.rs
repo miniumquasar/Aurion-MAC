@@ -383,10 +383,10 @@ pub fn reverse_manual_journal(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NumberingScheme {
-    /// One running number per journal. The default and, until S12, the only
-    /// scheme.
+    /// One running number per journal. The default.
     Continuous,
-    /// The number restarts per fiscal year with a year prefix (S12).
+    /// The number restarts per fiscal year with the year as prefix (S12): `2030-1`, `2030-2`,
+    /// `2031-1`. The journal still keeps its own gapless running number beside it.
     PerFiscalYear,
 }
 
@@ -404,16 +404,13 @@ impl NumberingScheme {
 /// inside its unit, covered by that unit's `PACK_PINNED` row, so it writes no
 /// audit row of its own. L1 reads no pack: the scheme arrives as a value.
 ///
-/// Errors: `NumberingSchemeUnavailable` for `PerFiscalYear` (S12).
+/// Both schemes are accepted. A scheme applies to the documents posted after it is set.
 pub fn set_numbering_scheme(
     connection: &Connection,
     book: BookId,
     scheme: NumberingScheme,
     valid_from: Date,
 ) -> Result<(), LedgerError> {
-    if scheme != NumberingScheme::Continuous {
-        return Err(LedgerError::NumberingSchemeUnavailable);
-    }
     connection.execute(
         "INSERT INTO l1_numbering_scheme_version (book_id, scheme, valid_from) VALUES (?1, ?2, ?3)",
         params![book.0, scheme.as_text(), valid_from.to_string()],

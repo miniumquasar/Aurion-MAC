@@ -444,8 +444,12 @@ pub struct CommitReceipt {
     pub document_id: DocumentId,
     /// The code of the journal it is numbered in.
     pub journal_code: String,
-    /// Its number in that journal.
+    /// Its number in that journal, or inside its fiscal year when `number_prefix` is set.
     pub number: i64,
+    /// The fiscal-year prefix of the number under `PerFiscalYear` numbering; absent under
+    /// `Continuous`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number_prefix: Option<String>,
     /// The sequence number of its audit row.
     pub audit_seq: i64,
     /// Whether this is the receipt of an earlier call with the same key.
@@ -540,8 +544,12 @@ pub struct DocumentView {
     pub document_id: DocumentId,
     /// The code of the journal it is numbered in.
     pub journal_code: String,
-    /// Its number in that journal.
+    /// Its number in that journal, or inside its fiscal year when `number_prefix` is set.
     pub number: i64,
+    /// The fiscal-year prefix of the number under `PerFiscalYear` numbering; absent under
+    /// `Continuous`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number_prefix: Option<String>,
     /// What was posted.
     pub intent: DocumentIntent,
     /// The provenance facts.
@@ -816,16 +824,17 @@ pub(crate) fn replayed(
     let Some(book) = chart::book_in(connection)? else {
         return Ok(None);
     };
-    let found: Option<(i64, String, i64)> = connection
+    let found: Option<(i64, String, i64, Option<String>)> = connection
         .query_row(
-            "SELECT document.document_id, journal.code, document.number \
+            "SELECT document.document_id, journal.code, \
+             COALESCE(document.fiscal_number, document.number), document.number_prefix \
              FROM l1_document AS document JOIN l1_journal AS journal USING (journal_id) \
              WHERE document.book_id = ?1 AND document.idempotency_key = ?2",
             params![book.book_id.0, key.as_str()],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .optional()?;
-    let Some((document_id, journal_code, number)) = found else {
+    let Some((document_id, journal_code, number, number_prefix)) = found else {
         return Ok(None);
     };
     // Every document is written with its audit row in one transaction, so
@@ -847,6 +856,7 @@ pub(crate) fn replayed(
         document_id: DocumentId(document_id),
         journal_code,
         number,
+        number_prefix,
         audit_seq,
         replayed: true,
     }))
@@ -879,7 +889,7 @@ fn module_versions_text(versions: &[String]) -> Option<String> {
 fn document_payload(
     document_id: i64,
     journal_id: JournalId,
-    number: i64,
+    number: &AssignedNumber,
     intent: &DocumentIntent,
     provenance: &ProvenanceFacts,
     key: &IdempotencyKey,
@@ -890,7 +900,9 @@ fn document_payload(
         .text("document_id", id.clone())
         .text("book_id", header.book_id.to_string())
         .text("journal_id", journal_id.to_string())
-        .integer("number", number)
+        .integer("number", number.journal)
+        .optional_text("number_prefix", number.prefix.clone())
+        .optional_integer("fiscal_number", number.in_year)
         .text("document_type", header.document_type.as_str())
         .text("date", header.dates.date.to_string())
         .optional_text(
@@ -1013,6 +1025,55 @@ fn document_payload(
     payload.build()
 }
 
+/// The numbers a document is given: the gapless running number of its journal, and under
+/// `PerFiscalYear` numbering also the prefix of its fiscal year and its number inside it.
+struct AssignedNumber {
+    journal: i64,
+    prefix: Option<String>,
+    in_year: Option<i64>,
+}
+
+/// The next numbers of `journal_id` for a document dated `date`. Under `PerFiscalYear` the date
+/// must lie in a fiscal year (`NoFiscalYear` otherwise); the prefix is the year that fiscal year
+/// starts in. Called inside the commit's transaction, so a refused commit takes no number.
+fn assign_number(
+    connection: &Connection,
+    book: BookId,
+    journal_id: JournalId,
+    date: Date,
+) -> Result<AssignedNumber, LedgerError> {
+    let journal: i64 = connection.query_row(
+        "SELECT COALESCE(MAX(number), 0) + 1 FROM l1_document WHERE journal_id = ?1",
+        [journal_id.0],
+        |row| row.get(0),
+    )?;
+    if crate::journal::numbering_scheme(connection, book)?
+        != crate::journal::NumberingScheme::PerFiscalYear
+    {
+        return Ok(AssignedNumber {
+            journal,
+            prefix: None,
+            in_year: None,
+        });
+    }
+    let year = crate::period::years_in(connection, book)?
+        .into_iter()
+        .find(|year| year.start <= date && date <= year.end)
+        .ok_or(LedgerError::NoFiscalYear)?;
+    let prefix = year.start.to_string()[..4].to_owned();
+    let in_year: i64 = connection.query_row(
+        "SELECT COALESCE(MAX(fiscal_number), 0) + 1 FROM l1_document \
+         WHERE journal_id = ?1 AND number_prefix = ?2",
+        params![journal_id.0, prefix],
+        |row| row.get(0),
+    )?;
+    Ok(AssignedNumber {
+        journal,
+        prefix: Some(prefix),
+        in_year: Some(in_year),
+    })
+}
+
 /// Pipeline steps 6 and 7: inserts the document with the next number of
 /// its journal, its lines and its postings, and appends the audit row.
 #[allow(clippy::too_many_arguments)]
@@ -1038,23 +1099,22 @@ fn write_document(
         .ok_or(LedgerError::NotFound)?;
     // The number is assigned here, inside the commit's transaction, and
     // never before: a refused or failed commit takes no number.
-    let number: i64 = connection.query_row(
-        "SELECT COALESCE(MAX(number), 0) + 1 FROM l1_document WHERE journal_id = ?1",
-        [journal_id.0],
-        |row| row.get(0),
-    )?;
+    let number = assign_number(connection, header.book_id, journal_id, header.dates.date)?;
     connection.execute(
-        "INSERT INTO l1_document (book_id, journal_id, number, document_type, date, \
+        "INSERT INTO l1_document (book_id, journal_id, number, number_prefix, fiscal_number, \
+         document_type, date, \
          adjustment, reversal, reverses_document_id, narrative, origin, source_ref, \
          decision, approved_by, approved_at, group_ref, guardrails_clear, idempotency_key, \
          document_date, supply_date, due_date, received_date, pin_set_id, module_versions, \
          reference_date_overrides) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
-         ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
+         ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)",
         params![
             header.book_id.0,
             journal_id.0,
-            number,
+            number.journal,
+            number.prefix,
+            number.in_year,
             header.document_type.as_str(),
             header.dates.date.to_string(),
             header.adjustment,
@@ -1133,7 +1193,7 @@ fn write_document(
     #[cfg(feature = "test-fixtures")]
     unit.fault(FaultPoint::CommitBeforeAudit)?;
 
-    let payload = document_payload(document_id, journal_id, number, intent, provenance, key);
+    let payload = document_payload(document_id, journal_id, &number, intent, provenance, key);
     let appended = audit::append_in(
         unit.connection,
         unit.registry,
@@ -1148,7 +1208,8 @@ fn write_document(
     Ok(CommitReceipt {
         document_id: DocumentId(document_id),
         journal_code,
-        number,
+        number: number.in_year.unwrap_or(number.journal),
+        number_prefix: number.prefix,
         audit_seq: appended.seq,
         replayed: false,
     })
@@ -1529,8 +1590,8 @@ pub(crate) struct StoredDocument {
 }
 
 const DOCUMENT_SELECT: &str = "SELECT document.document_id, document.book_id, \
-     document.journal_id, journal.code, document.number, document.document_type, \
-     document.date, document.adjustment, document.reversal, document.reverses_document_id, \
+     document.journal_id, journal.code, COALESCE(document.fiscal_number, document.number), \
+     document.document_type, document.date, document.adjustment, document.reversal, document.reverses_document_id, \
      document.narrative, document.origin, document.source_ref, document.decision, \
      document.approved_by, document.approved_at, document.group_ref, \
      document.guardrails_clear, \
@@ -1538,7 +1599,7 @@ const DOCUMENT_SELECT: &str = "SELECT document.document_id, document.book_id, \
       WHERE reversal.reverses_document_id = document.document_id), \
      document.document_date, document.supply_date, document.due_date, \
      document.received_date, document.pin_set_id, document.module_versions, \
-     document.reference_date_overrides \
+     document.reference_date_overrides, document.number_prefix \
      FROM l1_document AS document JOIN l1_journal AS journal USING (journal_id)";
 
 /// The header columns of one row of [`DOCUMENT_SELECT`], as stored.
@@ -1569,6 +1630,7 @@ struct HeaderRow {
     pin_set_id: Option<String>,
     module_versions: Option<String>,
     reference_date_overrides: Option<String>,
+    number_prefix: Option<String>,
 }
 
 impl HeaderRow {
@@ -1600,6 +1662,7 @@ impl HeaderRow {
             pin_set_id: row.get(23)?,
             module_versions: row.get(24)?,
             reference_date_overrides: row.get(25)?,
+            number_prefix: row.get(26)?,
         })
     }
 
@@ -1702,6 +1765,7 @@ impl HeaderRow {
                 document_id: DocumentId(self.document_id),
                 journal_code: self.journal_code,
                 number: self.number,
+                number_prefix: self.number_prefix,
                 intent: DocumentIntent {
                     header,
                     lines,

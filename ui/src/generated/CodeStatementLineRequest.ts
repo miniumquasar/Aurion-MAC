@@ -25,6 +25,10 @@ contact_id?: string,
  */
 narrative: string, 
 /**
+ * The tracking values on the line, at most one per category (S12).
+ */
+tracking: Array<string>, 
+/**
  * The key of this posting call.
  */
 idempotency_key: string, };

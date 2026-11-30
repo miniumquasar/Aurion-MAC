@@ -4,7 +4,11 @@
 
 use std::collections::BTreeSet;
 
-use aurion_l1_ledger::chart::{AccountFlag, AccountId, AccountInput, AccountType, save_account};
+use aurion_l1_ledger::audit::MasterDataReceipt;
+use aurion_l1_ledger::chart::{
+    AccountFlag, AccountId, AccountInput, AccountType, TrackingCategoryId, TrackingInput,
+    TrackingValueId, save_account, save_tracking,
+};
 use aurion_l1_ledger::posting::{
     CommitReceipt, DocumentDates, DocumentType, PostingRef, ProvenanceFacts,
 };
@@ -118,6 +122,7 @@ impl Fixture {
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: counter,
                 description: String::new(),
                 amount: gbp(amount),
@@ -317,6 +322,7 @@ fn a_transfer_credits_the_source_debits_the_destination_and_is_numbered_in_the_s
                 .map(|_| DraftLine {
                     reference_date_override: None,
                     original_line: None,
+                    tracking: Vec::new(),
                     account_id: to,
                     description: String::new(),
                     amount: gbp("100.00"),
@@ -578,6 +584,7 @@ fn candidates_follow_the_window_and_the_reference() {
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: account,
                 description: description.to_owned(),
                 amount: gbp("100.00"),
@@ -615,6 +622,7 @@ fn coding_a_statement_line_is_tax_inclusive_and_writes_its_match_in_one_unit() {
         tax_code_id: Some(t20),
         contact_id: None,
         narrative: "office".to_owned(),
+        tracking: Vec::new(),
     };
     let k = f.next_key();
     let at = f.b.tick();
@@ -669,6 +677,116 @@ fn coding_a_statement_line_is_tax_inclusive_and_writes_its_match_in_one_unit() {
     assert_eq!(refused.expect_err("matched").code(), "LineAlreadyMatched");
 }
 
+/// A tracking category with one value, as `(value, category)`, saved in the fixture's book.
+fn tracking_value(f: &mut Fixture, active: bool) -> (TrackingValueId, TrackingCategoryId) {
+    let at = f.b.tick();
+    let parse = |receipt: &MasterDataReceipt, prefix: &str| -> String {
+        receipt
+            .object_ref
+            .strip_prefix(prefix)
+            .expect("a ref")
+            .to_owned()
+    };
+    let category = save_tracking(
+        &mut f.b.ledger,
+        &TrackingInput::Category {
+            category_id: None,
+            name: "Department".to_owned(),
+            active: true,
+        },
+        &f.b.actor,
+        at,
+    )
+    .expect("saves the category");
+    let category_id: TrackingCategoryId = parse(&category, "tracking_category:")
+        .parse()
+        .expect("an id");
+    let value = save_tracking(
+        &mut f.b.ledger,
+        &TrackingInput::Value {
+            value_id: None,
+            category_id,
+            name: "Sales".to_owned(),
+            active,
+        },
+        &f.b.actor,
+        at,
+    )
+    .expect("saves the value");
+    (
+        parse(&value, "tracking_value:").parse().expect("an id"),
+        category_id,
+    )
+}
+
+fn code_with_tracking(
+    f: &mut Fixture,
+    tracking: Vec<TrackingValueId>,
+) -> Result<CodingReceipt, DocumentError> {
+    let line = f.lines()[0].line_id;
+    let (t20, rent) = (f.t20, f.b.account("6000"));
+    let coding = LineCoding {
+        line,
+        account_id: rent,
+        tax_code_id: Some(t20),
+        contact_id: None,
+        narrative: "office".to_owned(),
+        tracking,
+    };
+    let k = f.next_key();
+    let at = f.b.tick();
+    let provenance = ProvenanceFacts::authored(&f.b.actor, at);
+    code_statement_line(
+        &mut f.b.ledger,
+        &coding,
+        &provenance,
+        &f.b.actor,
+        &k,
+        at,
+        today(),
+        &MANUAL,
+    )
+}
+
+#[test]
+fn coding_with_a_tracking_value_puts_it_on_the_line_of_the_bank_spend() {
+    let mut f = Fixture::new();
+    f.import(&[("2030-02-12", "-120.00", "OFFICE", None)]);
+    let (sales, _) = tracking_value(&mut f, true);
+    let receipt = code_with_tracking(&mut f, vec![sales]).expect("codes");
+    let document: i64 = receipt.commit.document_id.to_string().parse().expect("id");
+    let rows: Vec<(i64, i64)> = f
+        .b
+        .ledger
+        .sqlite()
+        .prepare("SELECT line_index, value_id FROM l1_line_tracking WHERE document_id = ?1")
+        .expect("prepares")
+        .query_map([document], |row| Ok((row.get(0)?, row.get(1)?)))
+        .expect("queries")
+        .collect::<Result<_, _>>()
+        .expect("rows");
+    assert_eq!(rows, vec![(0, sales.to_string().parse::<i64>().expect("id"))]);
+    assert!(f.lines()[0].matched);
+}
+
+#[test]
+fn coding_with_an_archived_tracking_value_is_refused_and_leaves_no_trace() {
+    let mut f = Fixture::new();
+    f.import(&[("2030-02-12", "-120.00", "OFFICE", None)]);
+    let (archived, _) = tracking_value(&mut f, false);
+    let refused = code_with_tracking(&mut f, vec![archived]).expect_err("refused");
+    assert_eq!(refused.code(), "ShapeInvalid");
+    assert!(!f.lines()[0].matched);
+    assert_eq!(f.audit_count("MATCH_MADE"), 0);
+    let documents: i64 = f
+        .b
+        .ledger
+        .sqlite()
+        .query_row("SELECT COUNT(*) FROM l1_document", [], |row| row.get(0))
+        .expect("counts");
+    assert_eq!(documents, 0);
+}
+
 #[test]
 fn a_failure_at_the_match_row_leaves_no_bank_spend_and_no_match() {
     use aurion_l1_ledger::fixtures::FaultPoint;
@@ -682,6 +800,7 @@ fn a_failure_at_the_match_row_leaves_no_bank_spend_and_no_match() {
         tax_code_id: Some(t20),
         contact_id: None,
         narrative: String::new(),
+        tracking: Vec::new(),
     };
     let dump = |f: &Fixture| {
         f.b.raw_dump(

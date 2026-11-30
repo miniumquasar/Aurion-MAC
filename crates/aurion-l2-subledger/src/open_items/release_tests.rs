@@ -172,6 +172,7 @@ impl Run {
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: account,
                 description: String::new(),
                 amount: gbp("100.00"),
@@ -195,6 +196,7 @@ impl Run {
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: counter,
                 description: String::new(),
                 amount: gbp(amount),
@@ -434,6 +436,7 @@ fn a_vault_with_nothing_deferred_posts_no_release() {
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: account,
                 description: String::new(),
                 amount: gbp("100.00"),

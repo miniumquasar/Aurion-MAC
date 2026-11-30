@@ -512,6 +512,7 @@ pub fn inv_l01(_slice: Slice) -> Result<(), String> {
         account_id,
         amount_minor,
         narrative: None,
+        tracking: Vec::new(),
     };
     let intent = DocumentIntent {
         header: IntentHeader {

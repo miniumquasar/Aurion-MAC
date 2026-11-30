@@ -214,6 +214,10 @@ pub struct IntentLine {
     /// The line's narrative.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub narrative: Option<String>,
+    /// The tracking values on the line (S12), at most one per category. Each must name an
+    /// Active value of an Active category when the line is validated and committed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tracking: Vec<chart::TrackingValueId>,
 }
 
 /// One posting of an intent: positive is debit, negative is credit.
@@ -1151,6 +1155,13 @@ fn write_document(
                 line.narrative
             ],
         )?;
+        for value in &line.tracking {
+            connection.execute(
+                "INSERT INTO l1_line_tracking (document_id, line_index, value_id) \
+                 VALUES (?1, ?2, ?3)",
+                params![document_id, index, value.0],
+            )?;
+        }
     }
     for (posting, index) in intent.postings.iter().zip(0_i64..) {
         connection.execute(
@@ -1231,6 +1242,35 @@ fn check_accounts(connection: &Connection, intent: &DocumentIntent) -> Result<()
             None => return Err(LedgerError::NotFound),
             Some((_, false)) => return Err(LedgerError::AccountInactive),
             Some((_, true)) => {}
+        }
+    }
+    check_tracking(connection, intent)
+}
+
+/// A tracking value on a line must be an Active value of an Active category, and a line
+/// holds at most one value of each category (`ShapeInvalid` otherwise).
+fn check_tracking(connection: &Connection, intent: &DocumentIntent) -> Result<(), LedgerError> {
+    for line in &intent.lines {
+        let mut categories = Vec::with_capacity(line.tracking.len());
+        for value in &line.tracking {
+            let active: Option<(i64, bool, bool)> = connection
+                .query_row(
+                    "SELECT value.category_id, \
+                            (SELECT active FROM l1_tracking_value_version \
+                              WHERE value_id = value.value_id ORDER BY version DESC LIMIT 1), \
+                            (SELECT active FROM l1_tracking_category_version \
+                              WHERE category_id = value.category_id ORDER BY version DESC LIMIT 1) \
+                     FROM l1_tracking_value AS value WHERE value.value_id = ?1",
+                    [value.0],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                )
+                .optional()?;
+            match active {
+                Some((category, true, true)) if !categories.contains(&category) => {
+                    categories.push(category);
+                }
+                _ => return Err(LedgerError::ShapeInvalid),
+            }
         }
     }
     Ok(())
@@ -1425,6 +1465,7 @@ pub(crate) fn commit_reversal_core(
             account_id: line.account_id,
             amount_minor: negate(line.amount_minor)?,
             narrative: line.narrative.clone(),
+            tracking: line.tracking.clone(),
         });
     }
     let mut postings = Vec::with_capacity(original.view.intent.postings.len());
@@ -1679,7 +1720,21 @@ impl HeaderRow {
                 account_id: AccountId(row.get(0)?),
                 amount_minor: row.get(1)?,
                 narrative: row.get(2)?,
+                tracking: Vec::new(),
             });
+        }
+        let mut statement = connection.prepare(
+            "SELECT line_index, value_id FROM l1_line_tracking \
+             WHERE document_id = ?1 ORDER BY line_index, value_id",
+        )?;
+        let mut rows = statement.query([self.document_id])?;
+        while let Some(row) = rows.next()? {
+            let index: usize = usize::try_from(row.get::<_, i64>(0)?)
+                .map_err(|_| LedgerError::StorageFailed("line tracking index".to_owned()))?;
+            let line = lines.get_mut(index).ok_or_else(|| {
+                LedgerError::StorageFailed("line tracking without a line".to_owned())
+            })?;
+            line.tracking.push(chart::TrackingValueId(row.get(1)?));
         }
         let mut postings = Vec::new();
         let mut statement = connection.prepare(
@@ -1845,5 +1900,7 @@ mod invoice_tests;
 mod opening_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tracking_tests;
 #[cfg(test)]
 mod unit_tests;

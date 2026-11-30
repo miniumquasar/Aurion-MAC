@@ -237,6 +237,7 @@ fn a_payment_allocates_to_one_opening_line_and_an_unallocation_restores_it() {
                 tax_code_id: None,
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
             }],
         },
         &b.actor,

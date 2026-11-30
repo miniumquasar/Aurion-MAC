@@ -201,6 +201,7 @@ impl UkLab {
             built.push(DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: self.lab.account(account)?,
                 description: "Line".to_owned(),
                 amount: MoneyText {

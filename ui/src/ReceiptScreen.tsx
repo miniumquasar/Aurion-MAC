@@ -103,7 +103,7 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
             date,
             price_mode: "exclusive",
             narrative: "",
-            lines: [{ account_id: counter.account_id, description: "", amount }],
+            lines: [{ account_id: counter.account_id, description: "", amount, tracking: [] }],
           },
         },
         "draft_receipt",

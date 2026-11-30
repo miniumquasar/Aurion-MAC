@@ -35,4 +35,8 @@ original_document_id?: string,
 /**
  * For a credit note, the line of that document, from 0 (S10).
  */
-original_line_index?: string, };
+original_line_index?: string, 
+/**
+ * The tracking values on the line, at most one per category (S12).
+ */
+tracking: Array<string>, };

@@ -213,6 +213,7 @@ pub fn build_opening(
             account_id: line.account_id,
             amount_minor: signed,
             narrative: (!line.description.is_empty()).then(|| line.description.clone()),
+            tracking: Vec::new(),
         });
     }
     if debit != credit {

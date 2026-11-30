@@ -214,6 +214,7 @@ pub(crate) fn release_for(
                 account_id: posting.account_id,
                 amount_minor: posting.amount_minor,
                 narrative: Some("Tax release".to_owned()),
+                tracking: Vec::new(),
             })
             .collect();
         let intent = DocumentIntent {

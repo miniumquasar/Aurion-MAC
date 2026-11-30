@@ -173,6 +173,7 @@ impl Run {
                 lines: vec![DraftLine {
                     reference_date_override: None,
                     original_line: None,
+                    tracking: Vec::new(),
                     account_id: self.account(counter)?,
                     description: String::new(),
                     amount: money(amount),
@@ -480,6 +481,7 @@ pub(super) fn s07_bank(actual: &mut Map<String, Value>) -> Result<(), String> {
                 tax_code_id: Some(t20),
                 contact_id: None,
                 narrative: "Bank fee".to_owned(),
+                tracking: Vec::new(),
             },
             idempotency_key: key("code-fee")?,
         },

@@ -127,6 +127,7 @@ impl Banking {
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: counter,
                 description: String::new(),
                 amount: gbp(amount),
@@ -709,6 +710,7 @@ fn coding_run(
         tax_code_id: Some(t20),
         contact_id: None,
         narrative: "Rent".to_owned(),
+        tracking: Vec::new(),
     };
     let coding_key = key("l17-coding")?;
     let utc: UtcTimestamp = bank.bench.tick()?;

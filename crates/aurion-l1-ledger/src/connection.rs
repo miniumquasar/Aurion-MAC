@@ -76,6 +76,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0022_l1_s12",
         sql: include_str!("../migrations/0022_l1_s12.sql"),
     },
+    Migration {
+        number: 24,
+        name: "0024_l1_s12",
+        sql: include_str!("../migrations/0024_l1_s12.sql"),
+    },
 ];
 
 /// The migrations of L1 as units for `l0.vault_container.migrate`: opaque
@@ -358,7 +363,7 @@ mod tests {
                 |row| row.get(0),
             )
             .expect("counts");
-        assert_eq!(tables, 23);
+        assert_eq!(tables, 24);
         let other: i64 = test
             .ledger
             .connection
@@ -386,7 +391,7 @@ mod tests {
             .expect("queries")
             .collect::<Result<_, _>>()
             .expect("reads");
-        assert_eq!(rows.len(), 23);
+        assert_eq!(rows.len(), 24);
         for (name, strict) in rows {
             assert_eq!(strict, 1, "{name} is STRICT");
         }

@@ -88,6 +88,7 @@ impl Run {
                 Ok(DraftLine {
                     reference_date_override: None,
                     original_line: None,
+                    tracking: Vec::new(),
                     account_id: self.account("4000")?,
                     description: (*text).to_owned(),
                     amount: MoneyText {

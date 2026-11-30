@@ -237,6 +237,7 @@ impl Sales {
             .map(|amount| DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: sales,
                 description: String::new(),
                 amount: gbp(amount),
@@ -714,11 +715,13 @@ fn manual_journal_intent(sales: &mut Sales) -> Result<DocumentIntent, String> {
                 account_id: rent,
                 amount_minor: 5000,
                 narrative: None,
+                tracking: Vec::new(),
             },
             IntentLine {
                 account_id: cash,
                 amount_minor: -5000,
                 narrative: None,
+                tracking: Vec::new(),
             },
         ],
         postings: vec![
@@ -1267,6 +1270,7 @@ impl Sales {
             .map(|amount| DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: expense,
                 description: String::new(),
                 amount: gbp(amount),
@@ -1709,6 +1713,7 @@ impl Sales {
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: counter,
                 description: String::new(),
                 amount: gbp(amount),

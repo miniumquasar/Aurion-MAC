@@ -36,6 +36,7 @@ fn opening(chart: &ChartLedger, postings: &[(&str, i64)]) -> DocumentIntent {
                 account_id: chart.account(account),
                 amount_minor: *amount,
                 narrative: None,
+                tracking: Vec::new(),
             })
             .collect(),
         postings: postings

@@ -174,6 +174,7 @@ export function ReconcileScreen({ active, titleId }: ScreenProps) {
             account_id: codeAccount,
             tax_code_id: codeTax,
             narrative: codeNarrative,
+            tracking: [],
             idempotency_key: lineKey,
           },
         },

@@ -93,6 +93,7 @@ fn bill_draft(
         .map(|amount| DraftLine {
             reference_date_override: None,
             original_line: None,
+            tracking: Vec::new(),
             account_id: expense,
             description: String::new(),
             amount: gbp(amount),
@@ -473,6 +474,7 @@ fn a_retired_code_and_a_foreign_currency_refuse_a_bill() {
         lines: vec![DraftLine {
             reference_date_override: None,
             original_line: None,
+            tracking: Vec::new(),
             account_id: b.account("5000"),
             description: String::new(),
             amount: MoneyText {

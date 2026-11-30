@@ -155,6 +155,7 @@ fn draft(
         lines: vec![DraftLine {
             reference_date_override: over,
             original_line: original,
+            tracking: Vec::new(),
             account_id: b.account("4000"),
             description: "Services".to_owned(),
             amount: gbp(amount),

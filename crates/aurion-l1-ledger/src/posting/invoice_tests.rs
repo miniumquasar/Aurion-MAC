@@ -32,6 +32,7 @@ fn invoice(chart: &ChartLedger, net: i64, tax: i64) -> DocumentIntent {
         account_id: chart.account(account),
         amount_minor: amount,
         narrative: Some("Services".to_owned()),
+        tracking: Vec::new(),
     };
     let posting = |account: &str, amount: i64| PostingLine {
         account_id: chart.account(account),

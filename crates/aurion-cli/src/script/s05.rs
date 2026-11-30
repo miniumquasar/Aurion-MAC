@@ -102,6 +102,7 @@ impl Run {
                 lines: vec![DraftLine {
                     reference_date_override: None,
                     original_line: None,
+                    tracking: Vec::new(),
                     account_id: self.account(expense)?,
                     description: "Goods".to_owned(),
                     amount: MoneyText {

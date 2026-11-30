@@ -347,6 +347,43 @@ mod tests {
         }
     }
 
+    fn coding_request(tracking: serde_json::Value) -> crate::wire_bank::CodeStatementLineRequest {
+        serde_json::from_value(json!({
+            "line_id": "1",
+            "account_id": "7",
+            "tax_code_id": "2",
+            "narrative": "office",
+            "tracking": tracking,
+            "idempotency_key": "k-1",
+        }))
+        .expect("a coding request")
+    }
+
+    #[test]
+    fn a_coding_request_carries_its_tracking_values_and_a_bad_id_is_shape_invalid() {
+        let args = coding_request(json!(["3", "5"])).into_args().expect("converts");
+        let coding = serde_json::to_value(&args.coding).expect("serialises");
+        assert_eq!(coding["tracking"], json!(["3", "5"]));
+        let none = coding_request(json!([])).into_args().expect("converts");
+        assert!(
+            serde_json::to_value(&none.coding)
+                .expect("serialises")
+                .get("tracking")
+                .is_none()
+        );
+        assert!(coding_request(json!(["x"])).into_args().is_err());
+        // A request that omits the field reads as no tracking.
+        let omitted: crate::wire_bank::CodeStatementLineRequest = serde_json::from_value(json!({
+            "line_id": "1",
+            "account_id": "7",
+            "tax_code_id": "2",
+            "narrative": "",
+            "idempotency_key": "k-2",
+        }))
+        .expect("a request without tracking");
+        assert!(omitted.tracking.is_empty());
+    }
+
     #[test]
     fn a_tracking_request_is_the_l4_struct_and_a_bad_id_is_shape_invalid() {
         let args = SaveTrackingRequest::Value {

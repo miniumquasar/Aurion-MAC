@@ -10,7 +10,7 @@
 
 use aurion_cli::compose::DEVELOPMENT_CURRENCY;
 use aurion_l1_ledger::Date;
-use aurion_l1_ledger::chart::AccountId;
+use aurion_l1_ledger::chart::{AccountId, TrackingValueId};
 use aurion_l1_ledger::posting::{DocumentDates, DocumentId, DocumentType, IdempotencyKey};
 use aurion_l2_subledger::documents::{
     ContactInput, ContactView, DocumentDraftInput, DocumentPreview, DraftLine, IdentifierState,
@@ -422,6 +422,9 @@ pub struct DraftLineRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub original_line_index: Option<String>,
+    /// The tracking values on the line, at most one per category (S12).
+    #[serde(default)]
+    pub tracking: Vec<String>,
 }
 
 /// The arguments of `save_document_draft`: a sales invoice.
@@ -515,6 +518,11 @@ impl SaveDocumentDraftRequest {
                         .filter(|id| !id.is_empty())
                         .map(parse::<TaxCodeId>)
                         .transpose()?,
+                    tracking: line
+                        .tracking
+                        .iter()
+                        .map(|id| parse::<TrackingValueId>(id))
+                        .collect::<Result<Vec<_>, CommandFailure>>()?,
                 })
             })
             .collect::<Result<Vec<_>, CommandFailure>>()?;

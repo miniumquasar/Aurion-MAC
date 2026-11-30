@@ -270,6 +270,7 @@ impl Bench {
                 lines: vec![DraftLine {
                     reference_date_override: over,
                     original_line: None,
+                    tracking: Vec::new(),
                     account_id: sales,
                     description: "Services".to_owned(),
                     amount: gbp(net),

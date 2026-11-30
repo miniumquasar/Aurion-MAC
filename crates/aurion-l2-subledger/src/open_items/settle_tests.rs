@@ -156,6 +156,7 @@ impl Fixture {
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: account,
                 description: String::new(),
                 amount: gbp(net),
@@ -191,6 +192,7 @@ impl Fixture {
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: counter,
                 description: String::new(),
                 amount: gbp(amount),
@@ -346,6 +348,7 @@ fn a_receipt_or_payment_of_the_wrong_shape_is_refused_and_writes_nothing() {
     let line = |account, amount: &str, tax| DraftLine {
         reference_date_override: None,
         original_line: None,
+        tracking: Vec::new(),
         account_id: account,
         description: String::new(),
         amount: gbp(amount),
@@ -685,6 +688,7 @@ fn inv_s06_aged_lists_sum_to_the_control_accounts_under_both_bucket_settings() {
         lines: vec![DraftLine {
             reference_date_override: None,
             original_line: None,
+            tracking: Vec::new(),
             account_id: income,
             description: String::new(),
             amount: gbp("100.00"),

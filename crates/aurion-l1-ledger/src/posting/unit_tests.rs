@@ -37,6 +37,7 @@ fn invoice_request(chart: &ChartLedger) -> CommitRequest {
         account_id: chart.account(account),
         amount_minor: amount,
         narrative: None,
+        tracking: Vec::new(),
     };
     let posting = |account: &str, amount: i64| PostingLine {
         account_id: chart.account(account),

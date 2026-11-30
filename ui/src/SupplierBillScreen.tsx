@@ -188,6 +188,7 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
               reference_date_reason: line.overrideDate === "" ? undefined : line.overrideReason,
               original_document_id: line.originalDocumentId === "" ? undefined : line.originalDocumentId,
               original_line_index: line.originalDocumentId === "" || line.originalLineIndex === "" ? undefined : line.originalLineIndex,
+              tracking: [],
             })),
           },
         },

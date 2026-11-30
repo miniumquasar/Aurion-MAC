@@ -1591,6 +1591,7 @@ pub(crate) fn build_close_in(
             account_id: posting.account_id,
             amount_minor: posting.amount_minor,
             narrative: None,
+            tracking: Vec::new(),
         })
         .collect();
     Ok(DocumentIntent {

@@ -155,6 +155,7 @@ export function BankDocumentScreen({ active, titleId }: ScreenProps) {
               description: line.description,
               amount: line.amount,
               tax_code_id: line.taxCodeId === "" ? undefined : line.taxCodeId,
+              tracking: [],
             })),
           },
         },

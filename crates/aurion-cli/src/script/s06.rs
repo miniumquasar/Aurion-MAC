@@ -254,6 +254,7 @@ impl DraftDraft {
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: account,
                 description: String::new(),
                 amount: money(amount),

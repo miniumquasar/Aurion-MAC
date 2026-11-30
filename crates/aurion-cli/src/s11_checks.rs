@@ -64,6 +64,7 @@ fn settlement(
             lines: vec![DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: uk.lab.account(counter)?,
                 description: "Settlement".to_owned(),
                 amount: money(amount),

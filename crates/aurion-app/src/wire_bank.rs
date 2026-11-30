@@ -8,7 +8,7 @@
 
 use aurion_cli::compose::DEVELOPMENT_CURRENCY;
 use aurion_l1_ledger::Date;
-use aurion_l1_ledger::chart::AccountId;
+use aurion_l1_ledger::chart::{AccountId, TrackingValueId};
 use aurion_l1_ledger::posting::{DocumentId, IdempotencyKey, PostingRef};
 use aurion_l2_subledger::documents::{CodingReceipt, LineCoding};
 use aurion_l2_subledger::ids::{
@@ -508,6 +508,9 @@ pub struct CodeStatementLineRequest {
     pub contact_id: Option<String>,
     /// The narrative.
     pub narrative: String,
+    /// The tracking values on the line, at most one per category (S12).
+    #[serde(default)]
+    pub tracking: Vec<String>,
     /// The key of this posting call.
     pub idempotency_key: String,
 }
@@ -527,6 +530,11 @@ impl CodeStatementLineRequest {
                     .map(parse::<ContactId>)
                     .transpose()?,
                 narrative: self.narrative,
+                tracking: self
+                    .tracking
+                    .iter()
+                    .map(|id| parse::<TrackingValueId>(id))
+                    .collect::<Result<Vec<_>, CommandFailure>>()?,
             },
             idempotency_key: IdempotencyKey::new(self.idempotency_key).map_err(|_| failure())?,
         })

@@ -3,7 +3,7 @@
 //! the same unit.
 
 use aurion_l1_ledger::audit::HumanActor;
-use aurion_l1_ledger::chart::AccountId;
+use aurion_l1_ledger::chart::{AccountId, TrackingValueId};
 use aurion_l1_ledger::posting::{
     CommitReceipt, CurrentDate, DocumentDates, DocumentType, IdempotencyKey, LayerTag,
     ProvenanceFacts, UnitHandle, receipt_for_key, with_unit,
@@ -39,6 +39,10 @@ pub struct LineCoding {
     /// The narrative of the document.
     #[serde(default)]
     pub narrative: String,
+    /// The tracking values on the line, at most one per category (S12); each must name an
+    /// Active value of an Active category (`ShapeInvalid` otherwise).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tracking: Vec<TrackingValueId>,
 }
 
 /// What coding returns: the posted document and the match row.
@@ -113,6 +117,7 @@ pub fn code_statement_line_in(
                 description: facts.description.clone(),
                 amount: money_text(gross),
                 tax_code_id: coding.tax_code_id,
+                tracking: coding.tracking.clone(),
             }],
         },
     )?;

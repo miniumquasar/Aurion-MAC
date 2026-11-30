@@ -7,7 +7,7 @@
 //! its net, credit each Output component's output tax account with its tax.
 
 use aurion_l1_ledger::audit::HumanActor;
-use aurion_l1_ledger::chart::{self, AccountFlag, AccountId, ChartFilter};
+use aurion_l1_ledger::chart::{self, AccountFlag, AccountId, ChartFilter, TrackingValueId};
 use aurion_l1_ledger::posting::{
     CommitReceipt, CommitRequest, CurrentDate, DocumentDates, DocumentFilter, DocumentId,
     DocumentIntent, DocumentType, DocumentView, IdempotencyKey, IntentHeader, IntentLine, LayerTag,
@@ -49,6 +49,10 @@ pub struct DraftLine {
     /// For a credit note, the line of the invoice or bill it reduces (S10).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original_line: Option<OriginalLineRef>,
+    /// The tracking values on the line (S12), at most one per category; each must name an
+    /// Active value of an Active category when the document is posted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tracking: Vec<TrackingValueId>,
 }
 
 /// A human's override of a line's tax reference date.
@@ -575,6 +579,7 @@ fn build_payment_intent(
             account_id: *counter,
             amount_minor: counter_amount,
             narrative: (!line.description.is_empty()).then(|| line.description.clone()),
+            tracking: line.tracking.clone(),
         }],
         postings,
         tax_components: Vec::new(),
@@ -657,6 +662,7 @@ fn build_transfer_intent(
             account_id: destination,
             amount_minor: amount.minor,
             narrative: (!line.description.is_empty()).then(|| line.description.clone()),
+            tracking: line.tracking.clone(),
         }],
         postings: vec![
             PostingLine {
@@ -888,6 +894,7 @@ pub(crate) fn build_intent_with(
             account_id: line.account_id,
             amount_minor: net,
             narrative: (!line.description.is_empty()).then(|| line.description.clone()),
+            tracking: line.tracking.clone(),
         });
         let mut own = net;
         let mut tax_postings = Vec::new();
@@ -1247,6 +1254,7 @@ mod tests {
             .map(|(text, amount, tax)| DraftLine {
                 reference_date_override: None,
                 original_line: None,
+                tracking: Vec::new(),
                 account_id: b.account("4000"),
                 description: (*text).to_owned(),
                 amount: gbp(amount),

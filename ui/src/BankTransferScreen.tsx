@@ -65,7 +65,7 @@ export function BankTransferScreen({ active, titleId }: ScreenProps) {
             to_bank_account: entry.toId === "" ? undefined : entry.toId,
             price_mode: "exclusive",
             narrative: entry.narrative,
-            lines: [{ account_id: entry.toId, description: entry.narrative, amount: entry.amount }],
+            lines: [{ account_id: entry.toId, description: entry.narrative, amount: entry.amount, tracking: [] }],
           },
         },
         "draft_receipt",

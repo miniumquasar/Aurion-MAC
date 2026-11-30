@@ -279,6 +279,7 @@ fn build_in(
             account_id: line.account_id,
             amount_minor: money.minor,
             narrative: line.narrative.clone(),
+            tracking: Vec::new(),
         });
     }
     if sum != 0 {

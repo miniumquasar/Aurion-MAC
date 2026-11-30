@@ -27,7 +27,7 @@ pub use self::invoice::{
     post_in, posted_draft, preview_document, reverse, reverse_in, save_draft,
 };
 pub use self::opening::{
-    BalanceSide, BuiltOpening, OpeningBalanceInput, OpeningLineInput, OpeningOpenLine, build_opening,
+    BalanceSide, BuiltOpening, OpeningBalanceInput, OpeningLineInput, OpeningOpenLine, build_opening, opening_totals,
     post_opening, post_opening_in,
 };
 pub(crate) use self::master::digest_of;

@@ -13,6 +13,7 @@ mod wire;
 mod wire_bank;
 mod wire_documents;
 mod wire_period;
+mod wire_s12;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

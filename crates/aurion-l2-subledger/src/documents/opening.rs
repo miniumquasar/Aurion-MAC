@@ -102,6 +102,43 @@ fn raw_id(id: impl std::fmt::Display) -> Result<i64, LedgerError> {
     id.to_string().parse().map_err(|_| LedgerError::ShapeInvalid)
 }
 
+/// The sums of an opening trial balance, each side as text in the base currency. Nothing is
+/// written and nothing is refused for a difference: a preview shows an unbalanced file.
+///
+/// Errors: `ShapeInvalid` for an amount that is not positive; `CurrencyMismatch` for an
+/// amount outside the base currency.
+pub fn opening_totals(
+    ledger: &(impl LedgerRead + ?Sized),
+    input: &OpeningBalanceInput,
+) -> Result<(MoneyText, MoneyText), DocumentError> {
+    let base = chart::book(ledger)?.base_currency;
+    let (mut debit, mut credit): (i64, i64) = (0, 0);
+    for line in &input.lines {
+        if line.amount.currency != base.alpha3() {
+            return Err(DocumentError::CurrencyMismatch);
+        }
+        let amount = aurion_money::parse(&line.amount)?.minor;
+        if amount <= 0 {
+            return Err(LedgerError::ShapeInvalid.into());
+        }
+        let side = match line.side {
+            BalanceSide::Debit => &mut debit,
+            BalanceSide::Credit => &mut credit,
+        };
+        *side = side.checked_add(amount).ok_or(LedgerError::ShapeInvalid)?;
+    }
+    Ok((
+        money_text(Money {
+            minor: debit,
+            currency: base,
+        }),
+        money_text(Money {
+            minor: credit,
+            currency: base,
+        }),
+    ))
+}
+
 /// Builds the intent of an opening trial balance. Nothing is written.
 ///
 /// Errors: `ShapeInvalid` for no lines, an amount that is not positive, an unknown account,

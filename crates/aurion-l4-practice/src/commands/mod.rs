@@ -28,6 +28,7 @@ pub(crate) mod cartridge_tax;
 mod handlers;
 mod handlers_s08;
 mod handlers_s09;
+mod handlers_s12;
 mod selfcheck;
 pub mod vault;
 
@@ -185,6 +186,12 @@ pub enum CommandName {
     GetReturnDraft,
     /// Builds the return draft of a statutory period and marks the period Prepared (S11).
     PrepareReturn,
+    /// Creates or edits a tracking category or value as a new version (S12).
+    SaveTracking,
+    /// Lists the tracking categories with their values, newest version each (S12).
+    ListTracking,
+    /// Reads an opening trial balance CSV, as a Preview or a Commit that posts it (S12).
+    ImportOpeningBalances,
 }
 
 impl CommandName {
@@ -261,6 +268,9 @@ impl CommandName {
         CommandName::ReproduceDocument,
         CommandName::GetReturnDraft,
         CommandName::PrepareReturn,
+        CommandName::SaveTracking,
+        CommandName::ListTracking,
+        CommandName::ImportOpeningBalances,
     ];
 
     /// The name as it is written on the channel.
@@ -337,6 +347,9 @@ impl CommandName {
             CommandName::ReproduceDocument => "reproduce_document",
             CommandName::GetReturnDraft => "get_return_draft",
             CommandName::PrepareReturn => "prepare_return",
+            CommandName::SaveTracking => "save_tracking",
+            CommandName::ListTracking => "list_tracking",
+            CommandName::ImportOpeningBalances => "import_opening_balances",
         }
     }
 
@@ -417,6 +430,9 @@ impl CommandName {
             | CommandName::DocumentTax
             | CommandName::GetReturnDraft
             | CommandName::PrepareReturn
+            | CommandName::SaveTracking
+            | CommandName::ListTracking
+            | CommandName::ImportOpeningBalances
             | CommandName::ReproduceDocument => None,
         }
     }
@@ -833,6 +849,9 @@ mod vault_tests;
 
 #[cfg(test)]
 mod s09_tests;
+
+#[cfg(test)]
+mod s12_tests;
 
 pub use self::handlers_s09::{
     DriftReportArgs, DriftReportView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,

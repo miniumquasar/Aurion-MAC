@@ -46,6 +46,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::DocumentTax
         | C::GetReturnDraft
         | C::ReproduceDocument
+        | C::ListTracking
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
@@ -62,6 +63,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ReverseManualJournal
         | C::SaveContact
         | C::SaveTaxCode
+        | C::SaveTracking
+        | C::ImportOpeningBalances
         | C::SaveDocumentDraft
         | C::PostDocument
         | C::ReverseDocument

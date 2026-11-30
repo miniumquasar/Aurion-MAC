@@ -9,6 +9,7 @@
 
 pub mod commands;
 pub mod import;
+pub mod import_opening;
 pub mod permissions;
 
 #[cfg(test)]

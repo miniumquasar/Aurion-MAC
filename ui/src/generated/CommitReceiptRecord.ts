@@ -13,9 +13,13 @@ document_id: string,
  */
 journal_code: string, 
 /**
- * Its number in that journal.
+ * Its number in that journal, or inside its fiscal year when `number_prefix` is set.
  */
 number: number, 
+/**
+ * The fiscal-year prefix of the number under per-year numbering; absent otherwise.
+ */
+number_prefix?: string, 
 /**
  * The sequence number of its audit row.
  */

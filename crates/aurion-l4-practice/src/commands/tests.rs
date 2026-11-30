@@ -364,6 +364,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "reproduce_document",
             "get_return_draft",
             "prepare_return",
+            "save_tracking",
+            "list_tracking",
+            "import_opening_balances",
         ]
     );
     for name in CommandName::ALL {

@@ -37,16 +37,16 @@ fn failure() -> CommandFailure {
     CommandFailure::shape_invalid()
 }
 
-fn parse<T: std::str::FromStr>(text: &str) -> Result<T, CommandFailure> {
+pub(crate) fn parse<T: std::str::FromStr>(text: &str) -> Result<T, CommandFailure> {
     text.parse().map_err(|_| failure())
 }
 
-fn by_name<A: Serialize, B: for<'de> Deserialize<'de>>(value: &A) -> Result<B, CommandFailure> {
+pub(crate) fn by_name<A: Serialize, B: for<'de> Deserialize<'de>>(value: &A) -> Result<B, CommandFailure> {
     let json = serde_json::to_value(value).map_err(|_| failure())?;
     serde_json::from_value(json).map_err(|_| failure())
 }
 
-fn counter<T: TryInto<u32>>(value: T) -> Result<u32, CommandFailure> {
+pub(crate) fn counter<T: TryInto<u32>>(value: T) -> Result<u32, CommandFailure> {
     value.try_into().map_err(|_| failure())
 }
 
@@ -151,7 +151,7 @@ pub struct CsvMappingRequest {
 }
 
 /// A column as a person counts it, from 1, as the channel counts it, from 0.
-fn column(text: &str) -> Result<u32, CommandFailure> {
+pub(crate) fn column(text: &str) -> Result<u32, CommandFailure> {
     text.trim()
         .parse::<u32>()
         .ok()
@@ -159,7 +159,7 @@ fn column(text: &str) -> Result<u32, CommandFailure> {
         .ok_or_else(failure)
 }
 
-fn optional_column(text: &Option<String>) -> Result<Option<u32>, CommandFailure> {
+pub(crate) fn optional_column(text: &Option<String>) -> Result<Option<u32>, CommandFailure> {
     text.as_deref()
         .map(str::trim)
         .filter(|text| !text.is_empty())

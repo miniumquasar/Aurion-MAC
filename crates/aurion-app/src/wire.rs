@@ -17,6 +17,8 @@ use std::collections::BTreeSet;
 use aurion_cli::compose::DEVELOPMENT_CURRENCY;
 use aurion_l1_ledger::Date;
 use aurion_l1_ledger::audit::MasterDataReceipt;
+use aurion_l1_ledger::chart::TrackingCategory;
+use aurion_l4_practice::import_opening::OpeningImportResult;
 use aurion_l1_ledger::chart::{self, Account, AccountId, AccountInput};
 use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId, ManualJournalDraftView};
 use aurion_l1_ledger::posting::{
@@ -61,6 +63,10 @@ use crate::wire_bank::{
     FinaliseReconciliationRequest, FindCandidatesRequest, ImportBankCsvRequest, ImportResultRecord,
     ListReconciliationsRequest, ListStatementLinesRequest, MatchReceiptRecord, ReconciliationRecord,
     SaveReconciliationRequest, BankLineRecord, UnmatchRequest,
+};
+use crate::wire_s12::{
+    ImportOpeningBalancesRequest, ListTrackingRequest, OpeningImportRecord, SaveTrackingRequest,
+    TrackingCategoryRecord,
 };
 use crate::wire_period::{
     AddUserRequest, ApplyLedgerPolicyRequest, BuildYearEndCloseRequest, ChangePassphraseRequest,
@@ -234,6 +240,12 @@ pub enum CommandArgs {
     GetReturnDraft(ReturnArgs),
     /// Builds the return draft of a statutory period and marks it Prepared.
     PrepareReturn(ReturnArgs),
+    /// Creates or changes a tracking category or value.
+    SaveTracking(SaveTrackingRequest),
+    /// Lists the tracking categories with their values.
+    ListTracking(ListTrackingRequest),
+    /// Reads an opening trial balance CSV; a Commit posts it in journal OB.
+    ImportOpeningBalances(ImportOpeningBalancesRequest),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -370,6 +382,10 @@ pub enum CommandResult {
     ReproduceDocument(ReproduceView),
     /// The answer of `get_return_draft` and `prepare_return`.
     ReturnDraft(ReturnDraftView),
+    /// The answer of `list_tracking`.
+    TrackingList(Vec<TrackingCategoryRecord>),
+    /// The answer of `import_opening_balances`.
+    OpeningImport(OpeningImportRecord),
 }
 
 /// The five account types.
@@ -624,8 +640,12 @@ pub struct CommitReceiptRecord {
     pub document_id: String,
     /// The code of the journal it is numbered in.
     pub journal_code: String,
-    /// Its number in that journal.
+    /// Its number in that journal, or inside its fiscal year when `number_prefix` is set.
     pub number: u32,
+    /// The fiscal-year prefix of the number under per-year numbering; absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub number_prefix: Option<String>,
     /// The sequence number of its audit row.
     pub audit_seq: u32,
     /// Whether this is the receipt of an earlier call with the same key.
@@ -1145,6 +1165,7 @@ impl TryFrom<CommitReceipt> for CommitReceiptRecord {
             document_id: receipt.document_id.to_string(),
             journal_code: receipt.journal_code,
             number: counter(receipt.number)?,
+            number_prefix: receipt.number_prefix,
             audit_seq: counter(receipt.audit_seq)?,
             replayed: receipt.replayed,
         })
@@ -1424,6 +1445,9 @@ impl CommandArgs {
             CommandArgs::ReproduceDocument(_) => CommandName::ReproduceDocument,
             CommandArgs::GetReturnDraft(_) => CommandName::GetReturnDraft,
             CommandArgs::PrepareReturn(_) => CommandName::PrepareReturn,
+            CommandArgs::SaveTracking(_) => CommandName::SaveTracking,
+            CommandArgs::ListTracking(_) => CommandName::ListTracking,
+            CommandArgs::ImportOpeningBalances(_) => CommandName::ImportOpeningBalances,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1533,6 +1557,9 @@ impl CommandArgs {
             CommandArgs::ReproduceDocument(request) => payload(&request)?,
             CommandArgs::GetReturnDraft(request) => payload(&request)?,
             CommandArgs::PrepareReturn(request) => payload(&request)?,
+            CommandArgs::SaveTracking(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListTracking(request) => payload(&request.into_args())?,
+            CommandArgs::ImportOpeningBalances(request) => payload(&request.into_args()?)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1731,7 +1758,17 @@ impl CommandResult {
             CommandName::ReproduceDocument => {
                 CommandResult::ReproduceDocument(read::<ReproduceView>(outcome)?)
             }
+            CommandName::ListTracking => CommandResult::TrackingList(
+                read::<Vec<TrackingCategory>>(outcome)?
+                    .into_iter()
+                    .map(TrackingCategoryRecord::from)
+                    .collect(),
+            ),
+            CommandName::ImportOpeningBalances => {
+                CommandResult::OpeningImport(read::<OpeningImportResult>(outcome)?.try_into()?)
+            }
             CommandName::ApplyLedgerPolicy
+            | CommandName::SaveTracking
             | CommandName::AddUser
             | CommandName::DisableUser
             | CommandName::SetRole
@@ -2006,6 +2043,7 @@ mod tests {
                     document_id: "7".to_owned(),
                     journal_code: "GJ".to_owned(),
                     number: 4,
+                    number_prefix: None,
                     audit_seq: 12,
                     replayed: false,
                 }),
@@ -2487,6 +2525,7 @@ mod tests {
                 document_id: "7".to_owned(),
                 journal_code: "GJ".to_owned(),
                 number: 4,
+                number_prefix: None,
                 audit_seq: 12,
                 replayed: true,
             }))

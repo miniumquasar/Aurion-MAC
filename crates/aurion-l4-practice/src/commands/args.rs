@@ -28,6 +28,19 @@ pub struct SaveAccountArgs {
     pub account: AccountInput,
 }
 
+/// The arguments of `save_tracking`: create, edit or archive a tracking category or value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaveTrackingArgs {
+    /// The category or value as it should be.
+    pub tracking: aurion_l1_ledger::chart::TrackingInput,
+}
+
+/// The arguments of `list_tracking`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListTrackingArgs {}
+
 /// The arguments of `list_accounts`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

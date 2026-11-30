@@ -120,14 +120,14 @@ pub struct BankCsvImport {
     pub mode: ImportMode,
 }
 
-fn other(code: &str) -> CommandError {
+pub(crate) fn other(code: &str) -> CommandError {
     CommandError::Other(code.to_owned())
 }
 
 /// Splits CSV text into rows of cells: commas separate cells, a cell may be
 /// quoted, a doubled quote inside a quoted cell is one quote, and a quoted cell
 /// may hold commas and line breaks. Blank rows are dropped.
-fn parse_csv(text: &str) -> Result<Vec<Vec<String>>, CommandError> {
+pub(crate) fn parse_csv(text: &str) -> Result<Vec<Vec<String>>, CommandError> {
     let mut rows: Vec<Vec<String>> = Vec::new();
     let mut row: Vec<String> = Vec::new();
     let mut cell = String::new();
@@ -181,7 +181,7 @@ fn parse_csv(text: &str) -> Result<Vec<Vec<String>>, CommandError> {
 }
 
 /// Reads a date cell under the declared format.
-fn read_date(cell: &str, format: DateFormat) -> Option<Date> {
+pub(crate) fn read_date(cell: &str, format: DateFormat) -> Option<Date> {
     let text = cell.trim();
     let iso = match format {
         DateFormat::Iso => text.to_owned(),
@@ -207,7 +207,7 @@ fn read_date(cell: &str, format: DateFormat) -> Option<Date> {
 
 /// Cleans the grouping out of a number cell, leaving the text the kernel's parser
 /// reads: digits, an optional leading minus and a point.
-fn clean_number(cell: &str, separator: DecimalSeparator) -> String {
+pub(crate) fn clean_number(cell: &str, separator: DecimalSeparator) -> String {
     let compact: String = cell.chars().filter(|c| !c.is_whitespace()).collect();
     let compact = compact.strip_prefix('+').unwrap_or(&compact).to_owned();
     match separator {
@@ -223,11 +223,11 @@ fn flip(text: &str) -> String {
     }
 }
 
-fn magnitude(text: &str) -> &str {
+pub(crate) fn magnitude(text: &str) -> &str {
     text.strip_prefix('-').unwrap_or(text)
 }
 
-fn cell(row: &[String], column: u32) -> Option<&str> {
+pub(crate) fn cell(row: &[String], column: u32) -> Option<&str> {
     row.get(usize::try_from(column).ok()?).map(String::as_str)
 }
 

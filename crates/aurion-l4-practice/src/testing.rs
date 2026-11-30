@@ -110,6 +110,23 @@ impl TestFile {
     pub(crate) fn session(&self) -> Session {
         permissions::authenticate(self.ledger_with_book()).expect("authenticates")
     }
+
+    /// The file with the L1 and L2 schemas and the development book.
+    pub(crate) fn ledger_with_subledger(&self) -> LedgerConnection {
+        let connection = self.raw();
+        for migration in MIGRATIONS {
+            connection
+                .execute_batch(migration.sql)
+                .expect("the migration applies");
+        }
+        for (_, _, sql) in aurion_l2_subledger::MIGRATIONS {
+            connection.execute_batch(sql).expect("the migration applies");
+        }
+        let mut ledger = LedgerConnection::new(connection).expect("a ledger connection");
+        permissions::create_development_book(&mut ledger, &development_book())
+            .expect("creates the book");
+        ledger
+    }
 }
 
 pub(crate) fn development_book() -> BookSpec {
@@ -126,5 +143,15 @@ pub(crate) fn composed(file: &TestFile, at: &str) -> (Commands, SessionView) {
     commands.set_clock(Box::new(FixedClock::at(at)));
     register_ledger_commands(&mut commands).expect("registers");
     let view = commands.attach_session(file.session());
+    (commands, view)
+}
+
+/// [`composed`] on a file that also holds the L2 schema.
+pub(crate) fn composed_with_subledger(file: &TestFile, at: &str) -> (Commands, SessionView) {
+    let mut commands = Commands::new();
+    commands.set_clock(Box::new(FixedClock::at(at)));
+    register_ledger_commands(&mut commands).expect("registers");
+    let session = permissions::authenticate(file.ledger_with_subledger()).expect("authenticates");
+    let view = commands.attach_session(session);
     (commands, view)
 }

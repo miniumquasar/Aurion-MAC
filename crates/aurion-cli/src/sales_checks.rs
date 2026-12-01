@@ -431,6 +431,71 @@ pub fn inv_s02(slice: Slice) -> Result<(), String> {
         sales.open_items(None)? == [(1, 120_000)],
         "only SI-1 is open after the reversal"
     );
+    if Slice::parse("S12").is_some_and(|s12| slice >= s12) {
+        opening_open_items(&mut sales)?;
+    }
+    Ok(())
+}
+
+/// INV-S02 from S12: O posts an OpeningBalance dated 2030-01-01, Dr 1100 7000 naming C1 and
+/// Cr 3000 7000; the line is one open item for C1, so the AR control account and the open
+/// items are 127000 on both sides (SI-1 for C1 120000 and the opening line 7000).
+fn opening_open_items(sales: &mut Sales) -> Result<(), String> {
+    use aurion_l2_subledger::documents::{BalanceSide, OpeningBalanceInput, OpeningLineInput};
+    let c1 = sales.c1;
+    let line = |code: &str, side, contact| -> Result<OpeningLineInput, String> {
+        Ok(OpeningLineInput {
+            account_id: sales.bench.account(code)?,
+            side,
+            amount: gbp("70.00"),
+            description: String::new(),
+            contact_id: contact,
+            reference: None,
+            due_date: None,
+        })
+    };
+    let input = OpeningBalanceInput {
+        date: date("2030-01-01")?,
+        narrative: "Opening balances".to_owned(),
+        lines: vec![
+            line("1100", BalanceSide::Debit, Some(c1))?,
+            line("3000", BalanceSide::Credit, None)?,
+        ],
+    };
+    let opening_key = key(&sales.next_key("opening"))?;
+    let utc = sales.bench.tick()?;
+    let today = current()?;
+    let (ledger, actor) = sales.bench.session()?.parts();
+    let provenance = ProvenanceFacts::authored(actor, utc);
+    let receipt = aurion_l2_subledger::documents::post_opening(
+        ledger,
+        &input,
+        &provenance,
+        actor,
+        &opening_key,
+        utc,
+        today,
+    )
+    .map_err(|error| format!("posting the OpeningBalance: {error}"))?;
+    ensure!(
+        receipt.journal_code == "OB",
+        "the OpeningBalance is numbered in {}, not OB",
+        receipt.journal_code
+    );
+    sales.after_commit()?;
+    let control = sales.ar()?;
+    ensure!(
+        (control.control_minor, control.open_items_minor) == (127_000, 127_000),
+        "after the OpeningBalance the AR control account is {} and the open items {}, not 127000 on both sides",
+        control.control_minor,
+        control.open_items_minor
+    );
+    let mut items = sales.open_items(Some(c1))?;
+    items.sort_unstable();
+    ensure!(
+        items == [(1, 7_000), (1, 120_000)],
+        "C1's open items are {items:?}, not the opening line 7000 and SJ 1 for 120000"
+    );
     Ok(())
 }
 
@@ -539,6 +604,7 @@ pub fn inv_s10(slice: Slice) -> Result<(), String> {
 /// runs 1 to n.
 pub fn inv_l09(slice: Slice) -> Result<(), String> {
     crate::uk_checks::credit_note_gate_from_s10(slice)?;
+    crate::s12_checks::l09_per_fiscal_year(slice)?;
     let mut sales = Sales::new()?;
     let (first, second) = sales.sd()?;
     ensure!(

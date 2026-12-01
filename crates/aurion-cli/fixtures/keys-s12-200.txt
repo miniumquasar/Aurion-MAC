@@ -1,0 +1,200 @@
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat
+code|6000|T20|Birch Supplies|North
+repeat
+code|5000|T20|Cobalt Parts|South+P1
+repeat
+code|4000|T20|Acme Ltd|North+P2
+repeat
+code|4000|T0|Beta Ltd|P1
+repeat
+code|6000|T0|-|-
+repeat

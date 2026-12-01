@@ -1,0 +1,61 @@
+{
+  "script": "s12-batch-coding-200",
+  "import": {"new": 200, "duplicates": 0},
+  "refused_before": {
+    "archived_tracking_value": "ShapeInvalid",
+    "documents_after": 0,
+    "matches_after": 0
+  },
+  "coded": {
+    "key_commands": 200,
+    "documents": 200,
+    "bank_spends": 120,
+    "bank_receives": 80,
+    "matches": 200,
+    "unmatched_lines": 0,
+    "first_number": 1,
+    "last_number": 200,
+    "journal": "BK-1000"
+  },
+  "refused_after": {
+    "second_coding_of_line_1": "LineAlreadyMatched",
+    "documents_after": 200
+  },
+  "balances_minor": {
+    "1000": "160000",
+    "2200": "-20000",
+    "4000": "-1063500",
+    "5000": "342500",
+    "6000": "581000"
+  },
+  "trial_balance_total": "0",
+  "statement_total_minor": "160000",
+  "bank_equals_statement_total": true,
+  "tracking_rows": {"North": 80, "South": 40, "P1": 80, "P2": 40, "all": 240},
+  "tracking_balance_minor": {
+    "North": "-442500",
+    "South": "342500",
+    "P1": "164000",
+    "P2": "-885000"
+  },
+  "tracking_on_bank_or_tax_lines": 0,
+  "spot_postings": {
+    "1": [["1000", "-12000"], ["2200", "2000"], ["6000", "10000"]],
+    "2": [["1000", "-6000"], ["2200", "1000"], ["6000", "5000"]],
+    "3": [["1000", "-9000"], ["2200", "1500"], ["5000", "7500"]],
+    "5": [["1000", "24000"], ["2200", "-4000"], ["4000", "-20000"]],
+    "7": [["1000", "5000"], ["4000", "-5000"]],
+    "8": [["1000", "2500"], ["4000", "-2500"]],
+    "10": [["1000", "-1500"], ["6000", "1500"]],
+    "195": [["1000", "46800"], ["2200", "-7800"], ["4000", "-39000"]],
+    "200": [["1000", "-2450"], ["6000", "2450"]]
+  },
+  "spot_tracking": {
+    "1": ["6000:North"],
+    "2": ["6000:North"],
+    "3": ["5000:P1", "5000:South"],
+    "5": ["4000:North", "4000:P2"],
+    "7": ["4000:P1"],
+    "9": []
+  }
+}

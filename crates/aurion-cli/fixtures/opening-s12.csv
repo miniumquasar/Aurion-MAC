@@ -1,0 +1,12 @@
+Account,Name,Debit,Credit,Contact,Reference,Due
+1000,Bank,12000.00,,,,
+1010,Cash,300.00,,,,
+1100,Receivables,7000.00,,Acme Ltd,OB-A1,2030-02-15
+1100,Receivables,1500.00,,Beta Ltd,OB-B1,2030-03-01
+1100,Receivables,,250.00,Acme Ltd,OB-A2,
+2000,Payables,,4000.00,Birch Supplies,OB-P1,2030-02-28
+2000,Payables,,1200.00,Cobalt Parts,OB-P2,
+2200,Tax,,900.00,,,
+3000,Capital,,10000.00,,,
+3100,Retained earnings,,4450.00,,,
+5000,Purchases,0.00,0.00,,,

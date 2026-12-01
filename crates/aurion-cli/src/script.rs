@@ -55,6 +55,8 @@ pub const SCRIPTS: &[&str] = &[
     "s11-uk-return-cash",
     "s11-late-document",
     "s11-prepare-return",
+    "s12-opening-tb-import",
+    "s12-batch-coding-200",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -80,6 +82,8 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s11-uk-return-cash" => Some(compare(GOLDEN_S11_CASH, s11::return_cash)),
         "s11-late-document" => Some(compare(GOLDEN_S11_LATE, s11::late_document)),
         "s11-prepare-return" => Some(compare(GOLDEN_S11_PREPARE, s11::prepare_return)),
+        "s12-opening-tb-import" => Some(compare(GOLDEN_S12_OPENING, s12::s12_opening_tb_import)),
+        "s12-batch-coding-200" => Some(compare(GOLDEN_S12_BATCH, s12::s12_batch_coding_200)),
         _ => None,
     }
 }
@@ -113,6 +117,12 @@ mod s08;
 mod s09;
 mod s10;
 mod s11;
+mod s12;
+
+/// The golden files of the S12 scripts, worked by hand from the opening file and the pattern of
+/// the 200 bank lines (never from the program's output).
+const GOLDEN_S12_OPENING: &str = include_str!("../golden/s12-opening-tb-import.json");
+const GOLDEN_S12_BATCH: &str = include_str!("../golden/s12-batch-coding-200.json");
 
 /// The golden files of the S11 scripts, worked by hand (never from the program's output).
 const GOLDEN_S11_RELEASE: &str = include_str!("../golden/s11-tax-release.json");
@@ -1372,7 +1382,9 @@ mod tests {
                 "s11-uk-return-standard",
                 "s11-uk-return-cash",
                 "s11-late-document",
-                "s11-prepare-return"
+                "s11-prepare-return",
+                "s12-opening-tb-import",
+                "s12-batch-coding-200"
             ]
         );
     }
@@ -1427,6 +1439,16 @@ mod tests {
     #[test]
     fn s06_settle_matches_its_golden_file() {
         assert_eq!(run("s06-settle"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn s12_opening_tb_import_matches_its_golden_file() {
+        assert_eq!(run("s12-opening-tb-import"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn s12_batch_coding_200_matches_its_golden_file() {
+        assert_eq!(run("s12-batch-coding-200"), Some(Vec::new()));
     }
 
     #[test]

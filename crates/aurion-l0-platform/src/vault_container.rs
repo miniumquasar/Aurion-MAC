@@ -18,6 +18,11 @@ use crate::crypto::{
 use crate::lock::{self, VaultLockGuard};
 use crate::{L0Error, SchemaVersion, VaultPath};
 
+mod blobs;
+pub use blobs::{
+    BlobCheckReport, BlobRef, BlobRemovalReport, check_blobs, open_blob, put_blob, remove_blobs,
+};
+
 /// The oldest SQLite release that fixes the WAL-reset corruption bug
 /// [01 §B.10 #1]. The linked library is what counts, so it is read at run
 /// time.

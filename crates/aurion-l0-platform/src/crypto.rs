@@ -349,6 +349,79 @@ impl TrustedKeySet {
     }
 }
 
+/// Length in characters of a blob name: the hex of a SHA-256 sized tag.
+pub const BLOB_NAME_LEN: usize = 64;
+
+fn blob_expand(key: &DataKey, info: &[u8]) -> Result<[u8; 32], L0Error> {
+    let hkdf = hkdf::Hkdf::<sha2::Sha256>::new(None, &key.0);
+    let mut out = [0_u8; 32];
+    hkdf.expand(info, &mut out)
+        .map_err(|_| L0Error::StorageFailed("blob key derivation failed".to_owned()))?;
+    Ok(out)
+}
+
+/// True when `name` is a blob name: 64 lower-case hex characters, so it can
+/// never walk out of `blobs/`.
+#[must_use]
+pub fn is_blob_name(name: &str) -> bool {
+    name.len() == BLOB_NAME_LEN
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// `l0.crypto` blob name: HMAC-SHA256 of the plaintext under a name key
+/// derived from the data key by HKDF-SHA256 (D-23). The same bytes give the
+/// same name; the name tells nothing without the data key.
+pub fn blob_name(key: &DataKey, plaintext: &[u8]) -> Result<String, L0Error> {
+    use hmac::{Hmac, KeyInit, Mac};
+    let name_key = blob_expand(key, b"aurion/blob-name")?;
+    let mut mac = <Hmac<sha2::Sha256> as KeyInit>::new_from_slice(&name_key)
+        .map_err(|_| L0Error::StorageFailed("blob name key refused".to_owned()))?;
+    mac.update(plaintext);
+    let tag = mac.finalize().into_bytes();
+    Ok(tag.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn blob_cipher(key: &DataKey, name: &str) -> Result<aes_gcm::Aes256Gcm, L0Error> {
+    use aes_gcm::aead::KeyInit;
+    let mut info = b"aurion/blob-key/".to_vec();
+    info.extend_from_slice(name.as_bytes());
+    let blob_key = blob_expand(key, &info)?;
+    aes_gcm::Aes256Gcm::new_from_slice(&blob_key)
+        .map_err(|_| L0Error::StorageFailed("blob key refused".to_owned()))
+}
+
+/// AES-256-GCM under the per-blob key (HKDF of the data key and the blob
+/// name), with a random 96-bit nonce: the file is the nonce, then the
+/// ciphertext and its tag. One key encrypts one blob once.
+pub fn seal_blob(key: &DataKey, name: &str, plaintext: &[u8]) -> Result<Vec<u8>, L0Error> {
+    use aes_gcm::aead::Aead;
+    let cipher = blob_cipher(key, name)?;
+    let nonce_bytes: [u8; 12] = random()?;
+    let nonce = aes_gcm::Nonce::try_from(&nonce_bytes[..])
+        .map_err(|_| L0Error::StorageFailed("blob nonce refused".to_owned()))?;
+    let sealed = cipher
+        .encrypt(&nonce, plaintext)
+        .map_err(|_| L0Error::StorageFailed("blob encryption failed".to_owned()))?;
+    let mut file = nonce_bytes.to_vec();
+    file.extend_from_slice(&sealed);
+    Ok(file)
+}
+
+/// The plaintext of a blob file, or `None` when the file does not decrypt
+/// under the key of this name (damaged, truncated, or another blob's file).
+#[must_use]
+pub fn open_sealed_blob(key: &DataKey, name: &str, file: &[u8]) -> Option<Vec<u8>> {
+    use aes_gcm::aead::Aead;
+    if file.len() < 12 + 16 {
+        return None;
+    }
+    let cipher = blob_cipher(key, name).ok()?;
+    let nonce = aes_gcm::Nonce::try_from(&file[..12]).ok()?;
+    cipher.decrypt(&nonce, &file[12..]).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

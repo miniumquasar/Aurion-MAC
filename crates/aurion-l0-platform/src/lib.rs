@@ -67,6 +67,12 @@ pub enum L0Error {
     /// Every path as it now is after a failed rename (D-180).
     ReplaceFailed(Vec<PathBuf>),
     StorageFailed(String),
+    /// A blob named by a link has no file (or the name is not a blob name).
+    BlobMissing,
+    /// A blob file does not decrypt, or its plaintext hash is not its name.
+    BlobDamaged,
+    /// A removal named a blob that is on the referenced list.
+    BlobReferenced,
     NotYetBuilt,
 }
 
@@ -96,6 +102,9 @@ impl L0Error {
             L0Error::TargetExists => "TargetExists",
             L0Error::ReplaceFailed(_) => "ReplaceFailed",
             L0Error::StorageFailed(_) => "StorageFailed",
+            L0Error::BlobMissing => "BlobMissing",
+            L0Error::BlobDamaged => "BlobDamaged",
+            L0Error::BlobReferenced => "BlobReferenced",
             L0Error::NotYetBuilt => "NotYetBuilt",
         }
     }

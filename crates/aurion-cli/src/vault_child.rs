@@ -118,6 +118,33 @@ fn work(arguments: &[&str], stdout: &mut dyn Write) -> Result<(), String> {
             }
             Ok(())
         }
+        ["close-faulted", path, app_data] => {
+            // S13, INV-V03: this process closes the vault with a fault injected at the fault
+            // point `close.snapshot`, and prints what the close reported.
+            commands.set_app_data_dir(PathBuf::from(app_data));
+            let outcome = open(&mut commands, path)
+                .result
+                .map_err(|error| format!("opening: {error}"))?;
+            let view: SessionView = outcome.read().map_err(|error| error.to_string())?;
+            aurion_l0_platform::vault_container::arm_close_snapshot_fault();
+            let closed = commands.dispatch(CommandRequest {
+                session_id: Some(view.session_id),
+                command: CommandName::CloseVault,
+                payload: CommandPayload(json!({})),
+            });
+            let report: aurion_l4_practice::commands::vault::CloseReportView = closed
+                .result
+                .map_err(|error| format!("closing: {error}"))?
+                .read()
+                .map_err(|error| error.to_string())?;
+            let _ = writeln!(
+                stdout,
+                "CLOSED lock_released={} snapshot_error={}",
+                report.lock_released,
+                if report.snapshot_error.is_some() { "yes" } else { "no" }
+            );
+            Ok(())
+        }
         ["crash-commit", path, draft_id, key] => {
             let outcome = open(&mut commands, path)
                 .result
@@ -136,7 +163,7 @@ fn work(arguments: &[&str], stdout: &mut dyn Write) -> Result<(), String> {
             Ok(())
         }
         _ => Err(
-            "usage: vault-child open <vault> | crash-commit <vault> <draft id> <key>".to_owned(),
+            "usage: vault-child open <vault> | close-faulted <vault> <app data> | crash-commit <vault> <draft id> <key>".to_owned(),
         ),
     }
 }

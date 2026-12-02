@@ -1,0 +1,21 @@
+{
+  "script": "s13-attachment-verify",
+  "attached": [
+    {"document": "1", "file": "a.txt", "size": 5},
+    {"document": "1", "file": "b.bin", "size": 1024},
+    {"document": "2", "file": "empty.txt", "size": 0},
+    {"document": "2", "file": "a.txt", "size": 5}
+  ],
+  "blobs_in_vault": 3,
+  "check_before_backup": {"present": 3, "missing": 0, "damaged": 0, "unreferenced": 0},
+  "backup": {"attachment_problems": 0, "blob_members": 3, "verifies": true},
+  "restore_attachment_hashes": "passed",
+  "after_restore": {
+    "present": 3, "missing": 0, "damaged": 0, "unreferenced": 0,
+    "opened_equal_to_source": [true, true, true, true]
+  },
+  "flawed_backup_attachment_problems": 1,
+  "flawed_restore": "HashMismatch",
+  "flawed_restore_leftovers": 0,
+  "tampered_backup": "HashMismatch"
+}

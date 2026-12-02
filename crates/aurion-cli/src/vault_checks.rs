@@ -474,6 +474,9 @@ pub fn inv_v01(slice: Slice) -> Result<(), String> {
         "New.aurion differs from T1"
     );
     close(&mut bench, &opened.session_id)?;
+    if from_s13(slice) {
+        v01_attachment_hashes()?;
+    }
     Ok(())
 }
 
@@ -582,7 +585,7 @@ pub fn inv_v02(_slice: Slice) -> Result<(), String> {
 
 /// INV-V03: a second writer is refused. Process A is this one; process B is
 /// `aurion-cli vault-child`.
-pub fn inv_v03(_slice: Slice) -> Result<(), String> {
+pub fn inv_v03(slice: Slice) -> Result<(), String> {
     let mut bench = Bench::with_ch()?;
     let me = own_session(&bench);
     let test = vault_path(&bench);
@@ -649,6 +652,9 @@ pub fn inv_v03(_slice: Slice) -> Result<(), String> {
         open_with(&mut bench, &test, passphrase()).map_err(|e| format!("A opens again: {e}"))?;
     close(&mut bench, &again.session_id)?;
     close(&mut bench, &created.session.session_id)?;
+    if from_s13(slice) {
+        v03_close_snapshot_fault(&mut bench)?;
+    }
     Ok(())
 }
 
@@ -751,7 +757,7 @@ pub fn inv_v04(_slice: Slice) -> Result<(), String> {
 // ---- INV-V05 -----------------------------------------------------------------
 
 /// INV-V05: deleting the cache changes no posting.
-pub fn inv_v05(_slice: Slice) -> Result<(), String> {
+pub fn inv_v05(slice: Slice) -> Result<(), String> {
     let mut bench = Bench::with_ch()?;
     post_js(&mut bench)?;
     let me = own_session(&bench);
@@ -794,6 +800,9 @@ pub fn inv_v05(_slice: Slice) -> Result<(), String> {
         "B1 has a cache member"
     );
     close(&mut bench, &reopened.session_id)?;
+    if from_s13(slice) {
+        v05_blobs_survive_cache_deletion()?;
+    }
     Ok(())
 }
 
@@ -1144,6 +1153,177 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
     Ok(())
 }
 
+
+// ---- S13 cases ------------------------------------------------------------------------------
+
+/// Whether the S13 cases of INV-V01, INV-V03 and INV-V05 run for `slice`.
+fn from_s13(slice: Slice) -> bool {
+    Slice::parse("S13").is_some_and(|first| slice >= first)
+}
+
+/// Writes a small file beside the vault and attaches it to the posted document `document`.
+fn attach_file(
+    bench: &mut Bench,
+    session: &str,
+    document: &str,
+    name: &str,
+    bytes: &[u8],
+) -> Result<(), String> {
+    let folder = bench.fresh.directory().join("files");
+    fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    let path = folder.join(name);
+    fs::write(&path, bytes).map_err(|e| format!("{name}: {e}"))?;
+    let _: Value = call(
+        bench,
+        Some(session),
+        CommandName::AttachFile,
+        json!({"target": {"kind": "document", "id": document}, "path": text(&path)}),
+    )
+    .map_err(|e| format!("attaching {name}: {e}"))?;
+    Ok(())
+}
+
+/// INV-V01 from S13, the attachment-hash check: a backup carries the blobs, and the restored
+/// copy passes the check `attachment_hashes`. A blob damaged in the vault is reported by the
+/// next backup, and the restore of that backup is refused whole with `HashMismatch` and
+/// leaves no staging directory.
+fn v01_attachment_hashes() -> Result<(), String> {
+    let mut bench = Bench::with_ch()?;
+    post_js(&mut bench)?;
+    let me = own_session(&bench);
+    let test = vault_path(&bench);
+    let root = bench.fresh.directory().to_path_buf();
+    attach_file(&mut bench, &me, "1", "one.pdf", b"first attachment")?;
+    attach_file(&mut bench, &me, "2", "two.pdf", b"second attachment")?;
+    bench.tick()?;
+    let b1: BackupReceiptView = call(&mut bench, Some(&me), CommandName::BackupVault, json!({"target": text(&root)}))
+        .map_err(|e| format!("backup B1: {e}"))?;
+    ensure!(b1.attachment_problems == 0, "B1 reports {} attachment problems", b1.attachment_problems);
+    let verification = backup::verify_backup(&FilePath(PathBuf::from(&b1.path)))
+        .map_err(|e| format!("verifying B1: {e}"))?;
+    ensure!(
+        verification.members.iter().filter(|m| m.member.starts_with("blobs/")).count() == 2,
+        "B1 does not carry the two blobs"
+    );
+    close(&mut bench, &me)?;
+
+    bench.tick()?;
+    let restored = restore(&mut bench, &b1.path, &root.join("Copy.aurion"))
+        .map_err(|e| format!("restore of B1: {e}"))?;
+    ensure!(
+        restored
+            .checks
+            .iter()
+            .any(|c| c.name == "attachment_hashes" && c.outcome == "passed"),
+        "the check attachment_hashes did not pass on the restored copy"
+    );
+    bench.tick()?;
+    close(&mut bench, &restored.session.session_id)?;
+
+    // One blob is damaged in the vault; the next backup says so and its restore is refused.
+    let blobs = test.join("blobs");
+    let victim = names_in(&blobs)?.into_iter().next().ok_or("the vault has no blob")?;
+    let mut bytes = fs::read(blobs.join(&victim)).map_err(|e| e.to_string())?;
+    let last = bytes.len() - 1;
+    bytes[last] ^= 1;
+    fs::write(blobs.join(&victim), bytes).map_err(|e| e.to_string())?;
+    bench.tick()?;
+    let again = open_with(&mut bench, &test, passphrase()).map_err(|e| format!("reopening: {e}"))?;
+    bench.tick()?;
+    let b2: BackupReceiptView = call(
+        &mut bench,
+        Some(&again.session_id),
+        CommandName::BackupVault,
+        json!({"target": text(&root)}),
+    )
+    .map_err(|e| format!("backup B2: {e}"))?;
+    ensure!(b2.attachment_problems == 1, "B2 reports {} attachment problems, not 1", b2.attachment_problems);
+    close(&mut bench, &again.session_id)?;
+    bench.tick()?;
+    let refused = refused(
+        "restore of the backup with a damaged blob",
+        restore(&mut bench, &b2.path, &root.join("Flawed.aurion")),
+    )?;
+    ensure!(refused == "HashMismatch", "the restore was refused with {refused}, not HashMismatch");
+    ensure!(
+        !names_in(&root)?.iter().any(|n| n.starts_with("Flawed")),
+        "the refused restore left a directory behind"
+    );
+    Ok(())
+}
+
+/// INV-V03 from S13: B closes with a fault injected at `close.snapshot`. B's close leaves the
+/// committed data unchanged, and its `CloseReport` carries the snapshot error with
+/// `lock_released` true. B is a second process.
+fn v03_close_snapshot_fault(bench: &mut Bench) -> Result<(), String> {
+    let test = vault_path(bench);
+    let root = bench.fresh.directory().to_path_buf();
+    bench.tick()?;
+    let opened = open_with(bench, &test, passphrase()).map_err(|e| format!("opening before B: {e}"))?;
+    let before = whole_tb(bench, &opened.session_id)?;
+    bench.tick()?;
+    close(bench, &opened.session_id)?;
+    let data = root.join("child-app-data");
+    let outcome = run_child(&["close-faulted", &text(&test), &text(&data)])?;
+    ensure!(
+        outcome.printed == "CLOSED lock_released=true snapshot_error=yes",
+        "B's faulted close printed {:?}",
+        outcome.printed
+    );
+    ensure!(outcome.exited_zero, "B did not end cleanly");
+    ensure!(!test.join("lock.holder").exists(), "B's faulted close left lock.holder");
+    ensure!(!data.join("snapshots").exists(), "a faulted snapshot wrote a file");
+    bench.tick()?;
+    let after = open_with(bench, &test, passphrase()).map_err(|e| format!("opening after B: {e}"))?;
+    ensure!(
+        whole_tb(bench, &after.session_id)? == before,
+        "B's faulted close changed committed data"
+    );
+    bench.tick()?;
+    close(bench, &after.session_id)?;
+    Ok(())
+}
+
+/// INV-V05 from S13: deleting `cache/` leaves the blobs where they are: an attachment still
+/// verifies, and B1 has the blob member and no `cache/` member.
+fn v05_blobs_survive_cache_deletion() -> Result<(), String> {
+    let mut bench = Bench::with_ch()?;
+    post_js(&mut bench)?;
+    let me = own_session(&bench);
+    let test = vault_path(&bench);
+    let root = bench.fresh.directory().to_path_buf();
+    attach_file(&mut bench, &me, "1", "kept.pdf", b"kept through a cache deletion")?;
+    fs::write(test.join("cache").join("cache.db"), "rebuildable").map_err(|e| format!("cache: {e}"))?;
+    bench.tick()?;
+    let b1: BackupReceiptView = call(&mut bench, Some(&me), CommandName::BackupVault, json!({"target": text(&root)}))
+        .map_err(|e| format!("backup B1: {e}"))?;
+    bench.tick()?;
+    close(&mut bench, &me)?;
+    fs::remove_dir_all(test.join("cache")).map_err(|e| format!("deleting cache/: {e}"))?;
+    bench.tick()?;
+    let reopened = open_with(&mut bench, &test, passphrase()).map_err(|e| format!("open: {e}"))?;
+    let check: aurion_l4_practice::commands::BlobCheckView = call(
+        &mut bench,
+        Some(&reopened.session_id),
+        CommandName::CheckAttachments,
+        json!({}),
+    )
+    .map_err(|e| format!("check: {e}"))?;
+    ensure!(
+        (check.present, check.missing.len(), check.damaged.len(), check.unreferenced.len()) == (1, 0, 0, 0),
+        "the blob did not survive deleting cache/: {check:?}"
+    );
+    let verification = backup::verify_backup(&FilePath(PathBuf::from(&b1.path)))
+        .map_err(|e| format!("listing the members of B1: {e}"))?;
+    ensure!(
+        verification.members.iter().any(|m| m.member.starts_with("blobs/"))
+            && verification.members.iter().all(|m| !m.member.starts_with("cache")),
+        "B1 must have its blob and no cache member"
+    );
+    close(&mut bench, &reopened.session_id)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1159,6 +1339,21 @@ mod tests {
         let _serial = one_at_a_time();
         inv_v01(slice()).expect("INV-V01");
         inv_v01(Slice::parse("S05").expect("a slice")).expect("INV-V01 with the AR and AP checks");
+    }
+
+    #[test]
+    fn the_s13_cases_of_the_vault_rows_pass() {
+        let _serial = one_at_a_time();
+        let s13 = Slice::parse("S13").expect("a slice");
+        inv_v01(s13).expect("INV-V01 with the attachment-hash check");
+        inv_v03(s13).expect("INV-V03 with the faulted closing snapshot");
+        inv_v05(s13).expect("INV-V05 with a blob");
+    }
+
+    #[test]
+    fn the_s13_cases_do_nothing_before_s13() {
+        assert!(!from_s13(Slice::parse("S12").expect("a slice")));
+        assert!(from_s13(Slice::parse("S13").expect("a slice")));
     }
 
     #[test]

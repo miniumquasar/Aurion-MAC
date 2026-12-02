@@ -1,0 +1,17 @@
+{
+  "script": "s13-missing-blob",
+  "stray_link": "NotFound",
+  "check": {"present": 1, "missing": [["gone.pdf"]], "damaged": [["hurt.pdf"]], "unreferenced": 1},
+  "open_missing": "BlobMissing",
+  "open_damaged": "BlobDamaged",
+  "files_written_by_refused_opens": 0,
+  "backup_attachment_problems": 2,
+  "viewer_attach": "RedLine",
+  "preparer_clean": "RedLine",
+  "reviewer_clean": "RedLine",
+  "unreferenced_after_the_refusals": 1,
+  "cleaned_by_owner": 1,
+  "after_clean": {"present": 1, "missing": 1, "damaged": 1, "unreferenced": 0},
+  "blobs_cleaned_audit_rows": 1,
+  "second_clean_removes": 0
+}

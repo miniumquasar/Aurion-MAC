@@ -236,6 +236,9 @@ pub struct FreshLedger {
     directory: TempDir,
     /// The pack folder of this ledger alone, beside the vault directory.
     _pack_store: TempDir,
+    /// The application data folder of this ledger alone (library index and closing
+    /// snapshots, S13): a script never writes the folder of the person running it.
+    app_data: TempDir,
 }
 
 impl FreshLedger {
@@ -306,6 +309,9 @@ impl FreshLedger {
         let store = tempfile::tempdir()
             .map_err(|error| format!("the pack folder cannot be made: {error}"))?;
         commands.set_pack_store(store.path().to_path_buf());
+        let app_data = tempfile::tempdir()
+            .map_err(|error| format!("the application data folder cannot be made: {error}"))?;
+        commands.set_app_data_dir(app_data.path().to_path_buf());
         #[cfg(feature = "test-fixtures")]
         commands.trust_keys_for_tests(aurion_l0_platform::updates::testing::trusted_for_tests());
         for pack in packs {
@@ -351,12 +357,18 @@ impl FreshLedger {
             plain_copies: std::cell::Cell::new(0),
             directory,
             _pack_store: store,
+            app_data,
         })
     }
 
     /// The temporary directory, for files a check makes beside the vault.
     pub fn directory(&self) -> &Path {
         self.directory.path()
+    }
+
+    /// The application data folder of this ledger: `library.json` and `snapshots/`.
+    pub fn app_data_dir(&self) -> &Path {
+        self.app_data.path()
     }
 
     /// The vault directory.

@@ -1,0 +1,31 @@
+{
+  "script": "s13-two-vault-isolation",
+  "b_bytes_after_a_work_equal_b_bytes_before": true,
+  "a_passphrase_on_b": "WrongKey",
+  "b_bytes_after_wrong_key_equal": true,
+  "vault_b": {
+    "documents": 1,
+    "trial_balance": {"1010": "90000", "3000": "-90000"},
+    "total": "0",
+    "attachments": {"1": ["beta-only.txt", "shared.pdf"]},
+    "present": 2,
+    "missing": 0,
+    "damaged": 0,
+    "unreferenced": 0
+  },
+  "vault_a": {
+    "documents": 4,
+    "trial_balance": {"1010": "650000", "3000": "-500000", "4000": "-300000", "5000": "30000", "6000": "120000"},
+    "total": "0",
+    "attachments": {"1": ["shared.pdf"], "4": ["alpha-only.txt"]},
+    "present": 2,
+    "missing": 0,
+    "damaged": 0,
+    "unreferenced": 0
+  },
+  "same_file_same_blob_name_in_both_vaults": false,
+  "blob_names_found_in_both_vaults": 0,
+  "library": ["AURION development", "Beta Books"],
+  "snapshots_per_vault": [2, 3],
+  "every_close_released_the_lock_without_a_snapshot_error": true
+}

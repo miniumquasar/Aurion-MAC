@@ -1,6 +1,9 @@
 //! L2 `documents`: contacts, tax codes, drafts, intents and the manual tax
 //! determiner (S04).
 
+mod attachment;
+#[cfg(test)]
+mod attachment_tests;
 mod coding;
 #[cfg(test)]
 mod credit_note_tests;
@@ -19,6 +22,10 @@ pub use self::determiner::{
     DeterminerError, LineComponent, LineTaxResult, ManualTaxDeterminer, PartyFacts, PeriodCause,
     PeriodRequest, ReleaseAccounts, TaxCodeRef, TaxDeterminer, TaxRequest, TaxRequestLine, TaxResult, manual_statutory_period_for,
     manual_statutory_periods, manual_tax_for_document,
+};
+pub use self::attachment::{
+    AttachmentId, AttachmentLink, AttachmentTarget, BlobKey, link_attachment, link_attachment_in, list_attachments,
+    referenced_blob_keys,
 };
 pub use self::coding::{CodingReceipt, LineCoding, code_statement_line, code_statement_line_in};
 pub use self::invoice::{

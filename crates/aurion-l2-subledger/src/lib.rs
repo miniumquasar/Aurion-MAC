@@ -54,6 +54,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0023_l2_s12",
         include_str!("../migrations/0023_l2_s12.sql"),
     ),
+    (
+        25,
+        "0025_l2_s13",
+        include_str!("../migrations/0025_l2_s13.sql"),
+    ),
 ];
 
 /// The audit codes L2 writes, declared to L1 and registered by the composition
@@ -64,6 +69,7 @@ pub fn audit_action_specs() -> Vec<aurion_l1_ledger::audit::AuditActionSpec> {
     [
         "ALLOCATION_MADE",
         "ALLOCATION_REMOVED",
+        "ATTACHMENT_LINKED",
         "IMPORT_COMMITTED",
         "MATCH_MADE",
         "MATCH_REMOVED",

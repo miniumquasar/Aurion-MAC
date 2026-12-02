@@ -18,6 +18,11 @@ use crate::crypto::{
 use crate::lock::{self, VaultLockGuard};
 use crate::{L0Error, SchemaVersion, VaultPath};
 
+mod snapshot;
+#[cfg(any(test, feature = "test-fixtures"))]
+pub use snapshot::arm_close_snapshot_fault;
+pub use snapshot::{SNAPSHOTS_KEPT, SnapshotTarget, close_parts_with_snapshot, write_snapshot};
+
 mod blobs;
 pub use blobs::{
     BlobCheckReport, BlobRef, BlobRemovalReport, check_blobs, open_blob, put_blob, remove_blobs,

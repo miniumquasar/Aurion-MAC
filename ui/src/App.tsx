@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 
 import { AccountsScreen } from "./AccountsScreen";
 import { AgedListScreen } from "./AgedListScreen";
+import { AttachmentsScreen } from "./AttachmentsScreen";
 import { BankDocumentScreen } from "./BankDocumentScreen";
 import { BankImportScreen } from "./BankImportScreen";
 import { BankTransferScreen } from "./BankTransferScreen";
@@ -10,6 +11,7 @@ import { ContactsScreen } from "./ContactsScreen";
 import { CreateVaultScreen } from "./CreateVaultScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
 import { JournalScreen } from "./JournalScreen";
+import { LibraryScreen } from "./LibraryScreen";
 import { OpenVaultScreen } from "./OpenVaultScreen";
 import { OpeningBalanceScreen } from "./OpeningBalanceScreen";
 import { PacksScreen } from "./PacksScreen";
@@ -53,6 +55,7 @@ export type Screen =
   | "reconcile"
   | "opening_balances"
   | "tracking"
+  | "attachments"
   | "trial_balance"
   | "profit_and_loss"
   | "balance_sheet"
@@ -67,6 +70,7 @@ export type Screen =
   | "create_vault"
   | "open_vault"
   | "packs"
+  | "library"
   | "vault";
 
 // What a report cell asks the Posting list to open, and where Esc returns:
@@ -104,6 +108,7 @@ const LEDGER_SCREENS: Entry[] = [
   { screen: "reconcile", label: "Reconcile", key: "E" },
   { screen: "opening_balances", label: "Opening balances", key: "O" },
   { screen: "tracking", label: "Tracking", key: "X" },
+  { screen: "attachments", label: "Attachments", key: "Z" },
   { screen: "trial_balance", label: "Trial balance", key: "3" },
   { screen: "profit_and_loss", label: "Profit and loss", key: "5" },
   { screen: "balance_sheet", label: "Balance sheet", key: "6" },
@@ -119,14 +124,15 @@ const START_SCREENS: Entry[] = [
   { screen: "open_vault", label: "Open vault", key: "8" },
 ];
 const COMMON_SCREENS: Entry[] = [
+  { screen: "library", label: "Library", key: "J" },
   { screen: "packs", label: "Packs and rates", key: "N" },
   { screen: "vault", label: "Backup and restore", key: "9" },
   { screen: "selfcheck", label: "Self-check", key: "4" },
 ];
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "users", "postings"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "users", "postings"];
 
-// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+U and Alt+N by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+U, Alt+J and Alt+N by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -154,6 +160,8 @@ const BY_KEY_CODE: Record<string, Screen> = {
   KeyE: "reconcile",
   KeyO: "opening_balances",
   KeyX: "tracking",
+  KeyZ: "attachments",
+  KeyJ: "library",
   KeyL: "periods",
   KeyS: "statutory",
   KeyH: "return",
@@ -303,6 +311,7 @@ export function App() {
           <ReconcileScreen active={screen === "reconcile"} titleId={titleId("reconcile")} />
           <OpeningBalanceScreen active={screen === "opening_balances"} titleId={titleId("opening_balances")} />
           <TrackingScreen active={screen === "tracking"} titleId={titleId("tracking")} />
+          <AttachmentsScreen active={screen === "attachments"} titleId={titleId("attachments")} />
           <TrialBalanceScreen active={screen === "trial_balance"} titleId={titleId("trial_balance")} onDrill={openDrill} />
           <StatementScreen
             kind="profit_and_loss"
@@ -326,6 +335,7 @@ export function App() {
         </Fragment>
       )}
       <PacksScreen key={sessionId ?? "no-vault"} active={screen === "packs"} titleId={titleId("packs")} />
+      <LibraryScreen active={screen === "library"} titleId={titleId("library")} onNavigate={show} />
       <VaultScreen active={screen === "vault"} titleId={titleId("vault")} onNavigate={show} />
       <SelfcheckScreen active={screen === "selfcheck"} titleId={titleId("selfcheck")} />
     </>

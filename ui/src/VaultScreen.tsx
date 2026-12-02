@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import type { Screen, ScreenProps } from "./App";
 import { send } from "./channel";
+import { closeText } from "./closeText";
 import type { BackupReceiptView } from "./generated/BackupReceiptView";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
@@ -58,7 +59,11 @@ export function VaultScreen({ active, titleId, onNavigate }: VaultProps) {
         return;
       }
       setReceipt(reply.value);
-      setNotice({ kind: "done", text: `Backup written to ${reply.value.path}.` });
+      const problems =
+        reply.value.attachment_problems === 0
+          ? ""
+          : ` ${reply.value.attachment_problems} attached file${reply.value.attachment_problems === 1 ? " is" : "s are"} missing or damaged in the vault; the backup carries what the vault held.`;
+      setNotice({ kind: "done", text: `Backup written to ${reply.value.path}.${problems}` });
     });
   };
 
@@ -72,7 +77,7 @@ export function VaultScreen({ active, titleId, onNavigate }: VaultProps) {
       setSession(undefined);
       setPendingRestore(undefined);
       setReceipt(undefined);
-      setNotice({ kind: "done", text: "The vault is closed." });
+      setNotice({ kind: "done", text: closeText(reply.value) });
       onNavigate("open_vault");
     });
 

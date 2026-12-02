@@ -15,4 +15,9 @@ utc_stamp: string,
 /**
  * SHA-256 of the file `MANIFEST.sha256`.
  */
-manifest_sha256: string, };
+manifest_sha256: string, 
+/**
+ * How many linked blobs were missing or damaged when the backup was made: the backup
+ * carries what the vault held, and nothing is repaired (S13).
+ */
+attachment_problems: number, };

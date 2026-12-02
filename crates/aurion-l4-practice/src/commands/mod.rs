@@ -29,6 +29,7 @@ mod handlers;
 mod handlers_s08;
 mod handlers_s09;
 mod handlers_s12;
+mod handlers_s13;
 mod selfcheck;
 pub mod vault;
 
@@ -192,6 +193,18 @@ pub enum CommandName {
     ListTracking,
     /// Reads an opening trial balance CSV, as a Preview or a Commit that posts it (S12).
     ImportOpeningBalances,
+    /// Lists the client vaults of the library; needs no session (S13).
+    ListVaults,
+    /// Encrypts a file into the vault and links it to a draft or a document (S13).
+    AttachFile,
+    /// Verifies one attachment and writes its bytes to a file the person names (S13).
+    OpenAttachment,
+    /// Lists the attachments of a draft or a document (S13).
+    ListAttachments,
+    /// Reports present, missing, damaged and unreferenced blobs (S13).
+    CheckAttachments,
+    /// Removes the unreferenced blobs; Owner only (S13).
+    CleanUnreferencedBlobs,
 }
 
 impl CommandName {
@@ -271,6 +284,12 @@ impl CommandName {
         CommandName::SaveTracking,
         CommandName::ListTracking,
         CommandName::ImportOpeningBalances,
+        CommandName::ListVaults,
+        CommandName::AttachFile,
+        CommandName::OpenAttachment,
+        CommandName::ListAttachments,
+        CommandName::CheckAttachments,
+        CommandName::CleanUnreferencedBlobs,
     ];
 
     /// The name as it is written on the channel.
@@ -350,6 +369,12 @@ impl CommandName {
             CommandName::SaveTracking => "save_tracking",
             CommandName::ListTracking => "list_tracking",
             CommandName::ImportOpeningBalances => "import_opening_balances",
+            CommandName::ListVaults => "list_vaults",
+            CommandName::AttachFile => "attach_file",
+            CommandName::OpenAttachment => "open_attachment",
+            CommandName::ListAttachments => "list_attachments",
+            CommandName::CheckAttachments => "check_attachments",
+            CommandName::CleanUnreferencedBlobs => "clean_unreferenced_blobs",
         }
     }
 
@@ -362,7 +387,11 @@ impl CommandName {
             CommandName::ReverseManualJournal | CommandName::ReverseDocument => {
                 Some(PostedDocumentUse::Reverse)
             }
-            CommandName::DrillDown | CommandName::Allocate | CommandName::ConfirmMatch => {
+            CommandName::DrillDown
+            | CommandName::Allocate
+            | CommandName::ConfirmMatch
+            | CommandName::AttachFile
+            | CommandName::ListAttachments => {
                 Some(PostedDocumentUse::Read)
             }
             CommandName::Selfcheck
@@ -433,6 +462,10 @@ impl CommandName {
             | CommandName::SaveTracking
             | CommandName::ListTracking
             | CommandName::ImportOpeningBalances
+            | CommandName::ListVaults
+            | CommandName::OpenAttachment
+            | CommandName::CheckAttachments
+            | CommandName::CleanUnreferencedBlobs
             | CommandName::ReproduceDocument => None,
         }
     }
@@ -677,6 +710,9 @@ pub struct Commands {
     restores: self::vault::Restores,
     /// Where installed cartridge packs are kept (S09).
     pack_config: std::sync::Arc<handlers_s09::PackConfig>,
+    /// The application data folder: the library index and the closing snapshots live
+    /// in it (S13). A host that sets none writes neither.
+    app_data: Option<std::path::PathBuf>,
 }
 
 impl fmt::Debug for Commands {
@@ -720,6 +756,13 @@ impl Commands {
     /// are kept. The composition root sets it once at start-up.
     pub fn set_pack_store(&mut self, path: std::path::PathBuf) {
         self.pack_config.set(path);
+    }
+
+    /// `l4.commands.set_app_data_dir`: the application data folder, where the library
+    /// index (`library.json`) and the automatic closing snapshots (`snapshots/`) are
+    /// written (S13, D-26). The composition root sets it once at start-up.
+    pub fn set_app_data_dir(&mut self, path: std::path::PathBuf) {
+        self.app_data = Some(path);
     }
 
     /// Test builds: verifies packs against `set` instead of the compiled key
@@ -852,6 +895,12 @@ mod s09_tests;
 
 #[cfg(test)]
 mod s12_tests;
+
+pub use self::handlers_s13::{
+    AttachFileArgs, BlobCheckView, BlobProblemView, BlobRemovalView, CheckAttachmentsArgs, CleanBlobsArgs,
+    ListAttachmentsArgs, OpenAttachmentArgs, OpenedAttachmentView,
+};
+pub use self::vault::ListVaultsArgs;
 
 pub use self::handlers_s09::{
     DriftReportArgs, DriftReportView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,

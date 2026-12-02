@@ -283,3 +283,28 @@ pub fn referenced_blob_keys(
         .map_err(LedgerError::from)?;
     Ok(keys.into_iter().map(BlobKey).collect())
 }
+
+/// One link by its id. `NotFound` for an id no link has.
+pub fn get_attachment(
+    ledger: &(impl LedgerRead + ?Sized),
+    id: AttachmentId,
+) -> Result<AttachmentLink, DocumentError> {
+    let sql = format!("SELECT {LINK_COLUMNS} FROM l2_attachment WHERE attachment_id = ?1");
+    let found = ledger
+        .read_sql()
+        .query_row(&sql, params![id.raw()], link_of)
+        .optional()
+        .map_err(LedgerError::from)?;
+    Ok(found.ok_or(LedgerError::NotFound)?)
+}
+
+/// Every link of the vault, oldest first: what a blob check needs to name the files of a
+/// missing or damaged blob.
+pub fn all_attachments(
+    ledger: &(impl LedgerRead + ?Sized),
+) -> Result<Vec<AttachmentLink>, DocumentError> {
+    let sql = format!("SELECT {LINK_COLUMNS} FROM l2_attachment ORDER BY attachment_id");
+    let mut statement = ledger.read_sql().prepare(&sql).map_err(LedgerError::from)?;
+    let rows = statement.query_map([], link_of).map_err(LedgerError::from)?;
+    Ok(rows.collect::<Result<Vec<_>, _>>().map_err(LedgerError::from)?)
+}

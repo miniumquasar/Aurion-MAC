@@ -30,3 +30,19 @@ pub fn pack_store() -> PathBuf {
             .join("packs")
     }
 }
+
+/// The application data folder: the library index (`library.json`) and the automatic
+/// closing snapshots (`snapshots/`) of every vault live here (S13, D-26), one per computer
+/// and user. `AURION_APP_DATA` overrides it, which the scripts and the tests use to keep a
+/// run's files apart.
+pub fn app_data_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("AURION_APP_DATA") {
+        return PathBuf::from(dir);
+    }
+    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
+    if cfg!(target_os = "macos") {
+        home.join("Library").join("Application Support").join("AURION")
+    } else {
+        home.join(".local").join("share").join("aurion")
+    }
+}

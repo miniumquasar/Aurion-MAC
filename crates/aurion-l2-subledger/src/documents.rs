@@ -24,7 +24,8 @@ pub use self::determiner::{
     manual_statutory_periods, manual_tax_for_document,
 };
 pub use self::attachment::{
-    AttachmentId, AttachmentLink, AttachmentTarget, BlobKey, link_attachment, link_attachment_in, list_attachments,
+    AttachmentId, AttachmentLink, AttachmentTarget, BlobKey, all_attachments, get_attachment, link_attachment,
+    link_attachment_in, list_attachments,
     referenced_blob_keys,
 };
 pub use self::coding::{CodingReceipt, LineCoding, code_statement_line, code_statement_line_in};

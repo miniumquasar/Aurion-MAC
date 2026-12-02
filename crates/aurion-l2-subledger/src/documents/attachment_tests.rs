@@ -239,3 +239,17 @@ fn the_referenced_list_names_each_blob_once() {
         [BLOB_A, BLOB_B]
     );
 }
+
+#[test]
+fn a_link_is_read_back_by_its_id_and_an_unknown_id_is_not_found() {
+    let mut b = bench();
+    let draft = a_draft(&mut b);
+    let id = link(&mut b, AttachmentTarget::Draft(draft), BLOB_A, "a.pdf").expect("links");
+    let got = get_attachment(&b.ledger, id).expect("reads");
+    assert_eq!((got.file_name.as_str(), got.blob_key.as_str()), ("a.pdf", BLOB_A));
+    assert!(matches!(
+        get_attachment(&b.ledger, AttachmentId::from_row(99)),
+        Err(DocumentError::Ledger(LedgerError::NotFound))
+    ));
+    assert_eq!(all_attachments(&b.ledger).expect("lists").len(), 1);
+}

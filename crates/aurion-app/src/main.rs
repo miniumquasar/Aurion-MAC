@@ -14,6 +14,7 @@ mod wire_bank;
 mod wire_documents;
 mod wire_period;
 mod wire_s12;
+mod wire_s13;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -70,7 +71,10 @@ struct Shell(Mutex<Kernel>);
 /// Composes the command registry with the system clock and the standard
 /// strength of key derivation. No vault is opened.
 fn compose_kernel(app_dir: &Path) -> Kernel {
-    vault_commands(Box::new(SystemClock), KdfProfile::Standard, app_dir)
+    let mut commands = vault_commands(Box::new(SystemClock), KdfProfile::Standard, app_dir)?;
+    // The library index and the closing snapshots go to the application data folder (S13).
+    commands.set_app_data_dir(aurion_cli::paths::app_data_dir());
+    Ok(commands)
 }
 
 /// The failure the UI is told: the code, and for a vault refusal what it

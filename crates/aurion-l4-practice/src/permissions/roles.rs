@@ -47,6 +47,10 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::GetReturnDraft
         | C::ReproduceDocument
         | C::ListTracking
+        | C::ListVaults
+        | C::OpenAttachment
+        | C::ListAttachments
+        | C::CheckAttachments
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
@@ -65,6 +69,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::SaveTaxCode
         | C::SaveTracking
         | C::ImportOpeningBalances
+        | C::AttachFile
         | C::SaveDocumentDraft
         | C::PostDocument
         | C::ReverseDocument
@@ -97,6 +102,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::PinPackSet
         | C::DriftReport
         | C::PrepareReturn
+        | C::CleanUnreferencedBlobs
         | C::AcceptRestore => OWNER,
     }
 }

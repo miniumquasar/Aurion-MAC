@@ -24,6 +24,7 @@ use serde_json::json;
 use ts_rs::TS;
 
 use super::{CommandError, CommandName, CommandOutcome, CommandPayload, CommandRequest, Commands};
+use crate::library::{self, VaultEntry};
 use crate::permissions::{self, SessionView, SetupAnswers, VaultSettingChange};
 
 /// What a person types to open a vault.
@@ -97,6 +98,11 @@ pub struct OpenVaultArgs {
     pub credential: CredentialArg,
 }
 
+/// `list_vaults` takes no arguments.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ListVaultsArgs {}
+
 /// `close_vault` takes no arguments.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -131,6 +137,10 @@ pub struct BackupReceiptView {
     pub utc_stamp: String,
     /// SHA-256 of the file `MANIFEST.sha256`.
     pub manifest_sha256: String,
+    /// How many linked blobs were missing or damaged when the backup was made: the backup
+    /// carries what the vault held, and nothing is repaired (S13).
+    #[serde(default)]
+    pub attachment_problems: u32,
 }
 
 /// `restore_vault` (the `RestoreSpec` of the blueprint).
@@ -352,6 +362,37 @@ fn ledger_checks(
     ])
 }
 
+/// Whether the vault's schema has this table.
+fn has_table(ledger: &LedgerConnection, name: &str) -> Result<bool, CommandError> {
+    ledger
+        .sqlite()
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            [name],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|n| n > 0)
+        .map_err(|error| CommandError::Ledger(error.into()))
+}
+
+/// How many linked blobs are missing and how many are damaged (never repaired).
+fn attachment_problems(
+    ledger: &LedgerConnection,
+    keep: &vault_container::VaultKeep,
+) -> Result<(u32, u32), CommandError> {
+    let keys = aurion_l2_subledger::documents::referenced_blob_keys(ledger)
+        .map_err(|error| CommandError::Other(error.code().to_owned()))?;
+    let referenced: Vec<vault_container::BlobRef> = keys
+        .iter()
+        .map(|key| vault_container::BlobRef(key.as_str().to_owned()))
+        .collect();
+    let report = vault_container::check_blobs(keep, &referenced).map_err(l0)?;
+    Ok((
+        u32::try_from(report.missing.len()).unwrap_or(u32::MAX),
+        u32::try_from(report.damaged.len()).unwrap_or(u32::MAX),
+    ))
+}
+
 impl Commands {
     /// `l4.commands.register_migrations`: registers the units of one layer;
     /// the number is global across layers, so a number registered twice is
@@ -456,6 +497,7 @@ impl Commands {
                 | CommandName::RestoreVault
                 | CommandName::AcceptRestore
                 | CommandName::SaveVaultSetting
+                | CommandName::ListVaults
         )
     }
 
@@ -474,7 +516,10 @@ impl Commands {
         let payload = &request.payload;
         let pre_session = matches!(
             command,
-            CommandName::CreateVault | CommandName::OpenVault | CommandName::RestoreVault
+            CommandName::CreateVault
+                | CommandName::OpenVault
+                | CommandName::RestoreVault
+                | CommandName::ListVaults
         );
         let session_id = if pre_session {
             None
@@ -494,6 +539,10 @@ impl Commands {
             CommandName::OpenVault => CommandOutcome::of(&self.open_vault(payload.read()?, utc)?),
             CommandName::RestoreVault => {
                 CommandOutcome::of(&self.restore_vault(payload.read()?, utc)?)
+            }
+            CommandName::ListVaults => {
+                let _: ListVaultsArgs = payload.read()?;
+                CommandOutcome::of(&self.list_vaults())
             }
             CommandName::CloseVault => {
                 let _: CloseVaultArgs = payload.read()?;
@@ -559,6 +608,7 @@ impl Commands {
         match self.finish_creation(created.handle, user_slot.0, &args, pack.as_ref(), currency, utc) {
             Ok(session) => {
                 let view = session.view();
+                self.note_in_library(&path, &args.name, utc);
                 self.sessions.insert(view.session_id.clone(), session);
                 Ok(NewVaultSession {
                     session: view,
@@ -718,14 +768,56 @@ impl Commands {
             utc,
         )?;
         let view = session.view();
+        let name = chart::book(session.connection())
+            .map_or_else(|_| vault_stem(&path.0), |book| book.entity_name);
+        self.note_in_library(&path, &name, utc);
         self.sessions.insert(view.session_id.clone(), session);
         Ok(view)
     }
 
+    // ---- library -----------------------------------------------------------
+
+    /// The snapshot folder and stamp of a close, when the host has an application data
+    /// folder.
+    fn snapshot_target(&self, utc: UtcTimestamp) -> Option<vault_container::SnapshotTarget> {
+        self.app_data
+            .as_ref()
+            .map(|dir| vault_container::SnapshotTarget {
+                folder: dir.join("snapshots"),
+                utc_stamp: stamp(utc),
+            })
+    }
+
+    /// Adds the vault to the library index, or refreshes it. The index is a convenience: a
+    /// write that fails never fails the create or the open.
+    fn note_in_library(&self, path: &VaultPath, name: &str, utc: UtcTimestamp) {
+        if let Some(dir) = &self.app_data {
+            let _ = library::record_opened(
+                &dir.join("library.json"),
+                VaultEntry {
+                    path: path.0.display().to_string(),
+                    name: name.to_owned(),
+                    last_opened: utc.to_string(),
+                },
+            );
+        }
+    }
+
+    /// `l4.library.list_vaults`: the client vaults the library knows, most recently opened
+    /// first. Needs no session and reads no vault.
+    fn list_vaults(&self) -> Vec<VaultEntry> {
+        self.app_data
+            .as_ref()
+            .map(|dir| library::list_entries(&dir.join("library.json")))
+            .unwrap_or_default()
+    }
+
     // ---- close and backup --------------------------------------------------
 
-    /// `l4.commands.close_vault`: writes `VAULT_CLOSED`, removes the session
-    /// and always releases the vault lock. It writes no snapshot before S13.
+    /// `l4.commands.close_vault`: writes `VAULT_CLOSED`, removes the session, writes the
+    /// automatic local snapshot (D-26, S13) and always releases the vault lock. A snapshot
+    /// that fails is reported in the `CloseReportView`; the lock is released regardless. A
+    /// host with no application data folder writes no snapshot.
     fn close_vault(
         &mut self,
         session_id: &str,
@@ -747,7 +839,11 @@ impl Commands {
         let (ledger, keep) = session.into_parts();
         let connection = ledger.into_sqlite();
         let report = match keep {
-            Some(keep) => vault_container::close_parts(connection, keep),
+            Some(keep) => vault_container::close_parts_with_snapshot(
+                connection,
+                keep,
+                self.snapshot_target(utc).as_ref(),
+            ),
             None => vault_container::CloseReport {
                 snapshot_error: None,
                 lock_released: true,
@@ -782,6 +878,9 @@ impl Commands {
         } else {
             target
         };
+        // The blobs are checked before they are copied: a backup is a faithful copy, so a
+        // missing or damaged blob is reported, not repaired and not hidden (S13).
+        let (missing, damaged) = attachment_problems(session.connection(), keep)?;
         let receipt = backup::write_backup(
             keep,
             session.connection().sqlite(),
@@ -801,6 +900,7 @@ impl Commands {
             path: receipt.path.0.display().to_string(),
             utc_stamp: receipt.utc_stamp,
             manifest_sha256: manifest,
+            attachment_problems: missing + damaged,
         })
     }
 
@@ -886,7 +986,20 @@ impl Commands {
         }
         let (ledger, keep) = self.ledger_of(handle)?;
         let book_id = chart::book(&ledger)?.book_id;
-        let checks = ledger_checks(&ledger, book_id)?;
+        let mut checks = ledger_checks(&ledger, book_id)?;
+        // The attachment hashes are due from the migration that holds `l2_attachment`
+        // (S13, D-117): every linked blob must be there and verify, else the copy is refused.
+        if has_table(&ledger, "l2_attachment")? {
+            let problems = attachment_problems(&ledger, &keep)?;
+            if problems.0 + problems.1 > 0 {
+                return Err(other("HashMismatch"));
+            }
+            for check in &mut checks {
+                if check.name == "attachment_hashes" {
+                    "passed".clone_into(&mut check.outcome);
+                }
+            }
+        }
         let session = permissions::authenticate_vault(ledger, keep)?;
         Ok((session, checks))
     }

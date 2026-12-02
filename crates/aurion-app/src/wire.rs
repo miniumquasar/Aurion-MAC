@@ -18,7 +18,9 @@ use aurion_cli::compose::DEVELOPMENT_CURRENCY;
 use aurion_l1_ledger::Date;
 use aurion_l1_ledger::audit::MasterDataReceipt;
 use aurion_l1_ledger::chart::TrackingCategory;
+use aurion_l4_practice::commands::{BlobCheckView, BlobRemovalView, OpenedAttachmentView};
 use aurion_l4_practice::import_opening::OpeningImportResult;
+use aurion_l4_practice::library::VaultEntry;
 use aurion_l1_ledger::chart::{self, Account, AccountId, AccountInput};
 use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId, ManualJournalDraftView};
 use aurion_l1_ledger::posting::{
@@ -63,6 +65,9 @@ use crate::wire_bank::{
     FinaliseReconciliationRequest, FindCandidatesRequest, ImportBankCsvRequest, ImportResultRecord,
     ListReconciliationsRequest, ListStatementLinesRequest, MatchReceiptRecord, ReconciliationRecord,
     SaveReconciliationRequest, BankLineRecord, UnmatchRequest,
+};
+use crate::wire_s13::{
+    AttachFileRequest, AttachmentRecord, ListAttachmentsRequest, NoArgsRequest, OpenAttachmentRequest,
 };
 use crate::wire_s12::{
     ImportOpeningBalancesRequest, ListTrackingRequest, OpeningImportRecord, SaveTrackingRequest,
@@ -246,6 +251,18 @@ pub enum CommandArgs {
     ListTracking(ListTrackingRequest),
     /// Reads an opening trial balance CSV; a Commit posts it in journal OB.
     ImportOpeningBalances(ImportOpeningBalancesRequest),
+    /// Lists the client vaults of the library; needs no session.
+    ListVaults(NoArgsRequest),
+    /// Encrypts a file into the vault and links it to a draft or a document.
+    AttachFile(AttachFileRequest),
+    /// Verifies one attachment and writes its bytes to a new file.
+    OpenAttachment(OpenAttachmentRequest),
+    /// Lists the attachments of a draft or a document.
+    ListAttachments(ListAttachmentsRequest),
+    /// Reports present, missing, damaged and unreferenced blobs.
+    CheckAttachments(NoArgsRequest),
+    /// Removes the unreferenced blobs (Owner only).
+    CleanUnreferencedBlobs(NoArgsRequest),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -386,6 +403,18 @@ pub enum CommandResult {
     TrackingList(Vec<TrackingCategoryRecord>),
     /// The answer of `import_opening_balances`.
     OpeningImport(OpeningImportRecord),
+    /// The answer of `list_vaults`.
+    VaultList(Vec<VaultEntry>),
+    /// The answer of `attach_file`.
+    Attachment(AttachmentRecord),
+    /// The answer of `list_attachments`.
+    AttachmentList(Vec<AttachmentRecord>),
+    /// The answer of `open_attachment`.
+    OpenedAttachment(OpenedAttachmentView),
+    /// The answer of `check_attachments`.
+    BlobCheck(BlobCheckView),
+    /// The answer of `clean_unreferenced_blobs`.
+    BlobRemoval(BlobRemovalView),
 }
 
 /// The five account types.
@@ -1448,6 +1477,12 @@ impl CommandArgs {
             CommandArgs::SaveTracking(_) => CommandName::SaveTracking,
             CommandArgs::ListTracking(_) => CommandName::ListTracking,
             CommandArgs::ImportOpeningBalances(_) => CommandName::ImportOpeningBalances,
+            CommandArgs::ListVaults(_) => CommandName::ListVaults,
+            CommandArgs::AttachFile(_) => CommandName::AttachFile,
+            CommandArgs::OpenAttachment(_) => CommandName::OpenAttachment,
+            CommandArgs::ListAttachments(_) => CommandName::ListAttachments,
+            CommandArgs::CheckAttachments(_) => CommandName::CheckAttachments,
+            CommandArgs::CleanUnreferencedBlobs(_) => CommandName::CleanUnreferencedBlobs,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1560,6 +1595,16 @@ impl CommandArgs {
             CommandArgs::SaveTracking(request) => payload(&request.into_args()?)?,
             CommandArgs::ListTracking(request) => payload(&request.into_args())?,
             CommandArgs::ImportOpeningBalances(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListVaults(_) => payload(&aurion_l4_practice::commands::ListVaultsArgs {})?,
+            CommandArgs::AttachFile(request) => payload(&request.into_args()?)?,
+            CommandArgs::OpenAttachment(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListAttachments(request) => payload(&request.into_args()?)?,
+            CommandArgs::CheckAttachments(_) => {
+                payload(&aurion_l4_practice::commands::CheckAttachmentsArgs {})?
+            }
+            CommandArgs::CleanUnreferencedBlobs(_) => {
+                payload(&aurion_l4_practice::commands::CleanBlobsArgs {})?
+            }
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1767,6 +1812,19 @@ impl CommandResult {
             CommandName::ImportOpeningBalances => {
                 CommandResult::OpeningImport(read::<OpeningImportResult>(outcome)?.try_into()?)
             }
+            CommandName::ListVaults => CommandResult::VaultList(read(outcome)?),
+            CommandName::AttachFile => CommandResult::Attachment(
+                read::<aurion_l2_subledger::documents::AttachmentLink>(outcome)?.try_into()?,
+            ),
+            CommandName::ListAttachments => CommandResult::AttachmentList(
+                read::<Vec<aurion_l2_subledger::documents::AttachmentLink>>(outcome)?
+                    .into_iter()
+                    .map(AttachmentRecord::try_from)
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            CommandName::OpenAttachment => CommandResult::OpenedAttachment(read(outcome)?),
+            CommandName::CheckAttachments => CommandResult::BlobCheck(read(outcome)?),
+            CommandName::CleanUnreferencedBlobs => CommandResult::BlobRemoval(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

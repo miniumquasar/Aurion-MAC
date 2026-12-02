@@ -1046,3 +1046,286 @@ fn creating_a_vault_with_a_cartridge_that_is_not_installed_makes_nothing() {
     assert_eq!(error.code(), "PackNotInstalled");
     assert!(!path.exists(), "nothing was created on disk");
 }
+
+// ---- S13: the library, the closing snapshot and attachments ----------------------------
+
+use super::handlers_s13::{BlobCheckView, BlobRemovalView, OpenedAttachmentView};
+use crate::library::VaultEntry;
+use aurion_l2_subledger::documents::AttachmentLink;
+
+fn with_app_data(env: &mut Env) -> PathBuf {
+    let dir = env.path("appdata");
+    env.commands.set_app_data_dir(dir.clone());
+    dir
+}
+
+fn attach(env: &mut Env, view: &SessionView, document: &str, file: &Path) -> Result<AttachmentLink, CommandError> {
+    env.call(
+        Some(&view.session_id),
+        CommandName::AttachFile,
+        json!({"target": {"kind": "document", "id": document}, "path": file.display().to_string()}),
+    )
+}
+
+fn check_blobs(env: &mut Env, view: &SessionView) -> BlobCheckView {
+    env.run(view, CommandName::CheckAttachments, json!({}))
+}
+
+fn a_file(env: &Env, name: &str, text: &str) -> PathBuf {
+    let path = env.dir.path().join(name);
+    fs::write(&path, text).unwrap();
+    path
+}
+
+#[test]
+fn the_library_lists_the_vaults_that_were_created_or_opened_and_needs_no_session() {
+    let mut env = env();
+    let dir = with_app_data(&mut env);
+    let a = env.create("A.aurion").session;
+    env.close(&a);
+    tick(&env);
+    let b = env.create("B.aurion").session;
+    env.close(&b);
+    tick(&env);
+    let listed: Vec<VaultEntry> = env.call(None, CommandName::ListVaults, json!({})).expect("lists");
+    assert_eq!(
+        listed.iter().map(|e| e.path.rsplit('/').next().unwrap()).collect::<Vec<_>>(),
+        ["B.aurion", "A.aurion"],
+        "newest first"
+    );
+    assert_eq!(listed[0].name, "Test Books");
+    // Opening A moves it to the front.
+    let a = env.open_with_passphrase("A.aurion");
+    env.close(&a);
+    let listed: Vec<VaultEntry> = env.call(None, CommandName::ListVaults, json!({})).expect("lists");
+    assert!(listed[0].path.ends_with("A.aurion"));
+    assert_eq!(listed.len(), 2);
+    assert!(dir.join("library.json").is_file());
+}
+
+#[test]
+fn a_host_with_no_application_data_folder_has_an_empty_library_and_writes_no_snapshot() {
+    let mut env = env();
+    let view = env.create("A.aurion").session;
+    let report = env.close(&view);
+    assert!(report.lock_released && report.snapshot_error.is_none());
+    let listed: Vec<VaultEntry> = env.call(None, CommandName::ListVaults, json!({})).expect("lists");
+    assert!(listed.is_empty());
+    assert!(!env.path("appdata").exists());
+}
+
+#[test]
+fn close_writes_a_snapshot_that_verifies_and_keeps_the_last_ten() {
+    let mut env = env();
+    let dir = with_app_data(&mut env);
+    let mut view = env.create("A.aurion").session;
+    env.seed(&view);
+    for _ in 0..11 {
+        let report = env.close(&view);
+        assert!(report.lock_released);
+        assert_eq!(report.snapshot_error, None);
+        tick(&env);
+        view = env.open_with_passphrase("A.aurion");
+        tick(&env);
+    }
+    env.close(&view);
+    let vault_dirs: Vec<PathBuf> = fs::read_dir(dir.join("snapshots"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    assert_eq!(vault_dirs.len(), 1, "one folder per vault id");
+    let snapshots = names_in(&vault_dirs[0]);
+    assert_eq!(snapshots.len(), 10, "{snapshots:?}");
+    let newest = vault_dirs[0].join(snapshots.last().unwrap());
+    let verified =
+        aurion_l0_platform::backup::verify_backup(&aurion_l0_platform::FilePath(newest)).unwrap();
+    assert!(verified.ok);
+}
+
+#[test]
+fn a_failed_snapshot_is_reported_the_lock_is_released_and_the_books_are_unchanged() {
+    let mut env = env();
+    with_app_data(&mut env);
+    let view = env.create("A.aurion").session;
+    env.seed(&view);
+    let before = env.trial_balance(&view);
+    aurion_l0_platform::vault_container::arm_close_snapshot_fault();
+    let report = env.close(&view);
+    assert!(report.lock_released);
+    assert!(
+        report
+            .snapshot_error
+            .as_deref()
+            .is_some_and(|e| e.contains("close.snapshot")),
+        "{report:?}"
+    );
+    tick(&env);
+    let reopened = env.open_with_passphrase("A.aurion");
+    assert_eq!(env.trial_balance(&reopened), before);
+}
+
+#[test]
+fn a_file_is_attached_listed_opened_and_verified() {
+    let mut env = env();
+    let view = env.create("A.aurion").session;
+    env.seed(&view);
+    let file = a_file(&env, "invoice-77.pdf", "%PDF-1.7 invoice 77");
+    let link = attach(&mut env, &view, "1", &file).expect("attaches");
+    assert_eq!(link.file_name, "invoice-77.pdf");
+    assert_eq!(link.byte_size, 19);
+    // The same bytes attached again are one blob and two links.
+    let again = attach(&mut env, &view, "2", &file).expect("attaches");
+    assert_eq!(link.blob_key, again.blob_key);
+    assert_eq!(names_in(&env.path("A.aurion/blobs")).len(), 1);
+    let listed: Vec<AttachmentLink> = env.run(
+        &view,
+        CommandName::ListAttachments,
+        json!({"target": {"kind": "document", "id": "1"}}),
+    );
+    assert_eq!(listed.len(), 1);
+    let out = env.path("opened.pdf");
+    let opened: OpenedAttachmentView = env.run(
+        &view,
+        CommandName::OpenAttachment,
+        json!({"attachment_id": link.attachment_id.to_string(), "save_to": out.display().to_string()}),
+    );
+    assert_eq!(opened.byte_size, 19);
+    assert_eq!(fs::read_to_string(&out).unwrap(), "%PDF-1.7 invoice 77");
+    // A path that exists is never overwritten.
+    let refused: Result<OpenedAttachmentView, _> = env.call(
+        Some(&view.session_id),
+        CommandName::OpenAttachment,
+        json!({"attachment_id": link.attachment_id.to_string(), "save_to": out.display().to_string()}),
+    );
+    assert_eq!(error_code(refused), "TargetExists");
+    let check = check_blobs(&mut env, &view);
+    assert_eq!((check.present, check.missing.len(), check.damaged.len(), check.unreferenced.len()), (1, 0, 0, 0));
+    assert_eq!(
+        env.actions(&view).iter().filter(|(a, _)| a == "ATTACHMENT_LINKED").count(),
+        2
+    );
+}
+
+#[test]
+fn an_unreadable_file_or_an_unknown_target_attaches_nothing_to_a_document() {
+    let mut env = env();
+    let view = env.create("A.aurion").session;
+    env.seed(&view);
+    let gone = env.path("nothing.pdf");
+    assert_eq!(error_code(attach(&mut env, &view, "1", &gone)), "FileUnreadable");
+    assert!(names_in(&env.path("A.aurion/blobs")).is_empty(), "no blob, no link");
+    // A link that fails after the blob was written leaves the blob unreferenced.
+    let file = a_file(&env, "stray.pdf", "stray");
+    assert_eq!(error_code(attach(&mut env, &view, "99", &file)), "NotFound");
+    let check = check_blobs(&mut env, &view);
+    assert_eq!((check.present, check.unreferenced.len()), (0, 1));
+}
+
+#[test]
+fn a_missing_a_damaged_and_an_unreferenced_blob_are_reported_and_only_the_last_is_removed() {
+    let mut env = env();
+    let view = env.create("A.aurion").session;
+    env.seed(&view);
+    let (kept_file, gone_file) = (a_file(&env, "kept.pdf", "kept"), a_file(&env, "gone.pdf", "gone"));
+    let (hurt_file, stray_file) = (a_file(&env, "hurt.pdf", "hurt"), a_file(&env, "stray.pdf", "stray"));
+    let kept = attach(&mut env, &view, "1", &kept_file).expect("attaches");
+    let gone = attach(&mut env, &view, "1", &gone_file).expect("attaches");
+    let hurt = attach(&mut env, &view, "2", &hurt_file).expect("attaches");
+    assert_eq!(error_code(attach(&mut env, &view, "99", &stray_file)), "NotFound");
+    let blobs = env.path("A.aurion/blobs");
+    fs::remove_file(blobs.join(gone.blob_key.as_str())).unwrap();
+    let mut bytes = fs::read(blobs.join(hurt.blob_key.as_str())).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 1;
+    fs::write(blobs.join(hurt.blob_key.as_str()), bytes).unwrap();
+
+    let check = check_blobs(&mut env, &view);
+    assert_eq!(check.present, 1);
+    assert_eq!(check.missing.iter().map(|p| p.files.clone()).collect::<Vec<_>>(), [vec!["gone.pdf"]]);
+    assert_eq!(check.damaged.iter().map(|p| p.files.clone()).collect::<Vec<_>>(), [vec!["hurt.pdf"]]);
+    assert_eq!(check.unreferenced.len(), 1);
+    // Opening a damaged or a missing attachment is refused, never repaired.
+    for (link, code) in [(&gone, "BlobMissing"), (&hurt, "BlobDamaged")] {
+        let out = env.path(&format!("out-{code}"));
+        let refused: Result<OpenedAttachmentView, _> = env.call(
+            Some(&view.session_id),
+            CommandName::OpenAttachment,
+            json!({"attachment_id": link.attachment_id.to_string(), "save_to": out.display().to_string()}),
+        );
+        assert_eq!(error_code(refused), code);
+        assert!(!out.exists());
+    }
+    // The Owner removes the unreferenced blob and nothing else.
+    let cleaned: BlobRemovalView = env.run(&view, CommandName::CleanUnreferencedBlobs, json!({}));
+    assert_eq!(cleaned.removed, check.unreferenced);
+    let after = check_blobs(&mut env, &view);
+    assert_eq!((after.present, after.missing.len(), after.damaged.len(), after.unreferenced.len()), (1, 1, 1, 0));
+    assert!(blobs.join(kept.blob_key.as_str()).is_file());
+    assert_eq!(
+        env.actions(&view).iter().filter(|(a, _)| a == "BLOBS_CLEANED").count(),
+        1
+    );
+    // A second clean has nothing to remove and writes nothing.
+    let again: BlobRemovalView = env.run(&view, CommandName::CleanUnreferencedBlobs, json!({}));
+    assert!(again.removed.is_empty());
+    assert_eq!(
+        env.actions(&view).iter().filter(|(a, _)| a == "BLOBS_CLEANED").count(),
+        1
+    );
+}
+
+#[test]
+fn only_an_owner_may_remove_unreferenced_blobs() {
+    use crate::permissions::roles_of;
+    assert_eq!(roles_of(CommandName::CleanUnreferencedBlobs), &[crate::permissions::Role::Owner]);
+}
+
+#[test]
+fn a_backup_carries_the_blobs_and_a_restore_checks_their_hashes() {
+    let mut env = env();
+    let view = env.create("A.aurion").session;
+    env.seed(&view);
+    let (one, two) = (a_file(&env, "one.pdf", "one"), a_file(&env, "two.pdf", "two"));
+    attach(&mut env, &view, "1", &one).expect("attaches");
+    attach(&mut env, &view, "2", &two).expect("attaches");
+    let good = backup(&mut env, &view);
+    assert_eq!(good.attachment_problems, 0);
+    // One blob goes missing; the next backup says so and still carries the rest.
+    let victim = names_in(&env.path("A.aurion/blobs")).remove(0);
+    let keep_copy = fs::read(env.path("A.aurion/blobs").join(&victim)).unwrap();
+    fs::remove_file(env.path("A.aurion/blobs").join(&victim)).unwrap();
+    let flawed = backup(&mut env, &view);
+    assert_eq!(flawed.attachment_problems, 1);
+    fs::write(env.path("A.aurion/blobs").join(&victim), keep_copy).unwrap();
+    env.close(&view);
+
+    // The good backup restores, and its check row says the hashes passed.
+    let restored = restore(&mut env, &good.path, "Restored.aurion").expect("restores");
+    let hashes = restored
+        .checks
+        .iter()
+        .find(|c| c.name == "attachment_hashes")
+        .expect("the row");
+    assert_eq!(hashes.outcome, "passed");
+    env.close(&restored.session);
+    // The flawed backup is refused: its copy fails the attachment-hash check.
+    let refused = restore(&mut env, &flawed.path, "Flawed.aurion");
+    assert_eq!(error_code(refused), "HashMismatch");
+}
+
+#[test]
+fn two_vaults_in_one_library_share_no_blob_and_neither_key_opens_the_other() {
+    let mut env = env();
+    let a = env.create("A.aurion").session;
+    env.seed(&a);
+    let file = a_file(&env, "same.pdf", "the same bytes");
+    let in_a = attach(&mut env, &a, "1", &file).expect("attaches");
+    env.close(&a);
+    let b = env.create("B.aurion").session;
+    env.seed(&b);
+    let in_b = attach(&mut env, &b, "1", &file).expect("attaches");
+    assert_ne!(in_a.blob_key, in_b.blob_key, "a blob name is keyed per vault");
+    assert_eq!(check_blobs(&mut env, &b).present, 1);
+    env.close(&b);
+}

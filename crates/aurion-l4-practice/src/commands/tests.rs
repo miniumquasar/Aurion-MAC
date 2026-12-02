@@ -367,6 +367,12 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_tracking",
             "list_tracking",
             "import_opening_balances",
+            "list_vaults",
+            "attach_file",
+            "open_attachment",
+            "list_attachments",
+            "check_attachments",
+            "clean_unreferenced_blobs",
         ]
     );
     for name in CommandName::ALL {
@@ -398,6 +404,8 @@ fn no_command_edits_or_deletes_a_posted_document() {
             (CommandName::ReverseDocument, PostedDocumentUse::Reverse),
             (CommandName::Allocate, PostedDocumentUse::Read),
             (CommandName::ConfirmMatch, PostedDocumentUse::Read),
+            (CommandName::AttachFile, PostedDocumentUse::Read),
+            (CommandName::ListAttachments, PostedDocumentUse::Read),
         ]
     );
 }
@@ -415,6 +423,7 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
             CommandName::InstallPack
                 | CommandName::ListPacks
                 | CommandName::PackInfo
+                | CommandName::ListVaults
         ) {
             continue;
         }

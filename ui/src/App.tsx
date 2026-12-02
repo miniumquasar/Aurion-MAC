@@ -5,11 +5,13 @@ import { AgedListScreen } from "./AgedListScreen";
 import { BankDocumentScreen } from "./BankDocumentScreen";
 import { BankImportScreen } from "./BankImportScreen";
 import { BankTransferScreen } from "./BankTransferScreen";
+import { BatchCodingScreen } from "./BatchCodingScreen";
 import { ContactsScreen } from "./ContactsScreen";
 import { CreateVaultScreen } from "./CreateVaultScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
 import { JournalScreen } from "./JournalScreen";
 import { OpenVaultScreen } from "./OpenVaultScreen";
+import { OpeningBalanceScreen } from "./OpeningBalanceScreen";
 import { PacksScreen } from "./PacksScreen";
 import { PayablesScreen } from "./PayablesScreen";
 import { PeriodsScreen } from "./PeriodsScreen";
@@ -26,6 +28,7 @@ import { useAppState } from "./session";
 import { StatementScreen } from "./StatementScreen";
 import { SupplierBillScreen } from "./SupplierBillScreen";
 import { TaxCodesScreen } from "./TaxCodesScreen";
+import { TrackingScreen } from "./TrackingScreen";
 import { TrialBalanceScreen } from "./TrialBalanceScreen";
 import { UsersScreen } from "./UsersScreen";
 import { VaultScreen } from "./VaultScreen";
@@ -46,7 +49,10 @@ export type Screen =
   | "bank_document"
   | "bank_transfer"
   | "bank_import"
+  | "batch_coding"
   | "reconcile"
+  | "opening_balances"
+  | "tracking"
   | "trial_balance"
   | "profit_and_loss"
   | "balance_sheet"
@@ -94,7 +100,10 @@ const LEDGER_SCREENS: Entry[] = [
   { screen: "bank_document", label: "Bank spend and receive", key: "K" },
   { screen: "bank_transfer", label: "Bank transfer", key: "F" },
   { screen: "bank_import", label: "Bank import", key: "M" },
+  { screen: "batch_coding", label: "Batch coding", key: "Q" },
   { screen: "reconcile", label: "Reconcile", key: "E" },
+  { screen: "opening_balances", label: "Opening balances", key: "O" },
+  { screen: "tracking", label: "Tracking", key: "X" },
   { screen: "trial_balance", label: "Trial balance", key: "3" },
   { screen: "profit_and_loss", label: "Profit and loss", key: "5" },
   { screen: "balance_sheet", label: "Balance sheet", key: "6" },
@@ -115,9 +124,9 @@ const COMMON_SCREENS: Entry[] = [
   { screen: "selfcheck", label: "Self-check", key: "4" },
 ];
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "reconcile", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "users", "postings"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "users", "postings"];
 
-// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+E, Alt+L, Alt+S, Alt+G, Alt+Y and Alt+U by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+U and Alt+N by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -141,7 +150,10 @@ const BY_KEY_CODE: Record<string, Screen> = {
   KeyK: "bank_document",
   KeyF: "bank_transfer",
   KeyM: "bank_import",
+  KeyQ: "batch_coding",
   KeyE: "reconcile",
+  KeyO: "opening_balances",
+  KeyX: "tracking",
   KeyL: "periods",
   KeyS: "statutory",
   KeyH: "return",
@@ -287,7 +299,10 @@ export function App() {
           <BankDocumentScreen active={screen === "bank_document"} titleId={titleId("bank_document")} />
           <BankTransferScreen active={screen === "bank_transfer"} titleId={titleId("bank_transfer")} />
           <BankImportScreen active={screen === "bank_import"} titleId={titleId("bank_import")} />
+          <BatchCodingScreen active={screen === "batch_coding"} titleId={titleId("batch_coding")} />
           <ReconcileScreen active={screen === "reconcile"} titleId={titleId("reconcile")} />
+          <OpeningBalanceScreen active={screen === "opening_balances"} titleId={titleId("opening_balances")} />
+          <TrackingScreen active={screen === "tracking"} titleId={titleId("tracking")} />
           <TrialBalanceScreen active={screen === "trial_balance"} titleId={titleId("trial_balance")} onDrill={openDrill} />
           <StatementScreen
             kind="profit_and_loss"

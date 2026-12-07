@@ -10,6 +10,7 @@ members = [
     "crates/aurion-l3-jurisdiction",
     "crates/aurion-cart-uk",
     "crates/aurion-l4-practice",
+    "crates/aurion-l5-review",
     "crates/aurion-cli",
     "crates/aurion-app",
     "crates/xtask",
@@ -29,6 +30,7 @@ aurion-l3-jurisdiction = { path = "crates/aurion-l3-jurisdiction" }
 aurion-cart-uk = { path = "crates/aurion-cart-uk" }
 aurion-sys-volume = { path = "crates/aurion-sys-volume" }
 aurion-l4-practice = { path = "crates/aurion-l4-practice" }
+aurion-l5-review = { path = "crates/aurion-l5-review" }
 aurion-money = { path = "crates/aurion-money" }
 aes-gcm = "=0.11.1"
 argon2 = "=0.6.0"

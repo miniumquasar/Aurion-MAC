@@ -69,6 +69,14 @@ fn layer_faults(metadata: Result<Metadata, String>) -> Vec<String> {
     }
 }
 
+/// The faults of the live workspace: its crate graph, then the scope rule of the review layer
+/// (S14: `aurion-l5-review` holds only `close`; no proposal, matcher or model module).
+fn live_layer_faults(app: &Path) -> Vec<String> {
+    let mut faults = layer_faults(live_metadata(app));
+    faults.extend(layers::scope_faults(app));
+    faults
+}
+
 /// What a graph check found on its fixture document. The fixture fails as
 /// intended only when a fault names `expected`.
 fn graph_fixture(faults: Result<Vec<String>, String>, expected: &str) -> FixtureResult {
@@ -126,7 +134,7 @@ fn check_all(app: &Path) -> bool {
     let fixtures = app.join("crates").join("xtask").join("fixtures");
 
     let layers = Checked {
-        tree: layer_faults(live_metadata(app)),
+        tree: live_layer_faults(app),
         fixture: graph_fixture(
             metadata_file(&fixtures.join("a01_upward_edge.json"))
                 .map(|metadata| layers::graph_faults(&metadata)),
@@ -202,7 +210,7 @@ fn main() -> ExitCode {
     };
 
     let passed = match arguments.as_slice() {
-        ["check-layers"] => print_faults("check-layers", &layer_faults(live_metadata(&app))),
+        ["check-layers"] => print_faults("check-layers", &live_layer_faults(&app)),
         ["check-layers", "--metadata", path] => print_faults(
             "check-layers",
             &layer_faults(metadata_file(Path::new(path))),

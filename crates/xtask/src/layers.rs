@@ -2,6 +2,8 @@
 //! matrix of 05_ARCHITECTURE.md section 3.
 
 use std::collections::BTreeSet;
+use std::fs;
+use std::path::Path;
 
 use cargo_metadata::Metadata;
 
@@ -160,6 +162,125 @@ pub fn graph_faults(metadata: &Metadata) -> Vec<String> {
         }
     }
     faults
+}
+
+/// The module names the review layer may hold: `lib.rs` and `close`.
+const L5_ALLOWED: [&str; 3] = ["lib.rs", "close.rs", "close"];
+
+/// The file or directory name stems no crate may have: proposals, matchers and models wait for
+/// later slices (S36 and after).
+const FORBIDDEN_STEMS: [&str; 3] = ["proposal", "matcher", "model"];
+
+/// The faults of the S14 scope rule under `app`: `aurion-l5-review` holds nothing but `close`,
+/// and no crate of the workspace has a module named for a proposal, a matcher or a model.
+/// Empty when the rule holds.
+pub fn scope_faults(app: &Path) -> Vec<String> {
+    let mut faults = Vec::new();
+    let crates = app.join("crates");
+    let Ok(entries) = fs::read_dir(&crates) else {
+        return vec![format!("{}: cannot be read", crates.display())];
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let src = entry.path().join("src");
+        if name == "aurion-l5-review" {
+            match fs::read_dir(&src) {
+                Ok(files) => {
+                    for file in files.flatten() {
+                        let file_name = file.file_name().to_string_lossy().into_owned();
+                        if !L5_ALLOWED.contains(&file_name.as_str()) {
+                            faults.push(format!(
+                                "aurion-l5-review holds {file_name}; only close is allowed"
+                            ));
+                        }
+                    }
+                }
+                Err(error) => faults.push(format!("{}: {error}", src.display())),
+            }
+        }
+        forbidden_names(&src, &name, &mut faults);
+    }
+    faults.sort();
+    faults
+}
+
+/// Pushes a fault for every file or directory under `dir` whose name starts with a forbidden stem.
+fn forbidden_names(dir: &Path, crate_name: &str, faults: &mut Vec<String>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let file_name = entry.file_name().to_string_lossy().to_lowercase();
+        if FORBIDDEN_STEMS
+            .iter()
+            .any(|stem| file_name.starts_with(stem))
+        {
+            faults.push(format!(
+                "{crate_name} has {file_name}: no proposal, matcher or model code before S36"
+            ));
+        }
+        if entry.path().is_dir() {
+            forbidden_names(&entry.path(), crate_name, faults);
+        }
+    }
+}
+
+#[cfg(test)]
+mod scope_tests {
+    use super::*;
+
+    fn tree(files: &[&str]) -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "aurion-scope-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        ));
+        for file in files {
+            let path = root.join("crates").join(file);
+            fs::create_dir_all(path.parent().expect("a parent")).expect("makes dirs");
+            fs::write(path, "").expect("writes");
+        }
+        root
+    }
+
+    #[test]
+    fn an_l5_with_only_close_passes() {
+        let root = tree(&[
+            "aurion-l5-review/src/lib.rs",
+            "aurion-l5-review/src/close.rs",
+            "aurion-l5-review/src/close/items.rs",
+            "aurion-l4-practice/src/lib.rs",
+        ]);
+        assert_eq!(scope_faults(&root), Vec::<String>::new());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn another_l5_module_is_a_fault() {
+        let root = tree(&[
+            "aurion-l5-review/src/lib.rs",
+            "aurion-l5-review/src/queue.rs",
+        ]);
+        let faults = scope_faults(&root);
+        assert_eq!(faults.len(), 1);
+        assert!(faults[0].contains("queue.rs"), "{faults:?}");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_proposal_matcher_or_model_module_anywhere_is_a_fault() {
+        let root = tree(&[
+            "aurion-l5-review/src/lib.rs",
+            "aurion-l4-practice/src/proposal.rs",
+            "aurion-l2-subledger/src/deep/Matcher/mod.rs",
+            "aurion-l6-readmodels/src/model.rs",
+        ]);
+        let faults = scope_faults(&root);
+        assert_eq!(faults.len(), 3, "{faults:?}");
+        let _ = fs::remove_dir_all(root);
+    }
 }
 
 #[cfg(test)]

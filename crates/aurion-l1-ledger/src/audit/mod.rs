@@ -690,5 +690,11 @@ pub fn verify_chain(
 mod reason;
 pub use self::reason::Reason;
 
+mod trail;
+pub use self::trail::{
+    AuditTrailExport, AuditTrailHeader, TRAIL_FORMAT, TrailProblem, TrailVerification,
+    detached_sha256, export_trail, verify_events, verify_trail_text,
+};
+
 #[cfg(test)]
 mod tests;

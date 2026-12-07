@@ -100,16 +100,20 @@ pub(crate) fn bench() -> Bench {
             .execute_batch(migration.sql)
             .expect("an L1 migration");
     }
-    for (_, _, sql) in aurion_l2_subledger::MIGRATIONS {
-        connection.execute_batch(sql).expect("an L2 migration");
+    // The units of L2, L3 and L4, in the order a vault applies them.
+    for unit in aurion_l4_practice::commands::migration_units() {
+        for statement in unit.statements {
+            connection
+                .execute_batch(&statement)
+                .expect("an L4 migration");
+        }
     }
     let mut ledger = LedgerConnection::new(connection).expect("a ledger");
-    let mut specs = aurion_l2_subledger::audit_action_specs();
-    specs.push(aurion_l1_ledger::audit::AuditActionSpec::Action {
-        code: "BACKUP_MADE".to_owned(),
-        declared_by: "aurion-l4-practice".to_owned(),
-    });
-    aurion_l1_ledger::audit::register_actions(&mut ledger, &specs).expect("registers");
+    aurion_l1_ledger::audit::register_actions(
+        &mut ledger,
+        &aurion_l4_practice::permissions::registered_audit_action_specs(),
+    )
+    .expect("registers");
     let actor = test_actor();
     create_book(
         &mut ledger,
@@ -141,6 +145,11 @@ pub(crate) fn bench() -> Bench {
 }
 
 impl Bench {
+    /// The ledger as an Owner's session (the built-in user of the development file).
+    pub(crate) fn into_session(self) -> aurion_l4_practice::permissions::Session {
+        aurion_l4_practice::permissions::authenticate(self.ledger).expect("a session")
+    }
+
     pub(crate) fn account(&self, code: &str) -> AccountId {
         list_accounts(&self.ledger, &ChartFilter::default())
             .expect("lists")

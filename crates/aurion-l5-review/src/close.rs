@@ -14,8 +14,10 @@ use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
 mod build;
+mod commands;
 mod rules;
 
+pub use self::commands::{BuildChecklistArgs, CloseMonthArgs, MonthClosedView, register};
 pub use self::rules::{KIND_REQUIRED_CATEGORY, KIND_UNPAID_BILL_WINDOW, KIND_UNTAGGED_LINE};
 
 pub use self::build::{
@@ -25,6 +27,8 @@ pub use self::build::{
 
 #[cfg(test)]
 mod build_tests;
+#[cfg(test)]
+mod commands_tests;
 #[cfg(test)]
 mod testing;
 

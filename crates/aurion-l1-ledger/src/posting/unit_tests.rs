@@ -262,3 +262,54 @@ mod faults {
         }
     }
 }
+
+#[test]
+fn with_layer_lets_a_higher_unit_call_a_lower_layer_under_that_layers_prefix_only() {
+    let mut chart = with_probe();
+    // An L5 unit calls L2 code that writes its own l2_ table, then writes nothing foreign itself.
+    let wrote = with_unit(
+        &mut chart.test.ledger,
+        &test_actor(),
+        LayerTag::L5,
+        |unit| {
+            unit.with_layer(LayerTag::L2, |inner| {
+                inner
+                    .sql()
+                    .execute("INSERT INTO l2_probe (x) VALUES (1)", [])
+            })?;
+            assert_eq!(unit.tag(), LayerTag::L5, "the caller's tag is back");
+            Ok::<_, LedgerError>(())
+        },
+    );
+    assert_eq!(wrote, Ok(()));
+    assert_eq!(probe_rows(&chart, "l2_probe"), 1);
+    // Inside the switched layer a foreign prefix is still refused, and nothing stays.
+    let refused = with_unit(
+        &mut chart.test.ledger,
+        &test_actor(),
+        LayerTag::L5,
+        |unit| {
+            unit.with_layer(LayerTag::L2, |inner| {
+                inner
+                    .sql()
+                    .execute("INSERT INTO l1_probe (x) VALUES (1)", [])
+            })?;
+            Ok::<_, LedgerError>(())
+        },
+    );
+    assert!(matches!(refused, Err(LedgerError::UnitRefused(_))), "{refused:?}");
+    assert_eq!(probe_rows(&chart, "l1_probe"), 0);
+    // After the call the unit's own tag applies again: an l2_ write directly in the L5 body fails.
+    let refused = with_unit(
+        &mut chart.test.ledger,
+        &test_actor(),
+        LayerTag::L5,
+        |unit| {
+            unit.with_layer(LayerTag::L2, |_| ());
+            unit.sql().execute("INSERT INTO l2_probe (x) VALUES (2)", [])?;
+            Ok::<_, LedgerError>(())
+        },
+    );
+    assert!(matches!(refused, Err(LedgerError::UnitRefused(_))), "{refused:?}");
+    assert_eq!(probe_rows(&chart, "l2_probe"), 1);
+}

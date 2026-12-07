@@ -123,6 +123,22 @@ impl UnitHandle<'_, '_> {
         value
     }
 
+    /// Runs `call` as the layer `tag`: while it runs, the authorizer admits the tables of `tag`
+    /// and no others, then the caller's tag is restored (S36). A higher layer uses it to call a
+    /// lower layer's `_in` function in the same unit, so one approval can post a document (L2
+    /// tables) and move a proposal (L5 tables) together or not at all. Each side still writes
+    /// only its own prefix (INV-A05).
+    pub fn with_layer<T>(
+        &mut self,
+        tag: LayerTag,
+        call: impl FnOnce(&mut UnitHandle<'_, '_>) -> T,
+    ) -> T {
+        let before = self.active.swap(tag.code(), Ordering::SeqCst);
+        let value = call(self);
+        self.active.store(before, Ordering::SeqCst);
+        value
+    }
+
     /// `l1.posting.commit` inside this unit: pipeline steps 5 to 7. It
     /// writes `l1_` rows whatever the unit's own layer.
     pub fn commit(

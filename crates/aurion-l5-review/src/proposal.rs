@@ -467,6 +467,13 @@ pub fn view_proposal(
     Ok((proposal, line))
 }
 
+pub(crate) fn read_in(
+    unit: &UnitHandle<'_, '_>,
+    id: ProposalId,
+) -> Result<Proposal, ProposalError> {
+    read_proposal(unit.read_sql(), id.raw())?.ok_or(ProposalError::NotFound)
+}
+
 /// `l5.proposal.list_queue`: the Pending proposals in date and id order, each with its source
 /// line. Writes nothing.
 ///
@@ -489,4 +496,4 @@ pub fn list_queue(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

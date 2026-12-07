@@ -8,7 +8,7 @@ use aurion_l4_practice::commands::{
     Clock, CommandError, CommandHandler, CommandName, CommandOutcome, CommandPayload, CommandSpec,
     Commands, FeatureTag, ProposalSweeper, tax_determiner,
 };
-use aurion_l4_practice::permissions::{ActFacts, Role, Session, authorize_act};
+use aurion_l4_practice::permissions::{ActFacts, Role, Session, authorize_act, vault_setting};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -194,6 +194,7 @@ pub(super) fn approve_command(
     let mut facts = ActFacts::of(CommandName::Approve);
     facts.restricted_equity = touches_restricted(session, booked)?;
     authorize_act(session, &facts)?;
+    let settings = coder_settings(session)?;
     let determiner = tax_determiner(session, clock, &[line.date])?;
     let (utc, today) = (clock.now(), clock.today());
     let (ledger, actor) = session.parts();
@@ -202,6 +203,7 @@ pub(super) fn approve_command(
         &Approval {
             proposal_id: id,
             edit: arguments.edit,
+            settings,
         },
         actor,
         utc,
@@ -307,4 +309,23 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add(commands, CommandName::Reject, posting, reject_command)?;
     commands.register_sweeper(Box::new(Sweeper));
     Ok(())
+}
+
+/// The vault settings of the coder, as the guardrail reads them: `coder_amount_band` is a whole
+/// percentage (absent means the default band).
+pub(super) fn coder_settings(
+    session: &Session,
+) -> Result<crate::matcher::CoderSettings, CommandError> {
+    let band = vault_setting(session, "coder_amount_band")?;
+    let percent = match band {
+        None => None,
+        Some(text) => Some(
+            text.trim()
+                .parse::<u32>()
+                .map_err(|_| CommandError::Other("SettingInvalid".to_owned()))?,
+        ),
+    };
+    Ok(crate::matcher::CoderSettings {
+        amount_band_percent: percent,
+    })
 }

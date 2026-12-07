@@ -166,22 +166,24 @@ pub fn graph_faults(metadata: &Metadata) -> Vec<String> {
 
 /// The module names the review layer may hold: `lib.rs`, `close`, and from S36 `proposal` and
 /// `signoff`. `matcher` (S37) and the model adapter (S39) are added when their slices start.
-const L5_ALLOWED: [&str; 7] = [
+const L5_ALLOWED: [&str; 9] = [
     "lib.rs",
     "close.rs",
     "close",
     "proposal.rs",
     "proposal",
     "signoff.rs",
+    "matcher.rs",
+    "matcher",
     "signoff",
 ];
 
 /// The file or directory name stems no crate may have: matchers and models wait for later slices
 /// (S37 and S39).
-const FORBIDDEN_STEMS: [&str; 2] = ["matcher", "model"];
+const FORBIDDEN_STEMS: [&str; 1] = ["model"];
 
 /// The stems only the review layer may have (from S36): no other crate holds proposal code.
-const L5_ONLY_STEMS: [&str; 1] = ["proposal"];
+const L5_ONLY_STEMS: [&str; 2] = ["proposal", "matcher"];
 
 /// The faults of the scope rule under `app`: `aurion-l5-review` holds only `close`, `proposal`
 /// and `signoff`, no crate of the workspace has a module named for a matcher or a model, and no
@@ -276,10 +278,10 @@ mod scope_tests {
     }
 
     #[test]
-    fn a_matcher_or_model_in_the_review_layer_is_still_a_fault() {
+    fn a_model_in_the_review_layer_is_still_a_fault() {
         let root = tree(&[
             "aurion-l5-review/src/lib.rs",
-            "aurion-l5-review/src/matcher.rs",
+            "aurion-l5-review/src/model.rs",
         ]);
         let faults = scope_faults(&root);
         assert_eq!(faults.len(), 2, "{faults:?}");

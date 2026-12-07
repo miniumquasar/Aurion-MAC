@@ -219,7 +219,7 @@ impl ProposalState {
 }
 
 /// The colour of a posted document: a pure function of its provenance facts, never stored (D-62).
-/// Blue and Gold have no constructor before S37 and later.
+/// There is no Gold: no input yields it and nothing writes it (INV-R05).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -230,6 +230,8 @@ pub enum Colour {
     Amber,
     /// A human accepted a proposal as it was.
     Green,
+    /// A human released, as it was, a rule proposal whose every guardrail condition held (D-64).
+    Blue,
 }
 
 /// `l5.proposal.colour_of`: the colour of a document from its stored provenance facts.
@@ -238,6 +240,11 @@ pub fn colour_of(facts: &ProvenanceFacts) -> Colour {
     match facts.decision {
         Decision::Authored => Colour::Purple,
         Decision::AcceptedEdited => Colour::Amber,
+        Decision::AcceptedUnchanged
+            if facts.origin == Origin::Rule && facts.guardrails_clear == Some(true) =>
+        {
+            Colour::Blue
+        }
         Decision::AcceptedUnchanged => Colour::Green,
     }
 }

@@ -36,7 +36,8 @@ pub(crate) fn line(
     .expect("lists");
     views
         .into_iter()
-        .find(|view| view.description == description)
+        .filter(|view| view.description == description)
+        .max_by_key(|view| view.line_id.raw())
         .expect("the stored line")
         .line_id
 }
@@ -233,18 +234,25 @@ fn from_json_names_every_forbidden_field_and_accepts_the_classification_fields()
     ] {
         let text = format!(r#"{{"account_id":"{account}",{extra}}}"#);
         assert_eq!(
-            ProposalPayload::from_json(&text).expect_err("refused").code(),
+            ProposalPayload::from_json(&text)
+                .expect_err("refused")
+                .code(),
             "ForbiddenField",
             "{extra}"
         );
     }
     let ok = format!(r#"{{"account_id":"{account}","narrative":"x","rule_id":"r1"}}"#);
     assert_eq!(
-        ProposalPayload::from_json(&ok).expect("reads").rule_id.as_deref(),
+        ProposalPayload::from_json(&ok)
+            .expect("reads")
+            .rule_id
+            .as_deref(),
         Some("r1")
     );
     assert_eq!(
-        ProposalPayload::from_json("[1]").expect_err("refused").code(),
+        ProposalPayload::from_json("[1]")
+            .expect_err("refused")
+            .code(),
         "ShapeInvalid"
     );
 }

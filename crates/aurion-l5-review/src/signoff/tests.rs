@@ -96,6 +96,7 @@ fn approve_with(
     approve(
         &mut b.ledger,
         &Approval {
+            settings: Default::default(),
             proposal_id: id,
             edit,
         },

@@ -18,6 +18,7 @@ use aurion_l2_subledger::documents::{
 use rusqlite::params;
 use serde_json::json;
 
+use crate::matcher::check_guardrail;
 use crate::proposal::{
     Colour, ProposalError, ProposalId, ProposalState, Proposer, colour_of, digest_of, read_in,
 };
@@ -30,6 +31,8 @@ pub struct Approval {
     /// The classification the person typed instead; `None` approves the proposal as it is. A
     /// classification equal to the proposed one counts as unchanged.
     pub edit: Option<crate::proposal::ProposalPayload>,
+    /// The vault settings the Blue guardrail reads.
+    pub settings: crate::matcher::CoderSettings,
 }
 
 /// What an approval did.
@@ -45,13 +48,14 @@ pub struct Approved {
     pub colour: Colour,
 }
 
-/// The provenance facts of a document approved from a proposal (D-62). Until S37 no code sets
-/// `guardrails_clear` true: a rule proposal records false, a model proposal records none.
+/// The provenance facts of a document approved from a proposal (D-62). For a rule proposal the
+/// guardrail result is recorded as it stands now; a model proposal records none.
 fn facts_of(
     proposer: Proposer,
     id: ProposalId,
     decision: Decision,
     by: &HumanActor,
+    guardrails_clear: Option<bool>,
     utc: UtcTimestamp,
 ) -> ProvenanceFacts {
     ProvenanceFacts {
@@ -61,7 +65,7 @@ fn facts_of(
         approved_by: by.user_id(),
         approved_at: utc,
         group_ref: None,
-        guardrails_clear: (proposer.origin() == Origin::Rule).then_some(false),
+        guardrails_clear,
     }
 }
 
@@ -93,7 +97,19 @@ pub fn approve_in(
     } else {
         Decision::AcceptedUnchanged
     };
-    let provenance = facts_of(proposal.proposer, input.proposal_id, decision, actor, utc);
+    let guardrails_clear = if proposal.proposer.origin() == Origin::Rule {
+        Some(check_guardrail(&*unit, &proposal, &input.settings)?.clear)
+    } else {
+        None
+    };
+    let provenance = facts_of(
+        proposal.proposer,
+        input.proposal_id,
+        decision,
+        actor,
+        guardrails_clear,
+        utc,
+    );
     let coding = LineCoding {
         line: proposal.line,
         account_id: final_payload.account_id,

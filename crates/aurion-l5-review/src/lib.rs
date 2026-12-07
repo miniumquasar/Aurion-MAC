@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod close;
+pub mod matcher;
 pub mod proposal;
 pub mod signoff;
 

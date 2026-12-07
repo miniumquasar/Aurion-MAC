@@ -404,7 +404,7 @@ fn inv_r05(_slice: Slice) -> Result<(), String> {
                     };
                     let colour = colour_of(&facts);
                     ensure!(
-                        matches!(colour, Colour::Purple | Colour::Amber | Colour::Green),
+                        matches!(colour, Colour::Purple | Colour::Amber | Colour::Green | Colour::Blue),
                         "{facts:?} gave {colour:?}"
                     );
                 }
@@ -412,7 +412,7 @@ fn inv_r05(_slice: Slice) -> Result<(), String> {
         }
     }
     // The type has no Gold, and the workspace source names none as a constructor.
-    let names = ["Gold", "Colour::Gold", "Blue"];
+    let names = ["Gold", "Colour::Gold"];
     let source = include_str!("../../aurion-l5-review/src/proposal.rs");
     for name in names {
         ensure!(

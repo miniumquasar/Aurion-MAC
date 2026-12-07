@@ -7,6 +7,7 @@ import { BankDocumentScreen } from "./BankDocumentScreen";
 import { BankImportScreen } from "./BankImportScreen";
 import { BankTransferScreen } from "./BankTransferScreen";
 import { BatchCodingScreen } from "./BatchCodingScreen";
+import { CloseScreen } from "./CloseScreen";
 import { ContactsScreen } from "./ContactsScreen";
 import { CreateVaultScreen } from "./CreateVaultScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
@@ -64,6 +65,7 @@ export type Screen =
   | "return"
   | "slices"
   | "year_end"
+  | "close"
   | "users"
   | "selfcheck"
   | "postings"
@@ -117,6 +119,7 @@ const LEDGER_SCREENS: Entry[] = [
   { screen: "return", label: "VAT return draft", key: "H" },
   { screen: "slices", label: "Management slices", key: "G" },
   { screen: "year_end", label: "Year-end close", key: "Y" },
+  { screen: "close", label: "Close", key: "W" },
   { screen: "users", label: "Users", key: "U" },
 ];
 const START_SCREENS: Entry[] = [
@@ -130,9 +133,9 @@ const COMMON_SCREENS: Entry[] = [
   { screen: "selfcheck", label: "Self-check", key: "4" },
 ];
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "users", "postings"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "users", "postings"];
 
-// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+U, Alt+J and Alt+N by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+U, Alt+J and Alt+N by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -167,6 +170,7 @@ const BY_KEY_CODE: Record<string, Screen> = {
   KeyH: "return",
   KeyG: "slices",
   KeyY: "year_end",
+  KeyW: "close",
   KeyU: "users",
   KeyN: "packs",
 };
@@ -330,6 +334,7 @@ export function App() {
           <ReturnScreen active={screen === "return"} titleId={titleId("return")} />
           <SlicesScreen active={screen === "slices"} titleId={titleId("slices")} />
           <YearEndScreen active={screen === "year_end"} titleId={titleId("year_end")} />
+          <CloseScreen active={screen === "close"} titleId={titleId("close")} />
           <UsersScreen active={screen === "users"} titleId={titleId("users")} />
           <PostingListScreen active={screen === "postings"} titleId={titleId("postings")} drill={drill} onBack={closeDrill} />
         </Fragment>

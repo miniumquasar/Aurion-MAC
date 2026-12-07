@@ -125,6 +125,8 @@ pub struct EvidenceRow {
     /// A short note in plain text (a legal note from the cartridge goes here).
     pub note: String,
     /// An amount in minor units when the row has one. Shown, never computed with in the UI.
+    // serde writes an i64 as a JSON number, so the channel type is `number`, not ts-rs's `bigint`.
+    #[ts(type = "number | null")]
     pub amount_minor: Option<i64>,
 }
 

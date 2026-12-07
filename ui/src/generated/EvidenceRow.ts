@@ -15,4 +15,4 @@ note: string,
 /**
  * An amount in minor units when the row has one. Shown, never computed with in the UI.
  */
-amount_minor: bigint | null, };
+amount_minor: number | null, };

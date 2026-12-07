@@ -253,3 +253,17 @@ fn a_link_is_read_back_by_its_id_and_an_unknown_id_is_not_found() {
     ));
     assert_eq!(all_attachments(&b.ledger).expect("lists").len(), 1);
 }
+
+// ---- S14: reads the month-end checklist needs ----
+
+#[test]
+fn an_unposted_draft_is_listed_and_a_posted_one_is_not() {
+    let mut b = bench();
+    let draft = a_draft(&mut b);
+    let listed = list_document_drafts(&b.ledger).expect("lists");
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].draft_id, draft);
+    assert_eq!(listed[0].input.dates.date, date("2030-02-01"));
+    post_draft(&mut b, draft, "k-list");
+    assert!(list_document_drafts(&b.ledger).expect("lists").is_empty());
+}

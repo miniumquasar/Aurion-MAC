@@ -732,3 +732,21 @@ fn the_bucket_setting_has_one_stored_form() {
     }
     assert_eq!(AgedBuckets::default().stored(), AgedBuckets::DEFAULT);
 }
+
+#[test]
+fn control_figures_as_of_a_date_ignore_what_is_posted_after_it() {
+    let mut f = Fixture::new();
+    let _ = f.sd();
+    let now = ar_control(&f.b.ledger).expect("figures");
+    assert!(now.matches(), "{now:?}");
+    assert_ne!(now.control_minor, 0);
+    let later = control_as_of(&f.b.ledger, OpenItemSide::Receivable, date("2031-01-01"))
+        .expect("figures");
+    assert_eq!(later, now);
+    let before = control_as_of(&f.b.ledger, OpenItemSide::Receivable, date("2000-01-01"))
+        .expect("figures");
+    assert_eq!((before.control_minor, before.open_items_minor), (0, 0));
+    let payable = control_as_of(&f.b.ledger, OpenItemSide::Payable, date("2000-01-01"))
+        .expect("figures");
+    assert!(payable.matches());
+}

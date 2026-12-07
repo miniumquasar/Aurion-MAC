@@ -273,6 +273,7 @@ dependencies = [
  "aurion-l3-jurisdiction",
  "aurion-l4-practice",
  "aurion-money",
+ "rusqlite",
  "serde",
  "serde_json",
  "sha2 0.11.1",

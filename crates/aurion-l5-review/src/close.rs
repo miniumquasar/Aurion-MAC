@@ -13,6 +13,18 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
+mod build;
+
+pub use self::build::{
+    CloseError, CloseInputs, KIND_TAX_JOURNALS, KIND_UNALLOCATED, PackRule, SnapshotStatus,
+    build_checklist,
+};
+
+#[cfg(test)]
+mod build_tests;
+#[cfg(test)]
+mod testing;
+
 /// A calendar month, written `YYYY-MM`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, TS)]
 #[ts(type = "string")]

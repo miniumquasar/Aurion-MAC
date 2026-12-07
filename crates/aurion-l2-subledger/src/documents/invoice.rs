@@ -277,6 +277,38 @@ pub fn save_draft(
     with_unit(ledger, actor, LayerTag::L2, |unit| save_draft_in(unit, input))
 }
 
+/// An unposted document draft with its id.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocumentDraftView {
+    /// The draft.
+    pub draft_id: DraftId,
+    /// What was last saved.
+    pub input: DocumentDraftInput,
+}
+
+/// `l2.documents.list_document_drafts`: the book's drafts that have not posted, in id order
+/// (S14: the close checklist lists any draft dated in the month). Writes nothing.
+pub fn list_document_drafts(
+    ledger: &(impl LedgerRead + ?Sized),
+) -> Result<Vec<DocumentDraftView>, DocumentError> {
+    let mut statement = ledger.read_sql().prepare(
+        "SELECT draft_id, input FROM l2_document_draft \
+         WHERE posted_document_id IS NULL ORDER BY draft_id",
+    )?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut drafts = Vec::new();
+    for (id, text) in rows {
+        let mut input: DocumentDraftInput =
+            serde_json::from_str(&text).map_err(|_| corrupt("draft"))?;
+        let draft_id = DraftId::from_row(id);
+        input.draft_id = Some(draft_id);
+        drafts.push(DocumentDraftView { draft_id, input });
+    }
+    Ok(drafts)
+}
+
 /// The draft a posted document was built from: what the person typed, kept so that a posted
 /// document can be recomputed for audit (S10). `None` for a document no draft posted.
 pub fn posted_draft(

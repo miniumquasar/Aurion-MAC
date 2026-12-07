@@ -24,3 +24,5 @@ ts-rs = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+aurion-l1-ledger = { workspace = true, features = ["test-fixtures"] }
+rusqlite = { workspace = true }

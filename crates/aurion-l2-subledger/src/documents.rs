@@ -30,9 +30,9 @@ pub use self::attachment::{
 };
 pub use self::coding::{CodingReceipt, LineCoding, code_statement_line, code_statement_line_in};
 pub use self::invoice::{
-    BuiltIntent, DocumentDraftInput, DocumentPreview, DraftLine, OriginalLineRef, PreviewLine,
-    ReferenceDateOverrideInput, build_intent, document_contact, money_text, party_facts, post,
-    post_in, posted_draft, preview_document, reverse, reverse_in, save_draft,
+    BuiltIntent, DocumentDraftInput, DocumentDraftView, DocumentPreview, DraftLine, OriginalLineRef, PreviewLine,
+    ReferenceDateOverrideInput, build_intent, document_contact, list_document_drafts, money_text, party_facts,
+    post, post_in, posted_draft, preview_document, reverse, reverse_in, save_draft,
 };
 pub use self::opening::{
     BalanceSide, BuiltOpening, OpeningBalanceInput, OpeningLineInput, OpeningOpenLine, build_opening, opening_totals,

@@ -465,12 +465,31 @@ pub fn ap_control(ledger: &(impl LedgerRead + ?Sized)) -> Result<ApControl, Docu
     control_figures(ledger, OpenItemSide::Payable)
 }
 
+/// `l2.open_items.control_as_of` (S14): the control figures of a side as they stood on `as_of`,
+/// both read through postings and allocations dated up to and including that day. The month-end
+/// checklist compares them for the last day of the month. Writes nothing.
+pub fn control_as_of(
+    ledger: &(impl LedgerRead + ?Sized),
+    side: OpenItemSide,
+    as_of: Date,
+) -> Result<ArControl, DocumentError> {
+    control_figures_at(ledger, side, Some(as_of))
+}
+
 fn control_figures(
     ledger: &(impl LedgerRead + ?Sized),
     side: OpenItemSide,
 ) -> Result<ArControl, DocumentError> {
-    let control_minor = control_balance(ledger, side, None)?;
-    let open_items_minor = open_documents(ledger, side, None)?
+    control_figures_at(ledger, side, None)
+}
+
+fn control_figures_at(
+    ledger: &(impl LedgerRead + ?Sized),
+    side: OpenItemSide,
+    as_of: Option<Date>,
+) -> Result<ArControl, DocumentError> {
+    let control_minor = control_balance(ledger, side, as_of)?;
+    let open_items_minor = open_documents(ledger, side, as_of)?
         .iter()
         .map(|document| document.open)
         .sum();

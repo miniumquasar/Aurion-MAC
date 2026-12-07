@@ -13,8 +13,7 @@ use aurion_cartridge_api::{
     TaxTreatment, check_against_schema,
 };
 
-#[cfg(test)]
-mod golden_tests;
+pub mod golden;
 pub mod modules;
 pub use modules::v1 as tax;
 

@@ -66,6 +66,10 @@ pub const BINDINGS: &[Binding] = &[
         id: "INV-C12",
         check: inv_c12,
     },
+    Binding {
+        id: "INV-C10",
+        check: inv_c10,
+    },
 ];
 
 fn utc(text: &str) -> Result<UtcTimestamp, String> {
@@ -987,4 +991,29 @@ mod tests {
             ]
         );
     }
+}
+
+// ---- S14 ---------------------------------------------------------------------------------
+
+/// INV-C10 golden_tests_cite_a_research_source: every UK golden case names its source in the
+/// shape the check accepts, the ids are unique, and the check refuses a case that does not.
+fn inv_c10(_slice: Slice) -> Result<(), String> {
+    use aurion_cart_uk::golden::{cases, source_is_cited};
+    let cases = cases();
+    ensure!(!cases.is_empty(), "the UK cartridge has no golden case");
+    let mut seen = std::collections::BTreeSet::new();
+    for case in cases {
+        ensure!(seen.insert(case.id), "{} is listed twice", case.id);
+        ensure!(
+            source_is_cited(case.source),
+            "{} cites no research source: {:?}",
+            case.id,
+            case.source
+        );
+    }
+    // The check can see: an uncited or a vaguely cited case is refused.
+    for bad in ["", "CONSTRUCTED", "CONSTRUCTED from memory", "see the research"] {
+        ensure!(!source_is_cited(bad), "{bad:?} was accepted as a source");
+    }
+    Ok(())
 }

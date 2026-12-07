@@ -136,6 +136,16 @@ pub fn pin_pack_set(
                 params![next, audit_seq],
             )
             .map_err(store)?;
+        for rule in &data.checklist {
+            let stored = rule.params.as_ref().map(|value| value.to_string());
+            unit.sql()
+                .execute(
+                    "INSERT INTO l3_checklist_rule (pin_set_id, item_id, kind, label_key, params) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![next, rule.item_id, rule.kind, rule.label_key, stored],
+                )
+                .map_err(store)?;
+        }
         for pack in packs {
             unit.sql()
                 .execute(
@@ -153,6 +163,54 @@ pub fn pin_pack_set(
             audit_seq,
         })
     })
+}
+
+/// `l3.rate_tables.pinned_checklist_rules` (S14): the checklist rules copied into the vault by the
+/// newest pin set, in the order the pack lists them. Empty for a vault with no pin set. Writes
+/// nothing.
+///
+/// # Errors
+/// `Store` when the vault cannot be read.
+pub fn pinned_checklist_rules(
+    ledger: &(impl aurion_l1_ledger::LedgerRead + ?Sized),
+) -> Result<Vec<crate::book_data::ChecklistItem>, RateError> {
+    let store = |error: rusqlite::Error| RateError::Store(error.to_string());
+    let mut statement = ledger
+        .read_sql()
+        .prepare(
+            "SELECT item_id, kind, label_key, params FROM l3_checklist_rule \
+             WHERE pin_set_id = (SELECT MAX(pin_set_id) FROM l3_pin_set) ORDER BY rowid",
+        )
+        .map_err(store)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, Option<String>>(3)?,
+            ))
+        })
+        .map_err(store)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(store)?;
+    rows.into_iter()
+        .map(|(item_id, kind, label_key, params)| {
+            let params = match params {
+                None => None,
+                Some(text) => Some(
+                    serde_json::from_str(&text)
+                        .map_err(|error| RateError::Store(error.to_string()))?,
+                ),
+            };
+            Ok(crate::book_data::ChecklistItem {
+                item_id,
+                kind,
+                label_key,
+                params,
+            })
+        })
+        .collect()
 }
 
 /// The one national pack of a set; a set with none, several, or a cartridge
@@ -310,6 +368,48 @@ mod tests {
                 |row| row.get(0),
             )
             .expect("a count")
+    }
+
+    const CHECKLIST: &[u8] = br#"{"items":[
+        {"item_id":"uk.unallocated","kind":"UnallocatedPayment","label_key":"uk.note.unallocated"},
+        {"item_id":"uk.bills","kind":"UnpaidBillWindow","label_key":"uk.bills","parameters":{"days":60}}]}"#;
+
+    #[test]
+    fn a_pin_copies_the_checklist_rules_and_a_vault_with_no_pin_has_none() {
+        let mut b = bench();
+        assert_eq!(
+            pinned_checklist_rules(&b.ledger).expect("reads"),
+            Vec::new()
+        );
+        let dir = tempfile::tempdir().expect("a directory");
+        let file = PackBuilder::new(TP_ID, "national", 1)
+            .file("data/chart.json", "chart_template", CHART)
+            .file("data/rules.json", "rules", RULES_1)
+            .file("data/policy.json", "ledger_policy", POLICY_SAME)
+            .file("data/checklist.json", "checklist_rules", CHECKLIST)
+            .write(dir.path(), "pack.aurpack");
+        let pack = verify_pack_with_keys(&file, &trusted_for_tests(), &compiled_cartridges())
+            .expect("valid");
+        pin_pack_set(
+            &mut b.ledger,
+            b.book,
+            &[pack],
+            &b.actor,
+            at("2030-01-02T09:00:00Z"),
+        )
+        .expect("pinned");
+        let rules = pinned_checklist_rules(&b.ledger).expect("reads");
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0].kind, "UnallocatedPayment");
+        assert_eq!(rules[0].params, None);
+        assert_eq!(rules[1].params, Some(json!({"days": 60})));
+        assert!(
+            b.ledger
+                .sqlite()
+                .execute("UPDATE l3_checklist_rule SET kind = 'x'", [])
+                .is_err(),
+            "the rule rows are insert-only"
+        );
     }
 
     #[test]

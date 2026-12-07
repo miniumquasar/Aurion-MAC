@@ -79,6 +79,8 @@ pub struct ChecklistItem {
     pub item_id: String,
     pub kind: String,
     pub label_key: String,
+    /// The rule's `parameters` object, when the pack gives one (S14).
+    pub params: Option<Value>,
 }
 
 /// A tracking category a pack declares.
@@ -189,6 +191,7 @@ pub fn pack_book_data(pack: &VerifiedPack) -> Result<PackBookData, PackError> {
                 item_id: text(item, "item_id")?,
                 kind: text(item, "kind")?,
                 label_key: text(item, "label_key")?,
+                params: item.get("parameters").filter(|p| !p.is_null()).cloned(),
             });
         }
     }

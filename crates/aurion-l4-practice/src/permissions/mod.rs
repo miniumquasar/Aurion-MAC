@@ -207,6 +207,7 @@ pub fn audit_action_specs() -> Vec<AuditActionSpec> {
         "SCHEMA_MIGRATED",
         "USER_CHANGED",
         "BLOBS_CLEANED",
+        "AUDIT_EXPORTED",
     ]
     .iter()
     .map(|code| AuditActionSpec::Action {

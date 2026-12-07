@@ -131,6 +131,7 @@ fn l4_declares_the_audit_codes_of_the_vault_lifecycle_from_s03() {
             "SCHEMA_MIGRATED",
             "USER_CHANGED",
             "BLOBS_CLEANED",
+            "AUDIT_EXPORTED",
         ]
     );
 }

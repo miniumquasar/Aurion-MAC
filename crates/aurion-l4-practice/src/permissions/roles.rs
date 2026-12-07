@@ -51,6 +51,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::OpenAttachment
         | C::ListAttachments
         | C::CheckAttachments
+        | C::BuildChecklist
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
@@ -86,6 +87,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         C::SetLockDate
         | C::CloseYear
         | C::TransitionStatutoryPeriod
+        | C::CloseMonth
+        | C::ExportAuditTrail
         | C::ReopenReconciliation => REVIEWER_OR_OWNER,
         // The Owner's acts.
         C::CreateFiscalYear

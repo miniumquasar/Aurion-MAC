@@ -909,7 +909,12 @@ fn only_the_vault_commands_are_routed_before_the_registry_and_each_has_its_pre_s
     assert!(
         CommandName::ALL
             .iter()
-            .all(|name| env.commands.is_registered(*name) || *name == CommandName::Selfcheck)
+            .all(|name| env.commands.is_registered(*name)
+                || matches!(
+                    name,
+                    // Registered by `aurion-l5-review` (S14, D-149).
+                    CommandName::Selfcheck | CommandName::BuildChecklist | CommandName::CloseMonth
+                ))
     );
 }
 
@@ -1360,5 +1365,80 @@ fn the_result_of_the_last_closing_snapshot_is_read_into_the_next_session() {
         env.commands.sessions[&fourth.session_id].last_close(),
         &CloseSnapshotRecord::Succeeded,
         "a good close replaces the failure"
+    );
+}
+
+#[test]
+fn export_audit_trail_writes_a_verifiable_file_and_a_detached_digest_and_records_it() {
+    use super::handlers_s14::AuditTrailExportView;
+    let mut env = env();
+    let view = env.create("A.aurion").session;
+    env.seed(&view);
+    let out = env.path("trail.jsonl");
+    let first: AuditTrailExportView = env.run(
+        &view,
+        CommandName::ExportAuditTrail,
+        json!({"save_to": out.display().to_string()}),
+    );
+    let text = fs::read_to_string(&out).unwrap();
+    let detached = fs::read_to_string(env.path("trail.jsonl.sha256")).unwrap();
+    assert!(detached.ends_with("  trail.jsonl\n"), "{detached:?}");
+    assert!(detached.starts_with(&first.file_sha256));
+    let verified = aurion_l1_ledger::audit::verify_trail_text(&text, &detached);
+    assert!(verified.ok(), "{verified:?}");
+    assert_eq!(i64::from(first.row_count), text.lines().count() as i64 - 1);
+    // The export is recorded, after the file was written: the file does not hold its own row.
+    let actions = env.actions(&view);
+    assert_eq!(
+        actions.last().map(|(action, _)| action.as_str()),
+        Some("AUDIT_EXPORTED")
+    );
+    assert!(!text.contains("AUDIT_EXPORTED"));
+    // A path that exists is never overwritten, and nothing more is recorded.
+    let again: Result<AuditTrailExportView, _> = env.call(
+        Some(&view.session_id),
+        CommandName::ExportAuditTrail,
+        json!({"save_to": out.display().to_string()}),
+    );
+    assert_eq!(error_code(again), "TargetExists");
+    assert_eq!(env.actions(&view).len(), actions.len());
+    // The next export holds the row of the first.
+    let second_out = env.path("trail2.jsonl");
+    let second: AuditTrailExportView = env.run(
+        &view,
+        CommandName::ExportAuditTrail,
+        json!({"save_to": second_out.display().to_string()}),
+    );
+    assert_eq!(second.row_count, first.row_count + 1);
+    assert!(fs::read_to_string(&second_out).unwrap().contains("AUDIT_EXPORTED"));
+}
+
+#[test]
+fn the_backup_age_setting_takes_whole_days_and_the_facts_read_it() {
+    use super::handlers_s14::{BACKUP_MAX_AGE_DEFAULT_DAYS, close_facts};
+    let mut env = env();
+    let view = env.create("A.aurion").session;
+    let save = |env: &mut Env, value: &str| {
+        env.call::<MasterDataReceipt>(
+            Some(&view.session_id),
+            CommandName::SaveVaultSetting,
+            json!({"change": {"kind": "setting", "key": "close.backup_max_age_days", "value": value}}),
+        )
+    };
+    for bad in ["0", "-3", "012", "3651", "x", "", "7.5"] {
+        assert_eq!(error_code(save(&mut env, bad)), "SettingInvalid", "{bad:?}");
+    }
+    assert_eq!(
+        close_facts(&env.commands.sessions[&view.session_id])
+            .unwrap()
+            .backup_max_age_days,
+        BACKUP_MAX_AGE_DEFAULT_DAYS
+    );
+    save(&mut env, "14").expect("saves");
+    assert_eq!(
+        close_facts(&env.commands.sessions[&view.session_id])
+            .unwrap()
+            .backup_max_age_days,
+        14
     );
 }

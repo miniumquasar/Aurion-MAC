@@ -31,6 +31,7 @@ mod handlers_s08;
 mod handlers_s09;
 mod handlers_s12;
 mod handlers_s13;
+mod handlers_s14;
 mod selfcheck;
 pub mod vault;
 
@@ -206,6 +207,12 @@ pub enum CommandName {
     CheckAttachments,
     /// Removes the unreferenced blobs; Owner only (S13).
     CleanUnreferencedBlobs,
+    /// Builds the month-end checklist from stored data (S14).
+    BuildChecklist,
+    /// Closes a month: moves the lock date to its end when no checklist item fails (S14).
+    CloseMonth,
+    /// Writes the audit trail as a file with a detached SHA-256 (S14).
+    ExportAuditTrail,
 }
 
 impl CommandName {
@@ -291,6 +298,9 @@ impl CommandName {
         CommandName::ListAttachments,
         CommandName::CheckAttachments,
         CommandName::CleanUnreferencedBlobs,
+        CommandName::BuildChecklist,
+        CommandName::CloseMonth,
+        CommandName::ExportAuditTrail,
     ];
 
     /// The name as it is written on the channel.
@@ -376,6 +386,9 @@ impl CommandName {
             CommandName::ListAttachments => "list_attachments",
             CommandName::CheckAttachments => "check_attachments",
             CommandName::CleanUnreferencedBlobs => "clean_unreferenced_blobs",
+            CommandName::BuildChecklist => "build_checklist",
+            CommandName::CloseMonth => "close_month",
+            CommandName::ExportAuditTrail => "export_audit_trail",
         }
     }
 
@@ -467,6 +480,9 @@ impl CommandName {
             | CommandName::OpenAttachment
             | CommandName::CheckAttachments
             | CommandName::CleanUnreferencedBlobs
+            | CommandName::BuildChecklist
+            | CommandName::CloseMonth
+            | CommandName::ExportAuditTrail
             | CommandName::ReproduceDocument => None,
         }
     }
@@ -900,6 +916,10 @@ mod s12_tests;
 pub use self::handlers_s13::{
     AttachFileArgs, BlobCheckView, BlobProblemView, BlobRemovalView, CheckAttachmentsArgs, CleanBlobsArgs,
     ListAttachmentsArgs, OpenAttachmentArgs, OpenedAttachmentView,
+};
+pub use self::handlers_s14::{
+    AuditTrailExportView, BACKUP_MAX_AGE_DEFAULT_DAYS, BACKUP_MAX_AGE_KEY, CloseFacts,
+    ExportAuditTrailArgs, close_facts,
 };
 pub use self::vault::ListVaultsArgs;
 

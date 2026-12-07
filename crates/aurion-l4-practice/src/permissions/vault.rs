@@ -233,6 +233,14 @@ fn setting_value_is_valid(key: &str, value: &str) -> Result<(), CommandError> {
                 Err(invalid())
             }
         }
+        "close.backup_max_age_days" => {
+            let days = value.parse::<u32>().ok().filter(|days| (1..=3650).contains(days));
+            if days.is_some() && !value.starts_with('0') && !value.starts_with('+') {
+                Ok(())
+            } else {
+                Err(invalid())
+            }
+        }
         "coder_narrative_key" | "coder_amount_band" => {
             if value.trim().is_empty() {
                 Err(invalid())

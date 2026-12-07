@@ -373,6 +373,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "list_attachments",
             "check_attachments",
             "clean_unreferenced_blobs",
+            "build_checklist",
+            "close_month",
+            "export_audit_trail",
         ]
     );
     for name in CommandName::ALL {
@@ -424,6 +427,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::ListPacks
                 | CommandName::PackInfo
                 | CommandName::ListVaults
+                // Registered by `aurion-l5-review` (S14, D-149), tested there.
+                | CommandName::BuildChecklist
+                | CommandName::CloseMonth
         ) {
             continue;
         }

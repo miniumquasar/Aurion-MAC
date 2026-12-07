@@ -772,7 +772,9 @@ pub fn inv_a05(_slice: Slice) -> Result<(), String> {
         sales.bench.count("SELECT COUNT(*) FROM l2_contact")? == contacts_before + 1,
         "the own-prefix write did not commit with the reversal"
     );
-    sales.after_commit()
+    sales.after_commit()?;
+    // From S36: inside a unit tagged L5, a write to an l1_ table is refused.
+    crate::s36_checks::a05_extension()
 }
 
 fn refusal<T: std::fmt::Debug>(

@@ -139,6 +139,7 @@ fn an_edited_approval_posts_an_amber_document_and_one_learning_record() {
         tax_code_id: Some(code),
         contact_id: None,
         narrative: "Changed".to_owned(),
+        rule_id: None,
         tracking: Vec::new(),
     };
     let done = approve_with(&mut b, id, Some(edit.clone())).expect("approves");
@@ -256,6 +257,7 @@ fn a_failed_learning_write_leaves_no_document_no_transition_and_no_audit_row() {
         tax_code_id: Some(code),
         contact_id: None,
         narrative: "Changed".to_owned(),
+        rule_id: None,
         tracking: Vec::new(),
     };
     assert!(approve_with(&mut b, id, Some(edit)).is_err());

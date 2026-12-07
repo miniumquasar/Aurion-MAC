@@ -1012,6 +1012,7 @@ pub fn inv_v07(_slice: Slice) -> Result<(), String> {
     let highest = aurion_l1_ledger::migration_units()
         .into_iter()
         .chain(aurion_l4_practice::commands::migration_units())
+        .chain(aurion_l5_review::migration_units())
         .map(|unit| unit.number)
         .max()
         .ok_or("no migration is registered")?;

@@ -5,6 +5,7 @@ import type { DrillRequest, ScreenProps } from "./App";
 import { send } from "./channel";
 import type { AccountRecord } from "./generated/AccountRecord";
 import type { DocumentRecord } from "./generated/DocumentRecord";
+import { colourText } from "./colours";
 import type { DrillReport } from "./generated/DrillReport";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
@@ -282,6 +283,7 @@ function DocumentView({
   const reverses = document.reverses_document_id === undefined ? undefined : byDocument.get(document.reverses_document_id);
   const reversedBy = document.reversed_by === undefined ? undefined : byDocument.get(document.reversed_by);
   const marks = [
+    colourText(document.colour),
     document.reversal ? `reversal of ${reverses === undefined ? "a journal" : documentName(reverses)}` : "",
     document.reversed_by === undefined ? "" : `reversed by ${reversedBy === undefined ? "a journal" : documentName(reversedBy)}`,
   ]

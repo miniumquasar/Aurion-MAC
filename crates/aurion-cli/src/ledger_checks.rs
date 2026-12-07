@@ -1140,7 +1140,8 @@ pub fn inv_l13(_slice: Slice) -> Result<(), String> {
         event.action.as_str(),
         event.actor
     );
-    Ok(())
+    // From S36: a command in the name of a proposer is refused and nothing is written.
+    crate::s36_checks::l13_extension()
 }
 
 /// INV-L14 commit_is_idempotent: committing J2 twice with K1 posts one

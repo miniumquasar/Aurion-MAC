@@ -22,7 +22,7 @@ mod roles;
 mod users;
 mod vault;
 
-pub use self::roles::{ActFacts, LockMove, authorize_act, roles_of};
+pub use self::roles::{ActFacts, LockMove, authorize_act, proposer_may, roles_of};
 pub use self::users::{
     UserInput, UserState, UserView, add_user, change_passphrase, disable_user, list_users,
     remove_key_slot, set_role, use_floor_kdf,

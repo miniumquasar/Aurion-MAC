@@ -47,6 +47,7 @@ pub(crate) fn payload(bench: &Bench) -> ProposalPayload {
         tax_code_id: None,
         contact_id: None,
         narrative: "Stationery".to_owned(),
+        rule_id: None,
         tracking: Vec::new(),
     }
 }
@@ -215,5 +216,35 @@ fn the_colour_comes_from_the_decision_alone() {
     assert_eq!(
         colour_of(&facts(&b, Origin::Model, Decision::AcceptedUnchanged)),
         Colour::Green
+    );
+}
+
+#[test]
+fn from_json_names_every_forbidden_field_and_accepts_the_classification_fields() {
+    let b = bench();
+    let account = b.account("5000").to_string();
+    for extra in [
+        r#""amount_minor":"1000""#,
+        r#""confidence":0.9"#,
+        r#""score":1"#,
+        r#""probability":0.5"#,
+        r#""reference_date":"2030-01-01""#,
+        r#""reference_date_override":"2030-01-01""#,
+    ] {
+        let text = format!(r#"{{"account_id":"{account}",{extra}}}"#);
+        assert_eq!(
+            ProposalPayload::from_json(&text).expect_err("refused").code(),
+            "ForbiddenField",
+            "{extra}"
+        );
+    }
+    let ok = format!(r#"{{"account_id":"{account}","narrative":"x","rule_id":"r1"}}"#);
+    assert_eq!(
+        ProposalPayload::from_json(&ok).expect("reads").rule_id.as_deref(),
+        Some("r1")
+    );
+    assert_eq!(
+        ProposalPayload::from_json("[1]").expect_err("refused").code(),
+        "ShapeInvalid"
     );
 }

@@ -36,6 +36,24 @@ pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write)
                 2
             }
         },
+        // A demonstration vault to open in the application (development only).
+        #[cfg(feature = "test-fixtures")]
+        ["demo-vault", destination] => {
+            match crate::s36_checks::write_demo_vault(std::path::Path::new(destination)) {
+                Ok(()) => {
+                    let _ = writeln!(
+                        stdout,
+                        "wrote {destination}; open it with the passphrase {}",
+                        crate::s36_checks::DEMO_PASSPHRASE
+                    );
+                    0
+                }
+                Err(cause) => {
+                    let _ = writeln!(stderr, "{cause}");
+                    2
+                }
+            }
+        }
         // The second process of the vault rows and scripts; not for people.
         #[cfg(feature = "test-fixtures")]
         ["vault-child", rest @ ..] => crate::vault_child::run(rest, stdout, stderr),

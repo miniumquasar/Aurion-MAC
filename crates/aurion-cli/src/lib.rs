@@ -25,6 +25,8 @@ pub mod s11_checks;
 pub mod s12_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod s14_checks;
+#[cfg(feature = "test-fixtures")]
+pub mod s36_checks;
 pub mod uk_checks;
 pub mod registry;
 #[cfg(feature = "test-fixtures")]

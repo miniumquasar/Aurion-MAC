@@ -1,0 +1,27 @@
+{
+  "script": "s36-queue-colours",
+  "note": "A vault with the chart CH and a zero-rate tax code T0, on 2030-03-05. One journal by hand (Purple). Five uncoded bank lines, each with one proposal: A rent 450.00 (rule) approved unchanged, B stationery 120.00 (model) edited to account 5000 then approved, C parking 30.00 rejected with a reason, D coffee 10.00 coded by hand (its proposal is superseded), E pens 5.00 dated 2030-02-10 (the lock date moves to 2030-02-28 and its proposal expires).",
+  "approve_expired": "ProposalNotPending",
+  "approve_superseded": "ProposalNotPending",
+  "approved_edited": "ApprovedEdited Amber",
+  "approved_unchanged": "Approved Green",
+  "authored_colours": ["Purple"],
+  "colours": { "Amber": 1, "Green": 1, "Purple": 2 },
+  "documents_after_three_decisions": 3,
+  "learning_records": 1,
+  "locked_date": "Expired",
+  "pending_at_end": 0,
+  "posted_directly": "Superseded",
+  "proposal_decided_rows": 5,
+  "queue_at_start": [
+    "2030-02-10 -5.00 PENS",
+    "2030-03-04 -450.00 RENT MARCH",
+    "2030-03-05 -120.00 STATIONERY",
+    "2030-03-06 -30.00 PARKING",
+    "2030-03-07 -10.00 COFFEE"
+  ],
+  "reference_date_payload": "ForbiddenField",
+  "reject_without_reason": "ReasonRequired",
+  "rejected": "Rejected",
+  "trial_balance_sum": 0
+}

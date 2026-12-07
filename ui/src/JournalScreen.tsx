@@ -6,6 +6,7 @@ import { send, today } from "./channel";
 import type { AccountRecord } from "./generated/AccountRecord";
 import type { CommitReceiptRecord } from "./generated/CommitReceiptRecord";
 import type { DocumentRecord } from "./generated/DocumentRecord";
+import { colourText } from "./colours";
 import type { DraftRecord } from "./generated/DraftRecord";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
@@ -547,6 +548,7 @@ export function JournalScreen({ active, titleId }: ScreenProps) {
                   key={document.document_id}
                   document={document}
                   marks={[
+                    colourText(document.colour),
                     document.reversal ? `reversal of ${reverses === undefined ? "a journal" : documentName(reverses)}` : "",
                     document.reversed_by === undefined
                       ? ""

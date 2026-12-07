@@ -142,6 +142,36 @@ pub struct ProposalPayload {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(type = "Array<string>", optional)]
     pub tracking: Vec<TrackingValueId>,
+    /// The rule that made the proposal (S37); none for a fixture proposal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub rule_id: Option<String>,
+}
+
+impl ProposalPayload {
+    /// Reads a payload from JSON text. A field that is not one of the classification fields (an
+    /// amount, a confidence, a score, a probability, a reference date or anything else) is
+    /// `ForbiddenField`; nothing is made (D-65, D-195).
+    ///
+    /// # Errors
+    /// `ForbiddenField` for an unknown field, `ShapeInvalid` for any other malformed payload.
+    pub fn from_json(text: &str) -> Result<ProposalPayload, ProposalError> {
+        let value: serde_json::Value =
+            serde_json::from_str(text).map_err(|_| LedgerError::ShapeInvalid)?;
+        let fields = value.as_object().ok_or(LedgerError::ShapeInvalid)?;
+        const KNOWN: [&str; 6] = [
+            "account_id",
+            "tax_code_id",
+            "contact_id",
+            "narrative",
+            "tracking",
+            "rule_id",
+        ];
+        if fields.keys().any(|name| !KNOWN.contains(&name.as_str())) {
+            return Err(ProposalError::ForbiddenField);
+        }
+        serde_json::from_value(value).map_err(|_| LedgerError::ShapeInvalid.into())
+    }
 }
 
 /// Where a proposal stands. Pending moves once to one of the others and never back.
@@ -227,6 +257,8 @@ pub enum ProposalError {
     LineAlreadyMatched,
     /// The proposal does not exist.
     NotFound,
+    /// A payload carries a field that is not a classification field.
+    ForbiddenField,
 }
 
 impl ProposalError {
@@ -240,6 +272,7 @@ impl ProposalError {
             ProposalError::ReasonRequired => "ReasonRequired".to_owned(),
             ProposalError::LineAlreadyMatched => "LineAlreadyMatched".to_owned(),
             ProposalError::NotFound => "NotFound".to_owned(),
+            ProposalError::ForbiddenField => "ForbiddenField".to_owned(),
         }
     }
 }

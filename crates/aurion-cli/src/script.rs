@@ -63,6 +63,7 @@ pub const SCRIPTS: &[&str] = &[
     "s14-toy-month-close",
     "s14-trail-verify",
     "conformance-uk",
+    "s36-queue-colours",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -96,6 +97,7 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s14-toy-month-close" => Some(compare(GOLDEN_S14_TOY, s14::toy_month_close)),
         "s14-trail-verify" => Some(compare(GOLDEN_S14_TRAIL, s14::trail_verify)),
         "conformance-uk" => Some(compare(GOLDEN_CONFORMANCE_UK, s14::conformance_uk)),
+        "s36-queue-colours" => Some(compare(GOLDEN_S36_QUEUE, s36::queue_colours)),
         _ => None,
     }
 }
@@ -132,6 +134,7 @@ mod s11;
 mod s12;
 mod s13;
 mod s14;
+mod s36;
 
 /// The golden files of the S12 scripts, worked by hand from the opening file and the pattern of
 /// the 200 bank lines (never from the program's output).
@@ -144,6 +147,7 @@ const GOLDEN_S13_ISOLATION: &str = include_str!("../golden/s13-two-vault-isolati
 const GOLDEN_S13_VERIFY: &str = include_str!("../golden/s13-attachment-verify.json");
 const GOLDEN_S13_MISSING: &str = include_str!("../golden/s13-missing-blob.json");
 const GOLDEN_S14_TOY: &str = include_str!("../golden/s14-toy-month-close.json");
+const GOLDEN_S36_QUEUE: &str = include_str!("../golden/s36-queue-colours.json");
 const GOLDEN_S14_TRAIL: &str = include_str!("../golden/s14-trail-verify.json");
 const GOLDEN_CONFORMANCE_UK: &str = include_str!("../golden/conformance-uk.json");
 
@@ -1413,7 +1417,8 @@ mod tests {
                 "s13-missing-blob",
                 "s14-toy-month-close",
                 "s14-trail-verify",
-                "conformance-uk"
+                "conformance-uk",
+                "s36-queue-colours"
             ]
         );
     }
@@ -1486,6 +1491,12 @@ mod tests {
         for name in ["s13-two-vault-isolation", "s13-attachment-verify", "s13-missing-blob"] {
             assert_eq!(run(name), Some(Vec::new()), "{name}");
         }
+    }
+
+    #[test]
+    fn the_s36_script_matches_its_golden_file() {
+        let _one_at_a_time = crate::vault_child::one_at_a_time();
+        assert_eq!(run("s36-queue-colours"), Some(Vec::new()));
     }
 
     #[test]

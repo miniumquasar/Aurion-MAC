@@ -61,3 +61,49 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     proposal::register(commands)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::Path;
+
+    fn sources(dir: &Path, found: &mut Vec<(String, String)>) {
+        for entry in fs::read_dir(dir).expect("reads the folder").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                sources(&path, found);
+            } else if path.extension().is_some_and(|ext| ext == "rs") {
+                let text = fs::read_to_string(&path).expect("reads a source file");
+                found.push((path.display().to_string(), text));
+            }
+        }
+    }
+
+    /// From S36: `close` uses no item of `proposal`, `matcher` or `signoff`. The close of a month
+    /// is built from stored data alone and works with no proposal in the vault.
+    #[test]
+    fn close_uses_no_item_of_proposal_matcher_or_signoff() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found = Vec::new();
+        sources(&root.join("close"), &mut found);
+        found.push((
+            "close.rs".to_owned(),
+            fs::read_to_string(root.join("close.rs")).expect("reads close.rs"),
+        ));
+        assert!(found.len() > 5, "the close sources were not found");
+        for (name, text) in found {
+            for (number, line) in text.lines().enumerate() {
+                let code = line.split("//").next().unwrap_or("");
+                for module in ["proposal", "matcher", "signoff"] {
+                    assert!(
+                        !code.contains(&format!("{module}::"))
+                            && !code.contains(&format!("crate::{module}"))
+                            && !code.contains(&format!("super::{module}")),
+                        "{name}:{} uses {module}: {line}",
+                        number + 1
+                    );
+                }
+            }
+        }
+    }
+}

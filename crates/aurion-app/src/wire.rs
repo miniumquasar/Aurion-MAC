@@ -23,6 +23,7 @@ use aurion_l4_practice::commands::{
     OpenedAttachmentView,
 };
 use aurion_l5_review::close::{BuildChecklistArgs, Checklist, CloseMonthArgs, MonthClosedView};
+use aurion_l5_review::proposal::Colour;
 use aurion_l4_practice::import_opening::OpeningImportResult;
 use aurion_l4_practice::library::VaultEntry;
 use aurion_l1_ledger::chart::{self, Account, AccountId, AccountInput};
@@ -442,7 +443,7 @@ pub enum CommandResult {
     /// The answer of `list_queue`.
     ProposalQueue(aurion_l5_review::proposal::ProposalQueue),
     /// The answer of `view_proposal`.
-    Proposal(aurion_l5_review::proposal::ProposalView),
+    Proposal(Box<aurion_l5_review::proposal::ProposalView>),
     /// The answer of `approve`.
     Approved(aurion_l5_review::proposal::ApprovedView),
     /// The answer of `reject`.
@@ -782,6 +783,9 @@ pub struct DocumentRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub reversed_by: Option<String>,
+    /// The provenance colour: Purple when a person wrote it, Green when a person accepted a
+    /// proposal as it was, Amber when a person edited it first. Computed from the stored facts.
+    pub colour: Colour,
     /// The lines, each amount in its column.
     pub lines: Vec<JournalLine>,
 }
@@ -1274,6 +1278,7 @@ impl DocumentRecord {
     /// The document with its amounts at `exponent` places: a posted line
     /// carries minor units of the book's base currency and no code.
     fn of_view(document: DocumentView, exponent: u8) -> Result<Self, CommandFailure> {
+        let colour = aurion_l5_review::proposal::colour_of(&document.provenance);
         let header = document.intent.header;
         Ok(DocumentRecord {
             document_id: document.document_id.to_string(),
@@ -1284,6 +1289,7 @@ impl DocumentRecord {
             reversal: header.reversal,
             reverses_document_id: header.reverses_document_id.map(|id| id.to_string()),
             reversed_by: document.reversed_by.map(|id| id.to_string()),
+            colour,
             lines: document
                 .intent
                 .lines
@@ -1875,7 +1881,7 @@ impl CommandResult {
             CommandName::CloseMonth => CommandResult::MonthClosed(read(outcome)?),
             CommandName::ExportAuditTrail => CommandResult::AuditTrailExport(read(outcome)?),
             CommandName::ListQueue => CommandResult::ProposalQueue(read(outcome)?),
-            CommandName::ViewProposal => CommandResult::Proposal(read(outcome)?),
+            CommandName::ViewProposal => CommandResult::Proposal(Box::new(read(outcome)?)),
             CommandName::Approve => CommandResult::Approved(read(outcome)?),
             CommandName::Reject => CommandResult::Rejected(read(outcome)?),
             CommandName::ApplyLedgerPolicy
@@ -2188,12 +2194,13 @@ mod tests {
                     reversal: true,
                     reverses_document_id: Some("7".to_owned()),
                     reversed_by: None,
+                    colour: Colour::Purple,
                     lines: vec![line("1", "", "6800.00", "")],
                 }]),
                 json!({"result": "document_list", "value": [{
                     "document_id": "8", "journal_code": "GJ", "number": 5,
                     "date": "2030-02-01", "narrative": "Opening", "reversal": true,
-                    "reverses_document_id": "7", "lines": [
+                    "reverses_document_id": "7", "colour": "purple", "lines": [
                         {"account_id": "1", "debit": "", "credit": "6800.00", "narrative": ""}]}]}),
             ),
         ];
@@ -2765,6 +2772,7 @@ mod tests {
                 reversal: true,
                 reverses_document_id: Some("7".to_owned()),
                 reversed_by: None,
+                colour: Colour::Purple,
                 lines: vec![line("1", "", "6800.00", ""), line("2", "6800.00", "", "x")],
             }]))
         );

@@ -25,4 +25,8 @@ narrative: string,
 /**
  * The tracking values on the line.
  */
-tracking?: Array<string>, };
+tracking?: Array<string>, 
+/**
+ * The rule that made the proposal (S37); none for a fixture proposal.
+ */
+rule_id?: string, };

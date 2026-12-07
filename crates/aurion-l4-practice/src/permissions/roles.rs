@@ -193,3 +193,11 @@ pub fn authorize_act(session: &Session, facts: &ActFacts) -> Result<(), CommandE
     }
     Ok(())
 }
+
+/// Whether a proposer (a rule or a model) may run `command`: never. A proposer holds no session
+/// and no role; its one act, `l5.proposal.create_proposal`, is a library call and not a command,
+/// so a command dispatched in its name is refused whatever it is (INV-R06, INV-L13).
+#[must_use]
+pub fn proposer_may(_command: CommandName) -> bool {
+    false
+}

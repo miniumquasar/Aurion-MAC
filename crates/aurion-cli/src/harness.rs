@@ -13,6 +13,18 @@ use aurion_l4_practice::commands::{InvariantKind, InvariantRow};
 
 use crate::registry::{INVARIANT_IDS, REGISTRY};
 
+/// Whether a row first due at `first` is due when the build is at `slice`. The slices S15 to S35
+/// (the other countries' cartridges) are not built: the owner chose the United Kingdom cartridge
+/// only (2026-12-07), so a row first due in one of them stays pending until its cartridge exists.
+#[must_use]
+pub fn is_due(first: &str, slice: Slice) -> bool {
+    let Some(first) = Slice::parse(first) else {
+        return false;
+    };
+    let skipped = first >= Slice(15) && first <= Slice(35);
+    first <= slice && !skipped
+}
+
 /// A slice id, `S00` to `S99`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Slice(u8);
@@ -104,7 +116,10 @@ const LEDGER_ALL: [Binding; LEDGER_PERIOD.len() + crate::pack_checks::BINDINGS.l
 const LEDGER_S11: [Binding; LEDGER_ALL.len() + crate::release_checks::BINDINGS.len()] =
     joined(&LEDGER_ALL, crate::release_checks::BINDINGS);
 #[cfg(feature = "test-fixtures")]
-const LEDGER_BINDINGS: &[Binding] = &LEDGER_S11;
+const LEDGER_S36: [Binding; LEDGER_S11.len() + crate::s36_checks::BINDINGS.len()] =
+    joined(&LEDGER_S11, crate::s36_checks::BINDINGS);
+#[cfg(feature = "test-fixtures")]
+const LEDGER_BINDINGS: &[Binding] = &LEDGER_S36;
 #[cfg(not(feature = "test-fixtures"))]
 const LEDGER_BINDINGS: &[Binding] = &[];
 
@@ -273,7 +288,7 @@ pub fn structure_faults(tables: &Tables, slice: Slice) -> Vec<String> {
     }
 
     for row in tables.registry {
-        let due = Slice::parse(row.first).is_some_and(|first| first <= slice);
+        let due = is_due(row.first, slice);
         if due && row.kind == InvariantKind::Runtime && !bound.contains(row.id) {
             faults.push(format!(
                 "{} is due at {} and has no check bound",

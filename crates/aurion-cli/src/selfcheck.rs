@@ -247,7 +247,7 @@ pub fn run_tables(tables: &Tables, app_dir: &Path) -> Outcome {
         let result = match &slice {
             Err(error) => Err(error.clone()),
             Ok(current) => {
-                let due = Slice::parse(row.first).is_some_and(|first| first <= *current);
+                let due = crate::harness::is_due(row.first, *current);
                 if !due {
                     Ok(SelfcheckStatus::Pending)
                 } else {

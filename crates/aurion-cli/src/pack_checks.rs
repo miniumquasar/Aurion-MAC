@@ -924,7 +924,10 @@ pub fn inv_c04(_slice: Slice) -> Result<(), String> {
 
 /// INV-C12 reference_date_override_is_human_only_and_audited.
 pub fn inv_c12(_slice: Slice) -> Result<(), String> {
-    c12()
+    c12()?;
+    // From S36: a proposal payload with a reference-date field is refused; an approved document
+    // carries no override.
+    crate::s36_checks::c12_extension()
 }
 
 /// Two tests that run the same rows must not run at once: both open the vault of the same name.

@@ -1,0 +1,16 @@
+{
+  "script": "s37-blue-guardrail",
+  "note": "The rent rule: two human approvals of the contact Landlord, each 450.00 to account 5000, then a new RENT line of 455.00 proposed from the rule. The base case is Blue and its batch is released. Each fault breaks one condition of the guardrail: the approved document is Green, not Blue, and a batch holding it with a clear companion is refused whole.",
+  "base_failed": [],
+  "base_batch": "released",
+  "base_colour": "blue",
+  "faults": {
+    "one prior approval": {"failed": ["rule_history"], "colour": "green", "batch": "UnitRefused"},
+    "a later approval to another account": {"failed": ["rule_history"], "colour": "green", "batch": "UnitRefused"},
+    "a new contact": {"failed": ["rule_history", "known_contact", "tax_treatment", "amount"], "colour": "green", "batch": "UnitRefused"},
+    "the contact changed after the last approval": {"failed": ["tax_treatment"], "colour": "green", "batch": "UnitRefused"},
+    "an amount outside the band": {"failed": ["amount"], "colour": "green", "batch": "UnitRefused"},
+    "a duplicate": {"failed": ["no_duplicate"], "colour": "green", "batch": "UnitRefused"}
+  },
+  "locked_period": "Expired"
+}

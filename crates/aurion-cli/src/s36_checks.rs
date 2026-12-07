@@ -65,7 +65,7 @@ fn money(text: &str) -> MoneyText {
     }
 }
 
-fn date_of(text: &str) -> Result<aurion_l1_ledger::Date, String> {
+pub(crate) fn date_of(text: &str) -> Result<aurion_l1_ledger::Date, String> {
     text.parse().map_err(|error| format!("{text} is not a date: {error}"))
 }
 
@@ -74,12 +74,12 @@ fn key(text: &str) -> Result<aurion_l1_ledger::posting::IdempotencyKey, String> 
 }
 
 /// A vault with the chart CH, a zero-rate tax code T0 and the Owner signed in, on 2030-03-05.
-struct World {
-    lab: Lab,
-    t0: TaxCodeId,
+pub(crate) struct World {
+    pub(crate) lab: Lab,
+    pub(crate) t0: TaxCodeId,
 }
 
-fn world() -> Result<World, String> {
+pub(crate) fn world() -> Result<World, String> {
     let mut lab = Lab::new(None)?;
     lab.at("2030-03-05T09:00:00Z")?;
     let tax = lab.account("2200")?;
@@ -116,7 +116,7 @@ fn world() -> Result<World, String> {
 
 impl World {
     /// A statement line on the bank account 1000.
-    fn line(&mut self, on: &str, amount: &str, description: &str) -> Result<StatementLineId, String> {
+    pub(crate) fn line(&mut self, on: &str, amount: &str, description: &str) -> Result<StatementLineId, String> {
         let bank = self.lab.account("1000")?;
         let utc = "2030-03-05T09:00:00Z"
             .parse()
@@ -148,12 +148,13 @@ impl World {
         )
         .map_err(|error| format!("lists the lines: {error}"))?
         .into_iter()
-        .find(|view| view.description == description)
+        .filter(|view| view.description == description)
+        .max_by_key(|view| view.line_id.raw())
         .map(|view| view.line_id)
         .ok_or_else(|| format!("line {description} is not stored"))
     }
 
-    fn payload(&mut self, code: &str, narrative: &str) -> Result<ProposalPayload, String> {
+    pub(crate) fn payload(&mut self, code: &str, narrative: &str) -> Result<ProposalPayload, String> {
         Ok(ProposalPayload {
             account_id: self.lab.account(code)?,
             tax_code_id: Some(self.t0),
@@ -166,7 +167,7 @@ impl World {
 }
 
 /// The development-only fixture of S36: a proposal made as `proposer:rule` or `proposer:model`.
-fn propose(
+pub(crate) fn propose(
     world: &mut World,
     proposer: Proposer,
     line: StatementLineId,
@@ -191,7 +192,7 @@ fn propose(
     .map_err(|error| format!("proposes: {}", error.code()))
 }
 
-fn documents(world: &mut World) -> Result<Vec<DocumentView>, String> {
+pub(crate) fn documents(world: &mut World) -> Result<Vec<DocumentView>, String> {
     let session = world.lab.fresh.session()?;
     let book = session.book_id();
     list_documents(
@@ -206,7 +207,7 @@ fn documents(world: &mut World) -> Result<Vec<DocumentView>, String> {
     .map_err(|error| format!("lists documents: {error}"))
 }
 
-fn approve(world: &mut World, id: ProposalId, edit: Option<ProposalPayload>) -> Result<ApprovedView, String> {
+pub(crate) fn approve(world: &mut World, id: ProposalId, edit: Option<ProposalPayload>) -> Result<ApprovedView, String> {
     world.lab.send(
         CommandName::Approve,
         &ApproveArgs {
@@ -216,7 +217,7 @@ fn approve(world: &mut World, id: ProposalId, edit: Option<ProposalPayload>) -> 
     )
 }
 
-fn audit_count(world: &World, action: &str) -> Result<i64, String> {
+pub(crate) fn audit_count(world: &World, action: &str) -> Result<i64, String> {
     Ok(world
         .lab
         .audit_actions()?
@@ -225,7 +226,7 @@ fn audit_count(world: &World, action: &str) -> Result<i64, String> {
         .count() as i64)
 }
 
-fn state_of(world: &mut World, id: ProposalId) -> Result<ProposalState, String> {
+pub(crate) fn state_of(world: &mut World, id: ProposalId) -> Result<ProposalState, String> {
     let view: ProposalView = world.lab.send(
         CommandName::ViewProposal,
         &aurion_l5_review::proposal::ViewProposalArgs {
@@ -244,7 +245,7 @@ fn hand_journal(world: &mut World) -> Result<(), String> {
     world.lab.at("2030-03-05T09:00:00Z")
 }
 
-fn trial_balance_sum(world: &World) -> Result<i64, String> {
+pub(crate) fn trial_balance_sum(world: &World) -> Result<i64, String> {
     world
         .lab
         .count("SELECT COALESCE(SUM(amount_minor), 0) FROM l1_posting")
@@ -650,7 +651,7 @@ pub(crate) fn queue_colours() -> Result<Value, String> {
 pub const DEMO_PASSPHRASE: &str = crate::compose::TEST_PASSPHRASE;
 
 /// Copies a folder and everything under it.
-fn copy_folder(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+pub(crate) fn copy_folder(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
     std::fs::create_dir_all(to).map_err(|error| format!("{}: {error}", to.display()))?;
     for entry in std::fs::read_dir(from).map_err(|error| format!("{}: {error}", from.display()))? {
         let entry = entry.map_err(|error| error.to_string())?;

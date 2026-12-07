@@ -25,8 +25,9 @@ use ts_rs::TS;
 mod commands;
 
 pub use self::commands::{
-    ApproveArgs, ApprovedView, ListQueueArgs, ProposalQueue, ProposalView, RejectArgs,
-    RejectedView, ViewProposalArgs, register,
+    ApproveArgs, ApprovedView, BatchApproveArgs, BatchApprovedView, BatchReversedView, BlueSetView,
+    ListQueueArgs, ProposalQueue, ProposalView, ProposeFromRulesArgs, ProposedView,
+    RebuildRuleIndexArgs, RejectArgs, RejectedView, ReverseBatchArgs, ViewProposalArgs, register,
 };
 
 /// A proposal: decimal text from 1 upward on the channel.

@@ -39,7 +39,7 @@ pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write)
         // A demonstration vault to open in the application (development only).
         #[cfg(feature = "test-fixtures")]
         ["demo-vault", destination] => {
-            match crate::s36_checks::write_demo_vault(std::path::Path::new(destination)) {
+            match crate::s37_checks::write_demo_vault(std::path::Path::new(destination)) {
                 Ok(()) => {
                     let _ = writeln!(
                         stdout,

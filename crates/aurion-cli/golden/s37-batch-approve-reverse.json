@@ -1,0 +1,17 @@
+{
+  "script": "s37-batch-approve-reverse",
+  "note": "The rent rule stands on two human approvals of 450.00. Two new rent lines (455.00 and 460.00) are Blue and a third (900.00) is not. The set of all three is refused whole; the set of the two releases them in one batch; reversing the batch takes the books back.",
+  "blue_set": 2,
+  "whole_set_refused": "UnitRefused",
+  "rows_unchanged_after_refusal": true,
+  "members": 2,
+  "member_colours": ["blue", "blue"],
+  "rows_added": {"decided": 2, "posted": 2, "batch_approved": 1},
+  "documents_in_the_batch": 2,
+  "balances_moved": true,
+  "reversals": 2,
+  "balances_restored": true,
+  "batch_reversed_rows": 1,
+  "trial_balance_sum": 0,
+  "second_reversal": "BatchAlreadyReversed"
+}

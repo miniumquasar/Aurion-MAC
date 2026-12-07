@@ -2,6 +2,6 @@
 
 /**
  * The colour of a posted document: a pure function of its provenance facts, never stored (D-62).
- * Blue and Gold have no constructor before S37 and later.
+ * There is no Gold: no input yields it and nothing writes it (INV-R05).
  */
-export type Colour = "purple" | "amber" | "green";
+export type Colour = "purple" | "amber" | "green" | "blue";

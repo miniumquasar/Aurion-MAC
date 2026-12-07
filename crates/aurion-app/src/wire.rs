@@ -282,6 +282,14 @@ pub enum CommandArgs {
     Approve(aurion_l5_review::proposal::ApproveArgs),
     /// Rejects a proposal with a reason.
     Reject(aurion_l5_review::proposal::RejectArgs),
+    /// Reports the rules the earlier human approvals support.
+    RebuildRuleIndex(aurion_l5_review::proposal::RebuildRuleIndexArgs),
+    /// Makes rule proposals for bank lines nobody has coded.
+    ProposeFromRules(aurion_l5_review::proposal::ProposeFromRulesArgs),
+    /// Releases a set of Blue proposals in one act.
+    BatchApprove(aurion_l5_review::proposal::BatchApproveArgs),
+    /// Reverses every document of a batch in one act.
+    ReverseBatch(aurion_l5_review::proposal::ReverseBatchArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -448,6 +456,14 @@ pub enum CommandResult {
     Approved(aurion_l5_review::proposal::ApprovedView),
     /// The answer of `reject`.
     Rejected(aurion_l5_review::proposal::RejectedView),
+    /// The answer of `rebuild_rule_index`.
+    RuleIndex(aurion_l5_review::matcher::RuleIndexStats),
+    /// The answer of `propose_from_rules`.
+    Proposed(aurion_l5_review::proposal::ProposedView),
+    /// The answer of `batch_approve`.
+    BatchApproved(aurion_l5_review::proposal::BatchApprovedView),
+    /// The answer of `reverse_batch`.
+    BatchReversed(aurion_l5_review::proposal::BatchReversedView),
 }
 
 /// The five account types.
@@ -1528,6 +1544,10 @@ impl CommandArgs {
             CommandArgs::ViewProposal(_) => CommandName::ViewProposal,
             CommandArgs::Approve(_) => CommandName::Approve,
             CommandArgs::Reject(_) => CommandName::Reject,
+            CommandArgs::RebuildRuleIndex(_) => CommandName::RebuildRuleIndex,
+            CommandArgs::ProposeFromRules(_) => CommandName::ProposeFromRules,
+            CommandArgs::BatchApprove(_) => CommandName::BatchApprove,
+            CommandArgs::ReverseBatch(_) => CommandName::ReverseBatch,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1657,6 +1677,10 @@ impl CommandArgs {
             CommandArgs::ViewProposal(request) => payload(&request)?,
             CommandArgs::Approve(request) => payload(&request)?,
             CommandArgs::Reject(request) => payload(&request)?,
+            CommandArgs::RebuildRuleIndex(request) => payload(&request)?,
+            CommandArgs::ProposeFromRules(request) => payload(&request)?,
+            CommandArgs::BatchApprove(request) => payload(&request)?,
+            CommandArgs::ReverseBatch(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1884,6 +1908,10 @@ impl CommandResult {
             CommandName::ViewProposal => CommandResult::Proposal(Box::new(read(outcome)?)),
             CommandName::Approve => CommandResult::Approved(read(outcome)?),
             CommandName::Reject => CommandResult::Rejected(read(outcome)?),
+            CommandName::RebuildRuleIndex => CommandResult::RuleIndex(read(outcome)?),
+            CommandName::ProposeFromRules => CommandResult::Proposed(read(outcome)?),
+            CommandName::BatchApprove => CommandResult::BatchApproved(read(outcome)?),
+            CommandName::ReverseBatch => CommandResult::BatchReversed(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

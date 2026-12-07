@@ -380,6 +380,10 @@ fn command_names_are_the_closed_list_of_s09() {
             "view_proposal",
             "approve",
             "reject",
+            "rebuild_rule_index",
+            "propose_from_rules",
+            "batch_approve",
+            "reverse_batch",
         ]
     );
     for name in CommandName::ALL {
@@ -438,6 +442,10 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::ViewProposal
                 | CommandName::Approve
                 | CommandName::Reject
+                | CommandName::RebuildRuleIndex
+                | CommandName::ProposeFromRules
+                | CommandName::BatchApprove
+                | CommandName::ReverseBatch
         ) {
             continue;
         }

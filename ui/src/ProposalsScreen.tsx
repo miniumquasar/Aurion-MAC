@@ -3,8 +3,9 @@ import type { FormEvent, KeyboardEvent } from "react";
 
 import type { ScreenProps } from "./App";
 import { send } from "./channel";
-import { colourText } from "./colours";
+import { colourText, whyNotBlue } from "./colours";
 import type { AccountRecord } from "./generated/AccountRecord";
+import type { BlueSetView } from "./generated/BlueSetView";
 import type { ProposalPayload } from "./generated/ProposalPayload";
 import type { ProposalView } from "./generated/ProposalView";
 import type { TaxCodeRecord } from "./generated/TaxCodeRecord";
@@ -20,6 +21,8 @@ type Rejecting = { id: string; reason: string };
 // the classification and approves it, R rejects it with a reason. Nothing posts without that act.
 export function ProposalsScreen({ active, titleId }: ScreenProps) {
   const [queue, setQueue] = useState<ProposalView[]>([]);
+  const [blue, setBlue] = useState<BlueSetView>({ proposal_ids: [], digest: "" });
+  const [lastBatch, setLastBatch] = useState<string | undefined>(undefined);
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [taxCodes, setTaxCodes] = useState<TaxCodeRecord[]>([]);
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
@@ -35,6 +38,7 @@ export function ProposalsScreen({ active, titleId }: ScreenProps) {
     ]);
     if (queueReply.ok) {
       setQueue(queueReply.value.proposals);
+      setBlue(queueReply.value.blue_set);
     } else {
       setNotice({ kind: "refused", code: queueReply.code, detail: queueReply.detail });
     }
@@ -147,6 +151,41 @@ export function ProposalsScreen({ active, titleId }: ScreenProps) {
     });
   };
 
+  // One act releases the whole Blue set. The digest is the one the screen showed: if the books
+  // changed meanwhile, the kernel refuses with SetChanged and the screen reads the set again.
+  const releaseBlue = () => {
+    void once(async () => {
+      const reply = await send(
+        { command: "batch_approve", args: { proposal_ids: blue.proposal_ids, digest: blue.digest } },
+        "batch_approved",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        await reload();
+        return;
+      }
+      setLastBatch(reply.value.batch_id);
+      setNotice({ kind: "done", text: `Released ${reply.value.members.length} Blue proposals as batch ${reply.value.batch_id}.` });
+      await reload();
+    });
+  };
+
+  const reverseBatch = () => {
+    if (lastBatch === undefined) {
+      return;
+    }
+    void once(async () => {
+      const reply = await send({ command: "reverse_batch", args: { batch_id: lastBatch } }, "batch_reversed");
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      setNotice({ kind: "done", text: `Batch ${reply.value.batch_id} reversed: ${reply.value.reversal_ids.length} reversal documents posted.` });
+      setLastBatch(undefined);
+      await reload();
+    });
+  };
+
   const startEdit = (proposal: ProposalView) => {
     setRejecting(undefined);
     setEditing({
@@ -199,6 +238,30 @@ export function ProposalsScreen({ active, titleId }: ScreenProps) {
         Nothing is posted until you do one of these.
       </p>
       <Notices notice={notice} />
+      {blue.proposal_ids.length > 0 && (
+        <div className="panel" role="group" aria-label="The Blue set">
+          <p className="summary">
+            {blue.proposal_ids.length} rule proposal{blue.proposal_ids.length === 1 ? "" : "s"} can be released together:
+            each rests on at least two earlier approvals of the same coding and every guardrail is clear. Releasing is
+            your act; the books are checked again as it runs, and one that no longer qualifies stops the whole set.
+          </p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={releaseBlue}>
+              Approve the Blue set
+            </button>
+          </div>
+        </div>
+      )}
+      {lastBatch !== undefined && (
+        <div className="panel" role="group" aria-label="The last batch">
+          <p className="summary">Batch {lastBatch} was released. Reversing it posts a reversal for every document of the batch, or none.</p>
+          <div className="actions">
+            <button type="button" onClick={reverseBatch}>
+              Reverse batch {lastBatch}
+            </button>
+          </div>
+        </div>
+      )}
       {queue.length === 0 ? (
         <p className="summary">No proposal is waiting.</p>
       ) : (
@@ -213,6 +276,7 @@ export function ProposalsScreen({ active, titleId }: ScreenProps) {
               <th scope="col">Proposed by</th>
               <th scope="col">Account</th>
               <th scope="col">Tax code</th>
+              <th scope="col">Blue</th>
               <th scope="col">Narrative</th>
               <th scope="col">
                 <span className="visually-hidden">Actions</span>
@@ -287,6 +351,7 @@ function ProposalRows(props: RowsProps) {
         <td>{proposal.proposer === "rule" ? "A rule" : "A model"}</td>
         <td>{props.account}</td>
         <td>{props.tax}</td>
+        <td>{proposal.guardrail === null ? "Not a rule proposal" : proposal.guardrail.clear ? "Ready: every guardrail is clear" : `Not Blue: ${whyNotBlue(proposal.guardrail.failed)}`}</td>
         <td>{proposal.payload.narrative}</td>
         <td>
           <button type="button" className="primary" onClick={props.onApprove} aria-label={`Approve ${label}`}>
@@ -302,7 +367,7 @@ function ProposalRows(props: RowsProps) {
       </tr>
       {editing !== undefined && (
         <tr className="inline-form">
-          <td colSpan={8}>
+          <td colSpan={9}>
             <form role="group" aria-label={`Edit ${label}`} onSubmit={props.onEditSubmit} onKeyDown={escape}>
               <div className="fields">
                 <label>
@@ -347,7 +412,7 @@ function ProposalRows(props: RowsProps) {
       )}
       {rejecting !== undefined && (
         <tr className="inline-form">
-          <td colSpan={8}>
+          <td colSpan={9}>
             <form role="group" aria-label={`Reject ${label}`} onSubmit={props.onRejectSubmit} onKeyDown={escape}>
               <div className="fields">
                 <label>

@@ -54,6 +54,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::BuildChecklist
         | C::ListQueue
         | C::ViewProposal
+        | C::RebuildRuleIndex
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
@@ -82,6 +83,9 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::CodeStatementLine
         | C::Approve
         | C::Reject
+        | C::ProposeFromRules
+        | C::BatchApprove
+        | C::ReverseBatch
         | C::ConfirmMatch
         | C::Unmatch
         | C::SaveReconciliation

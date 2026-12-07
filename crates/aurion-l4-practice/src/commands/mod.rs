@@ -222,6 +222,14 @@ pub enum CommandName {
     Approve,
     /// Rejects a proposal with a reason (S36).
     Reject,
+    /// Reports the rules the earlier human approvals support (S37).
+    RebuildRuleIndex,
+    /// Makes rule proposals for bank lines nobody has coded (S37).
+    ProposeFromRules,
+    /// Releases a set of Blue proposals in one act (S37).
+    BatchApprove,
+    /// Reverses every document of a batch in one act (S37).
+    ReverseBatch,
 }
 
 impl CommandName {
@@ -314,6 +322,10 @@ impl CommandName {
         CommandName::ViewProposal,
         CommandName::Approve,
         CommandName::Reject,
+        CommandName::RebuildRuleIndex,
+        CommandName::ProposeFromRules,
+        CommandName::BatchApprove,
+        CommandName::ReverseBatch,
     ];
 
     /// The name as it is written on the channel.
@@ -406,6 +418,10 @@ impl CommandName {
             CommandName::ViewProposal => "view_proposal",
             CommandName::Approve => "approve",
             CommandName::Reject => "reject",
+            CommandName::RebuildRuleIndex => "rebuild_rule_index",
+            CommandName::ProposeFromRules => "propose_from_rules",
+            CommandName::BatchApprove => "batch_approve",
+            CommandName::ReverseBatch => "reverse_batch",
         }
     }
 
@@ -504,6 +520,10 @@ impl CommandName {
             | CommandName::ViewProposal
             | CommandName::Approve
             | CommandName::Reject
+            | CommandName::RebuildRuleIndex
+            | CommandName::ProposeFromRules
+            | CommandName::BatchApprove
+            | CommandName::ReverseBatch
             | CommandName::ReproduceDocument => None,
         }
     }

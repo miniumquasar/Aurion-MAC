@@ -1,0 +1,11 @@
+{
+  "script": "s37-index-rebuild",
+  "note": "Three human approvals of RENT and one of PARKING make two rules. The index is derived from the approvals on every call and never stored, so a rebuild writes nothing: rebuilding gives the same rules, proposing from them twice gives the same proposals, and the ledger digest does not move.",
+  "rules": 2,
+  "rules_with_history": 1,
+  "approvals": 4,
+  "rebuild_equals_stats": true,
+  "index_is_a_function_of_the_ledger": true,
+  "proposed": {"made": 2, "skipped": 1, "accounts": 2, "rule_ids": ["RENT", "PARKING"]},
+  "ledger_unchanged_by_rebuild": true
+}

@@ -1,0 +1,9 @@
+{
+  "script": "s37-narrative-key",
+  "note": "Descriptions that differ only in case, digits, punctuation or spacing share one key; the key is at most 40 characters.",
+  "keys": ["RENT MARCH ##", "RENT MARCH ##", "RENT MARCH ##", "RENT MARCH ##"],
+  "distinct": 1,
+  "mixed_example": "RENT ###### FLAT #B",
+  "long_key": "A VERY LONG DESCRIPTION OF A CARD PAYMEN",
+  "long_key_length": 40
+}

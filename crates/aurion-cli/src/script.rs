@@ -64,6 +64,10 @@ pub const SCRIPTS: &[&str] = &[
     "s14-trail-verify",
     "conformance-uk",
     "s36-queue-colours",
+    "s37-blue-guardrail",
+    "s37-narrative-key",
+    "s37-batch-approve-reverse",
+    "s37-index-rebuild",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -98,6 +102,10 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s14-trail-verify" => Some(compare(GOLDEN_S14_TRAIL, s14::trail_verify)),
         "conformance-uk" => Some(compare(GOLDEN_CONFORMANCE_UK, s14::conformance_uk)),
         "s36-queue-colours" => Some(compare(GOLDEN_S36_QUEUE, s36::queue_colours)),
+        "s37-blue-guardrail" => Some(compare(GOLDEN_S37_BLUE, s37::blue_guardrail)),
+        "s37-narrative-key" => Some(compare(GOLDEN_S37_KEY, s37::narrative_key)),
+        "s37-batch-approve-reverse" => Some(compare(GOLDEN_S37_BATCH, s37::batch_approve_reverse)),
+        "s37-index-rebuild" => Some(compare(GOLDEN_S37_INDEX, s37::index_rebuild)),
         _ => None,
     }
 }
@@ -135,6 +143,7 @@ mod s12;
 mod s13;
 mod s14;
 mod s36;
+mod s37;
 
 /// The golden files of the S12 scripts, worked by hand from the opening file and the pattern of
 /// the 200 bank lines (never from the program's output).
@@ -148,6 +157,10 @@ const GOLDEN_S13_VERIFY: &str = include_str!("../golden/s13-attachment-verify.js
 const GOLDEN_S13_MISSING: &str = include_str!("../golden/s13-missing-blob.json");
 const GOLDEN_S14_TOY: &str = include_str!("../golden/s14-toy-month-close.json");
 const GOLDEN_S36_QUEUE: &str = include_str!("../golden/s36-queue-colours.json");
+const GOLDEN_S37_BLUE: &str = include_str!("../golden/s37-blue-guardrail.json");
+const GOLDEN_S37_KEY: &str = include_str!("../golden/s37-narrative-key.json");
+const GOLDEN_S37_BATCH: &str = include_str!("../golden/s37-batch-approve-reverse.json");
+const GOLDEN_S37_INDEX: &str = include_str!("../golden/s37-index-rebuild.json");
 const GOLDEN_S14_TRAIL: &str = include_str!("../golden/s14-trail-verify.json");
 const GOLDEN_CONFORMANCE_UK: &str = include_str!("../golden/conformance-uk.json");
 
@@ -1418,7 +1431,11 @@ mod tests {
                 "s14-toy-month-close",
                 "s14-trail-verify",
                 "conformance-uk",
-                "s36-queue-colours"
+                "s36-queue-colours",
+                "s37-blue-guardrail",
+                "s37-narrative-key",
+                "s37-batch-approve-reverse",
+                "s37-index-rebuild"
             ]
         );
     }

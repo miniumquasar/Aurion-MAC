@@ -567,6 +567,39 @@ pub fn list_statement_lines(
     Ok(views)
 }
 
+/// `l2.matching.statement_line`: one statement line with its match state (S36: the source record
+/// of a proposal). Writes nothing.
+///
+/// Errors: `NotFound` for an unknown line.
+pub fn statement_line(
+    ledger: &(impl LedgerRead + ?Sized),
+    line: StatementLineId,
+) -> Result<StatementLineView, DocumentError> {
+    let bank: Option<i64> = ledger
+        .read_sql()
+        .query_row(
+            "SELECT bank_account_id FROM l2_statement_line WHERE line_id = ?1",
+            [line.raw()],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let bank = bank.ok_or(LedgerError::NotFound)?;
+    let bank_account: AccountId = bank
+        .to_string()
+        .parse()
+        .map_err(|_| LedgerError::ShapeInvalid)?;
+    list_statement_lines(
+        ledger,
+        &StatementLineFilter {
+            bank_account,
+            state: MatchState::All,
+        },
+    )?
+    .into_iter()
+    .find(|view| view.line_id == line)
+    .ok_or_else(|| LedgerError::NotFound.into())
+}
+
 /// `l2.matching.find_candidates`: the unmatched ledger postings on the line's
 /// bank account whose amount equals the line's and whose date lies within the
 /// window either side of the line's date, with the criteria each meets; the

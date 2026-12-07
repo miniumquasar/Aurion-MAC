@@ -108,12 +108,18 @@ pub(crate) fn bench() -> Bench {
                 .expect("an L4 migration");
         }
     }
+    // The units of L5 (S36).
+    for unit in crate::migration_units() {
+        for statement in unit.statements {
+            connection
+                .execute_batch(&statement)
+                .expect("an L5 migration");
+        }
+    }
     let mut ledger = LedgerConnection::new(connection).expect("a ledger");
-    aurion_l1_ledger::audit::register_actions(
-        &mut ledger,
-        &aurion_l4_practice::permissions::registered_audit_action_specs(),
-    )
-    .expect("registers");
+    let mut specs = aurion_l4_practice::permissions::registered_audit_action_specs();
+    specs.extend(crate::audit_action_specs());
+    aurion_l1_ledger::audit::register_actions(&mut ledger, &specs).expect("registers");
     let actor = test_actor();
     create_book(
         &mut ledger,

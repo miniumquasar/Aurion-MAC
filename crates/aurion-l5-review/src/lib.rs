@@ -1,6 +1,62 @@
-//! L5 review: `close` (S14). The month-end checklist, computed from stored data only, and the
-//! close of a month. This crate holds nothing but `close`: no proposal, matcher or model code
-//! (`cargo xtask check-layers` fails on any other module).
+//! L5 review: `close` (S14), and from S36 `proposal` and `signoff`. The month-end checklist,
+//! computed from stored data only, and the close of a month; the proposal queue, the provenance
+//! colours and the human decision on a proposal. No matcher or model code yet
+//! (`cargo xtask check-layers` fails on any other module). `close` uses no item of `proposal`,
+//! `matcher` or `signoff`: a test asserts it.
 #![forbid(unsafe_code)]
 
 pub mod close;
+pub mod proposal;
+pub mod signoff;
+
+use aurion_l0_platform::vault_container::{MigrationUnit, unit_hash};
+use aurion_l1_ledger::audit::AuditActionSpec;
+use aurion_l4_practice::commands::{CommandError, Commands};
+
+/// The text of the L5 migrations with their global numbers (D-188).
+pub const MIGRATIONS: &[(u32, &str, &str)] = &[(
+    27,
+    "0027_l5_s36",
+    include_str!("../migrations/0027_l5_s36.sql"),
+)];
+
+/// The L5 migrations as the units `l0.vault_container.migrate` applies.
+#[must_use]
+pub fn migration_units() -> Vec<MigrationUnit> {
+    MIGRATIONS
+        .iter()
+        .map(|(number, _, text)| {
+            let statements = vec![(*text).to_owned()];
+            MigrationUnit {
+                owning_layer: "l5".to_owned(),
+                number: *number,
+                sha256: unit_hash(&statements),
+                statements,
+            }
+        })
+        .collect()
+}
+
+/// The audit codes L5 writes, declared to L1 and registered by the composition root.
+#[must_use]
+pub fn audit_action_specs() -> Vec<AuditActionSpec> {
+    ["PROPOSAL_CREATED", "PROPOSAL_DECIDED"]
+        .iter()
+        .map(|code| AuditActionSpec::Action {
+            code: (*code).to_owned(),
+            declared_by: "aurion-l5-review".to_owned(),
+        })
+        .collect()
+}
+
+/// Registers everything L5 adds to the registry: its migrations, its audit codes and its commands.
+///
+/// # Errors
+/// `DuplicateCommand` when a command is already registered, or the error of registering the
+/// migrations.
+pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
+    commands.register_migrations(migration_units())?;
+    commands.register_audit_actions(audit_action_specs());
+    close::register(commands)?;
+    Ok(())
+}

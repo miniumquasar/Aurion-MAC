@@ -30,7 +30,7 @@ mod build_tests;
 #[cfg(test)]
 mod commands_tests;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 
 /// A calendar month, written `YYYY-MM`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, TS)]

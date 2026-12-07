@@ -164,16 +164,28 @@ pub fn graph_faults(metadata: &Metadata) -> Vec<String> {
     faults
 }
 
-/// The module names the review layer may hold: `lib.rs` and `close`.
-const L5_ALLOWED: [&str; 3] = ["lib.rs", "close.rs", "close"];
+/// The module names the review layer may hold: `lib.rs`, `close`, and from S36 `proposal` and
+/// `signoff`. `matcher` (S37) and the model adapter (S39) are added when their slices start.
+const L5_ALLOWED: [&str; 7] = [
+    "lib.rs",
+    "close.rs",
+    "close",
+    "proposal.rs",
+    "proposal",
+    "signoff.rs",
+    "signoff",
+];
 
-/// The file or directory name stems no crate may have: proposals, matchers and models wait for
-/// later slices (S36 and after).
-const FORBIDDEN_STEMS: [&str; 3] = ["proposal", "matcher", "model"];
+/// The file or directory name stems no crate may have: matchers and models wait for later slices
+/// (S37 and S39).
+const FORBIDDEN_STEMS: [&str; 2] = ["matcher", "model"];
 
-/// The faults of the S14 scope rule under `app`: `aurion-l5-review` holds nothing but `close`,
-/// and no crate of the workspace has a module named for a proposal, a matcher or a model.
-/// Empty when the rule holds.
+/// The stems only the review layer may have (from S36): no other crate holds proposal code.
+const L5_ONLY_STEMS: [&str; 1] = ["proposal"];
+
+/// The faults of the scope rule under `app`: `aurion-l5-review` holds only `close`, `proposal`
+/// and `signoff`, no crate of the workspace has a module named for a matcher or a model, and no
+/// crate but the review layer has one named for a proposal. Empty when the rule holds.
 pub fn scope_faults(app: &Path) -> Vec<String> {
     let mut faults = Vec::new();
     let crates = app.join("crates");
@@ -190,7 +202,7 @@ pub fn scope_faults(app: &Path) -> Vec<String> {
                         let file_name = file.file_name().to_string_lossy().into_owned();
                         if !L5_ALLOWED.contains(&file_name.as_str()) {
                             faults.push(format!(
-                                "aurion-l5-review holds {file_name}; only close is allowed"
+                                "aurion-l5-review holds {file_name}; only close, proposal and signoff are allowed"
                             ));
                         }
                     }
@@ -204,19 +216,22 @@ pub fn scope_faults(app: &Path) -> Vec<String> {
     faults
 }
 
-/// Pushes a fault for every file or directory under `dir` whose name starts with a forbidden stem.
+/// Pushes a fault for every file or directory under `dir` whose name starts with a forbidden stem
+/// (a proposal stem is forbidden outside the review layer only).
 fn forbidden_names(dir: &Path, crate_name: &str, faults: &mut Vec<String>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
         let file_name = entry.file_name().to_string_lossy().to_lowercase();
+        let outside_l5 = crate_name != "aurion-l5-review";
         if FORBIDDEN_STEMS
             .iter()
+            .chain(L5_ONLY_STEMS.iter().filter(|_| outside_l5))
             .any(|stem| file_name.starts_with(stem))
         {
             faults.push(format!(
-                "{crate_name} has {file_name}: no proposal, matcher or model code before S36"
+                "{crate_name} has {file_name}: no matcher or model code before S37 and S39, and proposal code only in the review layer"
             ));
         }
         if entry.path().is_dir() {
@@ -251,9 +266,23 @@ mod scope_tests {
             "aurion-l5-review/src/lib.rs",
             "aurion-l5-review/src/close.rs",
             "aurion-l5-review/src/close/items.rs",
+            "aurion-l5-review/src/proposal.rs",
+            "aurion-l5-review/src/proposal/state.rs",
+            "aurion-l5-review/src/signoff.rs",
             "aurion-l4-practice/src/lib.rs",
         ]);
         assert_eq!(scope_faults(&root), Vec::<String>::new());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_matcher_or_model_in_the_review_layer_is_still_a_fault() {
+        let root = tree(&[
+            "aurion-l5-review/src/lib.rs",
+            "aurion-l5-review/src/matcher.rs",
+        ]);
+        let faults = scope_faults(&root);
+        assert_eq!(faults.len(), 2, "{faults:?}");
         let _ = fs::remove_dir_all(root);
     }
 

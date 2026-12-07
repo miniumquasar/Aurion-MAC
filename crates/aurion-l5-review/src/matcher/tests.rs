@@ -470,3 +470,218 @@ fn a_rule_proposal_with_a_failed_condition_approved_unchanged_is_green() {
     let done = release(&mut rig, id);
     assert_eq!(done.colour, crate::proposal::Colour::Green);
 }
+
+fn count(rig: &Rig, sql: &str) -> i64 {
+    rig.b
+        .ledger
+        .sqlite()
+        .query_row(sql, [], |row| row.get(0))
+        .expect("counts")
+}
+
+fn audit(rig: &Rig, action: &str) -> i64 {
+    count(
+        rig,
+        &format!("SELECT COUNT(*) FROM l1_audit_event WHERE action = '{action}'"),
+    )
+}
+
+fn batch(
+    rig: &mut Rig,
+    set: &crate::signoff::BlueSet,
+) -> Result<crate::signoff::BatchApproved, ProposalError> {
+    let at = rig.b.tick();
+    crate::signoff::batch_approve(
+        &mut rig.b.ledger,
+        &set.proposal_ids,
+        &set.digest,
+        &CoderSettings::default(),
+        &aurion_l1_ledger::audit::testing::test_actor(),
+        at,
+        CurrentDate(date("2030-12-31")),
+        &ManualTaxDeterminer,
+    )
+}
+
+/// The rent rule with two new rent lines proposed from it.
+fn two_blue(rig: &mut Rig) -> (ProposalId, ProposalId) {
+    rig.approval("2030-01-05", "-450.00", "RENT", "5000");
+    rig.approval("2030-02-05", "-450.00", "RENT", "5000");
+    let (_, first) = rig.proposal_for("2030-03-05", "-455.00", "RENT");
+    let (_, second) = rig.proposal_for("2030-03-06", "-460.00", "Rent");
+    (first, second)
+}
+
+#[test]
+fn a_batch_releases_every_blue_proposal_in_one_act() {
+    let mut rig = rig();
+    let (first, second) = two_blue(&mut rig);
+    let set = crate::signoff::blue_set(&rig.b.ledger, &CoderSettings::default()).expect("set");
+    assert_eq!(set.proposal_ids, vec![first, second]);
+    let posted_before = audit(&rig, "DOCUMENT_POSTED");
+    let decided_before = audit(&rig, "PROPOSAL_DECIDED");
+    let done = batch(&mut rig, &set).expect("approves");
+    assert_eq!(done.members.len(), 2);
+    assert!(
+        done.members
+            .iter()
+            .all(|m| m.colour == crate::proposal::Colour::Blue)
+    );
+    assert_eq!(audit(&rig, "BATCH_APPROVED"), 1);
+    assert_eq!(audit(&rig, "DOCUMENT_POSTED") - posted_before, 2);
+    assert_eq!(audit(&rig, "PROPOSAL_DECIDED") - decided_before, 2);
+    assert_eq!(
+        count(
+            &rig,
+            &format!(
+                "SELECT COUNT(*) FROM l1_document WHERE group_ref = 'batch:{}'",
+                done.batch_id
+            )
+        ),
+        2
+    );
+    assert_eq!(
+        count(
+            &rig,
+            "SELECT COALESCE(SUM(amount_minor), 0) FROM l1_posting"
+        ),
+        0
+    );
+}
+
+#[test]
+fn a_set_that_is_not_the_one_shown_is_refused_with_set_changed() {
+    let mut rig = rig();
+    let (first, second) = two_blue(&mut rig);
+    let set = crate::signoff::blue_set(&rig.b.ledger, &CoderSettings::default()).expect("set");
+    let before = count(&rig, "SELECT COUNT(*) FROM l1_document");
+    let at = rig.b.tick();
+    let refused = crate::signoff::batch_approve(
+        &mut rig.b.ledger,
+        &[first],
+        &set.digest,
+        &CoderSettings::default(),
+        &aurion_l1_ledger::audit::testing::test_actor(),
+        at,
+        CurrentDate(date("2030-12-31")),
+        &ManualTaxDeterminer,
+    );
+    assert_eq!(refused.expect_err("refused").code(), "SetChanged");
+    assert_eq!(count(&rig, "SELECT COUNT(*) FROM l1_document"), before);
+    let _ = second;
+}
+
+#[test]
+fn one_member_that_is_not_blue_refuses_the_whole_batch_and_names_it() {
+    let mut rig = rig();
+    let (first, second) = two_blue(&mut rig);
+    // A third proposal whose amount is far outside the band is not Blue.
+    let (_, loose) = rig.proposal_for("2030-03-07", "-900.00", "RENT");
+    let ids = [first, second, loose];
+    let before = (
+        count(&rig, "SELECT COUNT(*) FROM l1_document"),
+        audit(&rig, "PROPOSAL_DECIDED"),
+        audit(&rig, "BATCH_APPROVED"),
+        count(&rig, "SELECT COUNT(*) FROM l5_batch"),
+    );
+    let at = rig.b.tick();
+    let refused = crate::signoff::batch_approve(
+        &mut rig.b.ledger,
+        &ids,
+        &crate::signoff::digest_of_ids(&ids),
+        &CoderSettings::default(),
+        &aurion_l1_ledger::audit::testing::test_actor(),
+        at,
+        CurrentDate(date("2030-12-31")),
+        &ManualTaxDeterminer,
+    );
+    match refused.expect_err("refused") {
+        ProposalError::Ledger(aurion_l1_ledger::LedgerError::UnitRefused(blockers)) => {
+            assert_eq!(blockers.len(), 1, "{blockers:?}");
+            assert_eq!(blockers[0].object_ref, format!("proposal:{loose}"));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(
+        before,
+        (
+            count(&rig, "SELECT COUNT(*) FROM l1_document"),
+            audit(&rig, "PROPOSAL_DECIDED"),
+            audit(&rig, "BATCH_APPROVED"),
+            count(&rig, "SELECT COUNT(*) FROM l5_batch"),
+        )
+    );
+    assert_eq!(
+        view_proposal(&rig.b.ledger, first).expect("views").0.state,
+        crate::proposal::ProposalState::Pending
+    );
+}
+
+#[test]
+fn a_member_an_earlier_member_makes_unclear_refuses_the_whole_batch() {
+    let mut rig = rig();
+    rig.approval("2030-01-05", "-450.00", "RENT", "5000");
+    rig.approval("2030-02-05", "-450.00", "RENT", "5000");
+    // Two lines of the same date and size: each is clear alone; once one is posted, the other
+    // duplicates it.
+    let (_, first) = rig.proposal_for("2030-03-05", "-455.00", "RENT");
+    let (_, second) = rig.proposal_for("2030-03-05", "-455.00", "Rent");
+    let set = crate::signoff::blue_set(&rig.b.ledger, &CoderSettings::default()).expect("set");
+    assert_eq!(set.proposal_ids.len(), 2);
+    let before = count(&rig, "SELECT COUNT(*) FROM l1_document");
+    let refused = batch(&mut rig, &set);
+    assert!(refused.is_err());
+    assert_eq!(count(&rig, "SELECT COUNT(*) FROM l1_document"), before);
+    assert_eq!(audit(&rig, "BATCH_APPROVED"), 0);
+    let _ = (first, second);
+}
+
+#[test]
+fn reversing_a_batch_restores_the_position_and_cannot_be_done_twice() {
+    let mut rig = rig();
+    let (_, _) = two_blue(&mut rig);
+    let position = count(
+        &rig,
+        "SELECT COALESCE(SUM(amount_minor), 0) FROM l1_posting WHERE amount_minor > 0",
+    );
+    let lines = count(&rig, "SELECT COUNT(*) FROM l1_document WHERE reversal = 0");
+    let set = crate::signoff::blue_set(&rig.b.ledger, &CoderSettings::default()).expect("set");
+    let done = batch(&mut rig, &set).expect("approves");
+    assert_eq!(
+        count(&rig, "SELECT COUNT(*) FROM l1_document WHERE reversal = 0"),
+        lines + 2
+    );
+    let at = rig.b.tick();
+    let reversed = crate::signoff::reverse_batch(
+        &mut rig.b.ledger,
+        done.batch_id,
+        &aurion_l1_ledger::audit::testing::test_actor(),
+        at,
+        &ManualTaxDeterminer,
+    )
+    .expect("reverses");
+    assert_eq!(reversed.reversals.len(), 2);
+    assert_eq!(audit(&rig, "BATCH_REVERSED"), 1);
+    // The reversals negate the batch: its postings net to nothing.
+    assert_eq!(
+        count(
+            &rig,
+            &format!(
+                "SELECT COALESCE(SUM(p.amount_minor), 0) FROM l1_posting p JOIN l1_document d ON d.document_id = p.document_id \
+                 WHERE d.group_ref = 'batch:{}' OR d.reverses_document_id IN (SELECT document_id FROM l1_document WHERE group_ref = 'batch:{}')",
+                done.batch_id, done.batch_id
+            )
+        ),
+        0
+    );
+    let _ = position;
+    let at = rig.b.tick();
+    let again = crate::signoff::reverse_batch(
+        &mut rig.b.ledger,
+        done.batch_id,
+        &aurion_l1_ledger::audit::testing::test_actor(),
+        at,
+        &ManualTaxDeterminer,
+    );
+    assert_eq!(again.expect_err("refused").code(), "BatchAlreadyReversed");
+}

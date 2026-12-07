@@ -15,11 +15,18 @@ use aurion_l1_ledger::audit::AuditActionSpec;
 use aurion_l4_practice::commands::{CommandError, Commands};
 
 /// The text of the L5 migrations with their global numbers (D-188).
-pub const MIGRATIONS: &[(u32, &str, &str)] = &[(
-    27,
-    "0027_l5_s36",
-    include_str!("../migrations/0027_l5_s36.sql"),
-)];
+pub const MIGRATIONS: &[(u32, &str, &str)] = &[
+    (
+        27,
+        "0027_l5_s36",
+        include_str!("../migrations/0027_l5_s36.sql"),
+    ),
+    (
+        28,
+        "0028_l5_s37",
+        include_str!("../migrations/0028_l5_s37.sql"),
+    ),
+];
 
 /// The L5 migrations as the units `l0.vault_container.migrate` applies.
 #[must_use]
@@ -41,13 +48,18 @@ pub fn migration_units() -> Vec<MigrationUnit> {
 /// The audit codes L5 writes, declared to L1 and registered by the composition root.
 #[must_use]
 pub fn audit_action_specs() -> Vec<AuditActionSpec> {
-    ["PROPOSAL_CREATED", "PROPOSAL_DECIDED"]
-        .iter()
-        .map(|code| AuditActionSpec::Action {
-            code: (*code).to_owned(),
-            declared_by: "aurion-l5-review".to_owned(),
-        })
-        .collect()
+    [
+        "PROPOSAL_CREATED",
+        "PROPOSAL_DECIDED",
+        "BATCH_APPROVED",
+        "BATCH_REVERSED",
+    ]
+    .iter()
+    .map(|code| AuditActionSpec::Action {
+        code: (*code).to_owned(),
+        declared_by: "aurion-l5-review".to_owned(),
+    })
+    .collect()
 }
 
 /// Registers everything L5 adds to the registry: its migrations, its audit codes and its commands.

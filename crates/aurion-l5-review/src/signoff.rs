@@ -11,12 +11,19 @@ use aurion_l1_ledger::audit::{AuditAction, AuditEventDraft, HumanActor};
 use aurion_l1_ledger::posting::{
     CurrentDate, Decision, IdempotencyKey, LayerTag, Origin, ProvenanceFacts, UnitHandle, with_unit,
 };
-use aurion_l1_ledger::{LedgerConnection, UtcTimestamp};
+use aurion_l1_ledger::{Blocker, LedgerConnection, LedgerError, UtcTimestamp};
 use aurion_l2_subledger::documents::{
     CodingReceipt, LineCoding, TaxDeterminer, code_statement_line_in,
 };
 use rusqlite::params;
 use serde_json::json;
+
+mod batch;
+
+pub use self::batch::{
+    BatchApproved, BatchReversed, BlueSet, batch_approve, batch_approve_in, blue_set,
+    digest_of_ids, reverse_batch, reverse_batch_in,
+};
 
 use crate::matcher::check_guardrail;
 use crate::proposal::{
@@ -56,6 +63,7 @@ fn facts_of(
     decision: Decision,
     by: &HumanActor,
     guardrails_clear: Option<bool>,
+    group_ref: Option<String>,
     utc: UtcTimestamp,
 ) -> ProvenanceFacts {
     ProvenanceFacts {
@@ -64,7 +72,7 @@ fn facts_of(
         decision,
         approved_by: by.user_id(),
         approved_at: utc,
-        group_ref: None,
+        group_ref,
         guardrails_clear,
     }
 }
@@ -83,6 +91,22 @@ pub fn approve_in(
     today: CurrentDate,
     determiner: &dyn TaxDeterminer,
 ) -> Result<Approved, ProposalError> {
+    approve_member_in(unit, input, actor, utc, today, determiner, None)
+}
+
+/// Approves one proposal inside a unit. In a batch (`batch` names it) the guardrail must be clear
+/// and the document carries the batch as its `group_ref`; a member that is not clear refuses the
+/// whole batch.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn approve_member_in(
+    unit: &mut UnitHandle<'_, '_>,
+    input: &Approval,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+    today: CurrentDate,
+    determiner: &dyn TaxDeterminer,
+    batch: Option<i64>,
+) -> Result<Approved, ProposalError> {
     let proposal = read_in(unit, input.proposal_id)?;
     if proposal.state != ProposalState::Pending {
         return Err(ProposalError::ProposalNotPending);
@@ -97,17 +121,31 @@ pub fn approve_in(
     } else {
         Decision::AcceptedUnchanged
     };
-    let guardrails_clear = if proposal.proposer.origin() == Origin::Rule {
-        Some(check_guardrail(&*unit, &proposal, &input.settings)?.clear)
+    let guardrail = if proposal.proposer.origin() == Origin::Rule {
+        Some(check_guardrail(&*unit, &proposal, &input.settings)?)
     } else {
         None
     };
+    // A batch holds only unedited proposals whose guardrail is clear now: otherwise the whole
+    // batch is refused and nothing stays (INV-L17).
+    if let Some(batch) = batch
+        && (edited.is_some() || guardrail.as_ref().is_none_or(|result| !result.clear))
+    {
+        return Err(ProposalError::Ledger(LedgerError::UnitRefused(vec![
+            Blocker {
+                object_ref: format!("proposal:{}", input.proposal_id),
+                code: format!("NotBlue:batch:{batch}"),
+            },
+        ])));
+    }
+    let guardrails_clear = guardrail.map(|result| result.clear);
     let provenance = facts_of(
         proposal.proposer,
         input.proposal_id,
         decision,
         actor,
         guardrails_clear,
+        batch.map(|id| format!("batch:{id}")),
         utc,
     );
     let coding = LineCoding {

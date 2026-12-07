@@ -266,6 +266,10 @@ pub enum ProposalError {
     NotFound,
     /// A payload carries a field that is not a classification field.
     ForbiddenField,
+    /// The set of proposals a person was shown is no longer the one named.
+    SetChanged,
+    /// The batch was reversed already.
+    BatchAlreadyReversed,
 }
 
 impl ProposalError {
@@ -280,6 +284,8 @@ impl ProposalError {
             ProposalError::LineAlreadyMatched => "LineAlreadyMatched".to_owned(),
             ProposalError::NotFound => "NotFound".to_owned(),
             ProposalError::ForbiddenField => "ForbiddenField".to_owned(),
+            ProposalError::SetChanged => "SetChanged".to_owned(),
+            ProposalError::BatchAlreadyReversed => "BatchAlreadyReversed".to_owned(),
         }
     }
 }

@@ -14,6 +14,9 @@ use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
 mod build;
+mod rules;
+
+pub use self::rules::{KIND_REQUIRED_CATEGORY, KIND_UNPAID_BILL_WINDOW, KIND_UNTAGGED_LINE};
 
 pub use self::build::{
     CloseError, CloseInputs, KIND_TAX_JOURNALS, KIND_UNALLOCATED, PackRule, SnapshotStatus,

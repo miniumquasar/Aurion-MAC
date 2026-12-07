@@ -4,7 +4,8 @@ use aurion_l1_ledger::period::{StatutoryPeriodSpec, StatutoryPeriodState, Statut
 use aurion_l1_ledger::posting::{DocumentDates, DocumentType, IdempotencyKey, ProvenanceFacts};
 use aurion_l2_subledger::documents::{
     ContactInput, ContactState, DocumentDraftInput, DraftLine, ManualTaxDeterminer, PriceMode,
-    list_contacts, post, save_contact, save_draft,
+    RoundingLevel, RoundingModeName, TaxCodeInput, TaxCodeState, list_contacts, list_tax_codes,
+    post, save_contact, save_draft, save_tax_code,
 };
 use aurion_l2_subledger::matching::{
     ReconciliationInput, finalise_reconciliation, save_reconciliation,
@@ -337,4 +338,260 @@ fn a_failed_closing_snapshot_fails_and_a_missing_record_does_not() {
     let mut none = inputs();
     none.snapshot = SnapshotStatus::NoRecord;
     assert!(build(&b, &none).is_clear());
+}
+
+// ---- pack-declared items ----
+
+use aurion_l1_ledger::chart::{TrackingInput, TrackingValueId, list_tracking, save_tracking};
+
+fn contact(b: &mut Bench) -> aurion_l2_subledger::ContactId {
+    let at = b.tick();
+    save_contact(
+        &mut b.ledger,
+        &ContactInput {
+            country: None,
+            tax_identifier: None,
+            tax_identifier_state: Default::default(),
+            party_kind: Default::default(),
+            contact_id: None,
+            name: "C".to_owned(),
+            state: ContactState::Active,
+        },
+        &b.actor,
+        at,
+    )
+    .expect("saves");
+    list_contacts(&b.ledger)
+        .expect("lists")
+        .last()
+        .expect("one")
+        .contact_id
+}
+
+/// A category `Project` with the value `Alpha`; returns the value.
+fn project_alpha(b: &mut Bench) -> TrackingValueId {
+    let at = b.tick();
+    save_tracking(
+        &mut b.ledger,
+        &TrackingInput::Category {
+            category_id: None,
+            name: "Project".to_owned(),
+            active: true,
+        },
+        &b.actor,
+        at,
+    )
+    .expect("saves");
+    let category = list_tracking(&b.ledger).expect("lists")[0].category_id;
+    let at = b.tick();
+    save_tracking(
+        &mut b.ledger,
+        &TrackingInput::Value {
+            value_id: None,
+            category_id: category,
+            name: "Alpha".to_owned(),
+            active: true,
+        },
+        &b.actor,
+        at,
+    )
+    .expect("saves");
+    list_tracking(&b.ledger).expect("lists")[0].values[0].value_id
+}
+
+/// A posted document of `kind` with one 50.00 line on `account`, dated `on`.
+fn posted_line(
+    b: &mut Bench,
+    kind: DocumentType,
+    account: &str,
+    dates: DocumentDates,
+    tracking: Vec<TrackingValueId>,
+    key: &str,
+) {
+    let who = contact(b);
+    let account_id = b.account(account);
+    let at = b.tick();
+    let tax = b.account("2200");
+    save_tax_code(
+        &mut b.ledger,
+        &TaxCodeInput {
+            cartridge_code: None,
+            tax_code_id: None,
+            name: format!("Z-{key}"),
+            rate: "0.00".to_owned(),
+            output_account: tax,
+            input_account: tax,
+            recoverable_percent: "100".to_owned(),
+            rounding_mode: RoundingModeName::HalfUp,
+            rounding_level: RoundingLevel::Line,
+            state: TaxCodeState::Active,
+        },
+        &b.actor,
+        at,
+    )
+    .expect("saves");
+    let zero = list_tax_codes(&b.ledger)
+        .expect("lists")
+        .last()
+        .expect("one")
+        .tax_code_id;
+    let draft = save_draft(
+        &mut b.ledger,
+        &DocumentDraftInput {
+            draft_id: None,
+            document_type: kind,
+            contact_id: Some(who),
+            bank_account: None,
+            to_bank_account: None,
+            dates,
+            price_mode: PriceMode::Exclusive,
+            narrative: "Line".to_owned(),
+            lines: vec![DraftLine {
+                account_id,
+                description: String::new(),
+                amount: gbp("50.00"),
+                tax_code_id: Some(zero),
+                reference_date_override: None,
+                original_line: None,
+                tracking,
+            }],
+        },
+        &b.actor,
+    )
+    .expect("saves");
+    let at = b.tick();
+    post(
+        &mut b.ledger,
+        draft,
+        &ProvenanceFacts::authored(&b.actor, at),
+        &b.actor,
+        &IdempotencyKey::new(key).expect("a key"),
+        at,
+        aurion_l1_ledger::posting::CurrentDate(date("2030-12-31")),
+        &ManualTaxDeterminer,
+    )
+    .expect("posts");
+}
+
+fn rule(kind: &str, params: Option<serde_json::Value>) -> PackRule {
+    PackRule {
+        item_id: format!("pack.{kind}"),
+        kind: kind.to_owned(),
+        label_key: "label".to_owned(),
+        params,
+    }
+}
+
+fn with(rule: PackRule) -> CloseInputs {
+    let mut with = inputs();
+    with.rules.push(rule);
+    with
+}
+
+#[test]
+fn a_required_category_fails_an_untagged_sales_line_and_passes_a_tagged_one() {
+    let mut b = quiet();
+    let alpha = project_alpha(&mut b);
+    let required = with(rule(
+        KIND_REQUIRED_CATEGORY,
+        Some(serde_json::json!({"category": "Project"})),
+    ));
+    posted_line(
+        &mut b,
+        DocumentType::SalesInvoice,
+        "4000",
+        DocumentDates::on(date("2030-02-03")),
+        vec![alpha],
+        "s1",
+    );
+    let tagged = build(&b, &required);
+    assert_eq!(
+        item(&tagged, "pack.RequiredTrackingCategory").status,
+        ItemStatus::Pass
+    );
+
+    posted_line(
+        &mut b,
+        DocumentType::SalesInvoice,
+        "4000",
+        DocumentDates::on(date("2030-02-04")),
+        Vec::new(),
+        "s2",
+    );
+    let list = build(&b, &required);
+    let required_item = item(&list, "pack.RequiredTrackingCategory");
+    assert_eq!(required_item.status, ItemStatus::Fail);
+    assert_eq!(required_item.evidence.len(), 1);
+    assert_eq!(required_item.evidence[0].amount_minor, Some(-5_000));
+    assert!(!list.is_clear());
+}
+
+#[test]
+fn a_required_category_rule_that_cannot_be_read_fails_instead_of_passing() {
+    let b = quiet();
+    for params in [None, Some(serde_json::json!({"category": "Nope"}))] {
+        let list = build(&b, &with(rule(KIND_REQUIRED_CATEGORY, params)));
+        assert_eq!(
+            item(&list, "pack.RequiredTrackingCategory").status,
+            ItemStatus::Fail
+        );
+        assert!(!list.is_clear());
+    }
+}
+
+#[test]
+fn an_untagged_line_is_listed_for_review_and_never_stops_the_close() {
+    let mut b = quiet();
+    posted_line(
+        &mut b,
+        DocumentType::SalesInvoice,
+        "4000",
+        DocumentDates::on(date("2030-02-03")),
+        Vec::new(),
+        "s1",
+    );
+    let list = build(&b, &with(rule(KIND_UNTAGGED_LINE, None)));
+    let untagged = item(&list, "pack.UntaggedLine");
+    assert_eq!(untagged.status, ItemStatus::Review);
+    assert_eq!(untagged.evidence.len(), 1);
+    assert!(list.is_clear());
+}
+
+#[test]
+fn a_bill_open_longer_than_the_window_is_listed_for_review() {
+    let mut b = quiet();
+    let mut dates = DocumentDates::on(date("2030-01-05"));
+    dates.due_date = Some(date("2030-01-20"));
+    posted_line(
+        &mut b,
+        DocumentType::PurchaseBill,
+        "5000",
+        dates,
+        Vec::new(),
+        "p1",
+    );
+    let long = build(
+        &b,
+        &with(rule(
+            KIND_UNPAID_BILL_WINDOW,
+            Some(serde_json::json!({"days": 30})),
+        )),
+    );
+    let listed = item(&long, "pack.UnpaidBillWindow");
+    assert_eq!(listed.status, ItemStatus::Review);
+    assert_eq!(listed.evidence.len(), 1);
+    assert!(long.is_clear());
+    let wide = build(
+        &b,
+        &with(rule(
+            KIND_UNPAID_BILL_WINDOW,
+            Some(serde_json::json!({"days": 60})),
+        )),
+    );
+    assert_eq!(
+        item(&wide, "pack.UnpaidBillWindow").status,
+        ItemStatus::Pass
+    );
+    let bad = build(&b, &with(rule(KIND_UNPAID_BILL_WINDOW, None)));
+    assert_eq!(item(&bad, "pack.UnpaidBillWindow").status, ItemStatus::Fail);
 }

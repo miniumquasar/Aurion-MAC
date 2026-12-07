@@ -160,7 +160,7 @@ pub fn build_checklist(
     });
     let balances = trial_balance(ledger, book.book_id, &until_end)?;
 
-    let items = vec![
+    let mut items = vec![
         bank_reconciled(ledger, last, &balances)?,
         no_drafts(ledger, book.book_id, first, last)?,
         control_equals_open_items(ledger, last)?,
@@ -172,6 +172,13 @@ pub fn build_checklist(
         backup_age(ledger, inputs)?,
         closing_snapshot(inputs),
     ];
+    items.extend(super::rules::pack_items(
+        ledger,
+        book.book_id,
+        first,
+        last,
+        inputs,
+    )?);
     Ok(Checklist::new(month, items))
 }
 

@@ -60,6 +60,9 @@ pub const SCRIPTS: &[&str] = &[
     "s13-two-vault-isolation",
     "s13-attachment-verify",
     "s13-missing-blob",
+    "s14-toy-month-close",
+    "s14-trail-verify",
+    "conformance-uk",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -90,6 +93,9 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s13-two-vault-isolation" => Some(compare(GOLDEN_S13_ISOLATION, s13::s13_two_vault_isolation)),
         "s13-attachment-verify" => Some(compare(GOLDEN_S13_VERIFY, s13::s13_attachment_verify)),
         "s13-missing-blob" => Some(compare(GOLDEN_S13_MISSING, s13::s13_missing_blob)),
+        "s14-toy-month-close" => Some(compare(GOLDEN_S14_TOY, s14::toy_month_close)),
+        "s14-trail-verify" => Some(compare(GOLDEN_S14_TRAIL, s14::trail_verify)),
+        "conformance-uk" => Some(compare(GOLDEN_CONFORMANCE_UK, s14::conformance_uk)),
         _ => None,
     }
 }
@@ -125,6 +131,7 @@ mod s10;
 mod s11;
 mod s12;
 mod s13;
+mod s14;
 
 /// The golden files of the S12 scripts, worked by hand from the opening file and the pattern of
 /// the 200 bank lines (never from the program's output).
@@ -136,6 +143,9 @@ const GOLDEN_S12_BATCH: &str = include_str!("../golden/s12-batch-coding-200.json
 const GOLDEN_S13_ISOLATION: &str = include_str!("../golden/s13-two-vault-isolation.json");
 const GOLDEN_S13_VERIFY: &str = include_str!("../golden/s13-attachment-verify.json");
 const GOLDEN_S13_MISSING: &str = include_str!("../golden/s13-missing-blob.json");
+const GOLDEN_S14_TOY: &str = include_str!("../golden/s14-toy-month-close.json");
+const GOLDEN_S14_TRAIL: &str = include_str!("../golden/s14-trail-verify.json");
+const GOLDEN_CONFORMANCE_UK: &str = include_str!("../golden/conformance-uk.json");
 
 /// The golden files of the S11 scripts, worked by hand (never from the program's output).
 const GOLDEN_S11_RELEASE: &str = include_str!("../golden/s11-tax-release.json");
@@ -1400,7 +1410,10 @@ mod tests {
                 "s12-batch-coding-200",
                 "s13-two-vault-isolation",
                 "s13-attachment-verify",
-                "s13-missing-blob"
+                "s13-missing-blob",
+                "s14-toy-month-close",
+                "s14-trail-verify",
+                "conformance-uk"
             ]
         );
     }
@@ -1471,6 +1484,14 @@ mod tests {
     fn the_s13_scripts_match_their_golden_files() {
         let _one_at_a_time = crate::vault_child::one_at_a_time();
         for name in ["s13-two-vault-isolation", "s13-attachment-verify", "s13-missing-blob"] {
+            assert_eq!(run(name), Some(Vec::new()), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_s14_scripts_match_their_golden_files() {
+        let _one_at_a_time = crate::vault_child::one_at_a_time();
+        for name in ["s14-toy-month-close", "s14-trail-verify", "conformance-uk"] {
             assert_eq!(run(name), Some(Vec::new()), "{name}");
         }
     }

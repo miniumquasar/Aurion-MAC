@@ -554,6 +554,41 @@ pub fn inv_s10(slice: Slice) -> Result<(), String> {
     );
     sales.after_commit()?;
 
+    // From S14: the month-end checklist lists that journal for review. It is listed, not
+    // failed: a manual journal to a Tax control account is allowed (above) and stays visible.
+    if Slice::parse("S14").is_some_and(|s14| slice >= s14) {
+        use aurion_l5_review::close::{
+            CloseInputs, CloseMonth, ItemStatus, SnapshotStatus, build_checklist, item_ids,
+        };
+        let inputs = CloseInputs {
+            now: "2030-03-05T09:00:00Z"
+                .parse()
+                .map_err(|error| format!("a time: {error}"))?,
+            backup_max_age_days: 31,
+            snapshot: SnapshotStatus::NoRecord,
+            rules: Vec::new(),
+        };
+        let month: CloseMonth = "2030-02".parse().map_err(|()| "a month".to_owned())?;
+        let list = build_checklist(sales.bench.ledger()?, month, &inputs)
+            .map_err(|error| format!("the checklist: {}", error.code()))?;
+        let tax = list
+            .items
+            .iter()
+            .find(|item| item.id == item_ids::TAX_MANUAL_JOURNALS)
+            .ok_or("the checklist has no item for manual journals to Tax accounts")?;
+        ensure!(
+            tax.status == ItemStatus::Review && tax.evidence.len() == 1,
+            "the Tax journal is not listed once for review: {:?} {:?}",
+            tax.status,
+            tax.evidence
+        );
+        ensure!(
+            tax.evidence[0].amount_minor == Some(1_000),
+            "the listed Tax journal carries {:?}, not 1000 on 2200",
+            tax.evidence[0].amount_minor
+        );
+    }
+
     // From S05: a manual journal on the AP control account is refused; PB-1 posts to 2000.
     if Slice::parse("S05").is_some_and(|s05| slice >= s05) {
         let ap_journal = sales.bench.input(

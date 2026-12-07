@@ -105,7 +105,7 @@ fn allocate(
 }
 
 /// A posted document of `kind`, one line `(account, amount, code)`, dated `on_date`.
-fn document(
+pub(crate) fn document(
     uk: &mut UkLab,
     kind: DocumentType,
     on_date: &str,
@@ -116,15 +116,15 @@ fn document(
     Ok(uk.post(draft)?.document_id)
 }
 
-fn sale(uk: &mut UkLab, on_date: &str, net: &str) -> Result<DocumentId, String> {
+pub(crate) fn sale(uk: &mut UkLab, on_date: &str, net: &str) -> Result<DocumentId, String> {
     document(uk, DocumentType::SalesInvoice, on_date, ("4000", net, "uk.s.std"))
 }
 
-fn bill(uk: &mut UkLab, on_date: &str, net: &str) -> Result<DocumentId, String> {
+pub(crate) fn bill(uk: &mut UkLab, on_date: &str, net: &str) -> Result<DocumentId, String> {
     document(uk, DocumentType::PurchaseBill, on_date, ("5000", net, "uk.p.std"))
 }
 
-fn period_of(uk: &mut UkLab, day: &str) -> Result<StatutoryPeriodView, String> {
+pub(crate) fn period_of(uk: &mut UkLab, day: &str) -> Result<StatutoryPeriodView, String> {
     let views: Vec<StatutoryPeriodView> = uk.lab.send(
         CommandName::ListStatutoryPeriods,
         &ListStatutoryPeriodsArgs {
@@ -139,7 +139,7 @@ fn period_of(uk: &mut UkLab, day: &str) -> Result<StatutoryPeriodView, String> {
         .ok_or_else(|| format!("no VAT return period holds {day}"))
 }
 
-fn draft_of(uk: &mut UkLab, period: &StatutoryPeriodView) -> Result<ReturnDraftView, String> {
+pub(crate) fn draft_of(uk: &mut UkLab, period: &StatutoryPeriodView) -> Result<ReturnDraftView, String> {
     uk.lab.send(
         CommandName::GetReturnDraft,
         &ReturnArgs {
@@ -148,7 +148,7 @@ fn draft_of(uk: &mut UkLab, period: &StatutoryPeriodView) -> Result<ReturnDraftV
     )
 }
 
-fn box_of(draft: &ReturnDraftView, id: &str) -> Result<String, String> {
+pub(crate) fn box_of(draft: &ReturnDraftView, id: &str) -> Result<String, String> {
     draft
         .boxes
         .iter()

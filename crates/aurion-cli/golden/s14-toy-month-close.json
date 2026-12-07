@@ -1,0 +1,22 @@
+{
+  "script": "s14-toy-month-close",
+  "note": "UK vault, module 2, March 2030. A sale on credit of net 1,000.00 (VAT 200.00); two bank lines imported and coded: money in 120.00 at the standard rate (net 100.00, VAT 20.00) and money out 60.00 at the standard rate (net 50.00, VAT 10.00). Output VAT 220.00, input VAT 10.00, net 210.00. Bank ledger balance 60.00.",
+  "imported": {"new": 2, "duplicates": 0},
+  "failing_before": ["bank_reconciled", "statutory_period_prepared", "backup_age"],
+  "close_refused_while_failing": "ChecklistNotClear",
+  "lock_after_refusal": null,
+  "return_boxes": {"1": "220.00", "4": "10.00", "5": "210.00"},
+  "checklist_after": {"clear": true, "items": 10},
+  "digest_changed": true,
+  "close_with_the_stale_digest": "ChecklistChanged",
+  "lock_after_stale": null,
+  "closed": {"lock_date": "2030-03-31", "moved": true},
+  "lock_after_close": "2030-03-31",
+  "closed_again": {"lock_date": "2030-03-31", "moved": false},
+  "late_document_refused": true,
+  "trail": {
+    "verifies": {"sound": true, "rows_match_the_header": true},
+    "rows_equal_the_audit_rows_before_the_export": true,
+    "audit_exported_rows_written": 1
+  }
+}

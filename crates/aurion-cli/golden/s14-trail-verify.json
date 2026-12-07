@@ -1,0 +1,9 @@
+{
+  "script": "s14-trail-verify",
+  "note": "The trail of a UK vault with two posted sales. The header counts the audit rows; each of the lines (header included) is altered by one byte in turn.",
+  "header_row_count_plus_one_is_the_line_count": true,
+  "every_line_altered_by_one_byte_fails": true,
+  "a_removed_line": {"fails": true, "names_the_row_count": true, "names_the_chain": true},
+  "vault_gone": true,
+  "verifies_with_no_vault": true
+}

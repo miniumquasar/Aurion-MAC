@@ -16,16 +16,18 @@ use super::{
 };
 
 /// `build_checklist`: the month.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
+#[ts(export)]
 pub struct BuildChecklistArgs {
     /// The month to check.
     pub month: CloseMonth,
 }
 
 /// `close_month`: the month, and the digest of the checklist the reviewer saw.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
+#[ts(export)]
 pub struct CloseMonthArgs {
     /// The month to close.
     pub month: CloseMonth,

@@ -25,8 +25,9 @@ pub const BACKUP_MAX_AGE_DEFAULT_DAYS: i64 = 31;
 
 /// `export_audit_trail`: where to write the trail. The detached SHA-256 goes beside it as
 /// `<save_to>.sha256`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
+#[ts(export)]
 pub struct ExportAuditTrailArgs {
     /// A path that does not exist yet.
     pub save_to: String,

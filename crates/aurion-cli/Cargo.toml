@@ -14,6 +14,7 @@ test-fixtures = [
     "aurion-l1-ledger/test-fixtures",
     "aurion-l2-subledger/test-fixtures",
     "aurion-l4-practice/test-fixtures",
+    "aurion-l5-review/test-fixtures",
     "aurion-l3-jurisdiction/test-fixtures",
     "dep:tar",
 ]
@@ -30,6 +31,7 @@ aurion-l1-ledger = { workspace = true }
 aurion-l2-subledger = { workspace = true }
 aurion-l3-jurisdiction = { workspace = true }
 aurion-l4-practice = { workspace = true }
+aurion-l5-review = { workspace = true }
 aurion-money = { workspace = true }
 rusqlite = { workspace = true }
 serde = { workspace = true }

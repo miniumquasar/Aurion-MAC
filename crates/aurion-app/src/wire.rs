@@ -18,7 +18,11 @@ use aurion_cli::compose::DEVELOPMENT_CURRENCY;
 use aurion_l1_ledger::Date;
 use aurion_l1_ledger::audit::MasterDataReceipt;
 use aurion_l1_ledger::chart::TrackingCategory;
-use aurion_l4_practice::commands::{BlobCheckView, BlobRemovalView, OpenedAttachmentView};
+use aurion_l4_practice::commands::{
+    AuditTrailExportView, BlobCheckView, BlobRemovalView, ExportAuditTrailArgs,
+    OpenedAttachmentView,
+};
+use aurion_l5_review::close::{BuildChecklistArgs, Checklist, CloseMonthArgs, MonthClosedView};
 use aurion_l4_practice::import_opening::OpeningImportResult;
 use aurion_l4_practice::library::VaultEntry;
 use aurion_l1_ledger::chart::{self, Account, AccountId, AccountInput};
@@ -263,6 +267,12 @@ pub enum CommandArgs {
     CheckAttachments(NoArgsRequest),
     /// Removes the unreferenced blobs (Owner only).
     CleanUnreferencedBlobs(NoArgsRequest),
+    /// Builds the month-end checklist of a month from stored data.
+    BuildChecklist(BuildChecklistArgs),
+    /// Closes a month when no checklist item fails, by moving the lock date to its end.
+    CloseMonth(CloseMonthArgs),
+    /// Writes the audit trail to a new file with a detached SHA-256.
+    ExportAuditTrail(ExportAuditTrailArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -415,6 +425,12 @@ pub enum CommandResult {
     BlobCheck(BlobCheckView),
     /// The answer of `clean_unreferenced_blobs`.
     BlobRemoval(BlobRemovalView),
+    /// The answer of `build_checklist`.
+    Checklist(Checklist),
+    /// The answer of `close_month`.
+    MonthClosed(MonthClosedView),
+    /// The answer of `export_audit_trail`.
+    AuditTrailExport(AuditTrailExportView),
 }
 
 /// The five account types.
@@ -1483,6 +1499,9 @@ impl CommandArgs {
             CommandArgs::ListAttachments(_) => CommandName::ListAttachments,
             CommandArgs::CheckAttachments(_) => CommandName::CheckAttachments,
             CommandArgs::CleanUnreferencedBlobs(_) => CommandName::CleanUnreferencedBlobs,
+            CommandArgs::BuildChecklist(_) => CommandName::BuildChecklist,
+            CommandArgs::CloseMonth(_) => CommandName::CloseMonth,
+            CommandArgs::ExportAuditTrail(_) => CommandName::ExportAuditTrail,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1605,6 +1624,9 @@ impl CommandArgs {
             CommandArgs::CleanUnreferencedBlobs(_) => {
                 payload(&aurion_l4_practice::commands::CleanBlobsArgs {})?
             }
+            CommandArgs::BuildChecklist(request) => payload(&request)?,
+            CommandArgs::CloseMonth(request) => payload(&request)?,
+            CommandArgs::ExportAuditTrail(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1825,6 +1847,9 @@ impl CommandResult {
             CommandName::OpenAttachment => CommandResult::OpenedAttachment(read(outcome)?),
             CommandName::CheckAttachments => CommandResult::BlobCheck(read(outcome)?),
             CommandName::CleanUnreferencedBlobs => CommandResult::BlobRemoval(read(outcome)?),
+            CommandName::BuildChecklist => CommandResult::Checklist(read(outcome)?),
+            CommandName::CloseMonth => CommandResult::MonthClosed(read(outcome)?),
+            CommandName::ExportAuditTrail => CommandResult::AuditTrailExport(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

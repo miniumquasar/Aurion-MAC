@@ -5,7 +5,7 @@ use std::io::Write;
 
 use crate::{paths, script, selfcheck};
 
-const USAGE: &str = "usage: aurion-cli selfcheck [--json]\n       aurion-cli script <name>";
+const USAGE: &str = "usage: aurion-cli selfcheck [--json]\n       aurion-cli script <name>\n       aurion-cli verify-trail <file>";
 
 /// Runs `aurion-cli` with `arguments` (the program name left out), writing
 /// to `stdout` and `stderr`, and returns the exit code.
@@ -25,6 +25,8 @@ pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write)
         ["selfcheck"] => run_selfcheck(false, stdout, stderr),
         ["selfcheck", "--json"] => run_selfcheck(true, stdout, stderr),
         ["script", name] => run_script(name, stderr),
+        // The offline check of an exported audit trail: no vault, no key (S14).
+        ["verify-trail", file] => run_verify_trail(file, stdout, stderr),
         // The development-only pack tool: writes one signed test pack.
         #[cfg(feature = "test-fixtures")]
         ["make-test-pack", name, file] => match crate::pack_tool::write_named(name, std::path::Path::new(file)) {
@@ -61,6 +63,28 @@ fn run_selfcheck(json: bool, stdout: &mut dyn Write, stderr: &mut dyn Write) -> 
         write!(stdout, "{}", selfcheck::render_text(&outcome.report))
     };
     u8::from(!outcome.causes.is_empty())
+}
+
+/// `verify-trail <file>`: exit code 0 when the trail and its detached SHA-256 file verify (one line
+/// on `stdout`), 1 with one line per problem on `stderr`, 2 when a file cannot be read.
+fn run_verify_trail(file: &str, stdout: &mut dyn Write, stderr: &mut dyn Write) -> u8 {
+    use crate::trail_tool::{TrailOutcome, verify_file};
+    match verify_file(std::path::Path::new(file)) {
+        TrailOutcome::Sound { rows, head_hash } => {
+            let _ = writeln!(stdout, "the trail verifies: {rows} rows, head {head_hash}");
+            0
+        }
+        TrailOutcome::Unsound(causes) => {
+            for cause in causes {
+                let _ = writeln!(stderr, "{cause}");
+            }
+            1
+        }
+        TrailOutcome::Unreadable(cause) => {
+            let _ = writeln!(stderr, "{cause}");
+            2
+        }
+    }
 }
 
 fn run_script(name: &str, stderr: &mut dyn Write) -> u8 {
@@ -144,6 +168,8 @@ mod tests {
             &["--json"],
             &["script"],
             &["script", "s01-golden-tb", "extra"],
+            &["verify-trail"],
+            &["verify-trail", "a", "b"],
         ] {
             let (code, stdout, stderr) = run_with(arguments);
             assert_eq!(code, 2, "{arguments:?}");

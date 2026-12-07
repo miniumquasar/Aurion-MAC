@@ -30,6 +30,7 @@ pub mod sales_checks;
 pub mod script;
 pub mod selfcheck;
 pub mod test_data;
+pub mod trail_tool;
 #[cfg(feature = "test-fixtures")]
 pub mod vault_checks;
 #[cfg(feature = "test-fixtures")]

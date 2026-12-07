@@ -25,6 +25,7 @@ use crate::permissions::{self, Role, Session, SessionView};
 
 pub mod args;
 pub(crate) mod cartridge_tax;
+mod close_status;
 mod handlers;
 mod handlers_s08;
 mod handlers_s09;

@@ -200,6 +200,7 @@ pub(crate) fn authenticate_vault(
         actor,
         book_id: book.book_id,
         vault: Some(keep),
+        last_close: super::CloseSnapshotRecord::NoRecord,
     })
 }
 

@@ -751,6 +751,10 @@ impl Commands {
         let book_id = chart::book(&ledger)?.book_id;
         ledger_checks(&ledger, book_id)?;
         let mut session = permissions::authenticate_vault(ledger, keep)?;
+        if let (Some(dir), Some(keep)) = (&self.app_data, session.vault()) {
+            let record = super::close_status::read(dir, &keep.vault_id);
+            session.set_last_close(record);
+        }
         if let Some((from, to, receipt)) = migrated {
             permissions::record(
                 &mut session,
@@ -836,6 +840,7 @@ impl Commands {
             &json!({"book_id": book_id.to_string()}),
             utc,
         );
+        let vault_id = session.vault().map(|keep| keep.vault_id.clone());
         let (ledger, keep) = session.into_parts();
         let connection = ledger.into_sqlite();
         let report = match keep {
@@ -849,6 +854,12 @@ impl Commands {
                 lock_released: true,
             },
         };
+        // The next open reads this: the month-end checklist reports a failed closing snapshot.
+        if let (Some(dir), Some(id), Some(_)) =
+            (&self.app_data, &vault_id, self.snapshot_target(utc))
+        {
+            super::close_status::write(dir, id, report.snapshot_error.as_deref());
+        }
         written?;
         Ok(CloseReportView {
             lock_released: report.lock_released,

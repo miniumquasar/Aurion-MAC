@@ -64,9 +64,31 @@ pub struct Session {
     /// What stays of the open vault (path, ids and the vault lock); absent
     /// for the development file of S01 and S02.
     vault: Option<VaultKeep>,
+    /// How the vault's last closing snapshot went, read when the vault was opened (S14).
+    last_close: CloseSnapshotRecord,
+}
+
+/// How the last closing snapshot of a vault went, as the application data folder recorded it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CloseSnapshotRecord {
+    /// Nothing recorded: the vault was never closed on this machine, or the record is gone.
+    NoRecord,
+    /// The last close wrote its snapshot.
+    Succeeded,
+    /// The last close did not; the text says why.
+    Failed(String),
 }
 
 impl Session {
+    /// How the vault's last closing snapshot went (S14: the month-end checklist reports it).
+    pub fn last_close(&self) -> &CloseSnapshotRecord {
+        &self.last_close
+    }
+
+    pub(crate) fn set_last_close(&mut self, record: CloseSnapshotRecord) {
+        self.last_close = record;
+    }
+
     /// The session's id.
     pub fn session_id(&self) -> &str {
         &self.session_id
@@ -235,6 +257,7 @@ pub fn authenticate(ledger: LedgerConnection) -> Result<Session, CommandError> {
         actor,
         book_id: book.book_id,
         vault: None,
+        last_close: CloseSnapshotRecord::NoRecord,
     })
 }
 

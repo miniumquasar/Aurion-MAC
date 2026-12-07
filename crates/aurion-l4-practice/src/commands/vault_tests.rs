@@ -1329,3 +1329,36 @@ fn two_vaults_in_one_library_share_no_blob_and_neither_key_opens_the_other() {
     assert_eq!(check_blobs(&mut env, &b).present, 1);
     env.close(&b);
 }
+
+// ---- S14: the result of the last closing snapshot reaches the next session ----
+
+#[test]
+fn the_result_of_the_last_closing_snapshot_is_read_into_the_next_session() {
+    use crate::permissions::CloseSnapshotRecord;
+    let mut env = env();
+    with_app_data(&mut env);
+    let first = env.create("A.aurion").session;
+    env.close(&first);
+    tick(&env);
+    let second = env.open_with_passphrase("A.aurion");
+    assert_eq!(
+        env.commands.sessions[&second.session_id].last_close(),
+        &CloseSnapshotRecord::Succeeded
+    );
+    aurion_l0_platform::vault_container::arm_close_snapshot_fault();
+    env.close(&second);
+    tick(&env);
+    let third = env.open_with_passphrase("A.aurion");
+    assert!(matches!(
+        env.commands.sessions[&third.session_id].last_close(),
+        CloseSnapshotRecord::Failed(why) if why.contains("close.snapshot")
+    ));
+    env.close(&third);
+    tick(&env);
+    let fourth = env.open_with_passphrase("A.aurion");
+    assert_eq!(
+        env.commands.sessions[&fourth.session_id].last_close(),
+        &CloseSnapshotRecord::Succeeded,
+        "a good close replaces the failure"
+    );
+}

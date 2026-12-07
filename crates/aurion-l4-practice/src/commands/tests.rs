@@ -376,6 +376,10 @@ fn command_names_are_the_closed_list_of_s09() {
             "build_checklist",
             "close_month",
             "export_audit_trail",
+            "list_queue",
+            "view_proposal",
+            "approve",
+            "reject",
         ]
     );
     for name in CommandName::ALL {
@@ -430,6 +434,10 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 // Registered by `aurion-l5-review` (S14, D-149), tested there.
                 | CommandName::BuildChecklist
                 | CommandName::CloseMonth
+                | CommandName::ListQueue
+                | CommandName::ViewProposal
+                | CommandName::Approve
+                | CommandName::Reject
         ) {
             continue;
         }

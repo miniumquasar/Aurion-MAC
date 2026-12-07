@@ -58,5 +58,6 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     commands.register_migrations(migration_units())?;
     commands.register_audit_actions(audit_action_specs());
     close::register(commands)?;
+    proposal::register(commands)?;
     Ok(())
 }

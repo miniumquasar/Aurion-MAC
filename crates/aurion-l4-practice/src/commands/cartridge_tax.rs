@@ -187,3 +187,18 @@ pub(crate) fn pinned_for(session: &Session) -> Result<PinnedTaxDeterminer, Comma
     })?
     .ok_or_else(|| CommandError::Other("NotFound".to_owned()))
 }
+
+/// The determiner of the vault a session works in, for a higher layer that posts through L2
+/// (S36): the pinned cartridge decides tax when there is one, else the manual determiner. The
+/// statutory periods of the cartridge's calendar around today and around `dates` are defined
+/// first, as for every posting command.
+///
+/// # Errors
+/// An L1, L2 or L3 error from reading the pin set or defining a period.
+pub fn tax_determiner(
+    session: &mut Session,
+    clock: &dyn Clock,
+    dates: &[aurion_l1_ledger::Date],
+) -> Result<impl TaxDeterminer + use<>, CommandError> {
+    determiner_with_calendar(session, clock, dates)
+}

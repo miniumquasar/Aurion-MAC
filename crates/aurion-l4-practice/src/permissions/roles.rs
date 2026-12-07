@@ -52,6 +52,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListAttachments
         | C::CheckAttachments
         | C::BuildChecklist
+        | C::ListQueue
+        | C::ViewProposal
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
@@ -78,6 +80,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::Unallocate
         | C::ImportBankCsv
         | C::CodeStatementLine
+        | C::Approve
+        | C::Reject
         | C::ConfirmMatch
         | C::Unmatch
         | C::SaveReconciliation

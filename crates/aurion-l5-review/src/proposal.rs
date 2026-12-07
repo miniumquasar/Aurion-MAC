@@ -20,6 +20,14 @@ use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
+use ts_rs::TS;
+
+mod commands;
+
+pub use self::commands::{
+    ApproveArgs, ApprovedView, ListQueueArgs, ProposalQueue, ProposalView, RejectArgs,
+    RejectedView, ViewProposalArgs, register,
+};
 
 /// A proposal: decimal text from 1 upward on the channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -73,8 +81,9 @@ impl<'de> Deserialize<'de> for ProposalId {
 
 /// Who made a proposal. A proposer is not a user: it can create a proposal and nothing else, and
 /// there is no conversion from it to a `HumanActor` (INV-L13, INV-R06).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export)]
 pub enum Proposer {
     /// A deterministic rule (S36 fixture, S37 coder).
     Rule,
@@ -111,28 +120,34 @@ impl Proposer {
 /// The classification a proposal carries: what a person would type to code the line, and nothing
 /// else. `deny_unknown_fields` is the schema test of D-65: an amount, a confidence, a score, a
 /// probability or a reference-date override is not a field, so a payload carrying one is refused.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
+#[ts(export)]
 pub struct ProposalPayload {
-    /// The account the other side of the bank posting is booked to.
+    /// The account the other side of the bank posting is booked to, decimal text.
+    #[ts(type = "string")]
     pub account_id: AccountId,
     /// The tax code; the statement amount is the gross.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "string | null", optional)]
     pub tax_code_id: Option<TaxCodeId>,
     /// The contact, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "string | null", optional)]
     pub contact_id: Option<ContactId>,
     /// The narrative of the document.
     #[serde(default)]
     pub narrative: String,
     /// The tracking values on the line.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(type = "Array<string>", optional)]
     pub tracking: Vec<TrackingValueId>,
 }
 
 /// Where a proposal stands. Pending moves once to one of the others and never back.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export)]
 pub enum ProposalState {
     /// Waiting for a human.
     Pending,
@@ -175,8 +190,9 @@ impl ProposalState {
 
 /// The colour of a posted document: a pure function of its provenance facts, never stored (D-62).
 /// Blue and Gold have no constructor before S37 and later.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export)]
 pub enum Colour {
     /// A human wrote it.
     Purple,
@@ -495,5 +511,77 @@ pub fn list_queue(
         .collect()
 }
 
+/// `l5.proposal.refresh_states` inside a unit: every Pending proposal whose source line is now
+/// matched becomes Superseded, and every Pending proposal whose target date is on or before the
+/// lock date, or whose pin set is no longer the one in force, becomes Expired. Each move writes
+/// `PROPOSAL_DECIDED`. Returns how many moved.
+///
+/// # Errors
+/// Kernel errors.
+pub fn refresh_states_in(
+    unit: &mut UnitHandle<'_, '_>,
+    utc: UtcTimestamp,
+) -> Result<usize, ProposalError> {
+    let pending: Vec<(i64, i64, String, Option<i64>)> = {
+        let mut statement = unit.sql().prepare(
+            "SELECT proposal_id, source_line_id, target_date, pin_set_id FROM l5_proposal \
+             WHERE state = 'pending' ORDER BY proposal_id",
+        )?;
+        statement
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })?
+            .collect::<Result<_, _>>()?
+    };
+    if pending.is_empty() {
+        return Ok(0);
+    }
+    let book = aurion_l1_ledger::chart::book(&*unit)?.book_id;
+    let lock = aurion_l1_ledger::period::lock_date(&*unit, book)?;
+    let current_pin: Option<i64> = unit
+        .sql()
+        .query_row("SELECT MAX(pin_set_id) FROM l3_pin_set", [], |row| {
+            row.get(0)
+        })
+        .optional()?
+        .flatten();
+    let mut moved = 0;
+    for (id, line, target, pin) in pending {
+        let target: Date = target.parse().map_err(|_| LedgerError::ShapeInvalid)?;
+        let matched = matching::statement_line(&*unit, StatementLineId::from_row(line))?.matched;
+        let state = if matched {
+            Some(ProposalState::Superseded)
+        } else if lock.is_some_and(|locked| target <= locked)
+            || pin.is_some_and(|made_under| Some(made_under) != current_pin)
+        {
+            Some(ProposalState::Expired)
+        } else {
+            None
+        };
+        if let Some(state) = state {
+            close_without_decision_in(unit, ProposalId(id), state, utc)?;
+            moved += 1;
+        }
+    }
+    Ok(moved)
+}
+
+/// `l5.proposal.refresh_states`: [`refresh_states_in`] in a unit of its own.
+///
+/// # Errors
+/// As [`refresh_states_in`].
+pub fn refresh_states(
+    ledger: &mut LedgerConnection,
+    executor: &HumanActor,
+    utc: UtcTimestamp,
+) -> Result<usize, ProposalError> {
+    with_unit(ledger, executor, LayerTag::L5, |unit| {
+        refresh_states_in(unit, utc)
+    })
+}
+
 #[cfg(test)]
 pub(crate) mod tests;
+
+#[cfg(test)]
+mod commands_tests;

@@ -36,6 +36,7 @@ mod selfcheck;
 pub mod vault;
 
 pub use self::vault::{KdfProfile, empty_payload, migration_units};
+pub use self::cartridge_tax::tax_determiner;
 
 pub use self::selfcheck::{
     InvariantKind, InvariantRow, SelfcheckReport, SelfcheckRequest, SelfcheckRow, SelfcheckStatus,
@@ -213,6 +214,14 @@ pub enum CommandName {
     CloseMonth,
     /// Writes the audit trail as a file with a detached SHA-256 (S14).
     ExportAuditTrail,
+    /// Lists the pending classification proposals (S36).
+    ListQueue,
+    /// Shows one proposal with its source line (S36).
+    ViewProposal,
+    /// Approves a proposal, unchanged or edited, and posts it (S36).
+    Approve,
+    /// Rejects a proposal with a reason (S36).
+    Reject,
 }
 
 impl CommandName {
@@ -301,6 +310,10 @@ impl CommandName {
         CommandName::BuildChecklist,
         CommandName::CloseMonth,
         CommandName::ExportAuditTrail,
+        CommandName::ListQueue,
+        CommandName::ViewProposal,
+        CommandName::Approve,
+        CommandName::Reject,
     ];
 
     /// The name as it is written on the channel.
@@ -389,6 +402,10 @@ impl CommandName {
             CommandName::BuildChecklist => "build_checklist",
             CommandName::CloseMonth => "close_month",
             CommandName::ExportAuditTrail => "export_audit_trail",
+            CommandName::ListQueue => "list_queue",
+            CommandName::ViewProposal => "view_proposal",
+            CommandName::Approve => "approve",
+            CommandName::Reject => "reject",
         }
     }
 
@@ -483,6 +500,10 @@ impl CommandName {
             | CommandName::BuildChecklist
             | CommandName::CloseMonth
             | CommandName::ExportAuditTrail
+            | CommandName::ListQueue
+            | CommandName::ViewProposal
+            | CommandName::Approve
+            | CommandName::Reject
             | CommandName::ReproduceDocument => None,
         }
     }
@@ -680,6 +701,38 @@ pub trait CommandHandler {
     ) -> Result<CommandOutcome, CommandError>;
 }
 
+/// What a higher layer does after an act that can make its pending work stale (S36). L4 knows no
+/// proposal: the composition root registers the hook, L4 calls it and depends on nothing above.
+pub trait ProposalSweeper {
+    /// Brings the higher layer's pending records up to date with the books, after `command`
+    /// succeeded. The hook runs in a unit of its own: the L1 functions that move the lock date,
+    /// close or reopen a year and pin a pack set own their units, so the sweep follows them.
+    /// Nothing can post from a stale record meanwhile, because the decision re-checks the lock and
+    /// the match state itself.
+    fn refresh(
+        &self,
+        session: &mut Session,
+        command: CommandName,
+        clock: &dyn Clock,
+    ) -> Result<(), CommandError>;
+}
+
+/// The acts after which pending proposals may be stale: a statement line was coded or matched,
+/// the lock date moved, a year closed or reopened, a month closed, or the pin set changed.
+#[must_use]
+pub fn sweeps_after(command: CommandName) -> bool {
+    matches!(
+        command,
+        CommandName::CodeStatementLine
+            | CommandName::ConfirmMatch
+            | CommandName::SetLockDate
+            | CommandName::CloseYear
+            | CommandName::ReopenYear
+            | CommandName::PinPackSet
+            | CommandName::CloseMonth
+    )
+}
+
 /// One call on the command channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandRequest {
@@ -730,6 +783,8 @@ pub struct Commands {
     /// The application data folder: the library index and the closing snapshots live
     /// in it (S13). A host that sets none writes neither.
     app_data: Option<std::path::PathBuf>,
+    /// The hook a higher layer registered to refresh its pending records (S36).
+    sweeper: Option<Box<dyn ProposalSweeper + Send>>,
 }
 
 impl fmt::Debug for Commands {
@@ -764,6 +819,12 @@ impl Commands {
         self.registered
             .insert(spec.name, Registered { spec, handler });
         Ok(spec.name)
+    }
+
+    /// `l4.commands.register_sweeper`: registers the hook `dispatch` calls after an act of
+    /// [`sweeps_after`] succeeded (S36). A second call replaces the first.
+    pub fn register_sweeper(&mut self, sweeper: Box<dyn ProposalSweeper + Send>) {
+        self.sweeper = Some(sweeper);
     }
 
     /// `l4.commands.set_clock`: sets the clock every handler reads. The
@@ -845,7 +906,7 @@ impl Commands {
             .registered
             .get(&request.command)
             .ok_or(CommandError::UnknownCommand)?;
-        let session = if registered.spec.pre_session {
+        let mut session = if registered.spec.pre_session {
             None
         } else {
             let session_id = request
@@ -868,7 +929,19 @@ impl Commands {
             permissions::authorize(session, request.command)?;
         }
         let clock = self.clock.as_deref().ok_or(CommandError::ClockNotSet)?;
-        registered.handler.handle(session, &request.payload, clock)
+        let outcome =
+            registered
+                .handler
+                .handle(session.as_deref_mut(), &request.payload, clock)?;
+        if sweeps_after(request.command)
+            && let (Some(sweeper), Some(session)) = (self.sweeper.as_deref(), session)
+        {
+            // The act has committed. A failed sweep leaves proposals Pending that cannot be
+            // approved anyway (the decision re-checks the books), so it does not turn the act's
+            // own result into an error.
+            let _ = sweeper.refresh(session, request.command, clock);
+        }
+        Ok(outcome)
     }
 
     /// `l4.commands.selfcheck`: dispatches the pre-session `selfcheck`

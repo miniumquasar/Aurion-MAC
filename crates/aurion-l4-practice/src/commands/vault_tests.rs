@@ -913,7 +913,13 @@ fn only_the_vault_commands_are_routed_before_the_registry_and_each_has_its_pre_s
                 || matches!(
                     name,
                     // Registered by `aurion-l5-review` (S14, D-149).
-                    CommandName::Selfcheck | CommandName::BuildChecklist | CommandName::CloseMonth
+                    CommandName::Selfcheck
+                    | CommandName::BuildChecklist
+                    | CommandName::CloseMonth
+                    | CommandName::ListQueue
+                    | CommandName::ViewProposal
+                    | CommandName::Approve
+                    | CommandName::Reject
                 ))
     );
 }

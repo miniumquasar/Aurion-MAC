@@ -273,6 +273,14 @@ pub enum CommandArgs {
     CloseMonth(CloseMonthArgs),
     /// Writes the audit trail to a new file with a detached SHA-256.
     ExportAuditTrail(ExportAuditTrailArgs),
+    /// Lists the pending classification proposals.
+    ListQueue(aurion_l5_review::proposal::ListQueueArgs),
+    /// Shows one proposal with its source line.
+    ViewProposal(aurion_l5_review::proposal::ViewProposalArgs),
+    /// Approves a proposal, unchanged or edited, and posts it.
+    Approve(aurion_l5_review::proposal::ApproveArgs),
+    /// Rejects a proposal with a reason.
+    Reject(aurion_l5_review::proposal::RejectArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -431,6 +439,14 @@ pub enum CommandResult {
     MonthClosed(MonthClosedView),
     /// The answer of `export_audit_trail`.
     AuditTrailExport(AuditTrailExportView),
+    /// The answer of `list_queue`.
+    ProposalQueue(aurion_l5_review::proposal::ProposalQueue),
+    /// The answer of `view_proposal`.
+    Proposal(aurion_l5_review::proposal::ProposalView),
+    /// The answer of `approve`.
+    Approved(aurion_l5_review::proposal::ApprovedView),
+    /// The answer of `reject`.
+    Rejected(aurion_l5_review::proposal::RejectedView),
 }
 
 /// The five account types.
@@ -1502,6 +1518,10 @@ impl CommandArgs {
             CommandArgs::BuildChecklist(_) => CommandName::BuildChecklist,
             CommandArgs::CloseMonth(_) => CommandName::CloseMonth,
             CommandArgs::ExportAuditTrail(_) => CommandName::ExportAuditTrail,
+            CommandArgs::ListQueue(_) => CommandName::ListQueue,
+            CommandArgs::ViewProposal(_) => CommandName::ViewProposal,
+            CommandArgs::Approve(_) => CommandName::Approve,
+            CommandArgs::Reject(_) => CommandName::Reject,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1627,6 +1647,10 @@ impl CommandArgs {
             CommandArgs::BuildChecklist(request) => payload(&request)?,
             CommandArgs::CloseMonth(request) => payload(&request)?,
             CommandArgs::ExportAuditTrail(request) => payload(&request)?,
+            CommandArgs::ListQueue(request) => payload(&request)?,
+            CommandArgs::ViewProposal(request) => payload(&request)?,
+            CommandArgs::Approve(request) => payload(&request)?,
+            CommandArgs::Reject(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1850,6 +1874,10 @@ impl CommandResult {
             CommandName::BuildChecklist => CommandResult::Checklist(read(outcome)?),
             CommandName::CloseMonth => CommandResult::MonthClosed(read(outcome)?),
             CommandName::ExportAuditTrail => CommandResult::AuditTrailExport(read(outcome)?),
+            CommandName::ListQueue => CommandResult::ProposalQueue(read(outcome)?),
+            CommandName::ViewProposal => CommandResult::Proposal(read(outcome)?),
+            CommandName::Approve => CommandResult::Approved(read(outcome)?),
+            CommandName::Reject => CommandResult::Rejected(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

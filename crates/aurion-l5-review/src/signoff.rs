@@ -234,4 +234,4 @@ pub fn reject(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

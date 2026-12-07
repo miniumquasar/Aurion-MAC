@@ -14,7 +14,7 @@ use crate::close::testing::{Bench, bench, date};
 use crate::proposal::tests::{line, payload};
 use crate::proposal::{NewProposal, ProposalPayload, create_proposal, view_proposal};
 
-fn zero_tax_code(b: &mut Bench) -> TaxCodeId {
+pub(crate) fn zero_tax_code(b: &mut Bench) -> TaxCodeId {
     let tax = b.account("2200");
     let at = b.tick();
     save_tax_code(
@@ -43,7 +43,7 @@ fn zero_tax_code(b: &mut Bench) -> TaxCodeId {
 }
 
 /// A bench with a statement line and a Pending proposal for it, with a tax code.
-fn proposed(proposer: Proposer) -> (Bench, StatementLineId, ProposalId, TaxCodeId) {
+pub(crate) fn proposed(proposer: Proposer) -> (Bench, StatementLineId, ProposalId, TaxCodeId) {
     let mut b = bench();
     let code = zero_tax_code(&mut b);
     let line = line(&mut b, "2030-03-04", "-10.00", "Paper");
@@ -268,4 +268,115 @@ fn a_failed_learning_write_leaves_no_document_no_transition_and_no_audit_row() {
     assert_eq!(count(&b, "PROPOSAL_DECIDED"), 0);
     assert_eq!(count(&b, "DOCUMENT_POSTED"), 0);
     assert_eq!(line, view_proposal(&b.ledger, id).expect("views").1.line_id);
+}
+
+#[test]
+fn a_line_a_human_codes_directly_supersedes_its_pending_proposal() {
+    let (mut b, line, id, code) = proposed(Proposer::Rule);
+    let at = b.tick();
+    let actor = test_actor();
+    let expense = b.account("5000");
+    aurion_l2_subledger::documents::code_statement_line(
+        &mut b.ledger,
+        &aurion_l2_subledger::documents::LineCoding {
+            line,
+            account_id: expense,
+            tax_code_id: Some(code),
+            contact_id: None,
+            narrative: "By hand".to_owned(),
+            tracking: Vec::new(),
+        },
+        &ProvenanceFacts::authored(&actor, at),
+        &actor,
+        &aurion_l1_ledger::posting::IdempotencyKey::new("by-hand").expect("a key"),
+        at,
+        CurrentDate(date("2030-12-31")),
+        &ManualTaxDeterminer,
+    )
+    .expect("codes");
+    // Approving is refused even before the sweep runs: the line is matched.
+    assert!(approve_with(&mut b, id, None).is_err());
+    let at = b.tick();
+    assert_eq!(
+        crate::proposal::refresh_states(&mut b.ledger, &actor, at),
+        Ok(1)
+    );
+    assert_eq!(
+        view_proposal(&b.ledger, id).expect("views").0.state,
+        ProposalState::Superseded
+    );
+    assert_eq!(
+        approve_with(&mut b, id, None).expect_err("refused"),
+        ProposalError::ProposalNotPending
+    );
+    assert_eq!(documents(&b).len(), 1);
+    assert_eq!(documents(&b)[0].provenance.origin, Origin::Human);
+}
+
+#[test]
+fn a_locked_target_date_expires_the_proposal_and_it_cannot_be_approved() {
+    let (mut b, _, id, _) = proposed(Proposer::Rule);
+    let book = chart::book(&b.ledger).expect("a book").book_id;
+    let at = b.tick();
+    aurion_l1_ledger::period::set_lock_date(
+        &mut b.ledger,
+        &aurion_l1_ledger::period::LockChange {
+            book_id: book,
+            date: date("2030-03-31"),
+            reason: None,
+        },
+        &b.actor,
+        at,
+    )
+    .expect("locks");
+    // The books refuse the posting before the sweep runs.
+    assert!(approve_with(&mut b, id, None).is_err());
+    assert_eq!(documents(&b).len(), 0);
+    let at = b.tick();
+    assert_eq!(
+        crate::proposal::refresh_states(&mut b.ledger, &test_actor(), at),
+        Ok(1)
+    );
+    assert_eq!(
+        view_proposal(&b.ledger, id).expect("views").0.state,
+        ProposalState::Expired
+    );
+    assert_eq!(
+        approve_with(&mut b, id, None).expect_err("refused"),
+        ProposalError::ProposalNotPending
+    );
+    assert_eq!(count(&b, "PROPOSAL_DECIDED"), 1);
+}
+
+#[test]
+fn a_proposal_made_under_another_pin_set_expires() {
+    let mut b = bench();
+    b.ledger
+        .sqlite()
+        .execute(
+            "INSERT INTO l3_pin_set (pin_set_id, pinned_at, pinned_by) VALUES (7, '2030-01-01T09:00:00Z', 'x')",
+            [],
+        )
+        .ok();
+    let code = zero_tax_code(&mut b);
+    let line = line(&mut b, "2030-03-04", "-10.00", "Paper");
+    let input = NewProposal {
+        proposer: Proposer::Rule,
+        line,
+        payload: ProposalPayload {
+            tax_code_id: Some(code),
+            ..payload(&b)
+        },
+        pin_set_id: Some(3),
+    };
+    let at = b.tick();
+    let id = create_proposal(&mut b.ledger, &test_actor(), &input, at).expect("creates");
+    let at = b.tick();
+    let moved = crate::proposal::refresh_states(&mut b.ledger, &test_actor(), at).expect("sweeps");
+    // The pin set in force is not 3 (it is 7 when the scratch row went in, none otherwise): expired.
+    assert_eq!(moved, 1);
+    assert_eq!(
+        view_proposal(&b.ledger, id).expect("views").0.state,
+        ProposalState::Expired
+    );
 }

@@ -1,0 +1,25 @@
+[package]
+name = "aurion-l6-readmodels"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Fixtures for scripts, selfcheck and tests. A release build never enables it.
+test-fixtures = ["aurion-l0-platform/test-fixtures", "aurion-l1-ledger/test-fixtures", "aurion-l2-subledger/test-fixtures", "aurion-l3-jurisdiction/test-fixtures", "aurion-l4-practice/test-fixtures", "aurion-l5-review/test-fixtures"]
+
+[dependencies]
+aurion-l0-platform = { workspace = true }
+aurion-l1-ledger = { workspace = true }
+aurion-l2-subledger = { workspace = true }
+aurion-cartridge-api = { workspace = true }
+aurion-l3-jurisdiction = { workspace = true }
+aurion-l4-practice = { workspace = true }
+aurion-l5-review = { workspace = true }
+aurion-money = { workspace = true }
+rusqlite = { workspace = true }
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ts-rs = { workspace = true }

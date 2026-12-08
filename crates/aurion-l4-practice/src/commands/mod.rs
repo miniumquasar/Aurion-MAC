@@ -241,6 +241,12 @@ pub enum CommandName {
     AllowList,
     /// Classifies uncoded bank lines with the local model (S39); needs the network.
     ClassifyWithModel,
+    /// Computes the v1 ratios of a period in plain language (S40).
+    ComputeRatios,
+    /// Counts the documents and proposals of a period (S40).
+    ActivityStatistics,
+    /// Empties the cache and builds the read models again (S40).
+    RebuildReadModels,
 }
 
 impl CommandName {
@@ -342,6 +348,9 @@ impl CommandName {
         CommandName::AddDestination,
         CommandName::AllowList,
         CommandName::ClassifyWithModel,
+        CommandName::ComputeRatios,
+        CommandName::ActivityStatistics,
+        CommandName::RebuildReadModels,
     ];
 
     /// The name as it is written on the channel.
@@ -443,6 +452,9 @@ impl CommandName {
             CommandName::AddDestination => "add_destination",
             CommandName::AllowList => "allow_list",
             CommandName::ClassifyWithModel => "classify_with_model",
+            CommandName::ComputeRatios => "compute_ratios",
+            CommandName::ActivityStatistics => "activity_statistics",
+            CommandName::RebuildReadModels => "rebuild_read_models",
         }
     }
 
@@ -550,6 +562,9 @@ impl CommandName {
             | CommandName::AddDestination
             | CommandName::AllowList
             | CommandName::ClassifyWithModel
+            | CommandName::ComputeRatios
+            | CommandName::ActivityStatistics
+            | CommandName::RebuildReadModels
             | CommandName::ReproduceDocument => None,
         }
     }

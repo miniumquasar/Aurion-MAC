@@ -564,6 +564,39 @@ pub fn write_key_slots(vault: &VaultKeep, slots: &KeySlotSet) -> Result<KeySlotS
     read_key_slots(vault)
 }
 
+
+impl VaultKeep {
+    /// Opens `cache/cache.db` of this vault, making `cache/` and the file when they are missing
+    /// (INV-V05). The file is SQLCipher, keyed with a sub-key of the data key. It holds only
+    /// rebuildable tables of L5 and L6 and is never backed up.
+    ///
+    /// # Errors
+    /// `StorageFailed` when the folder or the file cannot be made or read; the caller deletes a
+    /// damaged cache and builds it again.
+    pub fn open_cache(&self) -> Result<Connection, L0Error> {
+        let folder = self.path.0.join(CACHE_DIR);
+        fs::create_dir_all(&folder).map_err(|e| storage(&folder, e))?;
+        let file = folder.join("cache.db");
+        let key = crate::crypto::cache_key(&self.data_key)?;
+        let connection = Connection::open(&file).map_err(|e| storage(&file, e))?;
+        connection
+            .execute_batch(&format!("PRAGMA key = \"x'{}'\";", hex(&key.0)))
+            .map_err(|e| storage(&file, e))?;
+        connection
+            .execute_batch("PRAGMA temp_store = MEMORY; PRAGMA journal_mode = DELETE;")
+            .map_err(|e| storage(&file, e))?;
+        connection
+            .query_row("SELECT COUNT(*) FROM sqlite_master", [], |row| row.get::<_, i64>(0))
+            .map_err(|e| storage(&file, e))?;
+        Ok(connection)
+    }
+
+    /// The path of `cache/cache.db`.
+    #[must_use]
+    pub fn cache_file(&self) -> std::path::PathBuf {
+        self.path.0.join(CACHE_DIR).join("cache.db")
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

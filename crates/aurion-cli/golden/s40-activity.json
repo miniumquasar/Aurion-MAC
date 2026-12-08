@@ -1,0 +1,9 @@
+{
+  "script": "s40-activity",
+  "note": "March 2030: two rent proposals, one approved unchanged (a Green BankSpend) and one rejected, and a bank line coded by hand (a Purple BankSpend). The counts by type equal the documents of l1.posting.list_documents, the counts by colour equal l5.proposal.colour_of over them, the counts by decision equal the proposal states; they are the same after the cache is deleted and rebuilt, and no posting moves.",
+  "by_type": {"bank_spend": 2},
+  "by_colour": {"amber": 0, "blue": 0, "green": 1, "purple": 1},
+  "by_decision": {"approved": 1, "approved_edited": 0, "expired": 0, "pending": 0, "rejected": 1, "superseded": 0},
+  "counts_equal_the_kernel": {"by_type": true, "by_colour": true, "by_decision": true},
+  "after_deleting_the_cache": {"file_existed": true, "counts_equal": true, "posting_digest_unchanged": true}
+}

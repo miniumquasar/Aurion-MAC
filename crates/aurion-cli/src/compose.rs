@@ -82,6 +82,8 @@ pub fn compose(
         .map_err(|error| format!("the ledger commands cannot be registered: {error}"))?;
     aurion_l5_review::register(&mut commands)
         .map_err(|error| format!("the close commands cannot be registered: {error}"))?;
+    aurion_l6_readmodels::register(&mut commands)
+        .map_err(|error| format!("the close commands cannot be registered: {error}"))?;
     let (handler, _causes) = SelfcheckHandler::new(app_dir);
     commands
         .register(SELFCHECK_SPEC, Box::new(handler))
@@ -121,6 +123,8 @@ pub fn vault_commands(
     commands::register_ledger_commands(&mut commands)
         .map_err(|error| format!("the ledger commands cannot be registered: {error}"))?;
     aurion_l5_review::register(&mut commands)
+        .map_err(|error| format!("the close commands cannot be registered: {error}"))?;
+    aurion_l6_readmodels::register(&mut commands)
         .map_err(|error| format!("the close commands cannot be registered: {error}"))?;
     let (handler, _causes) = SelfcheckHandler::new(app_dir);
     commands

@@ -422,6 +422,12 @@ pub fn open_sealed_blob(key: &DataKey, name: &str, file: &[u8]) -> Option<Vec<u8
     cipher.decrypt(&nonce, &file[12..]).ok()
 }
 
+
+/// The key of `cache/cache.db`: a sub-key of the data key, so the cache is encrypted like the
+/// ledger and a cache file cannot be opened without the vault (S40).
+pub(crate) fn cache_key(key: &DataKey) -> Result<DataKey, L0Error> {
+    blob_expand(key, b"aurion cache.db v1").map(DataKey)
+}
 #[cfg(test)]
 mod tests {
     use super::*;

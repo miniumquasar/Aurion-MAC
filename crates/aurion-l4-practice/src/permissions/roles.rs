@@ -54,6 +54,9 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::BuildChecklist
         | C::ListQueue
         | C::ViewProposal
+        | C::ComputeRatios
+        | C::ActivityStatistics
+        | C::RebuildReadModels
         | C::AirGapState
         | C::AllowList
         | C::RebuildRuleIndex

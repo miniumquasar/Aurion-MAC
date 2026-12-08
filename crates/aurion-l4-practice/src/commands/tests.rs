@@ -389,6 +389,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "add_destination",
             "allow_list",
             "classify_with_model",
+            "compute_ratios",
+            "activity_statistics",
+            "rebuild_read_models",
         ]
     );
     for name in CommandName::ALL {
@@ -452,6 +455,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::BatchApprove
                 | CommandName::ReverseBatch
                 | CommandName::ClassifyWithModel
+                | CommandName::ComputeRatios
+                | CommandName::ActivityStatistics
+                | CommandName::RebuildReadModels
         ) {
             continue;
         }

@@ -138,6 +138,7 @@ dependencies = [
  "aurion-l2-subledger",
  "aurion-l4-practice",
  "aurion-l5-review",
+ "aurion-l6-readmodels",
  "aurion-money",
  "serde",
  "serde_json",
@@ -174,8 +175,10 @@ dependencies = [
  "aurion-l3-jurisdiction",
  "aurion-l4-practice",
  "aurion-l5-review",
+ "aurion-l6-readmodels",
  "aurion-money",
  "rusqlite",
+ "rust_decimal",
  "serde",
  "serde_json",
  "tar",
@@ -280,6 +283,25 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "tempfile",
+ "ts-rs",
+]
+
+[[package]]
+name = "aurion-l6-readmodels"
+version = "0.1.0"
+dependencies = [
+ "aurion-cartridge-api",
+ "aurion-l0-platform",
+ "aurion-l1-ledger",
+ "aurion-l2-subledger",
+ "aurion-l3-jurisdiction",
+ "aurion-l4-practice",
+ "aurion-l5-review",
+ "aurion-money",
+ "rusqlite",
+ "rust_decimal",
+ "serde",
+ "serde_json",
  "ts-rs",
 ]
 

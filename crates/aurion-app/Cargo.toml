@@ -21,6 +21,7 @@ aurion-l1-ledger = { workspace = true }
 aurion-l2-subledger = { workspace = true }
 aurion-l4-practice = { workspace = true }
 aurion-l5-review = { workspace = true }
+aurion-l6-readmodels = { workspace = true }
 aurion-money = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

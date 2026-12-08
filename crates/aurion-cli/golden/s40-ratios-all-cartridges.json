@@ -1,0 +1,41 @@
+{
+  "script": "s40-ratios-all-cartridges",
+  "note": "January 2030 on the neutral chart: cash 6600.00, receivables 1000.00, payables 400.00, revenue 4000.00, cost of sales 600.00, operating expenses 1200.00, equity 5000.00, net result 2200.00, 31 days; there is no inventory account, which counts as zero. On the United Kingdom vault (February 2030): cash 2500.00 after revenue of 3000.00 and rent of 500.00, so only the ratios whose groups have accounts are computed.",
+  "neutral_numerators_and_denominators_equal_the_statement_query": {
+    "current_ratio": true, "quick_ratio": true, "cash_ratio": true, "receivable_days": true,
+    "payable_days": true, "gross_margin": true, "net_margin": true, "debt_to_equity": true
+  },
+  "neutral": {
+    "days": 31,
+    "ratios": [
+      {"id": "current_ratio", "display": "19.00", "numerator": "7600.00", "denominator": "400.00"},
+      {"id": "quick_ratio", "display": "19.00", "numerator": "7600.00", "denominator": "400.00"},
+      {"id": "cash_ratio", "display": "16.50", "numerator": "6600.00", "denominator": "400.00"},
+      {"id": "receivable_days", "display": "8", "numerator": "1000.00", "denominator": "4000.00"},
+      {"id": "payable_days", "display": "21", "numerator": "400.00", "denominator": "600.00"},
+      {"id": "gross_margin", "display": "0.85", "numerator": "3400.00", "denominator": "4000.00"},
+      {"id": "net_margin", "display": "0.55", "numerator": "2200.00", "denominator": "4000.00"},
+      {"id": "debt_to_equity", "display": "0.08", "numerator": "400.00", "denominator": "5000.00"}
+    ]
+  },
+  "sentences": {
+    "current_ratio": "Current assets of 7600.00 divided by current liabilities of 400.00 is 19.00.",
+    "receivable_days": "Trade receivables of 1000.00 divided by revenue of 4000.00, times 31 days in the period, is 8 days."
+  },
+  "unrounded_value_is_kept": {"payable_days_value_has_more_than_two_decimals": true, "payable_days_display": "21"},
+  "cache": {
+    "entries_kept_by_the_first_rebuild": 1,
+    "file_exists_after_rebuild": true,
+    "entries_after_deleting_the_file": 0,
+    "values_equal_after_deleting_and_rebuilding": true,
+    "entries_after_the_last_rebuild": 1,
+    "posting_digest_unchanged": true
+  },
+  "united_kingdom": {
+    "gross_margin_equals_the_statement_query": true,
+    "net_margin_equals_the_statement_query": true,
+    "gross_margin": "1.00",
+    "net_margin": "0.83",
+    "current_ratio": "MissingClass"
+  }
+}

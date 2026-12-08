@@ -154,6 +154,57 @@ impl Lab {
     }
 
     /// The digest D of the ledger as it is now.
+    /// Gives the account `code` the neutral analysis `class`, saving a new version of an account
+    /// the vault has, or a new account of `account_type` when it has none (S40).
+    pub(crate) fn class_account(
+        &mut self,
+        code: &str,
+        account_type: aurion_l1_ledger::chart::AccountType,
+        class: aurion_l1_ledger::chart::AnalysisClass,
+    ) -> Result<(), String> {
+        use aurion_l1_ledger::chart::{AccountInput, ChartFilter, list_accounts};
+        let existing = {
+            let session = self.fresh.session()?;
+            list_accounts(session.connection(), &ChartFilter::default())
+                .map_err(|error| format!("lists the accounts: {error}"))?
+                .into_iter()
+                .find(|account| account.code == code)
+        };
+        let input = match existing {
+            Some(account) => AccountInput {
+                account_id: Some(account.account_id),
+                code: account.code,
+                name: account.name,
+                alt_name: account.alt_name,
+                account_type: account.account_type,
+                flags: account.flags,
+                analysis_class: Some(class),
+                active: account.active,
+            },
+            None => AccountInput {
+                account_id: None,
+                code: code.to_owned(),
+                name: format!("Account {code}"),
+                alt_name: None,
+                account_type,
+                flags: Default::default(),
+                analysis_class: Some(class),
+                active: true,
+            },
+        };
+        let receipt: MasterDataReceipt = self.send(
+            CommandName::SaveAccount,
+            &SaveAccountArgs { account: input },
+        )?;
+        let id = receipt
+            .object_ref
+            .strip_prefix("account:")
+            .and_then(|id| id.parse().ok())
+            .ok_or_else(|| format!("{code} was saved as {}", receipt.object_ref))?;
+        self.accounts.insert(code.to_owned(), id);
+        Ok(())
+    }
+
     pub(crate) fn digest(&mut self) -> Result<String, String> {
         let session = self.fresh.session()?;
         aurion_l1_ledger::fixtures::ledger_digest(session.connection())

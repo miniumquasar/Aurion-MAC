@@ -1,0 +1,24 @@
+{
+  "script": "s40-ratio-refusals",
+  "note": "A vault with no payables class refuses only the ratios that use that group, naming its classes; a vault with no inventory account computes the current and quick ratios with inventory as zero; net margin takes the result of the profit-and-loss query; a vault with no revenue refuses the revenue-denominated ratios with ZeroDenominator; 0.085 shows as 0.09 while 0.085 is kept.",
+  "no_payables_group": {
+    "refused": {
+      "current_ratio": {"error": "MissingClass", "classes": ["trade_payables", "other_current_liabilities"], "value": null},
+      "quick_ratio": {"error": "MissingClass", "classes": ["trade_payables", "other_current_liabilities"], "value": null},
+      "cash_ratio": {"error": "MissingClass", "classes": ["trade_payables", "other_current_liabilities"], "value": null},
+      "payable_days": {"error": "MissingClass", "classes": ["trade_payables"], "value": null},
+      "debt_to_equity": {"error": "MissingClass", "classes": ["trade_payables", "other_current_liabilities", "non_current_liabilities"], "value": null}
+    },
+    "computed": {"receivable_days": "31", "gross_margin": "0.70", "net_margin": "0.70"}
+  },
+  "net_margin_takes_the_statement_result": true,
+  "no_inventory_account": {"current_ratio": "19.00", "quick_ratio": "19.00"},
+  "zero_revenue": {
+    "receivable_days": {"error": "ZeroDenominator", "classes": [], "value": null},
+    "gross_margin": {"error": "ZeroDenominator", "classes": [], "value": null},
+    "net_margin": {"error": "ZeroDenominator", "classes": [], "value": null},
+    "current_ratio": "12.50",
+    "payable_days": "31"
+  },
+  "rounding": {"display": "0.09", "stored": "0.085"}
+}

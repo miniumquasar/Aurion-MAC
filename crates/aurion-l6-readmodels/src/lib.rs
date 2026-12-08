@@ -1,0 +1,12 @@
+//! L6 read models (S40): ratios in plain language over the neutral analysis classes, and activity
+//! statistics. Every figure comes from an L1 statement query; nothing here writes `ledger.db`. The
+//! only writes are the rebuildable tables of `cache/cache.db`, which is keyed like the vault and
+//! never backed up. Deleting it changes no posting and no value (INV-V05, INV-R10).
+#![forbid(unsafe_code)]
+
+pub mod activity;
+pub mod cache;
+pub mod commands;
+pub mod ratios;
+
+pub use self::commands::register;

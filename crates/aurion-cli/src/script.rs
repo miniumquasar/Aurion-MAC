@@ -75,6 +75,9 @@ pub const SCRIPTS: &[&str] = &[
     "s39-loopback",
     "s39-model-absent-close",
     "s39-model-killed-close",
+    "s40-activity",
+    "s40-ratios-all-cartridges",
+    "s40-ratio-refusals",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -120,6 +123,9 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s39-loopback" => Some(compare(GOLDEN_S39_LOOPBACK, s39::loopback)),
         "s39-model-absent-close" => Some(compare(GOLDEN_S39_ABSENT, s39::model_absent_close)),
         "s39-model-killed-close" => Some(compare(GOLDEN_S39_KILLED, s39::model_killed_close)),
+        "s40-activity" => Some(compare(GOLDEN_S40_ACTIVITY, s40::activity)),
+        "s40-ratios-all-cartridges" => Some(compare(GOLDEN_S40_RATIOS, s40::ratios_all_cartridges)),
+        "s40-ratio-refusals" => Some(compare(GOLDEN_S40_REFUSALS, s40::ratio_refusals)),
         _ => None,
     }
 }
@@ -160,6 +166,7 @@ mod s36;
 mod s37;
 mod s38;
 mod s39;
+mod s40;
 
 /// The golden files of the S12 scripts, worked by hand from the opening file and the pattern of
 /// the 200 bank lines (never from the program's output).
@@ -184,6 +191,9 @@ const GOLDEN_S39_SWITCH: &str = include_str!("../golden/s39-switch-off.json");
 const GOLDEN_S39_LOOPBACK: &str = include_str!("../golden/s39-loopback.json");
 const GOLDEN_S39_ABSENT: &str = include_str!("../golden/s39-model-absent-close.json");
 const GOLDEN_S39_KILLED: &str = include_str!("../golden/s39-model-killed-close.json");
+const GOLDEN_S40_ACTIVITY: &str = include_str!("../golden/s40-activity.json");
+const GOLDEN_S40_RATIOS: &str = include_str!("../golden/s40-ratios-all-cartridges.json");
+const GOLDEN_S40_REFUSALS: &str = include_str!("../golden/s40-ratio-refusals.json");
 const GOLDEN_S14_TRAIL: &str = include_str!("../golden/s14-trail-verify.json");
 const GOLDEN_CONFORMANCE_UK: &str = include_str!("../golden/conformance-uk.json");
 
@@ -1465,7 +1475,10 @@ mod tests {
                 "s39-switch-off",
                 "s39-loopback",
                 "s39-model-absent-close",
-                "s39-model-killed-close"
+                "s39-model-killed-close",
+                "s40-activity",
+                "s40-ratios-all-cartridges",
+                "s40-ratio-refusals"
             ]
         );
     }

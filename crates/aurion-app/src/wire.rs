@@ -300,6 +300,12 @@ pub enum CommandArgs {
     AllowList(aurion_l4_practice::commands::AllowListArgs),
     /// Classifies uncoded bank lines with the local model.
     ClassifyWithModel(aurion_l5_review::matcher::ClassifyWithModelArgs),
+    /// Computes the v1 ratios of a period in plain language.
+    ComputeRatios(aurion_l6_readmodels::commands::PeriodArgs),
+    /// Counts the documents and proposals of a period.
+    ActivityStatistics(aurion_l6_readmodels::commands::PeriodArgs),
+    /// Empties the cache and builds the read models again.
+    RebuildReadModels(aurion_l6_readmodels::commands::RebuildArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -480,6 +486,12 @@ pub enum CommandResult {
     Egress(aurion_l4_practice::commands::AllowListView),
     /// The answer of `classify_with_model`.
     Classified(aurion_l5_review::matcher::ClassifiedView),
+    /// The answer of `compute_ratios`.
+    RatioReport(aurion_l6_readmodels::ratios::RatioReport),
+    /// The answer of `activity_statistics`.
+    ActivityStats(aurion_l6_readmodels::activity::ActivityStats),
+    /// The answer of `rebuild_read_models`.
+    CacheStats(aurion_l6_readmodels::cache::CacheStats),
 }
 
 /// The five account types.
@@ -1569,6 +1581,9 @@ impl CommandArgs {
             CommandArgs::AddDestination(_) => CommandName::AddDestination,
             CommandArgs::AllowList(_) => CommandName::AllowList,
             CommandArgs::ClassifyWithModel(_) => CommandName::ClassifyWithModel,
+            CommandArgs::ComputeRatios(_) => CommandName::ComputeRatios,
+            CommandArgs::ActivityStatistics(_) => CommandName::ActivityStatistics,
+            CommandArgs::RebuildReadModels(_) => CommandName::RebuildReadModels,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1707,6 +1722,9 @@ impl CommandArgs {
             CommandArgs::AddDestination(request) => payload(&request)?,
             CommandArgs::AllowList(request) => payload(&request)?,
             CommandArgs::ClassifyWithModel(request) => payload(&request)?,
+            CommandArgs::ComputeRatios(request) => payload(&request)?,
+            CommandArgs::ActivityStatistics(request) => payload(&request)?,
+            CommandArgs::RebuildReadModels(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1941,6 +1959,9 @@ impl CommandResult {
             CommandName::SetAirGap | CommandName::AirGapState => CommandResult::AirGap(read(outcome)?),
             CommandName::AddDestination | CommandName::AllowList => CommandResult::Egress(read(outcome)?),
             CommandName::ClassifyWithModel => CommandResult::Classified(read(outcome)?),
+            CommandName::ComputeRatios => CommandResult::RatioReport(read(outcome)?),
+            CommandName::ActivityStatistics => CommandResult::ActivityStats(read(outcome)?),
+            CommandName::RebuildReadModels => CommandResult::CacheStats(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

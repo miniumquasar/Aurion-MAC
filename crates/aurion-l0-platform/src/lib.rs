@@ -12,6 +12,7 @@
 
 pub mod backup;
 pub mod crypto;
+pub mod egress;
 pub mod lock;
 pub mod path_rule;
 pub mod updates;

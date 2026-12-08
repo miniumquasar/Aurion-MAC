@@ -54,6 +54,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::BuildChecklist
         | C::ListQueue
         | C::ViewProposal
+        | C::AirGapState
+        | C::AllowList
         | C::RebuildRuleIndex
         | C::ListPacks
         | C::RuleInForce
@@ -108,6 +110,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::DisableUser
         | C::SetRole
         | C::RemoveKeySlot
+        | C::SetAirGap
+        | C::AddDestination
         | C::SaveVaultSetting
         | C::InstallPack
         | C::PinPackSet

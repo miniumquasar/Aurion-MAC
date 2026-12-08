@@ -1,0 +1,20 @@
+{
+  "script": "s38-air-gap",
+  "note": "The air-gap gate: On by default and fail closed, Owner-only switch, loopback only to the Owner-set port with the tag local_model, Remote only to a listed destination for its own feature, every outcome recorded as an audit row.",
+  "fresh_install_air_gap_on": true,
+  "needs_network_feature_disabled_with_reason": true,
+  "offline_ok_features_available": true,
+  "remote_while_on": {"outcome": "AirGapOn", "resolver": 0, "transport": 0, "egress_refused_rows": 1},
+  "corrupt_setting_reads_on": {"outcome": "AirGapOn", "app_shows_on": true, "transport": 0},
+  "loopback_while_on": {"outcome": "AirGapOn", "transport": 0},
+  "preparer_switch_off": {"outcome": "RedLine", "air_gap_still_on": true},
+  "owner_switch_off": {"outcome": "ok", "air_gap_on": false, "air_gap_changed_rows": 1},
+  "loopback_off_allowed_port": {"outcome": "sent", "transport": 1, "egress_sent_rows": 1, "row_holds_class_port_records_and_field_classes": true},
+  "loopback_other_port_tag_or_no_port": {"outcomes": ["DestinationNotAllowed", "DestinationNotAllowed", "DestinationNotAllowed"], "transport_unchanged": true, "egress_refused_rows": 3},
+  "empty_allow_list": {"outcome": "DestinationNotAllowed", "resolver": 0, "transport_unchanged": true},
+  "add_destination": {"owner": "ok", "loopback_host": "DestinationInvalid", "preparer": "RedLine", "allow_list_entries": 1, "policy_changed_rows": 1},
+  "other_feature_and_unlisted": {"outcomes": ["DestinationNotAllowed", "DestinationNotAllowed"], "resolver_unchanged": true, "transport_unchanged": true},
+  "listed_destination_sent": {"outcome": "sent", "resolver_total": 1, "transport_total": 2, "row_holds_regime_classes_recipient_basis": true},
+  "air_gap_on_again": {"switch": "ok", "outcomes": ["AirGapOn", "AirGapOn"], "transport_unchanged": true},
+  "audit_rows": {"air_gap_changed": 2, "egress_sent": 2, "egress_refused": 11}
+}

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import type { Screen, ScreenProps } from "./App";
+import { AirGapPanel } from "./AirGapPanel";
 import { send } from "./channel";
 import { closeText } from "./closeText";
 import type { BackupReceiptView } from "./generated/BackupReceiptView";
@@ -133,6 +134,7 @@ export function VaultScreen({ active, titleId, onNavigate }: VaultProps) {
         Backup and restore
       </h1>
       <Notices notice={notice} />
+      {session === undefined ? null : <AirGapPanel />}
 
       <section aria-labelledby="backup-title">
         <h2 id="backup-title">Backup</h2>

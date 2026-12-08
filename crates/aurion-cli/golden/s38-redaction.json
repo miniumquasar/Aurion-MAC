@@ -1,0 +1,27 @@
+{
+  "script": "s38-redaction",
+  "note": "The redaction filter: Cloud mode needs the regime set and the precondition record and carries no free text; Local mode masks the free text; forbidden values reach no payload.",
+  "cloud_empty_regime_set": "NoRegimeSet",
+  "cloud_missing_basis": "PreconditionMissing",
+  "cloud_payload": {
+    "record_keys": ["account_code", "amount", "counterparty_token", "currency", "document_type", "month", "ref", "tax_code_id"],
+    "records": 1,
+    "no_free_text": true,
+    "no_contact_name": true,
+    "month_only": true
+  },
+  "extra_record": {"outcome": "TooManyRecords", "transport": 0},
+  "capture": {"outcome": "sent", "records": 1, "holds_no_original_of_the_token_map": true, "token_map_rows": 1},
+  "local_payload": {
+    "needs_no_regime_set": true,
+    "same_field_classes_plus_free_text": true,
+    "narrative_reads": true,
+    "account_name_is_masked_text": true,
+    "no_contact_name": true
+  },
+  "cloud_after_the_set_is_emptied": "NoRegimeSet",
+  "local_narrative_of_an_unknown_party": {"reads": "PAY # # # # #", "none_of_the_five_strings_present": true},
+  "account_named_with_a_bank_account_number": {"cloud_holds_it": false, "local_holds_it": false, "local_account_name": "Bank #"},
+  "us_tax_preparer_amount": {"consent_does_not_cover": false, "consent_covers": true, "local_mode_includes_amount": true},
+  "property": {"seeds": 7, "cases": 28, "leaks": 0}
+}

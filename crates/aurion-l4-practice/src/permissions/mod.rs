@@ -20,12 +20,18 @@ use crate::commands::{CommandError, CommandName};
 
 mod roles;
 mod users;
+mod egress_settings;
 mod vault;
 
 pub use self::roles::{ActFacts, LockMove, authorize_act, proposer_may, roles_of};
 pub use self::users::{
     UserInput, UserState, UserView, add_user, change_passphrase, disable_user, list_users,
     remove_key_slot, set_role, use_floor_kdf,
+};
+pub(crate) use self::vault::digest_of;
+pub use self::egress_settings::{
+    EgressPrecondition, LOCAL_MODEL, LocalModelSetting, REGIMES, US_TAX_PREPARER, UsConsent,
+    egress_precondition, local_model_setting, regime_set,
 };
 pub use self::vault::{SetupAnswers, VaultSettingChange, save_vault_setting, vault_setting};
 pub(crate) use self::vault::{
@@ -208,6 +214,9 @@ pub fn audit_action_specs() -> Vec<AuditActionSpec> {
         "USER_CHANGED",
         "BLOBS_CLEANED",
         "AUDIT_EXPORTED",
+        "AIR_GAP_CHANGED",
+        "EGRESS_SENT",
+        "EGRESS_REFUSED",
     ]
     .iter()
     .map(|code| AuditActionSpec::Action {

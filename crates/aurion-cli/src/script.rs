@@ -68,6 +68,8 @@ pub const SCRIPTS: &[&str] = &[
     "s37-narrative-key",
     "s37-batch-approve-reverse",
     "s37-index-rebuild",
+    "s38-air-gap",
+    "s38-redaction",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -106,6 +108,8 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s37-narrative-key" => Some(compare(GOLDEN_S37_KEY, s37::narrative_key)),
         "s37-batch-approve-reverse" => Some(compare(GOLDEN_S37_BATCH, s37::batch_approve_reverse)),
         "s37-index-rebuild" => Some(compare(GOLDEN_S37_INDEX, s37::index_rebuild)),
+        "s38-air-gap" => Some(compare(GOLDEN_S38_AIR_GAP, s38::air_gap)),
+        "s38-redaction" => Some(compare(GOLDEN_S38_REDACTION, s38::redaction)),
         _ => None,
     }
 }
@@ -144,6 +148,7 @@ mod s13;
 mod s14;
 mod s36;
 mod s37;
+mod s38;
 
 /// The golden files of the S12 scripts, worked by hand from the opening file and the pattern of
 /// the 200 bank lines (never from the program's output).
@@ -161,6 +166,8 @@ const GOLDEN_S37_BLUE: &str = include_str!("../golden/s37-blue-guardrail.json");
 const GOLDEN_S37_KEY: &str = include_str!("../golden/s37-narrative-key.json");
 const GOLDEN_S37_BATCH: &str = include_str!("../golden/s37-batch-approve-reverse.json");
 const GOLDEN_S37_INDEX: &str = include_str!("../golden/s37-index-rebuild.json");
+const GOLDEN_S38_AIR_GAP: &str = include_str!("../golden/s38-air-gap.json");
+const GOLDEN_S38_REDACTION: &str = include_str!("../golden/s38-redaction.json");
 const GOLDEN_S14_TRAIL: &str = include_str!("../golden/s14-trail-verify.json");
 const GOLDEN_CONFORMANCE_UK: &str = include_str!("../golden/conformance-uk.json");
 
@@ -1435,7 +1442,9 @@ mod tests {
                 "s37-blue-guardrail",
                 "s37-narrative-key",
                 "s37-batch-approve-reverse",
-                "s37-index-rebuild"
+                "s37-index-rebuild",
+                "s38-air-gap",
+                "s38-redaction"
             ]
         );
     }

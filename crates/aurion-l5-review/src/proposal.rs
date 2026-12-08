@@ -23,7 +23,12 @@ use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
 mod commands;
+mod redact;
 
+pub use self::redact::{
+    ClassificationRequest, ClassifyRecord, DOCUMENT_TYPES, RedactError, RedactionMode,
+    egress_digest, egress_payload, record_egress, redact,
+};
 pub use self::commands::{
     ApproveArgs, ApprovedView, BatchApproveArgs, BatchApprovedView, BatchReversedView, BlueSetView,
     ListQueueArgs, ProposalQueue, ProposalView, ProposeFromRulesArgs, ProposedView,

@@ -457,4 +457,4 @@ pub fn check_guardrail(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

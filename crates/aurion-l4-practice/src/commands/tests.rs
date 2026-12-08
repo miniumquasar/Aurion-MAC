@@ -384,6 +384,10 @@ fn command_names_are_the_closed_list_of_s09() {
             "propose_from_rules",
             "batch_approve",
             "reverse_batch",
+            "set_air_gap",
+            "air_gap_state",
+            "add_destination",
+            "allow_list",
         ]
     );
     for name in CommandName::ALL {

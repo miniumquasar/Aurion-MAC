@@ -26,6 +26,7 @@ use crate::permissions::{self, Role, Session, SessionView};
 pub mod args;
 pub(crate) mod cartridge_tax;
 mod close_status;
+mod egress;
 mod handlers;
 mod handlers_s08;
 mod handlers_s09;
@@ -230,6 +231,14 @@ pub enum CommandName {
     BatchApprove,
     /// Reverses every document of a batch in one act (S37).
     ReverseBatch,
+    /// Switches the air-gap On or Off (S38).
+    SetAirGap,
+    /// Reports the air-gap state and which features need the network (S38).
+    AirGapState,
+    /// Adds a remote destination to the egress allow-list for a named feature (S38).
+    AddDestination,
+    /// Lists the egress allow-list (S38).
+    AllowList,
 }
 
 impl CommandName {
@@ -326,6 +335,10 @@ impl CommandName {
         CommandName::ProposeFromRules,
         CommandName::BatchApprove,
         CommandName::ReverseBatch,
+        CommandName::SetAirGap,
+        CommandName::AirGapState,
+        CommandName::AddDestination,
+        CommandName::AllowList,
     ];
 
     /// The name as it is written on the channel.
@@ -422,6 +435,10 @@ impl CommandName {
             CommandName::ProposeFromRules => "propose_from_rules",
             CommandName::BatchApprove => "batch_approve",
             CommandName::ReverseBatch => "reverse_batch",
+            CommandName::SetAirGap => "set_air_gap",
+            CommandName::AirGapState => "air_gap_state",
+            CommandName::AddDestination => "add_destination",
+            CommandName::AllowList => "allow_list",
         }
     }
 
@@ -524,6 +541,10 @@ impl CommandName {
             | CommandName::ProposeFromRules
             | CommandName::BatchApprove
             | CommandName::ReverseBatch
+            | CommandName::SetAirGap
+            | CommandName::AirGapState
+            | CommandName::AddDestination
+            | CommandName::AllowList
             | CommandName::ReproduceDocument => None,
         }
     }
@@ -803,6 +824,8 @@ pub struct Commands {
     /// The application data folder: the library index and the closing snapshots live
     /// in it (S13). A host that sets none writes neither.
     app_data: Option<std::path::PathBuf>,
+    /// Where the installation's egress settings are (S38): the application data folder.
+    egress_dir: std::sync::Arc<EgressDir>,
     /// The hook a higher layer registered to refresh its pending records (S36).
     sweeper: Option<Box<dyn ProposalSweeper + Send>>,
 }
@@ -860,6 +883,7 @@ impl Commands {
     /// index (`library.json`) and the automatic closing snapshots (`snapshots/`) are
     /// written (S13, D-26). The composition root sets it once at start-up.
     pub fn set_app_data_dir(&mut self, path: std::path::PathBuf) {
+        self.egress_dir.set(path.clone());
         self.app_data = Some(path);
     }
 
@@ -942,7 +966,9 @@ impl Commands {
         // The application makes no network call before the air-gap switch
         // of S38, so until then a command that needs the network is refused
         // whatever the state (fail closed).
-        if registered.spec.feature_tag == FeatureTag::NeedsNetwork {
+        if registered.spec.feature_tag == FeatureTag::NeedsNetwork
+            && self.egress_dir.air_gap() == aurion_l0_platform::egress::AirGap::On
+        {
             return Err(CommandError::FeatureNeedsNetwork);
         }
         if let Some(session) = &session {
@@ -982,7 +1008,8 @@ impl Commands {
 ///
 /// Errors: `DuplicateCommand` when one of them is already registered.
 pub fn register_ledger_commands(commands: &mut Commands) -> Result<(), CommandError> {
-    handlers::register(commands)
+    handlers::register(commands)?;
+    egress::register(commands)
 }
 
 /// The spec of the `selfcheck` command: pre-session and offline, for every
@@ -1015,6 +1042,10 @@ pub use self::handlers_s14::{
     ExportAuditTrailArgs, close_facts,
 };
 pub use self::vault::ListVaultsArgs;
+pub use self::egress::{
+    AddDestinationArgs, AirGapStateArgs, AirGapStateView, AllowListArgs, AllowListEntryView,
+    AllowListView, EgressDir, FeatureView, SetAirGapArgs,
+};
 
 pub use self::handlers_s09::{
     DriftReportArgs, DriftReportView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,

@@ -9,6 +9,7 @@
 mod cartridge_pure;
 mod frozen;
 mod human_actor;
+mod redacted_payload;
 mod kernel_neutral;
 mod layers;
 mod no_float;
@@ -152,6 +153,7 @@ fn check_all(app: &Path) -> bool {
     let no_float = no_float::check(app);
     let ui_money = ui_money::check(app);
     let human_actor = human_actor::check(app);
+    let redacted_payload = redacted_payload::check(app);
     // From S03: the frozen migrations (INV-V07), on the tree and on its two fixtures.
     let frozen = Checked {
         tree: frozen::tree_faults(app),
@@ -174,6 +176,7 @@ fn check_all(app: &Path) -> bool {
         no_float.entry("INV-M01"),
         ui_money.entry("INV-A04"),
         human_actor.entry("INV-L13"),
+        redacted_payload.entry("INV-R12"),
         frozen.entry("INV-V07"),
         kernel_neutral.entry("INV-C11"),
         cartridge_pure.entry("INV-C09"),
@@ -226,6 +229,10 @@ fn main() -> ExitCode {
         ["check-no-float"] => print_checked("check-no-float", &no_float::check(&app)),
         ["check-ui-money"] => print_checked("check-ui-money", &ui_money::check(&app)),
         ["check-human-actor"] => print_checked("check-human-actor", &human_actor::check(&app)),
+        ["check-redacted-payload"] => print_checked(
+            "check-redacted-payload",
+            &redacted_payload::check(&app),
+        ),
         ["check-frozen"] => print_checked(
             "check-frozen",
             &Checked {

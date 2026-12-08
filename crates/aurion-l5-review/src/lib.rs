@@ -26,6 +26,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0028_l5_s37",
         include_str!("../migrations/0028_l5_s37.sql"),
     ),
+    (
+        29,
+        "0029_l5_s38",
+        include_str!("../migrations/0029_l5_s38.sql"),
+    ),
 ];
 
 /// The L5 migrations as the units `l0.vault_container.migrate` applies.

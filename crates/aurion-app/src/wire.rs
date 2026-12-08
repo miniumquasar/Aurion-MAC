@@ -290,6 +290,14 @@ pub enum CommandArgs {
     BatchApprove(aurion_l5_review::proposal::BatchApproveArgs),
     /// Reverses every document of a batch in one act.
     ReverseBatch(aurion_l5_review::proposal::ReverseBatchArgs),
+    /// Switches the air-gap On or Off.
+    SetAirGap(aurion_l4_practice::commands::SetAirGapArgs),
+    /// Reports the air-gap state and which features need the network.
+    AirGapState(aurion_l4_practice::commands::AirGapStateArgs),
+    /// Adds a remote destination to the egress allow-list.
+    AddDestination(aurion_l4_practice::commands::AddDestinationArgs),
+    /// Lists the egress allow-list.
+    AllowList(aurion_l4_practice::commands::AllowListArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -464,6 +472,10 @@ pub enum CommandResult {
     BatchApproved(aurion_l5_review::proposal::BatchApprovedView),
     /// The answer of `reverse_batch`.
     BatchReversed(aurion_l5_review::proposal::BatchReversedView),
+    /// The answer of `set_air_gap` and `air_gap_state`.
+    AirGap(aurion_l4_practice::commands::AirGapStateView),
+    /// The answer of `add_destination` and `allow_list`.
+    Egress(aurion_l4_practice::commands::AllowListView),
 }
 
 /// The five account types.
@@ -1548,6 +1560,10 @@ impl CommandArgs {
             CommandArgs::ProposeFromRules(_) => CommandName::ProposeFromRules,
             CommandArgs::BatchApprove(_) => CommandName::BatchApprove,
             CommandArgs::ReverseBatch(_) => CommandName::ReverseBatch,
+            CommandArgs::SetAirGap(_) => CommandName::SetAirGap,
+            CommandArgs::AirGapState(_) => CommandName::AirGapState,
+            CommandArgs::AddDestination(_) => CommandName::AddDestination,
+            CommandArgs::AllowList(_) => CommandName::AllowList,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1681,6 +1697,10 @@ impl CommandArgs {
             CommandArgs::ProposeFromRules(request) => payload(&request)?,
             CommandArgs::BatchApprove(request) => payload(&request)?,
             CommandArgs::ReverseBatch(request) => payload(&request)?,
+            CommandArgs::SetAirGap(request) => payload(&request)?,
+            CommandArgs::AirGapState(request) => payload(&request)?,
+            CommandArgs::AddDestination(request) => payload(&request)?,
+            CommandArgs::AllowList(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1912,6 +1932,8 @@ impl CommandResult {
             CommandName::ProposeFromRules => CommandResult::Proposed(read(outcome)?),
             CommandName::BatchApprove => CommandResult::BatchApproved(read(outcome)?),
             CommandName::ReverseBatch => CommandResult::BatchReversed(read(outcome)?),
+            CommandName::SetAirGap | CommandName::AirGapState => CommandResult::AirGap(read(outcome)?),
+            CommandName::AddDestination | CommandName::AllowList => CommandResult::Egress(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

@@ -61,6 +61,26 @@ pub enum VaultSettingChange {
         /// The value in its stored text form.
         value: String,
     },
+    /// The vault's regime set for cloud redaction (S38); names from the closed list.
+    RegimeSet {
+        /// The regimes.
+        regimes: Vec<String>,
+    },
+    /// The vault's cloud precondition record (S38).
+    EgressPrecondition {
+        /// The record.
+        record: super::egress_settings::EgressPrecondition,
+    },
+    /// The switch of a later feature with its loopback port (S38); the one feature is
+    /// `local_model`.
+    LaterFeature {
+        /// The feature.
+        feature: String,
+        /// Whether it is on for this vault.
+        enabled: bool,
+        /// The loopback port, needed when it is on.
+        port: Option<u16>,
+    },
 }
 
 /// The owner of the first user: the user id of the creating Owner.
@@ -275,6 +295,19 @@ pub fn save_vault_setting(
             setting_value_is_valid(key, value)?;
             (key.clone(), value.clone())
         }
+        VaultSettingChange::RegimeSet { regimes } => (
+            "regime_set".to_owned(),
+            super::egress_settings::regime_set_text(regimes)?,
+        ),
+        VaultSettingChange::EgressPrecondition { record } => (
+            "egress_precondition".to_owned(),
+            super::egress_settings::precondition_text(record)?,
+        ),
+        VaultSettingChange::LaterFeature {
+            feature,
+            enabled,
+            port,
+        } => super::egress_settings::later_feature_text(feature, *enabled, *port)?,
         VaultSettingChange::CartridgeSetting {
             cartridge_id,
             key,

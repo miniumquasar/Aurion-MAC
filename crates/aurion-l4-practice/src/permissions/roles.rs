@@ -62,6 +62,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::AirGapState
         | C::AllowList
         | C::RebuildRuleIndex
+        | C::ListMatchProposals
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
@@ -91,6 +92,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::Approve
         | C::Reject
         | C::ProposeFromRules
+        | C::ProposeFromMatches
+        | C::ApproveMatch
         | C::ClassifyWithModel
         | C::BatchApprove
         | C::ReverseBatch

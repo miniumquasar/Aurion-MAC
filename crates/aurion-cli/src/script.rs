@@ -67,6 +67,7 @@ pub const SCRIPTS: &[&str] = &[
     "s37-blue-guardrail",
     "s37-narrative-key",
     "s37-batch-approve-reverse",
+    "s37-match-proposal",
     "s37-index-rebuild",
     "s38-air-gap",
     "s38-redaction",
@@ -116,6 +117,7 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s37-blue-guardrail" => Some(compare(GOLDEN_S37_BLUE, s37::blue_guardrail)),
         "s37-narrative-key" => Some(compare(GOLDEN_S37_KEY, s37::narrative_key)),
         "s37-batch-approve-reverse" => Some(compare(GOLDEN_S37_BATCH, s37::batch_approve_reverse)),
+        "s37-match-proposal" => Some(compare(GOLDEN_S37_MATCH, s37::match_proposal)),
         "s37-index-rebuild" => Some(compare(GOLDEN_S37_INDEX, s37::index_rebuild)),
         "s38-air-gap" => Some(compare(GOLDEN_S38_AIR_GAP, s38::air_gap)),
         "s38-redaction" => Some(compare(GOLDEN_S38_REDACTION, s38::redaction)),
@@ -186,6 +188,7 @@ const GOLDEN_S36_QUEUE: &str = include_str!("../golden/s36-queue-colours.json");
 const GOLDEN_S37_BLUE: &str = include_str!("../golden/s37-blue-guardrail.json");
 const GOLDEN_S37_KEY: &str = include_str!("../golden/s37-narrative-key.json");
 const GOLDEN_S37_BATCH: &str = include_str!("../golden/s37-batch-approve-reverse.json");
+const GOLDEN_S37_MATCH: &str = include_str!("../golden/s37-match-proposal.json");
 const GOLDEN_S37_INDEX: &str = include_str!("../golden/s37-index-rebuild.json");
 const GOLDEN_S38_AIR_GAP: &str = include_str!("../golden/s38-air-gap.json");
 const GOLDEN_S38_REDACTION: &str = include_str!("../golden/s38-redaction.json");
@@ -1472,6 +1475,7 @@ mod tests {
                 "s37-blue-guardrail",
                 "s37-narrative-key",
                 "s37-batch-approve-reverse",
+                "s37-match-proposal",
                 "s37-index-rebuild",
                 "s38-air-gap",
                 "s38-redaction",

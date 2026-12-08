@@ -4,6 +4,7 @@ import type { FormEvent, KeyboardEvent } from "react";
 import type { ScreenProps } from "./App";
 import { send } from "./channel";
 import { colourText, whyNotBlue } from "./colours";
+import { MatchProposals } from "./MatchProposals";
 import type { AccountRecord } from "./generated/AccountRecord";
 import type { BlueSetView } from "./generated/BlueSetView";
 import type { ProposalPayload } from "./generated/ProposalPayload";
@@ -310,6 +311,7 @@ export function ProposalsScreen({ active, titleId }: ScreenProps) {
           </tbody>
         </table>
       )}
+      <MatchProposals active={active} />
     </main>
   );
 }

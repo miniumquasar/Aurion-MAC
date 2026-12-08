@@ -31,6 +31,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0029_l5_s38",
         include_str!("../migrations/0029_l5_s38.sql"),
     ),
+    (
+        30,
+        "0030_l5_s37_match",
+        include_str!("../migrations/0030_l5_s37_match.sql"),
+    ),
 ];
 
 /// The L5 migrations as the units `l0.vault_container.migrate` applies.
@@ -78,6 +83,7 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     close::register(commands)?;
     proposal::register(commands)?;
     matcher::register(commands)?;
+    matcher::register_matches(commands)?;
     Ok(())
 }
 

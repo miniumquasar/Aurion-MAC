@@ -21,7 +21,17 @@ use ts_rs::TS;
 use crate::proposal::{Proposal, ProposalError, ProposalPayload};
 
 mod classify;
+mod match_commands;
+mod matches;
 
+pub use self::match_commands::{
+    ApproveMatchArgs, ListMatchProposalsArgs, MatchApprovedView, MatchProposalList,
+    MatchesProposedView, ProposeFromMatchesArgs, register_matches,
+};
+pub use self::matches::{
+    MatchProposal, MatchProposalView, approve_match, approve_match_in, list_match_proposals,
+    match_proposal, propose_from_matches, propose_from_matches_in,
+};
 pub use self::classify::{
     ClassifiedView, ClassifyWithModelArgs, ModelError, classify_with_model, register,
 };
@@ -462,5 +472,7 @@ pub fn check_guardrail(
     })
 }
 
+#[cfg(test)]
+mod match_tests;
 #[cfg(test)]
 pub(crate) mod tests;

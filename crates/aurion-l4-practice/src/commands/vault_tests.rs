@@ -922,6 +922,9 @@ fn only_the_vault_commands_are_routed_before_the_registry_and_each_has_its_pre_s
                     | CommandName::Reject
                     | CommandName::RebuildRuleIndex
                     | CommandName::ProposeFromRules
+                    | CommandName::ProposeFromMatches
+                    | CommandName::ListMatchProposals
+                    | CommandName::ApproveMatch
                     | CommandName::BatchApprove
                     | CommandName::ReverseBatch
                     | CommandName::ClassifyWithModel

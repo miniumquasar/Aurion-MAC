@@ -227,6 +227,12 @@ pub enum CommandName {
     RebuildRuleIndex,
     /// Makes rule proposals for bank lines nobody has coded (S37).
     ProposeFromRules,
+    /// Makes match proposals for statement lines with one candidate posting (S37).
+    ProposeFromMatches,
+    /// Lists the match proposals (S37).
+    ListMatchProposals,
+    /// Confirms the match a match proposal names, for a human (S37).
+    ApproveMatch,
     /// Releases a set of Blue proposals in one act (S37).
     BatchApprove,
     /// Reverses every document of a batch in one act (S37).
@@ -345,6 +351,9 @@ impl CommandName {
         CommandName::Reject,
         CommandName::RebuildRuleIndex,
         CommandName::ProposeFromRules,
+        CommandName::ProposeFromMatches,
+        CommandName::ListMatchProposals,
+        CommandName::ApproveMatch,
         CommandName::BatchApprove,
         CommandName::ReverseBatch,
         CommandName::SetAirGap,
@@ -451,6 +460,9 @@ impl CommandName {
             CommandName::Reject => "reject",
             CommandName::RebuildRuleIndex => "rebuild_rule_index",
             CommandName::ProposeFromRules => "propose_from_rules",
+            CommandName::ProposeFromMatches => "propose_from_matches",
+            CommandName::ListMatchProposals => "list_match_proposals",
+            CommandName::ApproveMatch => "approve_match",
             CommandName::BatchApprove => "batch_approve",
             CommandName::ReverseBatch => "reverse_batch",
             CommandName::SetAirGap => "set_air_gap",
@@ -563,6 +575,9 @@ impl CommandName {
             | CommandName::Reject
             | CommandName::RebuildRuleIndex
             | CommandName::ProposeFromRules
+            | CommandName::ProposeFromMatches
+            | CommandName::ListMatchProposals
+            | CommandName::ApproveMatch
             | CommandName::BatchApprove
             | CommandName::ReverseBatch
             | CommandName::SetAirGap

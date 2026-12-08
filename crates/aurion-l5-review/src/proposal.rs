@@ -29,6 +29,7 @@ pub use self::redact::{
     ClassificationRequest, ClassifyRecord, DOCUMENT_TYPES, RedactError, RedactionMode,
     egress_digest, egress_payload, record_egress, redact,
 };
+pub(crate) use self::commands::{add, refused};
 pub use self::commands::{
     ApproveArgs, ApprovedView, BatchApproveArgs, BatchApprovedView, BatchReversedView, BlueSetView,
     ListQueueArgs, ProposalQueue, ProposalView, ProposeFromRulesArgs, ProposedView,

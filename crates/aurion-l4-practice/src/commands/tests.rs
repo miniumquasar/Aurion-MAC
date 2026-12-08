@@ -382,6 +382,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "reject",
             "rebuild_rule_index",
             "propose_from_rules",
+            "propose_from_matches",
+            "list_match_proposals",
+            "approve_match",
             "batch_approve",
             "reverse_batch",
             "set_air_gap",
@@ -454,6 +457,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::Reject
                 | CommandName::RebuildRuleIndex
                 | CommandName::ProposeFromRules
+                | CommandName::ProposeFromMatches
+                | CommandName::ListMatchProposals
+                | CommandName::ApproveMatch
                 | CommandName::BatchApprove
                 | CommandName::ReverseBatch
                 | CommandName::ClassifyWithModel

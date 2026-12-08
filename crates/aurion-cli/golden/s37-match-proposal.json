@@ -1,0 +1,18 @@
+{
+  "script": "s37-match-proposal",
+  "note": "Three bank spends stand in the ledger: 10.00 once and 20.00 twice. A line of 10.00 has one candidate and gets a match proposal; a line of 20.00 has two candidates and a line of 77.00 has none, and neither gets one. Approving the proposal confirms the match and writes MATCH_MADE beside PROPOSAL_DECIDED; no document is posted; approving it a second time is refused.",
+  "proposed": 1,
+  "skipped": 2,
+  "pending": 1,
+  "proposed_for_the_single_line": true,
+  "criteria": ["amount", "date"],
+  "match_made_before": 0,
+  "match_made_after": 1,
+  "decided_added": 1,
+  "matches_before": 0,
+  "matches_after": 1,
+  "match_id_given": true,
+  "state_after": "approved",
+  "documents_unchanged": true,
+  "second_approval": "ProposalNotPending"
+}

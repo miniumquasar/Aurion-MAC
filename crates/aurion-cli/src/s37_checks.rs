@@ -5,10 +5,12 @@
 //! golden files are worked by hand (never from the program's output).
 
 use aurion_l1_ledger::UtcTimestamp;
-use aurion_l1_ledger::posting::{CurrentDate, IdempotencyKey, ProvenanceFacts};
+use aurion_l1_ledger::posting::{
+    CurrentDate, DocumentDates, DocumentType, IdempotencyKey, ProvenanceFacts,
+};
 use aurion_l2_subledger::documents::{
-    ContactInput, ContactState, LineCoding, ManualTaxDeterminer, code_statement_line, list_contacts,
-    save_contact,
+    ContactInput, ContactState, DocumentDraftInput, DraftLine, LineCoding, ManualTaxDeterminer,
+    PriceMode, code_statement_line, list_contacts, post, save_contact, save_draft,
 };
 use aurion_l2_subledger::ids::{ContactId, StatementLineId};
 use aurion_l4_practice::commands::CommandName;
@@ -136,6 +138,60 @@ impl Rig {
             &ManualTaxDeterminer,
         )
         .map_err(|error| format!("codes by hand: {}", error.code()))?;
+        Ok(())
+    }
+
+    /// A posted bank spend of `amount` on `on`: a ledger posting on the bank account that no
+    /// statement line is matched to yet.
+    fn bank_spend(&mut self, on: &str, amount: &str) -> Result<(), String> {
+        let at = self.tick()?;
+        self.keys += 1;
+        let counter = self.w.lab.account("5000")?;
+        let bank = self.w.lab.account("1000")?;
+        let tax = self.w.t0;
+        let key = IdempotencyKey::new(format!("s37-spend-{}", self.keys))
+            .map_err(|error| format!("a key: {error}"))?;
+        let on = date_of(on)?;
+        let session = self.w.lab.fresh.session()?;
+        let (ledger, actor) = session.parts();
+        let draft = save_draft(
+            ledger,
+            &DocumentDraftInput {
+                draft_id: None,
+                document_type: DocumentType::BankSpend,
+                contact_id: None,
+                bank_account: Some(bank),
+                to_bank_account: None,
+                dates: DocumentDates::on(on),
+                price_mode: PriceMode::Inclusive,
+                narrative: String::new(),
+                lines: vec![DraftLine {
+                    reference_date_override: None,
+                    original_line: None,
+                    tracking: Vec::new(),
+                    account_id: counter,
+                    description: String::new(),
+                    amount: aurion_money::MoneyText {
+                        text: amount.to_owned(),
+                        currency: "GBP".to_owned(),
+                    },
+                    tax_code_id: Some(tax),
+                }],
+            },
+            actor,
+        )
+        .map_err(|error| format!("saves the spend: {}", error.code()))?;
+        post(
+            ledger,
+            draft,
+            &ProvenanceFacts::authored(actor, at),
+            actor,
+            &key,
+            at,
+            CurrentDate(date_of("2030-12-31")?),
+            &ManualTaxDeterminer,
+        )
+        .map_err(|error| format!("posts the spend: {}", error.code()))?;
         Ok(())
     }
 
@@ -493,6 +549,78 @@ pub(crate) fn batch_approve_reverse() -> Result<Value, String> {
     )?;
     out.insert("second_reversal".to_owned(), json!(again));
     Ok(Value::Object(out))
+}
+
+/// The scenario of `s37-match-proposal`.
+pub(crate) fn match_proposal() -> Result<Value, String> {
+    use aurion_l5_review::matcher::{
+        ApproveMatchArgs, ListMatchProposalsArgs, MatchApprovedView, MatchProposalList,
+        MatchesProposedView, ProposeFromMatchesArgs,
+    };
+    let mut rig = rig(0)?;
+    // Three bank spends: one of 10.00, two of 20.00 a day apart.
+    rig.bank_spend("2030-03-04", "10.00")?;
+    rig.bank_spend("2030-03-04", "20.00")?;
+    rig.bank_spend("2030-03-05", "20.00")?;
+    let single = rig.w.line("2030-03-05", "-10.00", "STATIONERY")?;
+    let twice = rig.w.line("2030-03-05", "-20.00", "TWO CANDIDATES")?;
+    let none = rig.w.line("2030-03-05", "-77.00", "NO POSTING")?;
+    rig.commands_now()?;
+    let documents_before = documents_count(&rig)?;
+    let matches = |rig: &Rig| rig.w.lab.count("SELECT COUNT(*) FROM l2_match");
+    let matches_before = matches(&rig)?;
+    let made: MatchesProposedView = rig.w.lab.send(
+        CommandName::ProposeFromMatches,
+        &ProposeFromMatchesArgs {
+            line_ids: [single, twice, none].iter().map(ToString::to_string).collect(),
+        },
+    )?;
+    let pending: MatchProposalList = rig.w.lab.send(
+        CommandName::ListMatchProposals,
+        &ListMatchProposalsArgs {
+            state: Some("pending".to_owned()),
+        },
+    )?;
+    let shown = pending.proposals.first().ok_or("one pending proposal")?;
+    let proposed_for_the_single_line = shown.line_id == single.to_string();
+    let criteria = shown.criteria.clone();
+    let id = shown.match_proposal_id.clone();
+    let match_made_before = audit_count(&rig.w, "MATCH_MADE")?;
+    let decided_before = audit_count(&rig.w, "PROPOSAL_DECIDED")?;
+    let approved: MatchApprovedView = rig.w.lab.send(
+        CommandName::ApproveMatch,
+        &ApproveMatchArgs {
+            match_proposal_id: id.clone(),
+        },
+    )?;
+    let after: MatchProposalList = rig.w.lab.send(
+        CommandName::ListMatchProposals,
+        &ListMatchProposalsArgs { state: None },
+    )?;
+    let again = rig.w.lab.refused(
+        CommandName::ApproveMatch,
+        &ApproveMatchArgs {
+            match_proposal_id: id,
+        },
+    )?;
+    Ok(json!({
+        "script": "s37-match-proposal",
+        "note": "Three bank spends stand in the ledger: 10.00 once and 20.00 twice. A line of 10.00 has one candidate and gets a match proposal; a line of 20.00 has two candidates and a line of 77.00 has none, and neither gets one. Approving the proposal confirms the match and writes MATCH_MADE beside PROPOSAL_DECIDED; no document is posted; approving it a second time is refused.",
+        "proposed": made.proposals.len(),
+        "skipped": made.skipped,
+        "pending": pending.proposals.len(),
+        "proposed_for_the_single_line": proposed_for_the_single_line,
+        "criteria": criteria,
+        "match_made_before": match_made_before,
+        "match_made_after": audit_count(&rig.w, "MATCH_MADE")?,
+        "decided_added": audit_count(&rig.w, "PROPOSAL_DECIDED")? - decided_before,
+        "matches_before": matches_before,
+        "matches_after": matches(&rig)?,
+        "match_id_given": !approved.match_id.is_empty(),
+        "state_after": after.proposals.first().map(|view| view.state.clone()),
+        "documents_unchanged": documents_count(&rig)? == documents_before,
+        "second_approval": again,
+    }))
 }
 
 fn documents_count(rig: &Rig) -> Result<i64, String> {

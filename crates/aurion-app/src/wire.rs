@@ -286,6 +286,12 @@ pub enum CommandArgs {
     RebuildRuleIndex(aurion_l5_review::proposal::RebuildRuleIndexArgs),
     /// Makes rule proposals for bank lines nobody has coded.
     ProposeFromRules(aurion_l5_review::proposal::ProposeFromRulesArgs),
+    /// Makes match proposals for statement lines with one candidate posting.
+    ProposeFromMatches(aurion_l5_review::matcher::ProposeFromMatchesArgs),
+    /// Lists the match proposals.
+    ListMatchProposals(aurion_l5_review::matcher::ListMatchProposalsArgs),
+    /// Confirms the match a match proposal names.
+    ApproveMatch(aurion_l5_review::matcher::ApproveMatchArgs),
     /// Releases a set of Blue proposals in one act.
     BatchApprove(aurion_l5_review::proposal::BatchApproveArgs),
     /// Reverses every document of a batch in one act.
@@ -480,6 +486,12 @@ pub enum CommandResult {
     RuleIndex(aurion_l5_review::matcher::RuleIndexStats),
     /// The answer of `propose_from_rules`.
     Proposed(aurion_l5_review::proposal::ProposedView),
+    /// The answer of `propose_from_matches`.
+    MatchesProposed(aurion_l5_review::matcher::MatchesProposedView),
+    /// The answer of `list_match_proposals`.
+    MatchProposals(aurion_l5_review::matcher::MatchProposalList),
+    /// The answer of `approve_match`.
+    MatchApproved(aurion_l5_review::matcher::MatchApprovedView),
     /// The answer of `batch_approve`.
     BatchApproved(aurion_l5_review::proposal::BatchApprovedView),
     /// The answer of `reverse_batch`.
@@ -1582,6 +1594,9 @@ impl CommandArgs {
             CommandArgs::Reject(_) => CommandName::Reject,
             CommandArgs::RebuildRuleIndex(_) => CommandName::RebuildRuleIndex,
             CommandArgs::ProposeFromRules(_) => CommandName::ProposeFromRules,
+            CommandArgs::ProposeFromMatches(_) => CommandName::ProposeFromMatches,
+            CommandArgs::ListMatchProposals(_) => CommandName::ListMatchProposals,
+            CommandArgs::ApproveMatch(_) => CommandName::ApproveMatch,
             CommandArgs::BatchApprove(_) => CommandName::BatchApprove,
             CommandArgs::ReverseBatch(_) => CommandName::ReverseBatch,
             CommandArgs::SetAirGap(_) => CommandName::SetAirGap,
@@ -1725,6 +1740,9 @@ impl CommandArgs {
             CommandArgs::Reject(request) => payload(&request)?,
             CommandArgs::RebuildRuleIndex(request) => payload(&request)?,
             CommandArgs::ProposeFromRules(request) => payload(&request)?,
+            CommandArgs::ProposeFromMatches(request) => payload(&request)?,
+            CommandArgs::ListMatchProposals(request) => payload(&request)?,
+            CommandArgs::ApproveMatch(request) => payload(&request)?,
             CommandArgs::BatchApprove(request) => payload(&request)?,
             CommandArgs::ReverseBatch(request) => payload(&request)?,
             CommandArgs::SetAirGap(request) => payload(&request)?,
@@ -1966,6 +1984,9 @@ impl CommandResult {
             CommandName::Reject => CommandResult::Rejected(read(outcome)?),
             CommandName::RebuildRuleIndex => CommandResult::RuleIndex(read(outcome)?),
             CommandName::ProposeFromRules => CommandResult::Proposed(read(outcome)?),
+            CommandName::ProposeFromMatches => CommandResult::MatchesProposed(read(outcome)?),
+            CommandName::ListMatchProposals => CommandResult::MatchProposals(read(outcome)?),
+            CommandName::ApproveMatch => CommandResult::MatchApproved(read(outcome)?),
             CommandName::BatchApprove => CommandResult::BatchApproved(read(outcome)?),
             CommandName::ReverseBatch => CommandResult::BatchReversed(read(outcome)?),
             CommandName::SetAirGap | CommandName::AirGapState => CommandResult::AirGap(read(outcome)?),

@@ -23,7 +23,7 @@ use crate::matcher::{
 use crate::signoff::{Approval, approve, blue_set, reject};
 use aurion_l2_subledger::ids::StatementLineId;
 
-fn refused(error: ProposalError) -> CommandError {
+pub(crate) fn refused(error: ProposalError) -> CommandError {
     CommandError::Other(error.code())
 }
 
@@ -323,7 +323,7 @@ where
     }
 }
 
-fn add<A, R>(
+pub(crate) fn add<A, R>(
     commands: &mut Commands,
     name: CommandName,
     roles: &'static [Role],

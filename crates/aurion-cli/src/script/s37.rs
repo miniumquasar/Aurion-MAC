@@ -28,6 +28,11 @@ pub(super) fn batch_approve_reverse(actual: &mut Map<String, Value>) -> Result<(
 }
 
 #[cfg(feature = "test-fixtures")]
+pub(super) fn match_proposal(actual: &mut Map<String, Value>) -> Result<(), String> {
+    fill(actual, crate::s37_checks::match_proposal())
+}
+
+#[cfg(feature = "test-fixtures")]
 pub(super) fn index_rebuild(actual: &mut Map<String, Value>) -> Result<(), String> {
     fill(actual, crate::s37_checks::index_rebuild())
 }
@@ -42,4 +47,10 @@ macro_rules! needs_fixtures {
 }
 
 #[cfg(not(feature = "test-fixtures"))]
-needs_fixtures!(blue_guardrail, narrative_key, batch_approve_reverse, index_rebuild);
+needs_fixtures!(
+    blue_guardrail,
+    narrative_key,
+    batch_approve_reverse,
+    match_proposal,
+    index_rebuild
+);

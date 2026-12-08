@@ -247,6 +247,10 @@ pub enum CommandName {
     ActivityStatistics,
     /// Empties the cache and builds the read models again (S40).
     RebuildReadModels,
+    /// Compares one statement over periods, years, months or slices (S41).
+    ComparePeriods,
+    /// The points of a trend or comparison chart (S41).
+    ChartSeries,
 }
 
 impl CommandName {
@@ -351,6 +355,8 @@ impl CommandName {
         CommandName::ComputeRatios,
         CommandName::ActivityStatistics,
         CommandName::RebuildReadModels,
+        CommandName::ComparePeriods,
+        CommandName::ChartSeries,
     ];
 
     /// The name as it is written on the channel.
@@ -455,6 +461,8 @@ impl CommandName {
             CommandName::ComputeRatios => "compute_ratios",
             CommandName::ActivityStatistics => "activity_statistics",
             CommandName::RebuildReadModels => "rebuild_read_models",
+            CommandName::ComparePeriods => "compare_periods",
+            CommandName::ChartSeries => "chart_series",
         }
     }
 
@@ -565,6 +573,8 @@ impl CommandName {
             | CommandName::ComputeRatios
             | CommandName::ActivityStatistics
             | CommandName::RebuildReadModels
+            | CommandName::ComparePeriods
+            | CommandName::ChartSeries
             | CommandName::ReproduceDocument => None,
         }
     }

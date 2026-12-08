@@ -6,7 +6,9 @@
 
 pub mod activity;
 pub mod cache;
+pub mod charts;
 pub mod commands;
+pub mod compare;
 pub mod ratios;
 
-pub use self::commands::register;
+pub use self::commands::{register, register_charts};

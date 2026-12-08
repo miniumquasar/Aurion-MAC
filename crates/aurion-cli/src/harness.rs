@@ -131,7 +131,10 @@ const LEDGER_S39: [Binding; LEDGER_S38.len() + crate::s39_checks::BINDINGS.len()
 const LEDGER_S40: [Binding; LEDGER_S39.len() + crate::s40_checks::BINDINGS.len()] =
     joined(&LEDGER_S39, crate::s40_checks::BINDINGS);
 #[cfg(feature = "test-fixtures")]
-const LEDGER_BINDINGS: &[Binding] = &LEDGER_S40;
+const LEDGER_S41: [Binding; LEDGER_S40.len() + crate::s41_checks::BINDINGS.len()] =
+    joined(&LEDGER_S40, crate::s41_checks::BINDINGS);
+#[cfg(feature = "test-fixtures")]
+const LEDGER_BINDINGS: &[Binding] = &LEDGER_S41;
 #[cfg(not(feature = "test-fixtures"))]
 const LEDGER_BINDINGS: &[Binding] = &[];
 

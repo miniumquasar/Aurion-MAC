@@ -145,3 +145,58 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     }
     Ok(())
 }
+
+fn chart_and_compare(
+    session: &Session,
+    name: CommandName,
+    payload: &CommandPayload,
+) -> Result<CommandOutcome, CommandError> {
+    match name {
+        CommandName::ComparePeriods => {
+            let spec: crate::compare::ComparisonSpec = payload.read()?;
+            let table = crate::compare::compare_periods(session.connection(), &spec)
+                .map_err(|error| other(&error.code()))?;
+            CommandOutcome::of(&table)
+        }
+        _ => {
+            let spec: crate::charts::ChartSpec = payload.read()?;
+            let series = crate::charts::chart_series(session.connection(), &spec)
+                .map_err(|error| other(&error.code()))?;
+            CommandOutcome::of(&series)
+        }
+    }
+}
+
+struct ChartHandler {
+    name: CommandName,
+}
+
+impl CommandHandler for ChartHandler {
+    fn handle(
+        &self,
+        session: Option<&mut Session>,
+        payload: &CommandPayload,
+        _clock: &dyn Clock,
+    ) -> Result<CommandOutcome, CommandError> {
+        let session = session.ok_or(CommandError::NoSession)?;
+        chart_and_compare(session, self.name, payload)
+    }
+}
+
+/// Registers `compare_periods` and `chart_series` (S41): offline, for every role.
+///
+/// # Errors
+/// `DuplicateCommand` when one is already registered.
+pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
+    let readers: &'static [Role] = &[Role::Owner, Role::Reviewer, Role::Preparer, Role::Viewer];
+    for name in [CommandName::ComparePeriods, CommandName::ChartSeries] {
+        let spec = CommandSpec {
+            name,
+            roles: readers,
+            feature_tag: FeatureTag::OfflineOk,
+            pre_session: false,
+        };
+        commands.register(spec, Box::new(ChartHandler { name }))?;
+    }
+    Ok(())
+}

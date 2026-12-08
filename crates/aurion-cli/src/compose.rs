@@ -83,6 +83,7 @@ pub fn compose(
     aurion_l5_review::register(&mut commands)
         .map_err(|error| format!("the close commands cannot be registered: {error}"))?;
     aurion_l6_readmodels::register(&mut commands)
+        .and_then(|()| aurion_l6_readmodels::register_charts(&mut commands))
         .map_err(|error| format!("the close commands cannot be registered: {error}"))?;
     let (handler, _causes) = SelfcheckHandler::new(app_dir);
     commands
@@ -125,6 +126,7 @@ pub fn vault_commands(
     aurion_l5_review::register(&mut commands)
         .map_err(|error| format!("the close commands cannot be registered: {error}"))?;
     aurion_l6_readmodels::register(&mut commands)
+        .and_then(|()| aurion_l6_readmodels::register_charts(&mut commands))
         .map_err(|error| format!("the close commands cannot be registered: {error}"))?;
     let (handler, _causes) = SelfcheckHandler::new(app_dir);
     commands

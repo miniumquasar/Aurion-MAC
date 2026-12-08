@@ -78,6 +78,7 @@ pub const SCRIPTS: &[&str] = &[
     "s40-activity",
     "s40-ratios-all-cartridges",
     "s40-ratio-refusals",
+    "s41-chart-equals-statements",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -126,6 +127,7 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s40-activity" => Some(compare(GOLDEN_S40_ACTIVITY, s40::activity)),
         "s40-ratios-all-cartridges" => Some(compare(GOLDEN_S40_RATIOS, s40::ratios_all_cartridges)),
         "s40-ratio-refusals" => Some(compare(GOLDEN_S40_REFUSALS, s40::ratio_refusals)),
+        "s41-chart-equals-statements" => Some(compare(GOLDEN_S41, s41::chart_equals_statements)),
         _ => None,
     }
 }
@@ -167,6 +169,7 @@ mod s37;
 mod s38;
 mod s39;
 mod s40;
+mod s41;
 
 /// The golden files of the S12 scripts, worked by hand from the opening file and the pattern of
 /// the 200 bank lines (never from the program's output).
@@ -194,6 +197,7 @@ const GOLDEN_S39_KILLED: &str = include_str!("../golden/s39-model-killed-close.j
 const GOLDEN_S40_ACTIVITY: &str = include_str!("../golden/s40-activity.json");
 const GOLDEN_S40_RATIOS: &str = include_str!("../golden/s40-ratios-all-cartridges.json");
 const GOLDEN_S40_REFUSALS: &str = include_str!("../golden/s40-ratio-refusals.json");
+const GOLDEN_S41: &str = include_str!("../golden/s41-chart-equals-statements.json");
 const GOLDEN_S14_TRAIL: &str = include_str!("../golden/s14-trail-verify.json");
 const GOLDEN_CONFORMANCE_UK: &str = include_str!("../golden/conformance-uk.json");
 
@@ -1478,7 +1482,8 @@ mod tests {
                 "s39-model-killed-close",
                 "s40-activity",
                 "s40-ratios-all-cartridges",
-                "s40-ratio-refusals"
+                "s40-ratio-refusals",
+                "s41-chart-equals-statements"
             ]
         );
     }

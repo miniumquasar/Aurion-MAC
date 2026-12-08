@@ -306,6 +306,10 @@ pub enum CommandArgs {
     ActivityStatistics(aurion_l6_readmodels::commands::PeriodArgs),
     /// Empties the cache and builds the read models again.
     RebuildReadModels(aurion_l6_readmodels::commands::RebuildArgs),
+    /// Compares one statement over periods.
+    ComparePeriods(aurion_l6_readmodels::compare::ComparisonSpec),
+    /// The points of a trend or comparison chart.
+    ChartSeries(aurion_l6_readmodels::charts::ChartSpec),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -492,6 +496,10 @@ pub enum CommandResult {
     ActivityStats(aurion_l6_readmodels::activity::ActivityStats),
     /// The answer of `rebuild_read_models`.
     CacheStats(aurion_l6_readmodels::cache::CacheStats),
+    /// The answer of `compare_periods`.
+    ComparisonTable(aurion_l6_readmodels::compare::ComparisonTable),
+    /// The answer of `chart_series`.
+    ChartSeries(aurion_l6_readmodels::charts::ChartSeries),
 }
 
 /// The five account types.
@@ -1584,6 +1592,8 @@ impl CommandArgs {
             CommandArgs::ComputeRatios(_) => CommandName::ComputeRatios,
             CommandArgs::ActivityStatistics(_) => CommandName::ActivityStatistics,
             CommandArgs::RebuildReadModels(_) => CommandName::RebuildReadModels,
+            CommandArgs::ComparePeriods(_) => CommandName::ComparePeriods,
+            CommandArgs::ChartSeries(_) => CommandName::ChartSeries,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1725,6 +1735,8 @@ impl CommandArgs {
             CommandArgs::ComputeRatios(request) => payload(&request)?,
             CommandArgs::ActivityStatistics(request) => payload(&request)?,
             CommandArgs::RebuildReadModels(request) => payload(&request)?,
+            CommandArgs::ComparePeriods(request) => payload(&request)?,
+            CommandArgs::ChartSeries(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1962,6 +1974,8 @@ impl CommandResult {
             CommandName::ComputeRatios => CommandResult::RatioReport(read(outcome)?),
             CommandName::ActivityStatistics => CommandResult::ActivityStats(read(outcome)?),
             CommandName::RebuildReadModels => CommandResult::CacheStats(read(outcome)?),
+            CommandName::ComparePeriods => CommandResult::ComparisonTable(read(outcome)?),
+            CommandName::ChartSeries => CommandResult::ChartSeries(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

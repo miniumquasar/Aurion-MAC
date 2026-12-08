@@ -1,0 +1,30 @@
+{
+  "script": "s41-chart-equals-statements",
+  "note": "Revenue of the neutral chart: 4000.00 in January 2030 and 500.00 in February (4500.00 for the year and for the slice 20 January to 12 February). The month trend, the year chart, the slice comparison and the ratio chart show the cells of the statement queries and of the S40 ratios, with positions 0 to 1000 worked from the lowest and the highest value; a licensed source is refused; a balance sheet has no slice. On the United Kingdom vault revenue is 3000.00 in February and 700.00 in March.",
+  "month_trend": {
+    "values": ["4000.00", "500.00"],
+    "positions": [{"x": 0, "y": 0}, {"x": 1000, "y": 1000}],
+    "equal_to_the_statement_cells": true,
+    "sources": ["profit_and_loss 4000", "profit_and_loss 4000"]
+  },
+  "year_chart": {"values": ["4500.00"], "positions": [{"x": 500, "y": 500}], "equal_to_the_statement_cell": true},
+  "slice_comparison": {
+    "periods": ["Slice", "January"],
+    "revenue": ["4500.00", "4000.00"],
+    "equal_to_the_statement_cells": true,
+    "every_cell_has_a_source": true
+  },
+  "slice_chart_values": ["4500.00", "4000.00"],
+  "ratio_chart": {
+    "values": ["0.85", "0.80"],
+    "positions": [{"x": 0, "y": 0}, {"x": 1000, "y": 1000}],
+    "equal_to_the_ratios": true
+  },
+  "refusals": {
+    "licensed_comparison": "NoLicensedSource",
+    "licensed_chart": "NoLicensedSource",
+    "balance_sheet_slice": "SliceNotForBalanceSheet",
+    "posting_digest_unchanged": true
+  },
+  "united_kingdom": {"values": ["3000.00", "700.00"], "equal_to_the_statement_cells": true}
+}

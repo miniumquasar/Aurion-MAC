@@ -1,0 +1,6 @@
+{
+  "script": "s39-model-killed-close",
+  "note": "The toy month of S14 closes after the model process is killed in the middle of a request: the request was sent once (one EGRESS_SENT row), no proposal remains, and the month closes.",
+  "classify": {"outcome": "ModelUnavailable", "proposals_in_queue": 0, "egress_sent_rows": 1, "egress_refused_rows": 0},
+  "month_closed": true
+}

@@ -42,7 +42,7 @@ pub struct ClassifyRecord {
     /// The source record, decimal text.
     pub source_ref: String,
     /// The account code; must be in the chart.
-    pub account_code: String,
+    pub account_code: Option<String>,
     /// The tax code id; must be a known tax code.
     pub tax_code_id: Option<String>,
     /// One of [`DOCUMENT_TYPES`].
@@ -333,13 +333,13 @@ pub fn redact(
         .as_ref()
         .is_none_or(|conditions| conditions.amount_allowed);
 
-    let mut classes: Vec<&str> = vec![
-        "account_code",
-        "currency",
-        "document_type",
-        "month",
-        "tax_code_id",
-    ];
+    let mut classes: Vec<&str> = vec!["currency", "document_type", "month"];
+    if request.records.iter().any(|record| record.account_code.is_some()) {
+        classes.push("account_code");
+    }
+    if request.records.iter().any(|record| record.tax_code_id.is_some()) {
+        classes.push("tax_code_id");
+    }
     if amount_allowed {
         classes.push("amount");
     }
@@ -351,7 +351,13 @@ pub fn redact(
         classes.push("counterparty_token");
     }
     if local {
-        classes.extend(["narrative", "account_name", "tax_code_label"]);
+        classes.push("narrative");
+        if request.records.iter().any(|record| record.account_code.is_some()) {
+            classes.push("account_name");
+        }
+        if request.records.iter().any(|record| record.tax_code_id.is_some()) {
+            classes.push("tax_code_label");
+        }
     }
     classes.sort_unstable();
 
@@ -368,10 +374,15 @@ pub fn redact(
         {
             return Err(RedactError::ForbiddenFieldPresent);
         }
-        let account = accounts
-            .iter()
-            .find(|account| account.code == record.account_code)
-            .ok_or(RedactError::ForbiddenFieldPresent)?;
+        let account = match &record.account_code {
+            None => None,
+            Some(code) => Some(
+                accounts
+                    .iter()
+                    .find(|account| account.code == *code)
+                    .ok_or(RedactError::ForbiddenFieldPresent)?,
+            ),
+        };
         let tax = match &record.tax_code_id {
             None => None,
             Some(id) => Some(
@@ -387,7 +398,9 @@ pub fn redact(
         };
         let mut object = serde_json::Map::new();
         object.insert("ref".to_owned(), json!(record.source_ref));
-        object.insert("account_code".to_owned(), json!(account.code));
+        if let Some(account) = account {
+            object.insert("account_code".to_owned(), json!(account.code));
+        }
         object.insert("document_type".to_owned(), json!(record.document_type));
         object.insert("currency".to_owned(), json!(record.currency));
         object.insert("month".to_owned(), json!(&record.date[..7]));
@@ -405,10 +418,12 @@ pub fn redact(
                 "narrative".to_owned(),
                 json!(mask(&record.narrative, &names)),
             );
-            object.insert(
-                "account_name".to_owned(),
-                json!(mask(&account.name, &names)),
-            );
+            if let Some(account) = account {
+                object.insert(
+                    "account_name".to_owned(),
+                    json!(mask(&account.name, &names)),
+                );
+            }
             if let Some(tax) = tax {
                 object.insert("tax_code_label".to_owned(), json!(mask(&tax.name, &names)));
             }

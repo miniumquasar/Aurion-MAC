@@ -18,6 +18,8 @@ export function AirGapPanel() {
   const [host, setHost] = useState("");
   const [port, setPort] = useState(443);
   const [feature, setFeature] = useState("");
+  const [modelOn, setModelOn] = useState(false);
+  const [modelPort, setModelPort] = useState(50051);
   const inFlight = useRef(false);
 
   const reload = async () => {
@@ -79,6 +81,34 @@ export function AirGapPanel() {
     });
   };
 
+  const saveModel = (event: FormEvent) => {
+    event.preventDefault();
+    void once(async () => {
+      const reply = await send(
+        {
+          command: "save_vault_setting",
+          args: {
+            change: {
+              kind: "later_feature",
+              feature: "local_model",
+              enabled: modelOn,
+              port: modelOn ? modelPort : null,
+            },
+          },
+        },
+        "master_data_receipt",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      setNotice({
+        kind: "done",
+        text: modelOn ? `The local model is on for this vault, port ${modelPort}.` : "The local model is off for this vault.",
+      });
+    });
+  };
+
   return (
     <section className="panel" aria-labelledby="airgap-title">
       <h2 id="airgap-title">Air-gap</h2>
@@ -106,6 +136,29 @@ export function AirGapPanel() {
           </li>
         ))}
       </ul>
+      <h3>Local model</h3>
+      <p>
+        The local model is a separate process you start yourself; the app only connects to it on this machine, on the port below,
+        and only while the air-gap is Off. The app cannot check that the process itself has no network access.
+      </p>
+      <form onSubmit={saveModel} aria-label="Local model for this vault">
+        <label>
+          <input type="checkbox" checked={modelOn} onChange={(event) => setModelOn(event.target.checked)} /> Use the local model
+          in this vault
+        </label>{" "}
+        <label>
+          Port{" "}
+          <input
+            type="number"
+            min={1}
+            max={65535}
+            value={modelPort}
+            disabled={!modelOn}
+            onChange={(event) => setModelPort(event.target.valueAsNumber)}
+          />
+        </label>{" "}
+        <button type="submit">Save</button>
+      </form>
       <h3>Allowed destinations</h3>
       {list === undefined || list.entries.length === 0 ? (
         <p>None. The list is empty until the Owner adds a destination for a named feature.</p>

@@ -1,0 +1,7 @@
+{
+  "script": "s39-loopback",
+  "note": "With the air-gap Off, the vault switch On and an empty regime set the stub is reached on the Owner-set port with the tag local_model, and EGRESS_SENT records the loopback class, the port, the record count and the field classes. Another port or tag is DestinationNotAllowed and the stub receives nothing. With the air-gap On classify_with_model is FeatureNeedsNetwork, a loopback request is AirGapOn, a Remote one is AirGapOn, the stub receives nothing and a bank line is still coded by hand.",
+  "air_gap_on": {"classify": "FeatureNeedsNetwork", "loopback": "AirGapOn", "remote": "AirGapOn", "stub_received": 0, "hand_coding": "ok", "proposals_in_queue": 0},
+  "air_gap_off": {"outcome": "ok", "stub_received": 1, "egress_sent_rows": 1, "row_holds_class_port_records_and_field_classes": true},
+  "other_port_or_tag": {"outcomes": ["DestinationNotAllowed", "DestinationNotAllowed"], "stub_received_unchanged": true}
+}

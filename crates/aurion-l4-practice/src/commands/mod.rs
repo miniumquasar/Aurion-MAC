@@ -239,6 +239,8 @@ pub enum CommandName {
     AddDestination,
     /// Lists the egress allow-list (S38).
     AllowList,
+    /// Classifies uncoded bank lines with the local model (S39); needs the network.
+    ClassifyWithModel,
 }
 
 impl CommandName {
@@ -339,6 +341,7 @@ impl CommandName {
         CommandName::AirGapState,
         CommandName::AddDestination,
         CommandName::AllowList,
+        CommandName::ClassifyWithModel,
     ];
 
     /// The name as it is written on the channel.
@@ -439,6 +442,7 @@ impl CommandName {
             CommandName::AirGapState => "air_gap_state",
             CommandName::AddDestination => "add_destination",
             CommandName::AllowList => "allow_list",
+            CommandName::ClassifyWithModel => "classify_with_model",
         }
     }
 
@@ -545,6 +549,7 @@ impl CommandName {
             | CommandName::AirGapState
             | CommandName::AddDestination
             | CommandName::AllowList
+            | CommandName::ClassifyWithModel
             | CommandName::ReproduceDocument => None,
         }
     }
@@ -905,6 +910,12 @@ impl Commands {
         let view = session.view();
         self.sessions.insert(view.session_id.clone(), session);
         view
+    }
+
+    /// The shared holder of the installation's egress settings folder, for a higher layer's
+    /// handler that reaches the gate (S39).
+    pub fn egress_dir(&self) -> std::sync::Arc<EgressDir> {
+        std::sync::Arc::clone(&self.egress_dir)
     }
 
     /// Whether the command has a handler.

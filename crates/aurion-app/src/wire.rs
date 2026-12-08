@@ -298,6 +298,8 @@ pub enum CommandArgs {
     AddDestination(aurion_l4_practice::commands::AddDestinationArgs),
     /// Lists the egress allow-list.
     AllowList(aurion_l4_practice::commands::AllowListArgs),
+    /// Classifies uncoded bank lines with the local model.
+    ClassifyWithModel(aurion_l5_review::matcher::ClassifyWithModelArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -476,6 +478,8 @@ pub enum CommandResult {
     AirGap(aurion_l4_practice::commands::AirGapStateView),
     /// The answer of `add_destination` and `allow_list`.
     Egress(aurion_l4_practice::commands::AllowListView),
+    /// The answer of `classify_with_model`.
+    Classified(aurion_l5_review::matcher::ClassifiedView),
 }
 
 /// The five account types.
@@ -1564,6 +1568,7 @@ impl CommandArgs {
             CommandArgs::AirGapState(_) => CommandName::AirGapState,
             CommandArgs::AddDestination(_) => CommandName::AddDestination,
             CommandArgs::AllowList(_) => CommandName::AllowList,
+            CommandArgs::ClassifyWithModel(_) => CommandName::ClassifyWithModel,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1701,6 +1706,7 @@ impl CommandArgs {
             CommandArgs::AirGapState(request) => payload(&request)?,
             CommandArgs::AddDestination(request) => payload(&request)?,
             CommandArgs::AllowList(request) => payload(&request)?,
+            CommandArgs::ClassifyWithModel(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1934,6 +1940,7 @@ impl CommandResult {
             CommandName::ReverseBatch => CommandResult::BatchReversed(read(outcome)?),
             CommandName::SetAirGap | CommandName::AirGapState => CommandResult::AirGap(read(outcome)?),
             CommandName::AddDestination | CommandName::AllowList => CommandResult::Egress(read(outcome)?),
+            CommandName::ClassifyWithModel => CommandResult::Classified(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

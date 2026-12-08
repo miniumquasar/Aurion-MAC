@@ -388,6 +388,7 @@ fn command_names_are_the_closed_list_of_s09() {
             "air_gap_state",
             "add_destination",
             "allow_list",
+            "classify_with_model",
         ]
     );
     for name in CommandName::ALL {
@@ -450,6 +451,7 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::ProposeFromRules
                 | CommandName::BatchApprove
                 | CommandName::ReverseBatch
+                | CommandName::ClassifyWithModel
         ) {
             continue;
         }

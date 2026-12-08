@@ -54,6 +54,9 @@ pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write)
                 }
             }
         }
+        // The stub of the local model, for the gate and for trying the classifier by hand.
+        #[cfg(feature = "test-fixtures")]
+        ["stub-model", port, mode] => crate::stub_model::run(port, mode, stderr),
         // The second process of the vault rows and scripts; not for people.
         #[cfg(feature = "test-fixtures")]
         ["vault-child", rest @ ..] => crate::vault_child::run(rest, stdout, stderr),

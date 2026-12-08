@@ -20,6 +20,12 @@ use ts_rs::TS;
 
 use crate::proposal::{Proposal, ProposalError, ProposalPayload};
 
+mod classify;
+
+pub use self::classify::{
+    ClassifiedView, ClassifyWithModelArgs, ModelError, classify_with_model, register,
+};
+
 /// The narrative key of a bank-line description (the default of the setting `coder_narrative_key`):
 /// upper-cased, digits replaced by `#`, punctuation removed, white space collapsed, the first 40
 /// characters.

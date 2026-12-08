@@ -1,0 +1,8 @@
+{
+  "script": "s39-closed-set",
+  "note": "The stub answers with an id outside the closed set, then with an amount field, then with a confidence field. Each whole answer is rejected with OutsideClosedSet, no proposal is made, and each request that was sent leaves exactly one EGRESS_SENT row. A valid answer makes one pending proposal whose proposer is the model.",
+  "unknown_id": {"outcome": "OutsideClosedSet", "stub_received": 1, "egress_sent_rows": 1, "proposals_in_queue": 0},
+  "amount_field": {"outcome": "OutsideClosedSet", "stub_received": 1, "egress_sent_rows": 1, "proposals_in_queue": 0},
+  "confidence_field": {"outcome": "OutsideClosedSet", "stub_received": 1, "egress_sent_rows": 1, "proposals_in_queue": 0},
+  "valid_answer": {"outcome": "ok", "stub_received": 1, "egress_sent_rows": 1, "proposals_in_queue": 1, "proposer": "model"}
+}

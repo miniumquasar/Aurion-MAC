@@ -1,0 +1,7 @@
+{
+  "script": "s39-switch-off",
+  "note": "With the air-gap Off and the vault switch off no request reaches the process. The Owner switching the local model on writes one POLICY_CHANGED row; then the request reaches it; switched off again, it does not.",
+  "switch_off": {"outcome": "SwitchOff", "stub_received": 0, "egress_sent_rows": 0},
+  "switch_on": {"policy_changed_rows": 1, "outcome": "ok", "stub_received": 1},
+  "switched_off_again": {"outcome": "SwitchOff", "stub_received": 1}
+}

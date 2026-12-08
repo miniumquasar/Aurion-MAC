@@ -41,7 +41,10 @@ const DENY: [&str; 9] = [
 /// Crates that are network code only with their feature `net`.
 const DENY_WITH_NET: [&str; 2] = ["tokio", "mio"];
 
-/// Text that no `.rs` file of an AURION crate may hold before S38.
+/// The folder of `l0.egress`: the only place socket code may live (S39).
+const EGRESS_FOLDER: &str = "crates/aurion-l0-platform/src/egress/";
+
+/// Text that no `.rs` file outside `egress` may hold.
 const SOCKET_TOKENS: [&str; 5] = [
     "std::net",
     "TcpStream",
@@ -358,7 +361,10 @@ fn crate_directory_faults(app: &Path, directory: &Path) -> Vec<String> {
         let Ok(text) = String::from_utf8(bytes) else {
             continue;
         };
-        faults.extend(token_faults(&label, &text));
+        // From S39 the one place that may hold socket code is the egress folder of L0.
+        if !label.starts_with(EGRESS_FOLDER) {
+            faults.extend(token_faults(&label, &text));
+        }
         if file.extension().is_some_and(|extension| extension == "rs") {
             faults.extend(inclusion_faults(&label, &text));
         }

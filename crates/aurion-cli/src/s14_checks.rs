@@ -95,6 +95,18 @@ fn close(uk: &mut UkLab, digest: &str) -> String {
 
 /// `s14-toy-month-close`.
 pub fn toy_month_close() -> Result<Value, String> {
+    toy_month_close_with(&mut |_, _| Ok(()))
+}
+
+/// What the toy month calls after the import.
+pub(crate) type AfterImport<'a> =
+    dyn FnMut(&mut UkLab, &[aurion_l2_subledger::ids::StatementLineId]) -> Result<(), String> + 'a;
+
+/// The toy month with `after_import` called once the two bank lines are imported and before they
+/// are coded (S39 uses it to ask the local model about them).
+pub(crate) fn toy_month_close_with(
+    after_import: &mut AfterImport<'_>,
+) -> Result<Value, String> {
     let mut uk = module_two_lab()?;
     uk.lab.at("2030-04-02T09:00:00Z")?;
 
@@ -137,6 +149,8 @@ pub fn toy_month_close() -> Result<Value, String> {
             .map(|l| l.line_id)
             .ok_or_else(|| format!("no statement line {description}"))
     };
+    let imported_ids: Vec<_> = lines.iter().map(|l| l.line_id).collect();
+    after_import(&mut uk, &imported_ids)?;
     let sales_code = uk.code("uk.s.std")?;
     let purchase_code = uk.code("uk.p.std")?;
     let (customer, supplier) = (uk.customer, uk.supplier);

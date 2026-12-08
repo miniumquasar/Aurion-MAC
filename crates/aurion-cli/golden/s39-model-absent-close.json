@@ -1,0 +1,6 @@
+{
+  "script": "s39-model-absent-close",
+  "note": "The toy month of S14 closes with no model process: the connection is refused before any byte is written (one EGRESS_REFUSED row, no EGRESS_SENT row), no proposal remains, and the month closes.",
+  "classify": {"outcome": "ModelUnavailable", "proposals_in_queue": 0, "egress_sent_rows": 0, "egress_refused_rows": 1},
+  "month_closed": true
+}

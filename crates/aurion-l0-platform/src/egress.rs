@@ -8,7 +8,7 @@
 //! request is allowed only to a destination on the allow-list, for the feature that entry names.
 //! The allow-list is per installation, empty by default and checked before name resolution.
 //!
-//! This module has no transport of its own: the caller passes a [`Resolver`] and a [`Transport`].
+//! This module has no mock-free transport in S38 (S39 adds `loopback`): the caller passes a [`Resolver`] and a [`Transport`].
 //! S38 uses the mock ones below; the real loopback transport arrives with S39 in files of this
 //! module. L0 stores no per-vault setting and writes no audit row: it returns an [`EgressEvent`]
 //! that the caller records (D-192).
@@ -535,6 +535,10 @@ pub fn request(
         Err(_) => Err(refuse(&request, EgressError::TransportFailed)),
     }
 }
+
+pub mod loopback;
+#[cfg(any(test, feature = "test-fixtures"))]
+pub mod stub;
 
 #[cfg(test)]
 mod tests;

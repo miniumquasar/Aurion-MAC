@@ -66,16 +66,16 @@ const SEEDS: [&str; 7] = [
 const TODAY: &str = "2030-03-10";
 
 /// A vault, the installation's settings folder and the mock resolver and transport.
-struct Gate {
-    w: World,
-    dir: PathBuf,
-    resolver: MockResolver,
-    transport: MockTransport,
+pub(crate) struct Gate {
+    pub(crate) w: World,
+    pub(crate) dir: PathBuf,
+    pub(crate) resolver: MockResolver,
+    pub(crate) transport: MockTransport,
     seconds: u32,
-    contact: ContactId,
+    pub(crate) contact: ContactId,
 }
 
-fn gate() -> Result<Gate, String> {
+pub(crate) fn gate() -> Result<Gate, String> {
     let mut w = world()?;
     let dir = w.lab.fresh.app_data_dir().to_path_buf();
     let at = "2030-03-06T12:00:00Z"
@@ -131,7 +131,7 @@ fn gate() -> Result<Gate, String> {
 
 impl Gate {
     /// The next instant, which the command clock is moved to as well.
-    fn tick(&mut self) -> Result<UtcTimestamp, String> {
+    pub(crate) fn tick(&mut self) -> Result<UtcTimestamp, String> {
         self.seconds += 1;
         let text = format!(
             "2030-03-06T13:{:02}:{:02}Z",
@@ -142,7 +142,7 @@ impl Gate {
         text.parse().map_err(|error| format!("{text}: {error}"))
     }
 
-    fn setting(&mut self, change: VaultSettingChange) -> Result<(), String> {
+    pub(crate) fn setting(&mut self, change: VaultSettingChange) -> Result<(), String> {
         self.tick()?;
         let _: Value = self.w.lab.send(
             CommandName::SaveVaultSetting,
@@ -151,7 +151,7 @@ impl Gate {
         Ok(())
     }
 
-    fn uk_cloud(&mut self) -> Result<(), String> {
+    pub(crate) fn uk_cloud(&mut self) -> Result<(), String> {
         self.setting(VaultSettingChange::RegimeSet {
             regimes: vec!["UK".to_owned()],
         })?;
@@ -165,7 +165,7 @@ impl Gate {
         })
     }
 
-    fn local_model(&mut self, enabled: bool, port: Option<u16>) -> Result<(), String> {
+    pub(crate) fn local_model(&mut self, enabled: bool, port: Option<u16>) -> Result<(), String> {
         self.setting(VaultSettingChange::LaterFeature {
             feature: "local_model".to_owned(),
             enabled,
@@ -173,10 +173,10 @@ impl Gate {
         })
     }
 
-    fn record(&self, narrative: &str) -> ClassifyRecord {
+    pub(crate) fn record(&self, narrative: &str) -> ClassifyRecord {
         ClassifyRecord {
             source_ref: "1".to_owned(),
-            account_code: "5000".to_owned(),
+            account_code: Some("5000".to_owned()),
             tax_code_id: Some(self.w.t0.to_string()),
             document_type: "BankSpend".to_owned(),
             amount_minor: 45_000,
@@ -188,14 +188,14 @@ impl Gate {
         }
     }
 
-    fn request_of(&self, narrative: &str) -> ClassificationRequest {
+    pub(crate) fn request_of(&self, narrative: &str) -> ClassificationRequest {
         ClassificationRequest {
             classify: vec!["1".to_owned()],
             records: vec![self.record(narrative)],
         }
     }
 
-    fn payload(
+    pub(crate) fn payload(
         &mut self,
         request: &ClassificationRequest,
         mode: RedactionMode,
@@ -204,7 +204,7 @@ impl Gate {
         redact(session, request, mode, TODAY)
     }
 
-    fn standard_payload(
+    pub(crate) fn standard_payload(
         &mut self,
         mode: RedactionMode,
     ) -> Result<aurion_l0_platform::egress::RedactedPayload, String> {
@@ -214,7 +214,7 @@ impl Gate {
     }
 
     /// Sends a request through the gate and records its event; returns "sent" or the error name.
-    fn send(
+    pub(crate) fn send(
         &mut self,
         destination: EgressDestination,
         tag: &str,
@@ -244,16 +244,16 @@ impl Gate {
         Ok(word)
     }
 
-    fn counts(&self) -> (usize, usize) {
+    pub(crate) fn counts(&self) -> (usize, usize) {
         (self.resolver.calls, self.transport.calls())
     }
 
-    fn rows(&self, code: &str) -> Result<i64, String> {
+    pub(crate) fn rows(&self, code: &str) -> Result<i64, String> {
         audit_count(&self.w, code)
     }
 
     /// The digest of the newest audit row of `code`.
-    fn digest_of_last(&self, code: &str) -> Result<String, String> {
+    pub(crate) fn digest_of_last(&self, code: &str) -> Result<String, String> {
         self.w
             .lab
             .fresh
@@ -266,7 +266,7 @@ impl Gate {
             .map_err(|error| format!("the newest {code} row: {error}"))
     }
 
-    fn air_gap_on(&mut self) -> Result<bool, String> {
+    pub(crate) fn air_gap_on(&mut self) -> Result<bool, String> {
         self.tick()?;
         let view: AirGapStateView = self
             .w
@@ -275,7 +275,7 @@ impl Gate {
         Ok(view.on)
     }
 
-    fn set_air_gap(&mut self, on: bool) -> Result<String, String> {
+    pub(crate) fn set_air_gap(&mut self, on: bool) -> Result<String, String> {
         self.tick()?;
         Ok(self
             .w
@@ -283,7 +283,7 @@ impl Gate {
             .outcome(CommandName::SetAirGap, &SetAirGapArgs { on }))
     }
 
-    fn add_destination(&mut self, host: &str, port: u16, feature: &str) -> Result<String, String> {
+    pub(crate) fn add_destination(&mut self, host: &str, port: u16, feature: &str) -> Result<String, String> {
         self.tick()?;
         Ok(self.w.lab.outcome(
             CommandName::AddDestination,
@@ -295,18 +295,18 @@ impl Gate {
         ))
     }
 
-    fn allow_list(&mut self) -> Result<usize, String> {
+    pub(crate) fn allow_list(&mut self) -> Result<usize, String> {
         self.tick()?;
         let view: AllowListView = self.w.lab.send(CommandName::AllowList, &AllowListArgs {})?;
         Ok(view.entries.len())
     }
 }
 
-fn loopback(port: u16) -> Result<EgressDestination, String> {
+pub(crate) fn loopback(port: u16) -> Result<EgressDestination, String> {
     EgressDestination::loopback("127.0.0.1", port).map_err(|error| error.code().to_owned())
 }
 
-fn mock(host: &str) -> EgressDestination {
+pub(crate) fn mock(host: &str) -> EgressDestination {
     EgressDestination::remote(host, 443)
 }
 
@@ -720,7 +720,7 @@ pub fn redaction() -> Result<Value, String> {
 
     // An account named with a bank account number reaches no Cloud payload and no unmasked Local one.
     let mut account = g.request_of("x");
-    account.records[0].account_code = "9900".to_owned();
+    account.records[0].account_code = Some("9900".to_owned());
     g.uk_cloud()?;
     let cloud_account = g
         .payload(&account, RedactionMode::Cloud)

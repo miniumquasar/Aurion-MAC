@@ -70,6 +70,11 @@ pub const SCRIPTS: &[&str] = &[
     "s37-index-rebuild",
     "s38-air-gap",
     "s38-redaction",
+    "s39-closed-set",
+    "s39-switch-off",
+    "s39-loopback",
+    "s39-model-absent-close",
+    "s39-model-killed-close",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -110,6 +115,11 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s37-index-rebuild" => Some(compare(GOLDEN_S37_INDEX, s37::index_rebuild)),
         "s38-air-gap" => Some(compare(GOLDEN_S38_AIR_GAP, s38::air_gap)),
         "s38-redaction" => Some(compare(GOLDEN_S38_REDACTION, s38::redaction)),
+        "s39-closed-set" => Some(compare(GOLDEN_S39_CLOSED, s39::closed_set)),
+        "s39-switch-off" => Some(compare(GOLDEN_S39_SWITCH, s39::switch_off)),
+        "s39-loopback" => Some(compare(GOLDEN_S39_LOOPBACK, s39::loopback)),
+        "s39-model-absent-close" => Some(compare(GOLDEN_S39_ABSENT, s39::model_absent_close)),
+        "s39-model-killed-close" => Some(compare(GOLDEN_S39_KILLED, s39::model_killed_close)),
         _ => None,
     }
 }
@@ -149,6 +159,7 @@ mod s14;
 mod s36;
 mod s37;
 mod s38;
+mod s39;
 
 /// The golden files of the S12 scripts, worked by hand from the opening file and the pattern of
 /// the 200 bank lines (never from the program's output).
@@ -168,6 +179,11 @@ const GOLDEN_S37_BATCH: &str = include_str!("../golden/s37-batch-approve-reverse
 const GOLDEN_S37_INDEX: &str = include_str!("../golden/s37-index-rebuild.json");
 const GOLDEN_S38_AIR_GAP: &str = include_str!("../golden/s38-air-gap.json");
 const GOLDEN_S38_REDACTION: &str = include_str!("../golden/s38-redaction.json");
+const GOLDEN_S39_CLOSED: &str = include_str!("../golden/s39-closed-set.json");
+const GOLDEN_S39_SWITCH: &str = include_str!("../golden/s39-switch-off.json");
+const GOLDEN_S39_LOOPBACK: &str = include_str!("../golden/s39-loopback.json");
+const GOLDEN_S39_ABSENT: &str = include_str!("../golden/s39-model-absent-close.json");
+const GOLDEN_S39_KILLED: &str = include_str!("../golden/s39-model-killed-close.json");
 const GOLDEN_S14_TRAIL: &str = include_str!("../golden/s14-trail-verify.json");
 const GOLDEN_CONFORMANCE_UK: &str = include_str!("../golden/conformance-uk.json");
 
@@ -1444,7 +1460,12 @@ mod tests {
                 "s37-batch-approve-reverse",
                 "s37-index-rebuild",
                 "s38-air-gap",
-                "s38-redaction"
+                "s38-redaction",
+                "s39-closed-set",
+                "s39-switch-off",
+                "s39-loopback",
+                "s39-model-absent-close",
+                "s39-model-killed-close"
             ]
         );
     }

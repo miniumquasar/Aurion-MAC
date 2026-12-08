@@ -90,7 +90,7 @@ impl Rig {
     fn record(&self, narrative: &str) -> ClassifyRecord {
         ClassifyRecord {
             source_ref: "7".to_owned(),
-            account_code: "9900".to_owned(),
+            account_code: Some("9900".to_owned()),
             tax_code_id: Some(self.tax.clone()),
             document_type: "BankSpend".to_owned(),
             amount_minor: 12_345,
@@ -243,7 +243,7 @@ fn more_records_than_classified_a_forbidden_field_and_an_unknown_code_refuse() {
         Err(RedactError::ForbiddenFieldPresent)
     );
     let mut unknown = rig.request("x");
-    unknown.records[0].account_code = "XX00TEST0000000001".to_owned();
+    unknown.records[0].account_code = Some("XX00TEST0000000001".to_owned());
     assert_eq!(
         rig.redact(&unknown, RedactionMode::Local),
         Err(RedactError::ForbiddenFieldPresent)

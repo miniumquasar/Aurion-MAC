@@ -86,6 +86,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::Approve
         | C::Reject
         | C::ProposeFromRules
+        | C::ClassifyWithModel
         | C::BatchApprove
         | C::ReverseBatch
         | C::ConfirmMatch

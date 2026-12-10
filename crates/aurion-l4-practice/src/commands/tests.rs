@@ -397,6 +397,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "rebuild_read_models",
             "compare_periods",
             "chart_series",
+            "save_skill",
+            "list_skills",
+            "propose_from_skills",
         ]
     );
     for name in CommandName::ALL {
@@ -468,6 +471,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::RebuildReadModels
                 | CommandName::ComparePeriods
                 | CommandName::ChartSeries
+                | CommandName::SaveSkill
+                | CommandName::ListSkills
+                | CommandName::ProposeFromSkills
         ) {
             continue;
         }

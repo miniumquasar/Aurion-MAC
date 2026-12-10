@@ -257,6 +257,12 @@ pub enum CommandName {
     ComparePeriods,
     /// The points of a trend or comparison chart (S41).
     ChartSeries,
+    /// Saves a treatment skill as a new version (rules a person wrote).
+    SaveSkill,
+    /// Lists the latest version of each treatment skill.
+    ListSkills,
+    /// Reports what the treatment skills cover and, unless a dry run, makes their proposals.
+    ProposeFromSkills,
 }
 
 impl CommandName {
@@ -366,6 +372,9 @@ impl CommandName {
         CommandName::RebuildReadModels,
         CommandName::ComparePeriods,
         CommandName::ChartSeries,
+        CommandName::SaveSkill,
+        CommandName::ListSkills,
+        CommandName::ProposeFromSkills,
     ];
 
     /// The name as it is written on the channel.
@@ -475,6 +484,9 @@ impl CommandName {
             CommandName::RebuildReadModels => "rebuild_read_models",
             CommandName::ComparePeriods => "compare_periods",
             CommandName::ChartSeries => "chart_series",
+            CommandName::SaveSkill => "save_skill",
+            CommandName::ListSkills => "list_skills",
+            CommandName::ProposeFromSkills => "propose_from_skills",
         }
     }
 
@@ -590,6 +602,9 @@ impl CommandName {
             | CommandName::RebuildReadModels
             | CommandName::ComparePeriods
             | CommandName::ChartSeries
+            | CommandName::SaveSkill
+            | CommandName::ListSkills
+            | CommandName::ProposeFromSkills
             | CommandName::ReproduceDocument => None,
         }
     }

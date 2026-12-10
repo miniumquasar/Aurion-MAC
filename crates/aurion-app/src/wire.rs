@@ -316,6 +316,12 @@ pub enum CommandArgs {
     ComparePeriods(aurion_l6_readmodels::compare::ComparisonSpec),
     /// The points of a trend or comparison chart.
     ChartSeries(aurion_l6_readmodels::charts::ChartSpec),
+    /// Saves a treatment skill as a new version.
+    SaveSkill(aurion_l5_review::matcher::SaveSkillArgs),
+    /// Lists the latest version of each treatment skill.
+    ListSkills(aurion_l5_review::matcher::ListSkillsArgs),
+    /// Reports what the treatment skills cover and, unless a dry run, makes their proposals.
+    ProposeFromSkills(aurion_l5_review::matcher::ProposeFromSkillsArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -512,6 +518,12 @@ pub enum CommandResult {
     ComparisonTable(aurion_l6_readmodels::compare::ComparisonTable),
     /// The answer of `chart_series`.
     ChartSeries(aurion_l6_readmodels::charts::ChartSeries),
+    /// The answer of `save_skill`.
+    Skill(aurion_l5_review::matcher::SkillView),
+    /// The answer of `list_skills`.
+    SkillList(aurion_l5_review::matcher::SkillListView),
+    /// The answer of `propose_from_skills`.
+    SkillRun(aurion_l5_review::matcher::SkillRunView),
 }
 
 /// The five account types.
@@ -1609,6 +1621,9 @@ impl CommandArgs {
             CommandArgs::RebuildReadModels(_) => CommandName::RebuildReadModels,
             CommandArgs::ComparePeriods(_) => CommandName::ComparePeriods,
             CommandArgs::ChartSeries(_) => CommandName::ChartSeries,
+            CommandArgs::SaveSkill(_) => CommandName::SaveSkill,
+            CommandArgs::ListSkills(_) => CommandName::ListSkills,
+            CommandArgs::ProposeFromSkills(_) => CommandName::ProposeFromSkills,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1755,6 +1770,9 @@ impl CommandArgs {
             CommandArgs::RebuildReadModels(request) => payload(&request)?,
             CommandArgs::ComparePeriods(request) => payload(&request)?,
             CommandArgs::ChartSeries(request) => payload(&request)?,
+            CommandArgs::SaveSkill(request) => payload(&request)?,
+            CommandArgs::ListSkills(request) => payload(&request)?,
+            CommandArgs::ProposeFromSkills(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -1997,6 +2015,9 @@ impl CommandResult {
             CommandName::RebuildReadModels => CommandResult::CacheStats(read(outcome)?),
             CommandName::ComparePeriods => CommandResult::ComparisonTable(read(outcome)?),
             CommandName::ChartSeries => CommandResult::ChartSeries(read(outcome)?),
+            CommandName::SaveSkill => CommandResult::Skill(read(outcome)?),
+            CommandName::ListSkills => CommandResult::SkillList(read(outcome)?),
+            CommandName::ProposeFromSkills => CommandResult::SkillRun(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

@@ -63,6 +63,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::AllowList
         | C::RebuildRuleIndex
         | C::ListMatchProposals
+        | C::ListSkills
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
@@ -93,6 +94,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::Reject
         | C::ProposeFromRules
         | C::ProposeFromMatches
+        | C::ProposeFromSkills
         | C::ApproveMatch
         | C::ClassifyWithModel
         | C::BatchApprove
@@ -108,6 +110,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::TransitionStatutoryPeriod
         | C::CloseMonth
         | C::ExportAuditTrail
+        | C::SaveSkill
         | C::ReopenReconciliation => REVIEWER_OR_OWNER,
         // The Owner's acts.
         C::CreateFiscalYear

@@ -16,6 +16,16 @@ import type { Notice } from "./Notices";
 type Editing = { id: string; account: string; tax: string; narrative: string };
 type Rejecting = { id: string; reason: string };
 
+// Who made the proposal. A treatment skill proposes as a rule; its rule id
+// names the skill, the version and the rule.
+function proposedBy(proposal: ProposalView): string {
+  const ruleId = proposal.payload.rule_id;
+  if (ruleId?.startsWith("skill:")) {
+    return `A treatment skill (${ruleId})`;
+  }
+  return proposal.proposer === "rule" ? "A rule" : "A model";
+}
+
 // The Proposals screen: the classifications a rule or a model proposed for bank lines no one has
 // coded yet. A proposal holds a classification only; the amount is the bank line's and the tax is
 // worked out by the kernel when a person approves. Enter on a row approves it as it is, E edits
@@ -308,7 +318,7 @@ export function ProposalsScreen({ active, titleId }: ScreenProps) {
                     <td className="amount">
                       {proposal.amount} {proposal.currency}
                     </td>
-                    <td>{proposal.proposer === "rule" ? "A rule" : "A model"}</td>
+                    <td>{proposedBy(proposal)}</td>
                     <td>{accountText(proposal.payload.account_id)}</td>
                     <td>{taxText(proposal.payload.tax_code_id)}</td>
                   </tr>
@@ -419,7 +429,7 @@ function ProposalDetail(props: DetailProps) {
           {proposal.amount} {proposal.currency}
         </dd>
         <dt>Proposed by</dt>
-        <dd>{proposal.proposer === "rule" ? "A rule" : "A model"}</dd>
+        <dd>{proposedBy(proposal)}</dd>
         <dt>Account</dt>
         <dd>{props.account}</dd>
         <dt>Tax code</dt>

@@ -20,6 +20,7 @@ use ts_rs::TS;
 
 use crate::proposal::{Proposal, ProposalError, ProposalPayload};
 
+mod assets;
 mod budgets;
 mod classify;
 mod match_commands;
@@ -27,6 +28,11 @@ mod matches;
 mod recurring;
 mod skills;
 
+pub use self::assets::{
+    AssetRegisterView, AssetScheduleRow, AssetView, DepreciationDue, DepreciationRunView,
+    ListAssetsArgs, PrepareDepreciationArgs, SaveAssetArgs, list_assets, prepare_depreciation,
+    register_assets, save_asset,
+};
 pub use self::budgets::{
     BudgetAgainstActualArgs, BudgetFigures, BudgetReportView, BudgetRow, BudgetSavedView,
     BudgetVerdict, SaveBudgetArgs, budget_against_actual, register_budgets, save_budget,

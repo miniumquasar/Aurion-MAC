@@ -183,7 +183,7 @@ fn due_dates(
 
 /// Whether `as_at` is after today. A draft cannot be discarded, so a real run never reaches ahead.
 /// The clock is UTC and a person's local date can be one day ahead of it, so one day is allowed.
-fn past_today(as_at: Date, utc: UtcTimestamp) -> bool {
+pub(super) fn past_today(as_at: Date, utc: UtcTimestamp) -> bool {
     as_at.days_since(utc.date()) > 1
 }
 

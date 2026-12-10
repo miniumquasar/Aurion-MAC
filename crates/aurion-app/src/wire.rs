@@ -334,6 +334,12 @@ pub enum CommandArgs {
     SaveBudget(aurion_l5_review::matcher::SaveBudgetArgs),
     /// Sets the budget of a fiscal year against the profit and loss.
     BudgetAgainstActual(aurion_l5_review::matcher::BudgetAgainstActualArgs),
+    /// Saves a fixed asset as a new version.
+    SaveAsset(aurion_l5_review::matcher::SaveAssetArgs),
+    /// Lists the latest version of each fixed asset, with the schedule of one.
+    ListAssets(aurion_l5_review::matcher::ListAssetsArgs),
+    /// Reports the depreciation that is due and, unless a dry run, makes its drafts.
+    PrepareDepreciation(aurion_l5_review::matcher::PrepareDepreciationArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -548,6 +554,12 @@ pub enum CommandResult {
     BudgetSaved(aurion_l5_review::matcher::BudgetSavedView),
     /// The answer of `budget_against_actual`.
     BudgetReport(aurion_l5_review::matcher::BudgetReportView),
+    /// The answer of `save_asset`.
+    Asset(aurion_l5_review::matcher::AssetView),
+    /// The answer of `list_assets`.
+    AssetRegister(aurion_l5_review::matcher::AssetRegisterView),
+    /// The answer of `prepare_depreciation`.
+    DepreciationRun(aurion_l5_review::matcher::DepreciationRunView),
 }
 
 /// The five account types.
@@ -1757,6 +1769,9 @@ impl CommandArgs {
             CommandArgs::ListAuditEvents(_) => CommandName::ListAuditEvents,
             CommandArgs::SaveBudget(_) => CommandName::SaveBudget,
             CommandArgs::BudgetAgainstActual(_) => CommandName::BudgetAgainstActual,
+            CommandArgs::SaveAsset(_) => CommandName::SaveAsset,
+            CommandArgs::ListAssets(_) => CommandName::ListAssets,
+            CommandArgs::PrepareDepreciation(_) => CommandName::PrepareDepreciation,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1912,6 +1927,9 @@ impl CommandArgs {
             CommandArgs::ListAuditEvents(request) => payload(&request)?,
             CommandArgs::SaveBudget(request) => payload(&request)?,
             CommandArgs::BudgetAgainstActual(request) => payload(&request)?,
+            CommandArgs::SaveAsset(request) => payload(&request)?,
+            CommandArgs::ListAssets(request) => payload(&request)?,
+            CommandArgs::PrepareDepreciation(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2170,6 +2188,9 @@ impl CommandResult {
             CommandName::ListAuditEvents => CommandResult::AuditLog(read(outcome)?),
             CommandName::SaveBudget => CommandResult::BudgetSaved(read(outcome)?),
             CommandName::BudgetAgainstActual => CommandResult::BudgetReport(read(outcome)?),
+            CommandName::SaveAsset => CommandResult::Asset(read(outcome)?),
+            CommandName::ListAssets => CommandResult::AssetRegister(read(outcome)?),
+            CommandName::PrepareDepreciation => CommandResult::DepreciationRun(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

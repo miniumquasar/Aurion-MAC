@@ -275,6 +275,12 @@ pub enum CommandName {
     SaveBudget,
     /// Sets the budget of a fiscal year against the profit and loss, through a month.
     BudgetAgainstActual,
+    /// Saves a fixed asset as a new version.
+    SaveAsset,
+    /// Lists the latest version of each fixed asset, with the schedule of one.
+    ListAssets,
+    /// Reports the depreciation that is due and, unless a dry run, makes its drafts.
+    PrepareDepreciation,
 }
 
 impl CommandName {
@@ -393,6 +399,9 @@ impl CommandName {
         CommandName::ListAuditEvents,
         CommandName::SaveBudget,
         CommandName::BudgetAgainstActual,
+        CommandName::SaveAsset,
+        CommandName::ListAssets,
+        CommandName::PrepareDepreciation,
     ];
 
     /// The name as it is written on the channel.
@@ -511,6 +520,9 @@ impl CommandName {
             CommandName::ListAuditEvents => "list_audit_events",
             CommandName::SaveBudget => "save_budget",
             CommandName::BudgetAgainstActual => "budget_against_actual",
+            CommandName::SaveAsset => "save_asset",
+            CommandName::ListAssets => "list_assets",
+            CommandName::PrepareDepreciation => "prepare_depreciation",
         }
     }
 
@@ -635,6 +647,9 @@ impl CommandName {
             | CommandName::ListAuditEvents
             | CommandName::SaveBudget
             | CommandName::BudgetAgainstActual
+            | CommandName::SaveAsset
+            | CommandName::ListAssets
+            | CommandName::PrepareDepreciation
             | CommandName::ReproduceDocument => None,
         }
     }

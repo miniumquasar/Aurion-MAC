@@ -141,11 +141,11 @@ fn shape<T>(_: T) -> ProposalError {
     ProposalError::Ledger(LedgerError::ShapeInvalid)
 }
 
-fn money(error: MoneyError) -> ProposalError {
+pub(super) fn money(error: MoneyError) -> ProposalError {
     ProposalError::Ledger(LedgerError::Money(error))
 }
 
-fn amount_of(text: &str, currency: CurrencyCode) -> Result<Money, ProposalError> {
+pub(super) fn amount_of(text: &str, currency: CurrencyCode) -> Result<Money, ProposalError> {
     aurion_money::parse(&MoneyText {
         text: text.to_owned(),
         currency: currency.alpha3().to_owned(),

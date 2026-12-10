@@ -214,33 +214,40 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
   }
 
   return (
-    <main className="screen" hidden={!active} onKeyDown={onScreenKeyDown}>
-      <h1 id={titleId} tabIndex={-1}>
-        Receipt and payment
-      </h1>
+    <main className="screen screen-wide" hidden={!active} onKeyDown={onScreenKeyDown}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Receipt and payment
+        </h1>
+        <label className="page-head-field">
+          <span className="visually-hidden">Kind</span>
+          <select
+            value={kind}
+            onChange={(event) => {
+              setKind(event.target.value as Kind);
+              setContactId("");
+              setSource("");
+            }}
+          >
+            <option value="customer_receipt">Customer receipt</option>
+            <option value="supplier_payment">Supplier payment</option>
+          </select>
+        </label>
+        <span className={current === undefined ? "status status-pending" : "status status-pass"}>
+          {current === undefined ? "Nothing chosen" : `${nameOf(current)} open`}
+        </span>
+      </header>
       <p className="summary">
         Ctrl+Enter posts the receipt or payment to the bank account; Ctrl+L allocates the amounts typed in the
         grid. A receipt can stay unallocated and be allocated later.
       </p>
       <Notices notice={notice} />
 
-      <section className="panel" aria-labelledby="receipt-form-title">
+      <div className="workbench">
+      <section className="pane" aria-labelledby="receipt-form-title">
+        <div className="pane-body">
         <h2 id="receipt-form-title">New receipt or payment</h2>
         <div className="fields">
-          <label>
-            Kind
-            <select
-              value={kind}
-              onChange={(event) => {
-                setKind(event.target.value as Kind);
-                setContactId("");
-                setSource("");
-              }}
-            >
-              <option value="customer_receipt">Customer receipt</option>
-              <option value="supplier_payment">Supplier payment</option>
-            </select>
-          </label>
           <label>
             {kind === "customer_receipt" ? "Customer" : "Supplier"}
             <select value={contactId} onChange={(event) => setContactId(event.target.value)} required>
@@ -277,9 +284,11 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
             Post <kbd>Ctrl+Enter</kbd>
           </button>
         </div>
+        </div>
       </section>
 
-      <section className="panel" aria-labelledby="grid-title">
+      <aside className="pane pane-detail" aria-labelledby="grid-title">
+        <div className="pane-body">
         <h2 id="grid-title">Allocate</h2>
         <div className="fields">
           <label>
@@ -304,9 +313,9 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
           </label>
         </div>
         {source === "" ? (
-          <p className="summary">Post a receipt or payment, or choose one that is still open.</p>
+          <p className="pane-empty">Post a receipt or payment, or choose one that is still open.</p>
         ) : invoices.length === 0 ? (
-          <p className="summary">Nothing is open for this contact.</p>
+          <p className="pane-empty">Nothing is open for this contact.</p>
         ) : (
           <table className="grid" aria-label="Open documents to allocate to, oldest first">
             <thead>
@@ -352,19 +361,26 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
             {nameOf(current)} is still open for {current.open}.
           </p>
         )}
+        </div>
         {made.length > 0 && (
-          <ul aria-label="Allocations made">
-            {made.map((entry) => (
-              <li key={entry.allocationId}>
-                Allocation {entry.allocationId}: {entry.label}{" "}
-                <button type="button" disabled={busy} onClick={() => void unallocate(entry)}>
-                  Un-allocate {entry.allocationId}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="pane-foot">
+            <h2>
+              Allocations made <span className="count">{made.length}</span>
+            </h2>
+            <ul aria-label="Allocations made">
+              {made.map((entry) => (
+                <li key={entry.allocationId}>
+                  Allocation {entry.allocationId}: {entry.label}{" "}
+                  <button type="button" disabled={busy} onClick={() => void unallocate(entry)}>
+                    Un-allocate {entry.allocationId}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
-      </section>
+      </aside>
+      </div>
     </main>
   );
 }

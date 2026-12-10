@@ -64,34 +64,54 @@ export function AgedListScreen({
   };
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        {label}
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          {label}
+        </h1>
+        <form className="fields" onSubmit={onSubmit} aria-label={`${label} date`}>
+          <label>
+            As at
+            <input value={asOf} onChange={(event) => setAsOf(event.target.value)} placeholder="YYYY-MM-DD" autoComplete="off" required />
+          </label>
+          <button type="submit" className="primary">
+            Run <kbd>Enter</kbd>
+          </button>
+        </form>
+        <span className={list === undefined ? "status status-pending" : "status status-pass"}>
+          {list === undefined ? "Not run" : `As at ${list.as_of}`}
+        </span>
+      </header>
       <p className="summary">
         What is open as at a date, aged by the days past its due date (from its date when it has none), in the
         buckets of the vault setting. The total equals the control account.
       </p>
       <Notices notice={notice} />
-      <form className="panel" onSubmit={onSubmit} aria-label={`${label} date`}>
-        <div className="fields">
-          <label>
-            As at
-            <input value={asOf} onChange={(event) => setAsOf(event.target.value)} placeholder="YYYY-MM-DD" autoComplete="off" required />
-          </label>
+
+      <dl className="stats" aria-label={`${label} totals`}>
+        <div className="stat stat-key">
+          <dt>Total open</dt>
+          <dd>{list?.total ?? "–"}</dd>
         </div>
-        <div className="actions">
-          <button type="submit" className="primary">
-            Run <kbd>Enter</kbd>
-          </button>
+        <div className="stat">
+          <dt>Control account</dt>
+          <dd>{list?.control_total ?? "–"}</dd>
         </div>
-      </form>
+        <div className="stat">
+          <dt>Open</dt>
+          <dd className="stat-words">
+            {list === undefined ? "–" : `${list.items.length} items, ${list.rows.length} ${side === "receivable" ? "customers" : "suppliers"}`}
+          </dd>
+        </div>
+      </dl>
 
       {list !== undefined && (
-        <>
-          <h2 id={`${screen}-rows`}>By {side === "receivable" ? "customer" : "supplier"}</h2>
+        <section className="pane" aria-label={label}>
+          <div className="pane-body">
+            <h2 id={`${screen}-rows`}>By {side === "receivable" ? "customer" : "supplier"}</h2>
+          </div>
           {list.rows.length === 0 ? (
-            <p className="summary">Nothing is open.</p>
+            <p className="pane-empty">Nothing is open.</p>
           ) : (
             <table aria-labelledby={`${screen}-rows`}>
               <thead>
@@ -140,7 +160,9 @@ export function AgedListScreen({
             </table>
           )}
 
-          <h2 id={`${screen}-items`}>Items</h2>
+          <div className="pane-body">
+            <h2 id={`${screen}-items`}>Items</h2>
+          </div>
           <table aria-labelledby={`${screen}-items`}>
             <thead>
               <tr>
@@ -191,7 +213,7 @@ export function AgedListScreen({
               })}
             </tbody>
           </table>
-        </>
+        </section>
       )}
     </main>
   );

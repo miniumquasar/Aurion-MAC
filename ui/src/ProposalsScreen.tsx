@@ -29,7 +29,15 @@ export function ProposalsScreen({ active, titleId }: ScreenProps) {
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [editing, setEditing] = useState<Editing | undefined>(undefined);
   const [rejecting, setRejecting] = useState<Rejecting | undefined>(undefined);
+  const [tab, setTab] = useState<"all" | "rule" | "model" | "blue">("all");
+  const [chosenId, setChosenId] = useState<string | undefined>(undefined);
   const inFlight = useRef(false);
+
+  // The list on screen: the whole queue, or the part of it the chosen tab names.
+  const byRule = queue.filter((proposal) => proposal.proposer === "rule");
+  const byModel = queue.filter((proposal) => proposal.proposer !== "rule");
+  const inBlue = queue.filter((proposal) => blue.proposal_ids.includes(proposal.proposal_id));
+  const shown = tab === "all" ? queue : tab === "rule" ? byRule : tab === "model" ? byModel : inBlue;
 
   const reload = useCallback(async () => {
     const [queueReply, accountReply, taxReply] = await Promise.all([
@@ -81,7 +89,7 @@ export function ProposalsScreen({ active, titleId }: ScreenProps) {
   };
 
   const focusRow = (index: number) => {
-    const next = queue[index + 1] ?? queue[index - 1];
+    const next = shown[index + 1] ?? shown[index - 1];
     if (next !== undefined) {
       window.setTimeout(() => document.getElementById(`proposal-${next.proposal_id}`)?.focus(), 0);
     }
@@ -221,108 +229,166 @@ export function ProposalsScreen({ active, titleId }: ScreenProps) {
       startReject(proposal);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      const next = queue[index + (event.key === "ArrowDown" ? 1 : -1)];
+      const next = shown[index + (event.key === "ArrowDown" ? 1 : -1)];
       if (next !== undefined) {
         document.getElementById(`proposal-${next.proposal_id}`)?.focus();
       }
     }
   };
 
+  const chosen = shown.find((proposal) => proposal.proposal_id === chosenId) ?? shown[0];
+  const chosenIndex = chosen === undefined ? -1 : shown.indexOf(chosen);
+
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Proposals
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Proposals
+        </h1>
+        <span className={queue.length === 0 ? "status status-pass" : "status status-pending"}>
+          {queue.length === 0 ? "Nothing waiting" : `${queue.length} waiting`}
+        </span>
+      </header>
       <p className="summary">
         A rule or a model proposes how to code a bank line. The amount is the bank line&apos;s and the tax is worked out
         when you approve. On a row: Enter approves it as it is, E edits it and approves, R rejects it with a reason.
         Nothing is posted until you do one of these.
       </p>
       <Notices notice={notice} />
-      {blue.proposal_ids.length > 0 && (
-        <div className="panel" role="group" aria-label="The Blue set">
-          <p className="summary">
-            {blue.proposal_ids.length} rule proposal{blue.proposal_ids.length === 1 ? "" : "s"} can be released together:
-            each rests on at least two earlier approvals of the same coding and every guardrail is clear. Releasing is
-            your act; the books are checked again as it runs, and one that no longer qualifies stops the whole set.
-          </p>
-          <div className="actions">
-            <button type="button" className="primary" onClick={releaseBlue}>
-              Approve the Blue set
+
+      <div className="workbench">
+        <section className="pane" aria-labelledby="proposals-list-title">
+          <div className="tabs" role="tablist" aria-label="Proposals">
+            <button type="button" role="tab" className="tab" aria-selected={tab === "all"} onClick={() => setTab("all")}>
+              All <span className="count">{queue.length}</span>
+            </button>
+            <button type="button" role="tab" className="tab" aria-selected={tab === "rule"} onClick={() => setTab("rule")}>
+              From a rule <span className="count">{byRule.length}</span>
+            </button>
+            <button type="button" role="tab" className="tab" aria-selected={tab === "model"} onClick={() => setTab("model")}>
+              From a model <span className="count">{byModel.length}</span>
+            </button>
+            <button type="button" role="tab" className="tab" aria-selected={tab === "blue"} onClick={() => setTab("blue")}>
+              Blue set <span className="count">{inBlue.length}</span>
             </button>
           </div>
-        </div>
-      )}
-      {lastBatch !== undefined && (
-        <div className="panel" role="group" aria-label="The last batch">
-          <p className="summary">Batch {lastBatch} was released. Reversing it posts a reversal for every document of the batch, or none.</p>
-          <div className="actions">
-            <button type="button" onClick={reverseBatch}>
-              Reverse batch {lastBatch}
-            </button>
-          </div>
-        </div>
-      )}
-      {queue.length === 0 ? (
-        <p className="summary">No proposal is waiting.</p>
-      ) : (
-        <table aria-label="Proposals waiting">
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Bank line</th>
-              <th scope="col" className="amount">
-                Amount
-              </th>
-              <th scope="col">Proposed by</th>
-              <th scope="col">Account</th>
-              <th scope="col">Tax code</th>
-              <th scope="col">Blue</th>
-              <th scope="col">Narrative</th>
-              <th scope="col">
-                <span className="visually-hidden">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {queue.map((proposal, index) => (
-              <ProposalRows
-                key={proposal.proposal_id}
-                proposal={proposal}
-                account={accountText(proposal.payload.account_id)}
-                tax={taxText(proposal.payload.tax_code_id)}
-                editing={editing?.id === proposal.proposal_id ? editing : undefined}
-                rejecting={rejecting?.id === proposal.proposal_id ? rejecting : undefined}
-                onKey={(event) => onRowKey(event, proposal, index)}
-                onApprove={() => approve(proposal, index)}
-                onEdit={() => startEdit(proposal)}
-                onReject={() => startReject(proposal)}
-                onEditChange={setEditing}
-                onRejectChange={setRejecting}
-                onEditSubmit={(event) => submitEdit(event, proposal, index)}
-                onRejectSubmit={(event) => submitReject(event, proposal, index)}
-                onCancel={() => {
-                  setEditing(undefined);
-                  setRejecting(undefined);
-                  document.getElementById(`proposal-${proposal.proposal_id}`)?.focus();
-                }}
-              />
-            ))}
-          </tbody>
-        </table>
-      )}
-      <MatchProposals active={active} />
+          <h2 id="proposals-list-title" className="visually-hidden">
+            {tab === "all" ? "Proposals waiting" : tab === "rule" ? "Proposals from a rule" : tab === "model" ? "Proposals from a model" : "Proposals in the Blue set"}
+          </h2>
+          {shown.length === 0 ? (
+            <p className="pane-empty">{queue.length === 0 ? "No proposal is waiting." : "No proposal of this kind is waiting."}</p>
+          ) : (
+            <table aria-labelledby="proposals-list-title">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Bank line</th>
+                  <th scope="col" className="amount">
+                    Amount
+                  </th>
+                  <th scope="col">Proposed by</th>
+                  <th scope="col">Account</th>
+                  <th scope="col">Tax code</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((proposal, index) => (
+                  <tr
+                    key={proposal.proposal_id}
+                    id={`proposal-${proposal.proposal_id}`}
+                    tabIndex={0}
+                    className={chosen?.proposal_id === proposal.proposal_id ? "row-action row-current" : "row-action"}
+                    aria-selected={chosen?.proposal_id === proposal.proposal_id}
+                    onFocus={() => setChosenId(proposal.proposal_id)}
+                    onClick={() => setChosenId(proposal.proposal_id)}
+                    onKeyDown={(event) => onRowKey(event, proposal, index)}
+                  >
+                    <th scope="row">{proposal.date}</th>
+                    <td className="narrative">{proposal.description}</td>
+                    <td className="amount">
+                      {proposal.amount} {proposal.currency}
+                    </td>
+                    <td>{proposal.proposer === "rule" ? "A rule" : "A model"}</td>
+                    <td>{accountText(proposal.payload.account_id)}</td>
+                    <td>{taxText(proposal.payload.tax_code_id)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <aside className="pane pane-detail" aria-label="The chosen proposal and the Blue set">
+          {chosen === undefined ? (
+            <div className="pane-body">
+              <h2>Proposal</h2>
+              <p className="pane-empty">Choose a proposal to see its coding and to approve, edit or reject it.</p>
+            </div>
+          ) : (
+            <ProposalDetail
+              proposal={chosen}
+              account={accountText(chosen.payload.account_id)}
+              tax={taxText(chosen.payload.tax_code_id)}
+              editing={editing?.id === chosen.proposal_id ? editing : undefined}
+              rejecting={rejecting?.id === chosen.proposal_id ? rejecting : undefined}
+              onApprove={() => approve(chosen, chosenIndex)}
+              onEdit={() => startEdit(chosen)}
+              onReject={() => startReject(chosen)}
+              onEditChange={setEditing}
+              onRejectChange={setRejecting}
+              onEditSubmit={(event) => submitEdit(event, chosen, chosenIndex)}
+              onRejectSubmit={(event) => submitReject(event, chosen, chosenIndex)}
+              onCancel={() => {
+                setEditing(undefined);
+                setRejecting(undefined);
+                document.getElementById(`proposal-${chosen.proposal_id}`)?.focus();
+              }}
+            />
+          )}
+          {(blue.proposal_ids.length > 0 || lastBatch !== undefined) && (
+            <div className="pane-foot">
+              {blue.proposal_ids.length > 0 && (
+                <div role="group" aria-label="The Blue set">
+                  <h2>Blue set</h2>
+                  <p className="summary">
+                    {blue.proposal_ids.length} rule proposal{blue.proposal_ids.length === 1 ? "" : "s"} can be released
+                    together: each rests on at least two earlier approvals of the same coding and every guardrail is
+                    clear. Releasing is your act; the books are checked again as it runs, and one that no longer
+                    qualifies stops the whole set.
+                  </p>
+                  <div className="actions">
+                    <button type="button" className="primary" onClick={releaseBlue}>
+                      Approve the Blue set
+                    </button>
+                  </div>
+                </div>
+              )}
+              {lastBatch !== undefined && (
+                <div role="group" aria-label="The last batch">
+                  <p className="summary">Batch {lastBatch} was released. Reversing it posts a reversal for every document of the batch, or none.</p>
+                  <div className="actions">
+                    <button type="button" onClick={reverseBatch}>
+                      Reverse batch {lastBatch}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </aside>
+
+        <MatchProposals active={active} />
+      </div>
     </main>
   );
 }
 
-type RowsProps = {
+type DetailProps = {
   proposal: ProposalView;
   account: string;
   tax: string;
   editing: Editing | undefined;
   rejecting: Rejecting | undefined;
-  onKey: (event: KeyboardEvent) => void;
   onApprove: () => void;
   onEdit: () => void;
   onReject: () => void;
@@ -333,7 +399,7 @@ type RowsProps = {
   onCancel: () => void;
 };
 
-function ProposalRows(props: RowsProps) {
+function ProposalDetail(props: DetailProps) {
   const { proposal, editing, rejecting } = props;
   const label = `${proposal.description}, ${proposal.amount}`;
   const escape = (event: KeyboardEvent) => {
@@ -343,103 +409,102 @@ function ProposalRows(props: RowsProps) {
     }
   };
   return (
-    <>
-      <tr id={`proposal-${proposal.proposal_id}`} tabIndex={0} className="row-action" onKeyDown={props.onKey}>
-        <th scope="row">{proposal.date}</th>
-        <td>{proposal.description}</td>
-        <td className="amount">
+    <div className="pane-body">
+      <h2 className="narrative">{proposal.description}</h2>
+      <dl className="facts">
+        <dt>Date</dt>
+        <dd>{proposal.date}</dd>
+        <dt>Amount</dt>
+        <dd className="amount">
           {proposal.amount} {proposal.currency}
-        </td>
-        <td>{proposal.proposer === "rule" ? "A rule" : "A model"}</td>
-        <td>{props.account}</td>
-        <td>{props.tax}</td>
-        <td>{proposal.guardrail === null ? "Not a rule proposal" : proposal.guardrail.clear ? "Ready: every guardrail is clear" : `Not Blue: ${whyNotBlue(proposal.guardrail.failed)}`}</td>
-        <td>{proposal.payload.narrative}</td>
-        <td>
-          <button type="button" className="primary" onClick={props.onApprove} aria-label={`Approve ${label}`}>
-            Approve <kbd>Enter</kbd>
-          </button>{" "}
-          <button type="button" onClick={props.onEdit} aria-label={`Edit ${label}`}>
-            Edit <kbd>E</kbd>
-          </button>{" "}
-          <button type="button" onClick={props.onReject} aria-label={`Reject ${label}`}>
-            Reject <kbd>R</kbd>
-          </button>
-        </td>
-      </tr>
+        </dd>
+        <dt>Proposed by</dt>
+        <dd>{proposal.proposer === "rule" ? "A rule" : "A model"}</dd>
+        <dt>Account</dt>
+        <dd>{props.account}</dd>
+        <dt>Tax code</dt>
+        <dd>{props.tax}</dd>
+        <dt>Narrative</dt>
+        <dd>{proposal.payload.narrative}</dd>
+        <dt>Blue</dt>
+        <dd>{proposal.guardrail === null ? "Not a rule proposal" : proposal.guardrail.clear ? "Ready: every guardrail is clear" : `Not Blue: ${whyNotBlue(proposal.guardrail.failed)}`}</dd>
+      </dl>
+      <div className="actions">
+        <button type="button" className="primary" onClick={props.onApprove} aria-label={`Approve ${label}`}>
+          Approve <kbd>Enter</kbd>
+        </button>
+        <button type="button" onClick={props.onEdit} aria-label={`Edit ${label}`}>
+          Edit <kbd>E</kbd>
+        </button>
+        <button type="button" onClick={props.onReject} aria-label={`Reject ${label}`}>
+          Reject <kbd>R</kbd>
+        </button>
+      </div>
       {editing !== undefined && (
-        <tr className="inline-form">
-          <td colSpan={9}>
-            <form role="group" aria-label={`Edit ${label}`} onSubmit={props.onEditSubmit} onKeyDown={escape}>
-              <div className="fields">
-                <label>
-                  Account code
-                  <input
-                    id="proposal-edit-account"
-                    value={editing.account}
-                    onChange={(event) => props.onEditChange({ ...editing, account: event.target.value })}
-                    autoComplete="off"
-                    required
-                  />
-                </label>
-                <label>
-                  Tax code
-                  <input
-                    value={editing.tax}
-                    onChange={(event) => props.onEditChange({ ...editing, tax: event.target.value })}
-                    autoComplete="off"
-                    required
-                  />
-                </label>
-                <label>
-                  Narrative
-                  <input
-                    value={editing.narrative}
-                    onChange={(event) => props.onEditChange({ ...editing, narrative: event.target.value })}
-                    autoComplete="off"
-                  />
-                </label>
-              </div>
-              <div className="actions">
-                <button type="submit" className="primary">
-                  Approve edited <kbd>Enter</kbd>
-                </button>{" "}
-                <button type="button" onClick={props.onCancel}>
-                  Cancel <kbd>Esc</kbd>
-                </button>
-              </div>
-            </form>
-          </td>
-        </tr>
+        <form role="group" aria-label={`Edit ${label}`} onSubmit={props.onEditSubmit} onKeyDown={escape}>
+          <div className="fields">
+            <label>
+              Account code
+              <input
+                id="proposal-edit-account"
+                value={editing.account}
+                onChange={(event) => props.onEditChange({ ...editing, account: event.target.value })}
+                autoComplete="off"
+                required
+              />
+            </label>
+            <label>
+              Tax code
+              <input
+                value={editing.tax}
+                onChange={(event) => props.onEditChange({ ...editing, tax: event.target.value })}
+                autoComplete="off"
+                required
+              />
+            </label>
+            <label className="wide">
+              Narrative
+              <input
+                value={editing.narrative}
+                onChange={(event) => props.onEditChange({ ...editing, narrative: event.target.value })}
+                autoComplete="off"
+              />
+            </label>
+          </div>
+          <div className="actions">
+            <button type="submit" className="primary">
+              Approve edited <kbd>Enter</kbd>
+            </button>
+            <button type="button" onClick={props.onCancel}>
+              Cancel <kbd>Esc</kbd>
+            </button>
+          </div>
+        </form>
       )}
       {rejecting !== undefined && (
-        <tr className="inline-form">
-          <td colSpan={9}>
-            <form role="group" aria-label={`Reject ${label}`} onSubmit={props.onRejectSubmit} onKeyDown={escape}>
-              <div className="fields">
-                <label>
-                  Reason
-                  <input
-                    id="proposal-reject-reason"
-                    value={rejecting.reason}
-                    onChange={(event) => props.onRejectChange({ ...rejecting, reason: event.target.value })}
-                    autoComplete="off"
-                    required
-                  />
-                </label>
-              </div>
-              <div className="actions">
-                <button type="submit" className="primary">
-                  Reject <kbd>Enter</kbd>
-                </button>{" "}
-                <button type="button" onClick={props.onCancel}>
-                  Cancel <kbd>Esc</kbd>
-                </button>
-              </div>
-            </form>
-          </td>
-        </tr>
+        <form role="group" aria-label={`Reject ${label}`} onSubmit={props.onRejectSubmit} onKeyDown={escape}>
+          <div className="fields">
+            <label className="wide">
+              Reason
+              <input
+                id="proposal-reject-reason"
+                value={rejecting.reason}
+                onChange={(event) => props.onRejectChange({ ...rejecting, reason: event.target.value })}
+                autoComplete="off"
+                required
+              />
+            </label>
+          </div>
+          <div className="actions">
+            <button type="submit" className="primary">
+              Reject <kbd>Enter</kbd>
+            </button>
+            <button type="button" onClick={props.onCancel}>
+              Cancel <kbd>Esc</kbd>
+            </button>
+          </div>
+        </form>
       )}
-    </>
+    </div>
   );
 }

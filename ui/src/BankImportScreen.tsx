@@ -46,6 +46,11 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  // Which list is on screen. Until a tab is picked, rows that could not be read come first.
+  const [tab, setTab] = useState<"lines" | "unread" | undefined>(undefined);
+  const unread = result?.errors ?? [];
+  const shownTab = tab ?? (unread.length > 0 ? "unread" : "lines");
+  const matchedLines = lines.filter((line) => line.matched);
 
   const loadLines = useCallback(async (bank: string) => {
     if (bank === "") {
@@ -158,10 +163,26 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Bank import
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Bank import
+        </h1>
+        <label className="page-head-field">
+          <span className="visually-hidden">Bank account</span>
+          <select id="import-bank" form="import-form" value={bankId} onChange={(event) => chooseBank(event.target.value)} required>
+            <option value="">Choose a bank account</option>
+            {accounts.map((account) => (
+              <option key={account.account_id} value={account.account_id}>
+                {account.code} {account.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className={result !== undefined && resultMode === "commit" && unread.length === 0 ? "status status-pass" : "status status-pending"}>
+          {result === undefined ? "Nothing read yet" : unread.length > 0 ? "Nothing stored" : resultMode === "preview" ? "Preview" : "Imported"}
+        </span>
+      </header>
       <p className="summary">
         Reads a bank CSV file under the columns you name. Columns count from 1. Preview shows what would be stored and
         every row it cannot read; Import stores the new lines. A line already stored is skipped, so importing the same file
@@ -169,20 +190,99 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={onSubmit} aria-labelledby="import-title">
+      <dl className="stats" aria-label="What the file holds and what is stored">
+        <div className="stat stat-key">
+          <dt>New lines{result === undefined ? "" : resultMode === "preview" ? " in the preview" : " imported"}</dt>
+          <dd>{result?.new ?? "–"}</dd>
+        </div>
+        <div className="stat">
+          <dt>Already stored</dt>
+          <dd>{result?.duplicates ?? "–"}</dd>
+        </div>
+        <div className="stat">
+          <dt>Rows not read</dt>
+          <dd>{result === undefined ? "–" : unread.length}</dd>
+        </div>
+        <div className="stat">
+          <dt>Stored lines</dt>
+          <dd className="stat-words">
+            {matchedLines.length} matched, {lines.length} in all
+          </dd>
+        </div>
+      </dl>
+
+      <div className="workbench">
+        <section className="pane" aria-labelledby="stored-lines-title">
+          <div className="tabs" role="tablist" aria-label="Lines and rows">
+            <button type="button" role="tab" className="tab" aria-selected={shownTab === "lines"} onClick={() => setTab("lines")}>
+              Stored lines <span className="count">{lines.length}</span>
+            </button>
+            <button type="button" role="tab" className="tab" aria-selected={shownTab === "unread"} onClick={() => setTab("unread")}>
+              Rows not read <span className="count">{unread.length}</span>
+            </button>
+          </div>
+          <h2 id="stored-lines-title" className="visually-hidden">
+            {shownTab === "lines" ? "Stored lines" : "Rows that could not be read"}
+          </h2>
+          {shownTab === "unread" ? (
+            unread.length === 0 ? (
+              <p className="pane-empty">{result === undefined ? "Preview or import a file first." : "Every row was read."}</p>
+            ) : (
+              <table aria-label="Rows that could not be read">
+                <thead>
+                  <tr>
+                    <th scope="col">Row</th>
+                    <th scope="col">Problem</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {unread.map((error) => (
+                    <tr key={`${error.row}-${error.error}`}>
+                      <th scope="row">{error.row}</th>
+                      <td>
+                        {error.error}: {ROW_ERRORS[error.error] ?? "the row cannot be read"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )
+          ) : lines.length === 0 ? (
+            <p className="pane-empty">{bankId === "" ? "Choose a bank account." : "No line is stored for this account."}</p>
+          ) : (
+            <table aria-labelledby="stored-lines-title">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Reference</th>
+                  <th scope="col" className="amount">
+                    Amount
+                  </th>
+                  <th scope="col">Same line no.</th>
+                  <th scope="col">Matched</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((line) => (
+                  <tr key={line.line_id}>
+                    <td>{line.date}</td>
+                    <td className="narrative">{line.description}</td>
+                    <td>{line.reference ?? ""}</td>
+                    <td className="amount">{line.amount}</td>
+                    <td>{line.occurrence + 1}</td>
+                    <td>{line.matched ? "Yes" : "No"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+      <form id="import-form" className="pane pane-detail" onSubmit={onSubmit} aria-labelledby="import-title">
+        <div className="pane-body">
         <h2 id="import-title">File and columns</h2>
         <div className="fields">
-          <label>
-            Bank account
-            <select id="import-bank" value={bankId} onChange={(event) => chooseBank(event.target.value)} required>
-              <option value="">Choose a bank account</option>
-              {accounts.map((account) => (
-                <option key={account.account_id} value={account.account_id}>
-                  {account.code} {account.name}
-                </option>
-              ))}
-            </select>
-          </label>
           <label className="wide">
             File path
             <input id="import-path" value={path} onChange={(event) => setPath(event.target.value)} autoComplete="off" required />
@@ -252,76 +352,19 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
             </select>
           </label>
         </div>
-        <div className="actions">
-          <button type="button" onClick={() => void run("preview")} disabled={busy}>
-            Preview
-          </button>
-          <button type="submit" className="primary" disabled={busy}>
-            Import <kbd>Enter</kbd>
-          </button>
+        </div>
+        <div className="pane-foot">
+          <div className="actions">
+            <button type="button" onClick={() => void run("preview")} disabled={busy}>
+              Preview
+            </button>
+            <button type="submit" className="primary" disabled={busy}>
+              Import <kbd>Enter</kbd>
+            </button>
+          </div>
         </div>
       </form>
-
-      {result !== undefined && (
-        <section className="panel" aria-labelledby="import-result-title">
-          <h2 id="import-result-title">{resultMode === "preview" ? "Preview" : "Imported"}</h2>
-          <p className="summary">
-            New lines: {result.new}. Already stored: {result.duplicates}.
-          </p>
-          {result.errors.length > 0 && (
-            <table aria-label="Rows that could not be read">
-              <thead>
-                <tr>
-                  <th scope="col">Row</th>
-                  <th scope="col">Problem</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.errors.map((error) => (
-                  <tr key={`${error.row}-${error.error}`}>
-                    <th scope="row">{error.row}</th>
-                    <td>
-                      {error.error}: {ROW_ERRORS[error.error] ?? "the row cannot be read"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-      )}
-
-      <h2 id="stored-lines-title">Stored lines</h2>
-      {lines.length === 0 ? (
-        <p className="summary">{bankId === "" ? "Choose a bank account." : "No line is stored for this account."}</p>
-      ) : (
-        <table aria-labelledby="stored-lines-title">
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Description</th>
-              <th scope="col">Reference</th>
-              <th scope="col" className="amount">
-                Amount
-              </th>
-              <th scope="col">Same line no.</th>
-              <th scope="col">Matched</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line) => (
-              <tr key={line.line_id}>
-                <td>{line.date}</td>
-                <td>{line.description}</td>
-                <td>{line.reference ?? ""}</td>
-                <td className="amount">{line.amount}</td>
-                <td>{line.occurrence + 1}</td>
-                <td>{line.matched ? "Yes" : "No"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      </div>
     </main>
   );
 }

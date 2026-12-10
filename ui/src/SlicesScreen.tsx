@@ -58,62 +58,73 @@ export function SlicesScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Management slices
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Management slices
+        </h1>
+      </header>
       <p className="summary">
         A management slice is a named range of dates for a management report. It is not a statutory period and no
         statutory report reads it.
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={define} aria-labelledby="slice-form-title">
-        <h2 id="slice-form-title">New management slice</h2>
-        <div className="fields">
-          <label>
-            Name
-            <input id="slice-name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" required />
-          </label>
-          <label>
-            First day
-            <input value={start} onChange={(event) => setStart(event.target.value)} autoComplete="off" placeholder="2030-01-01" required />
-          </label>
-          <label>
-            Last day
-            <input value={end} onChange={(event) => setEnd(event.target.value)} autoComplete="off" placeholder="2030-03-31" required />
-          </label>
-        </div>
-        <div className="actions">
-          <button type="submit" className="primary">
-            Define slice
-          </button>
-        </div>
-      </form>
+      <div className="workbench">
+        <section className="pane" aria-labelledby="slices-title">
+          <div className="pane-body">
+            <h2 id="slices-title">
+              Slices <span className="count">{slices.length}</span>
+            </h2>
+            {slices.length === 0 ? <p className="pane-empty">No management slice yet.</p> : null}
+          </div>
+          {slices.length === 0 ? null : (
+            <table aria-labelledby="slices-title">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">First day</th>
+                  <th scope="col">Last day</th>
+                </tr>
+              </thead>
+              <tbody>
+                {slices.map((slice) => (
+                  <tr key={slice.management_slice_id}>
+                    <th scope="row">{slice.name}</th>
+                    <td>{slice.start}</td>
+                    <td>{slice.end}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
 
-      <h2 id="slices-title">Slices</h2>
-      {slices.length === 0 ? (
-        <p className="summary">No management slice yet.</p>
-      ) : (
-        <table aria-labelledby="slices-title">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">First day</th>
-              <th scope="col">Last day</th>
-            </tr>
-          </thead>
-          <tbody>
-            {slices.map((slice) => (
-              <tr key={slice.management_slice_id}>
-                <th scope="row">{slice.name}</th>
-                <td>{slice.start}</td>
-                <td>{slice.end}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+        <aside className="pane pane-detail" aria-label="Define a management slice">
+          <form className="pane-body" onSubmit={define} aria-labelledby="slice-form-title">
+            <h2 id="slice-form-title">New management slice</h2>
+            <div className="fields">
+              <label>
+                Name
+                <input id="slice-name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" required />
+              </label>
+              <label>
+                First day
+                <input value={start} onChange={(event) => setStart(event.target.value)} autoComplete="off" placeholder="2030-01-01" required />
+              </label>
+              <label>
+                Last day
+                <input value={end} onChange={(event) => setEnd(event.target.value)} autoComplete="off" placeholder="2030-03-31" required />
+              </label>
+            </div>
+            <div className="actions">
+              <button type="submit" className="primary">
+                Define slice
+              </button>
+            </div>
+          </form>
+        </aside>
+      </div>
     </main>
   );
 }

@@ -70,54 +70,27 @@ export function ChartsScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Charts
-      </h1>
-      <form onSubmit={submit} aria-label="Chart">
-        <label>
-          Plot{" "}
-          <select value={subject} onChange={(event) => setSubject(event.target.value === "ratio" ? "ratio" : "line")}>
-            <option value="line">a statement row</option>
-            <option value="ratio">a ratio</option>
-          </select>
-        </label>{" "}
-        <label>
-          Statement{" "}
-          <select value={statement} onChange={(event) => setStatement(event.target.value)} disabled={subject === "ratio"}>
-            <option value="profit_and_loss">Profit and loss</option>
-            <option value="balance_sheet">Balance sheet</option>
-          </select>
-        </label>{" "}
-        <label>
-          {subject === "ratio" ? "Ratio id" : "Row (account code)"}{" "}
-          <input value={key} onChange={(event) => setKey(event.target.value)} required />
-        </label>{" "}
-        <label>
-          Chart{" "}
-          <select value={shape} onChange={(event) => setShape(event.target.value === "comparison" ? "comparison" : "trend")}>
-            <option value="trend">Trend</option>
-            <option value="comparison">Comparison</option>
-          </select>
-        </label>
-        <p>
-          <label>
-            Periods, one a line: label, first date, last date
-            <br />
-            <textarea value={text} onChange={(event) => setText(event.target.value)} rows={4} cols={50} />
-          </label>
-        </p>
-        <button type="submit">Draw</button>{" "}
-        <button type="button" onClick={() => draw("industry benchmark")}>
-          Compare with an industry benchmark
-        </button>
-      </form>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Charts
+        </h1>
+        <span className={series === undefined ? "status status-pending" : "status status-pass"}>
+          {series === undefined ? "Not drawn" : `${series.points.length} points`}
+        </span>
+      </header>
       <Notices notice={notice} />
       {notice.kind === "refused" && notice.code === "NoLicensedSource" ? (
-        <p>No external source is licensed in this application. Your own history is the comparison: press Draw.</p>
+        <p className="summary">No external source is licensed in this application. Your own history is the comparison: press Draw.</p>
       ) : null}
-      {series === undefined ? null : (
-        <section aria-labelledby="chart-title">
+      <div className="workbench">
+      {series === undefined ? (
+        <section className="pane" aria-label="Chart picture">
+          <p className="pane-empty">Choose what to plot and press Draw.</p>
+        </section>
+      ) : (
+        <section className="pane" aria-labelledby="chart-title">
+          <div className="pane-body">
           <h2 id="chart-title">{series.title}</h2>
           <svg viewBox="-40 -40 1080 1080" role="img" aria-label={`${shape === "trend" ? "Trend" : "Comparison"} chart of ${series.title}`} width="480" height="320">
             <rect x="0" y="0" width="1000" height="1000" fill="none" stroke="currentColor" />
@@ -137,6 +110,7 @@ export function ChartsScreen({ active, titleId }: ScreenProps) {
               ),
             )}
           </svg>
+          </div>
           <table>
             <thead>
               <tr>
@@ -157,6 +131,53 @@ export function ChartsScreen({ active, titleId }: ScreenProps) {
           </table>
         </section>
       )}
+      <form className="pane pane-detail" onSubmit={submit} aria-label="Chart">
+        <div className="pane-body">
+          <h2>What to plot</h2>
+          <div className="fields">
+            <label>
+              Plot
+              <select value={subject} onChange={(event) => setSubject(event.target.value === "ratio" ? "ratio" : "line")}>
+                <option value="line">a statement row</option>
+                <option value="ratio">a ratio</option>
+              </select>
+            </label>
+            <label>
+              Statement
+              <select value={statement} onChange={(event) => setStatement(event.target.value)} disabled={subject === "ratio"}>
+                <option value="profit_and_loss">Profit and loss</option>
+                <option value="balance_sheet">Balance sheet</option>
+              </select>
+            </label>
+            <label>
+              {subject === "ratio" ? "Ratio id" : "Row (account code)"}
+              <input value={key} onChange={(event) => setKey(event.target.value)} required />
+            </label>
+            <label>
+              Chart
+              <select value={shape} onChange={(event) => setShape(event.target.value === "comparison" ? "comparison" : "trend")}>
+                <option value="trend">Trend</option>
+                <option value="comparison">Comparison</option>
+              </select>
+            </label>
+            <label className="wide">
+              Periods, one a line: label, first date, last date
+              <textarea value={text} onChange={(event) => setText(event.target.value)} rows={4} cols={50} />
+            </label>
+          </div>
+        </div>
+        <div className="pane-foot">
+          <div className="actions">
+            <button type="submit" className="primary">
+              Draw
+            </button>
+            <button type="button" onClick={() => draw("industry benchmark")}>
+              Compare with an industry benchmark
+            </button>
+          </div>
+        </div>
+      </form>
+      </div>
     </main>
   );
 }

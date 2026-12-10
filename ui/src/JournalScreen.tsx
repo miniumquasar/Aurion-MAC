@@ -338,10 +338,13 @@ export function JournalScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active} onKeyDown={onScreenKeyDown}>
-      <h1 id={titleId} tabIndex={-1}>
-        Journal entry
-      </h1>
+    <main className="screen screen-wide" hidden={!active} onKeyDown={onScreenKeyDown}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Journal entry
+        </h1>
+        <span className="status status-pending">{entry.draftId === undefined ? "Not saved" : "Draft"}</span>
+      </header>
       <p className="summary">
         Ctrl+S keeps the journal as a draft. Ctrl+Enter saves and posts it. Ctrl+N starts a new journal. Enter in the
         last field of the last line adds a line; Ctrl+Backspace in a line removes it. A line left blank is not sent.
@@ -349,7 +352,9 @@ export function JournalScreen({ active, titleId }: ScreenProps) {
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={onSubmit} aria-labelledby="entry-title">
+      <div className="workbench">
+      <form id="journal-form" className="pane" onSubmit={onSubmit} aria-labelledby="entry-title">
+        <div className="pane-body">
         <h2 id="entry-title">{entry.draftId === undefined ? "New journal" : `Draft ${entry.draftId}`}</h2>
         <div className="fields">
           <label>
@@ -371,6 +376,7 @@ export function JournalScreen({ active, titleId }: ScreenProps) {
             <input type="checkbox" checked={entry.adjustment} onChange={(event) => edit({ adjustment: event.target.checked })} />
             Adjustment period
           </label>
+        </div>
         </div>
 
         <table className="grid" aria-label="Journal lines">
@@ -467,26 +473,21 @@ export function JournalScreen({ active, titleId }: ScreenProps) {
           </tbody>
         </table>
 
-        <div className="actions">
+        <div className="pane-foot">
           <button type="button" onClick={addLine}>
             Add line
-          </button>
-          <button type="submit" disabled={busy}>
-            Keep as draft <kbd>Ctrl+S</kbd>
-          </button>
-          <button type="button" className="primary" disabled={busy} onClick={() => void post()}>
-            Post <kbd>Ctrl+Enter</kbd>
-          </button>
-          <button type="button" onClick={startNew}>
-            New journal <kbd>Ctrl+N</kbd>
           </button>
         </div>
       </form>
 
-      <h2 id="drafts-title">Drafts</h2>
-      {drafts.length === 0 ? (
-        <p className="summary">No unposted drafts.</p>
-      ) : (
+      <aside className="pane pane-detail" aria-label="Drafts and posting">
+      <div className="pane-body">
+        <h2 id="drafts-title">
+          Drafts <span className="count">{drafts.length}</span>
+        </h2>
+        {drafts.length === 0 ? <p className="pane-empty">No unposted drafts.</p> : null}
+      </div>
+      {drafts.length === 0 ? null : (
         <table aria-labelledby="drafts-title">
           <thead>
             <tr>
@@ -519,11 +520,29 @@ export function JournalScreen({ active, titleId }: ScreenProps) {
           </tbody>
         </table>
       )}
+      <div className="pane-foot">
+        <div className="actions">
+          <button type="submit" form="journal-form" disabled={busy}>
+            Keep as draft <kbd>Ctrl+S</kbd>
+          </button>
+          <button type="button" className="primary" disabled={busy} onClick={() => void post()}>
+            Post <kbd>Ctrl+Enter</kbd>
+          </button>
+          <button type="button" onClick={startNew}>
+            New journal <kbd>Ctrl+N</kbd>
+          </button>
+        </div>
+      </div>
+      </aside>
+      </div>
 
-      <h2 id="documents-title">Posted journals</h2>
+      <h2 id="documents-title">
+        Posted journals <span className="count">{documents.length}</span>
+      </h2>
       <p className="summary">R on a focused row, or its Reverse button, opens the reversal form.</p>
+      <section className="pane" aria-labelledby="documents-title">
       {documents.length === 0 ? (
-        <p className="summary">Nothing is posted yet.</p>
+        <p className="pane-empty">Nothing is posted yet.</p>
       ) : (
         <table aria-labelledby="documents-title">
           <thead>
@@ -572,6 +591,7 @@ export function JournalScreen({ active, titleId }: ScreenProps) {
           </tbody>
         </table>
       )}
+      </section>
     </main>
   );
 }

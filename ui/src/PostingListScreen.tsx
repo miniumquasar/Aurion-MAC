@@ -164,22 +164,28 @@ export function PostingListScreen({ active, titleId, drill, onBack }: PostingLis
   const current = opened?.documents[0];
 
   return (
-    <main className="screen" hidden={!active} onKeyDown={onScreenKeyDown}>
-      <h1 id={titleId} tabIndex={-1}>
-        Posting list
-      </h1>
+    <main className="screen screen-wide" hidden={!active} onKeyDown={onScreenKeyDown}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Posting list
+        </h1>
+        <button type="button" onClick={onBack}>
+          Back <kbd>Esc</kbd>
+        </button>
+        {report !== undefined && (
+          <span className="status status-pending">
+            {report.postings.length} {report.postings.length === 1 ? "posting" : "postings"}
+          </span>
+        )}
+      </header>
       <p className="summary">
         {drill === undefined ? "Open a line of a report to see its postings." : `${drill.title}.`} Enter on a posting opens its
         journal. Esc goes back.
       </p>
       <Notices notice={notice} />
-      <div className="actions">
-        <button type="button" onClick={onBack}>
-          Back <kbd>Esc</kbd>
-        </button>
-      </div>
 
       {current === undefined && report !== undefined && (
+        <section className="pane" aria-label="Postings">
         <table aria-label="Postings">
           <thead>
             <tr>
@@ -228,6 +234,7 @@ export function PostingListScreen({ active, titleId, drill, onBack }: PostingLis
             })}
           </tbody>
         </table>
+        </section>
       )}
 
       {current !== undefined && (
@@ -300,6 +307,7 @@ function DocumentView({
 
   return (
     <section
+      className="pane"
       aria-labelledby="posting-document-title"
       onKeyDown={(event) => {
         const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -309,14 +317,16 @@ function DocumentView({
         }
       }}
     >
-      <h2 id="posting-document-title" tabIndex={-1}>
-        {name}, {document.date}
-      </h2>
-      <p className="summary">
-        {document.narrative}
-        {marks === "" ? "" : ` (${marks})`}
-        {reversible ? " R reverses this journal." : ""}
-      </p>
+      <div className="pane-body">
+        <h2 id="posting-document-title" tabIndex={-1}>
+          {name}, {document.date}
+        </h2>
+        <p className="summary">
+          {document.narrative}
+          {marks === "" ? "" : ` (${marks})`}
+          {reversible ? " R reverses this journal." : ""}
+        </p>
+      </div>
       <table aria-label={`Lines of ${name}`}>
         <thead>
           <tr>
@@ -341,6 +351,7 @@ function DocumentView({
           ))}
         </tbody>
       </table>
+      <div className="pane-foot">
       <div className="actions">
         {reversible && (
           <button type="button" onClick={onReverse} aria-label={`Reverse ${name}`}>
@@ -390,6 +401,7 @@ function DocumentView({
           </div>
         </div>
       )}
+      </div>
     </section>
   );
 }

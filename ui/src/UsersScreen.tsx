@@ -101,134 +101,149 @@ export function UsersScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Users
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Users
+        </h1>
+      </header>
       <p className="summary">
         Each user opens the vault with their own passphrase. A user is disabled, never deleted. The last Owner
         cannot be disabled, demoted or lose their slot, and the recovery key stays.
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={add} aria-labelledby="user-form-title">
-        <h2 id="user-form-title">Add a user</h2>
-        <div className="fields">
-          <label>
-            Name
-            <input id="user-name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" required />
-          </label>
-          <label>
-            Role
-            <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
-              {ROLES.map((entry) => (
-                <option key={entry.value} value={entry.value}>
-                  {entry.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Their passphrase
-            <input type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="new-password" required />
-          </label>
-          <label>
-            Your passphrase (the Owner's)
-            <input type="password" value={ownerPassphrase} onChange={(event) => setOwnerPassphrase(event.target.value)} autoComplete="current-password" required />
-          </label>
-        </div>
-        <div className="actions">
-          <button type="submit" className="primary">
-            Add user
-          </button>
-        </div>
-      </form>
+      <div className="workbench">
+        <section className="pane" aria-labelledby="users-title">
+          <div className="pane-body">
+            <h2 id="users-title">
+              Users <span className="count">{users.length}</span>
+            </h2>
+            {users.length === 0 ? <p className="pane-empty">No users listed.</p> : null}
+          </div>
+          {users.length === 0 ? null : (
+            <table aria-labelledby="users-title">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Passphrase slot</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user) => (
+                  <tr key={user.user_id}>
+                    <th scope="row">{user.name}</th>
+                    <td>
+                      <select
+                        aria-label={`Role of ${user.name}`}
+                        value={user.role}
+                        onChange={(event) =>
+                          void act(`${user.name} is now ${event.target.value}.`, {
+                            command: "set_role",
+                            args: { user_id: user.user_id, role: event.target.value as Role },
+                          })
+                        }
+                      >
+                        {ROLES.map((entry) => (
+                          <option key={entry.value} value={entry.value}>
+                            {entry.value}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <span className={user.state === "active" ? "status status-pass" : "status status-pending"}>
+                        {user.state === "active" ? "Active" : "Disabled"}
+                      </span>
+                    </td>
+                    <td>{user.slot_id === undefined ? "Removed" : "In the vault"}</td>
+                    <td>
+                      <button
+                        type="button"
+                        disabled={user.state === "disabled"}
+                        onClick={() =>
+                          void act(`${user.name} is disabled.`, { command: "disable_user", args: { user_id: user.user_id } })
+                        }
+                      >
+                        Disable
+                      </button>{" "}
+                      <button
+                        type="button"
+                        disabled={user.slot_id === undefined}
+                        onClick={() =>
+                          void act(`The passphrase slot of ${user.name} is removed.`, {
+                            command: "remove_key_slot",
+                            args: { user_id: user.user_id },
+                          })
+                        }
+                      >
+                        Remove slot
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
 
-      <h2 id="users-title">Users</h2>
-      {users.length === 0 ? (
-        <p className="summary">No users listed.</p>
-      ) : (
-        <table aria-labelledby="users-title">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Role</th>
-              <th scope="col">State</th>
-              <th scope="col">Passphrase slot</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((user) => (
-              <tr key={user.user_id}>
-                <th scope="row">{user.name}</th>
-                <td>
-                  <select
-                    aria-label={`Role of ${user.name}`}
-                    value={user.role}
-                    onChange={(event) =>
-                      void act(`${user.name} is now ${event.target.value}.`, {
-                        command: "set_role",
-                        args: { user_id: user.user_id, role: event.target.value as Role },
-                      })
-                    }
-                  >
-                    {ROLES.map((entry) => (
-                      <option key={entry.value} value={entry.value}>
-                        {entry.value}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td>{user.state === "active" ? "Active" : "Disabled"}</td>
-                <td>{user.slot_id === undefined ? "Removed" : "In the vault"}</td>
-                <td>
-                  <button
-                    type="button"
-                    disabled={user.state === "disabled"}
-                    onClick={() =>
-                      void act(`${user.name} is disabled.`, { command: "disable_user", args: { user_id: user.user_id } })
-                    }
-                  >
-                    Disable
-                  </button>{" "}
-                  <button
-                    type="button"
-                    disabled={user.slot_id === undefined}
-                    onClick={() =>
-                      void act(`The passphrase slot of ${user.name} is removed.`, {
-                        command: "remove_key_slot",
-                        args: { user_id: user.user_id },
-                      })
-                    }
-                  >
-                    Remove slot
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+        <aside className="pane pane-detail" aria-label="Add a user and change my passphrase">
+          <form className="pane-body" onSubmit={add} aria-labelledby="user-form-title">
+            <h2 id="user-form-title">Add a user</h2>
+            <div className="fields">
+              <label>
+                Name
+                <input id="user-name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" required />
+              </label>
+              <label>
+                Role
+                <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
+                  {ROLES.map((entry) => (
+                    <option key={entry.value} value={entry.value}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Their passphrase
+                <input type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="new-password" required />
+              </label>
+              <label>
+                Your passphrase (the Owner's)
+                <input type="password" value={ownerPassphrase} onChange={(event) => setOwnerPassphrase(event.target.value)} autoComplete="current-password" required />
+              </label>
+            </div>
+            <div className="actions">
+              <button type="submit" className="primary">
+                Add user
+              </button>
+            </div>
+          </form>
 
-      <form className="panel" onSubmit={change} aria-labelledby="passphrase-title">
-        <h2 id="passphrase-title">Change my passphrase</h2>
-        <div className="fields">
-          <label>
-            Current passphrase
-            <input type="password" value={current} onChange={(event) => setCurrent(event.target.value)} autoComplete="current-password" required />
-          </label>
-          <label>
-            New passphrase
-            <input type="password" value={next} onChange={(event) => setNext(event.target.value)} autoComplete="new-password" required />
-          </label>
-        </div>
-        <div className="actions">
-          <button type="submit" className="primary">
-            Change passphrase
-          </button>
-        </div>
-      </form>
+          <form className="pane-foot" onSubmit={change} aria-labelledby="passphrase-title">
+            <h2 id="passphrase-title">Change my passphrase</h2>
+            <div className="fields">
+              <label>
+                Current passphrase
+                <input type="password" value={current} onChange={(event) => setCurrent(event.target.value)} autoComplete="current-password" required />
+              </label>
+              <label>
+                New passphrase
+                <input type="password" value={next} onChange={(event) => setNext(event.target.value)} autoComplete="new-password" required />
+              </label>
+            </div>
+            <div className="actions">
+              <button type="submit" className="primary">
+                Change passphrase
+              </button>
+            </div>
+          </form>
+        </aside>
+      </div>
     </main>
   );
 }

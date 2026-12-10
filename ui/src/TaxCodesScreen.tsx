@@ -191,10 +191,12 @@ export function TaxCodesScreen({ active, titleId }: ScreenProps) {
   ));
 
   return (
-    <main className="screen" hidden={!active} onKeyDown={onScreenKeyDown}>
-      <h1 id={titleId} tabIndex={-1}>
-        Tax codes
-      </h1>
+    <main className="screen screen-wide" hidden={!active} onKeyDown={onScreenKeyDown}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Tax codes
+        </h1>
+      </header>
       <p className="summary">
         A manual tax code has a flat rate, typed as a decimal: 0.20 is twenty percent. Choose the rounding
         mode and level; there is no default. Enter on a row loads the code into the form. Ctrl+S saves, Ctrl+N
@@ -202,134 +204,147 @@ export function TaxCodesScreen({ active, titleId }: ScreenProps) {
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={onSubmit} aria-labelledby="tax-code-form-title">
-        <h2 id="tax-code-form-title">{form.taxCodeId === undefined ? "New tax code" : `Edit tax code ${form.name}`}</h2>
-        <div className="fields">
-          <label>
-            Name
-            <input
-              id="tax-code-name"
-              value={form.name}
-              onChange={(event) => edit({ name: event.target.value })}
-              autoComplete="off"
-              required
-            />
-          </label>
-          <label>
-            Rate
-            <input
-              value={form.rate}
-              onChange={(event) => edit({ rate: event.target.value })}
-              autoComplete="off"
-              placeholder="0.20"
-              required
-            />
-          </label>
-          <label>
-            Output tax account
-            <select value={form.outputAccount} onChange={(event) => edit({ outputAccount: event.target.value })} required>
-              <option value="">Choose an account</option>
-              {accountOptions}
-            </select>
-          </label>
-          <label>
-            Input tax account
-            <select value={form.inputAccount} onChange={(event) => edit({ inputAccount: event.target.value })} required>
-              <option value="">Choose an account</option>
-              {accountOptions}
-            </select>
-          </label>
-          <label>
-            Recoverable percent
-            <input
-              value={form.recoverablePercent}
-              onChange={(event) => edit({ recoverablePercent: event.target.value })}
-              autoComplete="off"
-              required
-            />
-          </label>
-          <label>
-            Rounding mode
-            <select value={form.mode} onChange={(event) => edit({ mode: event.target.value as RoundingMode | "" })} required>
-              <option value="">Choose a mode</option>
-              {MODES.map((mode) => (
-                <option key={mode.value} value={mode.value}>
-                  {mode.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Rounding level
-            <select value={form.level} onChange={(event) => edit({ level: event.target.value as RoundingLevel | "" })} required>
-              <option value="">Choose a level</option>
-              {LEVELS.map((level) => (
-                <option key={level.value} value={level.value}>
-                  {level.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Status
-            <select value={form.state} onChange={(event) => edit({ state: event.target.value as TaxCodeState })}>
-              <option value="active">Active</option>
-              <option value="retired">Retired</option>
-            </select>
-          </label>
-        </div>
-        <div className="actions">
-          <button type="submit" className="primary" disabled={busy}>
-            Save <kbd>Ctrl+S</kbd>
-          </button>
-          <button type="button" onClick={startNew}>
-            New tax code <kbd>Ctrl+N</kbd>
-          </button>
-        </div>
-      </form>
+      <div className="workbench">
+        <section className="pane" aria-labelledby="tax-codes-title">
+          <div className="pane-body">
+            <h2 id="tax-codes-title">
+              Tax codes <span className="count">{codes.length}</span>
+            </h2>
+            {codes.length === 0 ? <p className="pane-empty">No tax codes yet.</p> : null}
+          </div>
+          {codes.length === 0 ? null : (
+            <table aria-labelledby="tax-codes-title">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Rate</th>
+                  <th scope="col">Output account</th>
+                  <th scope="col">Rounding</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Version</th>
+                </tr>
+              </thead>
+              <tbody>
+                {codes.map((code) => (
+                  <tr
+                    key={code.tax_code_id}
+                    tabIndex={0}
+                    className={code.tax_code_id === form.taxCodeId ? "row-action row-current" : "row-action"}
+                    onClick={() => load(code)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        load(code);
+                      }
+                    }}
+                  >
+                    <th scope="row">{code.name}</th>
+                    <td>{code.rate}</td>
+                    <td>{accountName(code.output_account)}</td>
+                    <td>
+                      {code.rounding_mode.replace("_", " ")}, {code.rounding_level}
+                    </td>
+                    <td>
+                      <span className={code.state === "active" ? "status status-pass" : "status status-pending"}>
+                        {code.state === "active" ? "Active" : "Retired"}
+                      </span>
+                    </td>
+                    <td>{code.version}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
 
-      <h2 id="tax-codes-title">Tax codes</h2>
-      {codes.length === 0 ? (
-        <p className="summary">No tax codes yet.</p>
-      ) : (
-        <table aria-labelledby="tax-codes-title">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Rate</th>
-              <th scope="col">Output account</th>
-              <th scope="col">Rounding</th>
-              <th scope="col">Status</th>
-              <th scope="col">Version</th>
-            </tr>
-          </thead>
-          <tbody>
-            {codes.map((code) => (
-              <tr
-                key={code.tax_code_id}
-                tabIndex={0}
-                className={code.tax_code_id === form.taxCodeId ? "row-action row-current" : "row-action"}
-                onClick={() => load(code)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    load(code);
-                  }
-                }}
-              >
-                <th scope="row">{code.name}</th>
-                <td>{code.rate}</td>
-                <td>{accountName(code.output_account)}</td>
-                <td>
-                  {code.rounding_mode.replace("_", " ")}, {code.rounding_level}
-                </td>
-                <td>{code.state === "active" ? "Active" : "Retired"}</td>
-                <td>{code.version}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+        <aside className="pane pane-detail" aria-label="The tax code in the form">
+          <form className="pane-body" onSubmit={onSubmit} aria-labelledby="tax-code-form-title">
+            <h2 id="tax-code-form-title">{form.taxCodeId === undefined ? "New tax code" : `Edit tax code ${form.name}`}</h2>
+            <div className="fields">
+              <label>
+                Name
+                <input
+                  id="tax-code-name"
+                  value={form.name}
+                  onChange={(event) => edit({ name: event.target.value })}
+                  autoComplete="off"
+                  required
+                />
+              </label>
+              <label>
+                Rate
+                <input
+                  value={form.rate}
+                  onChange={(event) => edit({ rate: event.target.value })}
+                  autoComplete="off"
+                  placeholder="0.20"
+                  required
+                />
+              </label>
+              <label>
+                Output tax account
+                <select value={form.outputAccount} onChange={(event) => edit({ outputAccount: event.target.value })} required>
+                  <option value="">Choose an account</option>
+                  {accountOptions}
+                </select>
+              </label>
+              <label>
+                Input tax account
+                <select value={form.inputAccount} onChange={(event) => edit({ inputAccount: event.target.value })} required>
+                  <option value="">Choose an account</option>
+                  {accountOptions}
+                </select>
+              </label>
+              <label>
+                Recoverable percent
+                <input
+                  value={form.recoverablePercent}
+                  onChange={(event) => edit({ recoverablePercent: event.target.value })}
+                  autoComplete="off"
+                  required
+                />
+              </label>
+              <label>
+                Rounding mode
+                <select value={form.mode} onChange={(event) => edit({ mode: event.target.value as RoundingMode | "" })} required>
+                  <option value="">Choose a mode</option>
+                  {MODES.map((mode) => (
+                    <option key={mode.value} value={mode.value}>
+                      {mode.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Rounding level
+                <select value={form.level} onChange={(event) => edit({ level: event.target.value as RoundingLevel | "" })} required>
+                  <option value="">Choose a level</option>
+                  {LEVELS.map((level) => (
+                    <option key={level.value} value={level.value}>
+                      {level.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Status
+                <select value={form.state} onChange={(event) => edit({ state: event.target.value as TaxCodeState })}>
+                  <option value="active">Active</option>
+                  <option value="retired">Retired</option>
+                </select>
+              </label>
+            </div>
+            <div className="actions">
+              <button type="submit" className="primary" disabled={busy}>
+                Save <kbd>Ctrl+S</kbd>
+              </button>
+              <button type="button" onClick={startNew}>
+                New tax code <kbd>Ctrl+N</kbd>
+              </button>
+            </div>
+          </form>
+        </aside>
+      </div>
     </main>
   );
 }

@@ -56,17 +56,12 @@ export function TrialBalanceScreen({ active, titleId, onDrill }: ScreenProps & D
   const byId = new Map<string, AccountRecord>(accounts.map((account) => [account.account_id, account]));
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Trial balance
-      </h1>
-      <p className="summary">
-        Both dates are included. A range from 0001-01-01 gives the balances at its end date. Enter on a row opens its
-        postings.
-      </p>
-      <Notices notice={notice} />
-      <form className="panel" onSubmit={onSubmit} aria-label="Trial balance range">
-        <div className="fields">
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Trial balance
+        </h1>
+        <form className="fields" onSubmit={onSubmit} aria-label="Trial balance range">
           <label>
             From
             <input value={from} onChange={(event) => setFrom(event.target.value)} placeholder="YYYY-MM-DD" autoComplete="off" inputMode="numeric" />
@@ -75,15 +70,37 @@ export function TrialBalanceScreen({ active, titleId, onDrill }: ScreenProps & D
             To
             <input value={to} onChange={(event) => setTo(event.target.value)} placeholder="YYYY-MM-DD" autoComplete="off" inputMode="numeric" />
           </label>
-        </div>
-        <div className="actions">
           <button type="submit" className="primary">
             Run <kbd>Enter</kbd>
           </button>
-        </div>
-      </form>
+        </form>
+        <span className={report === undefined ? "status status-pending" : "status status-pass"}>
+          {report === undefined ? "Not run" : `${report.from} to ${report.to}`}
+        </span>
+      </header>
+      <p className="summary">
+        Both dates are included. A range from 0001-01-01 gives the balances at its end date. Enter on a row opens its
+        postings.
+      </p>
+      <Notices notice={notice} />
 
       {report !== undefined && (
+        <dl className="stats" aria-label="Trial balance totals">
+          <div className="stat stat-key">
+            <dt>Total (debits less credits)</dt>
+            <dd>{report.total}</dd>
+          </div>
+          <div className="stat">
+            <dt>Accounts</dt>
+            <dd className="stat-words">{report.rows.length}</dd>
+          </div>
+        </dl>
+      )}
+
+      <section className="pane" aria-label="Trial balance">
+        {report === undefined ? (
+          <p className="pane-empty">Choose the dates and run the trial balance.</p>
+        ) : (
         <table aria-label={`Trial balance from ${report.from} to ${report.to}`}>
           <thead>
             <tr>
@@ -144,7 +161,8 @@ export function TrialBalanceScreen({ active, titleId, onDrill }: ScreenProps & D
             </tr>
           </tfoot>
         </table>
-      )}
+        )}
+      </section>
     </main>
   );
 }

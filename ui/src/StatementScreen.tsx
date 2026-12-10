@@ -87,19 +87,12 @@ export function StatementScreen({ kind, active, titleId, onDrill }: StatementPro
   const heading = profit ? "Profit and loss" : "Balance sheet";
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        {heading}
-      </h1>
-      <p className="summary">
-        {profit
-          ? "Both dates are included."
-          : "Everything posted up to and including the date, with the current earnings of the income and expense accounts."}{" "}
-        Enter on a line opens the postings behind it.
-      </p>
-      <Notices notice={notice} />
-      <form className="panel" onSubmit={onSubmit} aria-label={`${heading} dates`}>
-        <div className="fields">
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          {heading}
+        </h1>
+        <form className="fields" onSubmit={onSubmit} aria-label={`${heading} dates`}>
           {profit && (
             <label>
               From
@@ -122,15 +115,26 @@ export function StatementScreen({ kind, active, titleId, onDrill }: StatementPro
               inputMode="numeric"
             />
           </label>
-        </div>
-        <div className="actions">
           <button type="submit" className="primary">
             Run <kbd>Enter</kbd>
           </button>
-        </div>
-      </form>
+        </form>
+        <span className={report === undefined ? "status status-pending" : "status status-pass"}>
+          {report === undefined ? "Not run" : profit ? `${report.from} to ${report.to}` : `As at ${report.to}`}
+        </span>
+      </header>
+      <p className="summary">
+        {profit
+          ? "Both dates are included."
+          : "Everything posted up to and including the date, with the current earnings of the income and expense accounts."}{" "}
+        Enter on a line opens the postings behind it.
+      </p>
+      <Notices notice={notice} />
 
-      {report !== undefined && (
+      <section className="pane" aria-label={heading}>
+        {report === undefined ? (
+          <p className="pane-empty">Choose the {profit ? "dates" : "date"} and run the report.</p>
+        ) : (
         <table aria-label={profit ? `Profit and loss from ${report.from} to ${report.to}` : `Balance sheet as at ${report.to}`}>
           <thead>
             <tr>
@@ -163,7 +167,8 @@ export function StatementScreen({ kind, active, titleId, onDrill }: StatementPro
             ))}
           </tbody>
         </table>
-      )}
+        )}
+      </section>
     </main>
   );
 }

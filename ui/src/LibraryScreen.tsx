@@ -112,84 +112,96 @@ export function LibraryScreen({ active, titleId, onNavigate }: LibraryProps) {
   };
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Library
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Library
+        </h1>
+        <span className={session === undefined ? "status status-pending" : "status status-pass"}>
+          {session === undefined ? "No vault open" : "A vault is open"}
+        </span>
+      </header>
       <p className="summary">
         The client vaults on this computer. One vault is open at a time: opening another closes the open one first and keeps its
         automatic local snapshot. The list holds only each vault&apos;s folder, name and last-opened time.
       </p>
       <Notices notice={notice} />
 
-      <div className="panel">
-        <h2 id="library-list-title">Clients</h2>
-        {entries.length === 0 ? (
-          <p>No vault has been opened or created on this computer yet.</p>
-        ) : (
-          <table aria-labelledby="library-list-title">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Folder</th>
-                <th scope="col">Last opened</th>
-                <th scope="col">Choose</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((entry, index) => (
-                <tr key={entry.path}>
-                  <th scope="row">{entry.name}</th>
-                  <td>{entry.path}</td>
-                  <td>{entry.last_opened}</td>
-                  <td>
-                    <button type="button" id={`library-use-${index}`} onClick={() => use(entry)}>
-                      Use this folder
-                    </button>
-                  </td>
+      <div className="workbench">
+        <section className="pane" aria-labelledby="library-list-title">
+          <div className="pane-body">
+            <h2 id="library-list-title">
+              Clients <span className="count">{entries.length}</span>
+            </h2>
+            {entries.length === 0 ? <p className="pane-empty">No vault has been opened or created on this computer yet.</p> : null}
+          </div>
+          {entries.length === 0 ? null : (
+            <table aria-labelledby="library-list-title">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Folder</th>
+                  <th scope="col">Last opened</th>
+                  <th scope="col">Choose</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+              </thead>
+              <tbody>
+                {entries.map((entry, index) => (
+                  <tr key={entry.path} className={entry.path === path ? "row-current" : undefined}>
+                    <th scope="row">{entry.name}</th>
+                    <td className="name">{entry.path}</td>
+                    <td>{entry.last_opened}</td>
+                    <td>
+                      <button type="button" id={`library-use-${index}`} onClick={() => use(entry)}>
+                        Use this folder
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
 
-      <form className="panel" onSubmit={onOpen} aria-labelledby="library-open-title">
-        <h2 id="library-open-title">Open a client</h2>
-        <div className="fields">
-          <label>
-            Vault folder
-            <input
-              id="library-path"
-              value={path}
-              onChange={(event) => setPath(event.target.value)}
-              placeholder="/Users/you/Books/MyBooks.aurion"
-              autoComplete="off"
-            />
-          </label>
-          <label>
-            Passphrase
-            <input
-              id="library-passphrase"
-              type="password"
-              value={secret}
-              onChange={(event) => setSecret(event.target.value)}
-              autoComplete="off"
-            />
-          </label>
-        </div>
-        <div className="actions">
-          <button type="submit" className="primary" disabled={busy}>
-            {session === undefined ? "Open client" : "Close this vault and open client"} <kbd>Enter</kbd>
-          </button>
-          {session !== undefined ? (
-            <button type="button" id="library-close" onClick={onClose} disabled={busy}>
-              Close this vault
-            </button>
-          ) : null}
-        </div>
-        <p className="hint">A new client vault is made on the Create vault screen, after the open vault is closed.</p>
-      </form>
+        <aside className="pane pane-detail" aria-label="Open a client vault">
+          <form className="pane-body" onSubmit={onOpen} aria-labelledby="library-open-title">
+            <h2 id="library-open-title">Open a client</h2>
+            <div className="fields">
+              <label>
+                Vault folder
+                <input
+                  id="library-path"
+                  value={path}
+                  onChange={(event) => setPath(event.target.value)}
+                  placeholder="/Users/you/Books/MyBooks.aurion"
+                  autoComplete="off"
+                />
+              </label>
+              <label>
+                Passphrase
+                <input
+                  id="library-passphrase"
+                  type="password"
+                  value={secret}
+                  onChange={(event) => setSecret(event.target.value)}
+                  autoComplete="off"
+                />
+              </label>
+            </div>
+            <div className="actions">
+              <button type="submit" className="primary" disabled={busy}>
+                {session === undefined ? "Open client" : "Close this vault and open client"} <kbd>Enter</kbd>
+              </button>
+              {session !== undefined ? (
+                <button type="button" id="library-close" onClick={onClose} disabled={busy}>
+                  Close this vault
+                </button>
+              ) : null}
+            </div>
+            <p className="hint">A new client vault is made on the Create vault screen, after the open vault is closed.</p>
+          </form>
+        </aside>
+      </div>
     </main>
   );
 }

@@ -129,145 +129,155 @@ export function VaultScreen({ active, titleId, onNavigate }: VaultProps) {
   const onCopy = pendingRestore !== undefined && session?.session_id === pendingRestore.session.session_id;
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Backup and restore
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Backup and restore
+        </h1>
+        <span className={pendingRestore !== undefined ? "status status-pending" : session === undefined ? "status status-pending" : "status status-pass"}>
+          {pendingRestore !== undefined ? "Restore not yet accepted" : session === undefined ? "No vault open" : "Vault open"}
+        </span>
+      </header>
       <Notices notice={notice} />
       {session === undefined ? null : <AirGapPanel />}
 
-      <section aria-labelledby="backup-title">
-        <h2 id="backup-title">Backup</h2>
-        {session === undefined ? (
-          <p className="summary">Open a vault to back it up.</p>
-        ) : (
-          <form className="panel" onSubmit={backUp} aria-label="Back up the open vault">
+      <div className="workbench">
+        <section className="pane" aria-labelledby="backup-title">
+          {session === undefined ? (
+            <div className="pane-body">
+              <h2 id="backup-title">Backup</h2>
+              <p className="pane-empty">Open a vault to back it up.</p>
+            </div>
+          ) : (
+            <form className="pane-body" onSubmit={backUp} aria-label="Back up the open vault">
+              <h2 id="backup-title">Backup</h2>
+              <p className="summary">
+                The backup file is named after the vault and the time. It may go to a network share or a sync folder: it stays
+                encrypted.
+              </p>
+              <div className="fields">
+                <label>
+                  Folder for the backup file
+                  <input
+                    value={folder}
+                    onChange={(event) => setFolder(event.target.value)}
+                    placeholder="/Users/you/Backups"
+                    autoComplete="off"
+                  />
+                </label>
+              </div>
+              <div className="actions">
+                <button type="submit" className="primary" disabled={busy}>
+                  Back up <kbd>Enter</kbd>
+                </button>
+                <button type="button" onClick={closeVault} disabled={busy}>
+                  Close vault
+                </button>
+              </div>
+              {receipt !== undefined && (
+                <dl className="facts">
+                  <dt>File</dt>
+                  <dd>{receipt.path}</dd>
+                  <dt>Manifest hash</dt>
+                  <dd className="name">{receipt.manifest_sha256}</dd>
+                </dl>
+              )}
+            </form>
+          )}
+        </section>
+
+        <aside className="pane pane-detail" aria-labelledby="restore-title">
+          <form className="pane-body" onSubmit={restore} aria-label="Restore a backup">
+            <h2 id="restore-title">Restore</h2>
             <p className="summary">
-              The backup file is named after the vault and the time. It may go to a network share or a sync folder: it stays
-              encrypted.
+              To replace a vault that is open, close it first. The restored copy goes into a staging folder beside the
+              destination and nothing else is touched.
             </p>
             <div className="fields">
               <label>
-                Folder for the backup file
+                Backup file
                 <input
-                  value={folder}
-                  onChange={(event) => setFolder(event.target.value)}
-                  placeholder="/Users/you/Backups"
+                  value={backupFile}
+                  onChange={(event) => setBackupFile(event.target.value)}
+                  placeholder="/Users/you/Backups/MyBooks-20301231T235959Z.aurbak"
+                  autoComplete="off"
+                />
+              </label>
+              <label>
+                Destination: the vault folder to replace, or a new one
+                <input
+                  value={destination}
+                  onChange={(event) => setDestination(event.target.value)}
+                  placeholder="/Users/you/Books/MyBooks.aurion"
                   autoComplete="off"
                 />
               </label>
             </div>
+            <fieldset>
+              <legend>Open the copy with</legend>
+              <label className="check">
+                <input type="radio" name="restore-kind" checked={kind === "passphrase"} onChange={() => setKind("passphrase")} />
+                The passphrase
+              </label>
+              <label className="check">
+                <input type="radio" name="restore-kind" checked={kind === "recovery_key"} onChange={() => setKind("recovery_key")} />
+                The recovery key
+              </label>
+            </fieldset>
+            <div className="fields">
+              <label>
+                {kind === "passphrase" ? "Passphrase" : "Recovery key"}
+                <input type="password" value={secret} onChange={(event) => setSecret(event.target.value)} autoComplete="off" />
+              </label>
+            </div>
             <div className="actions">
               <button type="submit" className="primary" disabled={busy}>
-                Back up <kbd>Enter</kbd>
-              </button>
-              <button type="button" onClick={closeVault} disabled={busy}>
-                Close vault
+                Restore <kbd>Enter</kbd>
               </button>
             </div>
-            {receipt !== undefined && (
-              <dl className="facts">
-                <dt>File</dt>
-                <dd>{receipt.path}</dd>
-                <dt>Manifest hash</dt>
-                <dd className="name">{receipt.manifest_sha256}</dd>
-              </dl>
-            )}
           </form>
-        )}
-      </section>
 
-      <section aria-labelledby="restore-title">
-        <h2 id="restore-title">Restore</h2>
-        <form className="panel" onSubmit={restore} aria-label="Restore a backup">
-          <p className="summary">
-            To replace a vault that is open, close it first. The restored copy goes into a staging folder beside the
-            destination and nothing else is touched.
-          </p>
-          <div className="fields">
-            <label>
-              Backup file
-              <input
-                value={backupFile}
-                onChange={(event) => setBackupFile(event.target.value)}
-                placeholder="/Users/you/Backups/MyBooks-20301231T235959Z.aurbak"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Destination: the vault folder to replace, or a new one
-              <input
-                value={destination}
-                onChange={(event) => setDestination(event.target.value)}
-                placeholder="/Users/you/Books/MyBooks.aurion"
-                autoComplete="off"
-              />
-            </label>
-          </div>
-          <fieldset>
-            <legend>Open the copy with</legend>
-            <label className="check">
-              <input type="radio" name="restore-kind" checked={kind === "passphrase"} onChange={() => setKind("passphrase")} />
-              The passphrase
-            </label>
-            <label className="check">
-              <input type="radio" name="restore-kind" checked={kind === "recovery_key"} onChange={() => setKind("recovery_key")} />
-              The recovery key
-            </label>
-          </fieldset>
-          <div className="fields">
-            <label>
-              {kind === "passphrase" ? "Passphrase" : "Recovery key"}
-              <input type="password" value={secret} onChange={(event) => setSecret(event.target.value)} autoComplete="off" />
-            </label>
-          </div>
-          <div className="actions">
-            <button type="submit" className="primary" disabled={busy}>
-              Restore <kbd>Enter</kbd>
-            </button>
-          </div>
-        </form>
-
-        {pendingRestore !== undefined && (
-          <section className="panel" aria-labelledby="pending-title">
-            <h3 id="pending-title">Restored copy, not yet accepted</h3>
-            <dl className="facts">
-              <dt>Staging folder</dt>
-              <dd>{pendingRestore.staging_path}</dd>
-              <dt>Destination</dt>
-              <dd>{pendingRestore.destination}</dd>
-              <dt>Backup file</dt>
-              <dd>{pendingRestore.verification.ok ? "Every member matches its hash." : "A member does not match."}</dd>
-            </dl>
-            <table aria-label="Checks on the copy">
-              <thead>
-                <tr>
-                  <th scope="col">Check</th>
-                  <th scope="col">Result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pendingRestore.checks.map((check) => (
-                  <tr key={check.name}>
-                    <th scope="row">{check.name.replaceAll("_", " ")}</th>
-                    <td>{check.outcome === "passed" ? "Passed" : "Not due at this vault's version"}</td>
+          {pendingRestore !== undefined && (
+            <section className="pane-foot" aria-labelledby="pending-title">
+              <h3 id="pending-title">Restored copy, not yet accepted</h3>
+              <dl className="facts">
+                <dt>Staging folder</dt>
+                <dd>{pendingRestore.staging_path}</dd>
+                <dt>Destination</dt>
+                <dd>{pendingRestore.destination}</dd>
+                <dt>Backup file</dt>
+                <dd>{pendingRestore.verification.ok ? "Every member matches its hash." : "A member does not match."}</dd>
+              </dl>
+              <table aria-label="Checks on the copy">
+                <thead>
+                  <tr>
+                    <th scope="col">Check</th>
+                    <th scope="col">Result</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="summary">
-              {onCopy
-                ? "The window is working in the restored copy. Accepting keeps the old vault, if there is one, under its replaced name."
-                : "Open the restored copy to accept it."}
-            </p>
-            <div className="actions">
-              <button type="button" className="primary" onClick={accept} disabled={busy || !onCopy}>
-                Accept restore
-              </button>
-            </div>
-          </section>
-        )}
-      </section>
+                </thead>
+                <tbody>
+                  {pendingRestore.checks.map((check) => (
+                    <tr key={check.name}>
+                      <th scope="row">{check.name.replaceAll("_", " ")}</th>
+                      <td>{check.outcome === "passed" ? "Passed" : "Not due at this vault's version"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="summary">
+                {onCopy
+                  ? "The window is working in the restored copy. Accepting keeps the old vault, if there is one, under its replaced name."
+                  : "Open the restored copy to accept it."}
+              </p>
+              <div className="actions">
+                <button type="button" className="primary" onClick={accept} disabled={busy || !onCopy}>
+                  Accept restore
+                </button>
+              </div>
+            </section>
+          )}
+        </aside>
+      </div>
     </main>
   );
 }

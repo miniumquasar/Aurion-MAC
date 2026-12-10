@@ -148,17 +148,65 @@ export function ContactsScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active} onKeyDown={onScreenKeyDown}>
-      <h1 id={titleId} tabIndex={-1}>
-        Contacts
-      </h1>
+    <main className="screen screen-wide" hidden={!active} onKeyDown={onScreenKeyDown}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Contacts
+        </h1>
+        <span className="status status-pending">{contacts.length} contacts</span>
+      </header>
       <p className="summary">
         Enter on a row loads the contact into the form. Ctrl+S saves, Ctrl+N starts a new contact. A contact
         is archived, never deleted.
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={onSubmit} aria-labelledby="contact-form-title">
+      <div className="workbench">
+      <section className="pane" aria-labelledby="contacts-title">
+      <div className="pane-body">
+        <h2 id="contacts-title">Contacts</h2>
+      </div>
+      {contacts.length === 0 ? (
+        <p className="pane-empty">No contacts yet.</p>
+      ) : (
+        <table aria-labelledby="contacts-title">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Status</th>
+              <th scope="col">Country</th>
+              <th scope="col">Tax identifier</th>
+              <th scope="col">Version</th>
+            </tr>
+          </thead>
+          <tbody>
+            {contacts.map((contact) => (
+              <tr
+                key={contact.contact_id}
+                tabIndex={0}
+                className={contact.contact_id === form.contactId ? "row-action row-current" : "row-action"}
+                onClick={() => load(contact)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    load(contact);
+                  }
+                }}
+              >
+                <th scope="row">{contact.name}</th>
+                <td>{STATE_LABEL[contact.state]}</td>
+                <td>{contact.country ?? ""}</td>
+                <td>{contact.tax_identifier ?? ""} ({contact.tax_identifier_state})</td>
+                <td>{contact.version}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      </section>
+
+      <aside className="pane pane-detail" aria-label="The contact form">
+      <form className="pane-body" onSubmit={onSubmit} aria-labelledby="contact-form-title">
         <h2 id="contact-form-title">{form.contactId === undefined ? "New contact" : `Edit contact ${form.name}`}</h2>
         <div className="fields">
           <label className="wide">
@@ -222,45 +270,8 @@ export function ContactsScreen({ active, titleId }: ScreenProps) {
           </button>
         </div>
       </form>
-
-      <h2 id="contacts-title">Contacts</h2>
-      {contacts.length === 0 ? (
-        <p className="summary">No contacts yet.</p>
-      ) : (
-        <table aria-labelledby="contacts-title">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Status</th>
-              <th scope="col">Country</th>
-              <th scope="col">Tax identifier</th>
-              <th scope="col">Version</th>
-            </tr>
-          </thead>
-          <tbody>
-            {contacts.map((contact) => (
-              <tr
-                key={contact.contact_id}
-                tabIndex={0}
-                className={contact.contact_id === form.contactId ? "row-action row-current" : "row-action"}
-                onClick={() => load(contact)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    load(contact);
-                  }
-                }}
-              >
-                <th scope="row">{contact.name}</th>
-                <td>{STATE_LABEL[contact.state]}</td>
-                <td>{contact.country ?? ""}</td>
-                <td>{contact.tax_identifier ?? ""} ({contact.tax_identifier_state})</td>
-                <td>{contact.version}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      </aside>
+      </div>
     </main>
   );
 }

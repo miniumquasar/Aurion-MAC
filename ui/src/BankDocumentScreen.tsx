@@ -237,26 +237,48 @@ export function BankDocumentScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active} onKeyDown={onScreenKeyDown}>
-      <h1 id={titleId} tabIndex={-1}>
-        Bank spend and receive
-      </h1>
+    <main className="screen screen-wide" hidden={!active} onKeyDown={onScreenKeyDown}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Bank spend and receive
+        </h1>
+        <label className="page-head-field">
+          <span className="visually-hidden">Kind</span>
+          <select id="bank-kind" value={entry.kind} onChange={(event) => changeKind(event.target.value as Kind)}>
+            <option value="bank_spend">Bank spend (money out)</option>
+            <option value="bank_receive">Bank receipt (money in)</option>
+          </select>
+        </label>
+        <span className={preview === undefined ? "status status-pending" : "status status-pass"}>
+          {preview !== undefined ? "Previewed, not posted" : draftId === undefined ? "Not saved" : "Draft, no preview"}
+        </span>
+      </header>
       <p className="summary">
         Money that left a bank account (a spend) or came into it (a receipt), with tax. Ctrl+S saves the draft and shows its
         tax and totals; Ctrl+Enter posts the draft that is shown; Ctrl+N starts a new one. Any change withdraws the preview.
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={onSubmit} aria-labelledby="bank-form-title">
+      <dl className="stats" aria-label="Totals of the previewed draft">
+        <div className="stat">
+          <dt>Net</dt>
+          <dd>{preview?.net_total ?? "–"}</dd>
+        </div>
+        <div className="stat">
+          <dt>Tax</dt>
+          <dd>{preview?.tax_total ?? "–"}</dd>
+        </div>
+        <div className="stat stat-key">
+          <dt>Gross</dt>
+          <dd>{preview?.gross_total ?? "–"}</dd>
+        </div>
+      </dl>
+
+      <div className="workbench">
+      <form className="pane" onSubmit={onSubmit} aria-labelledby="bank-form-title">
+        <div className="pane-body">
         <h2 id="bank-form-title">{draftId === undefined ? "New bank document" : `Bank draft ${draftId}`}</h2>
         <div className="fields">
-          <label>
-            Kind
-            <select id="bank-kind" value={entry.kind} onChange={(event) => changeKind(event.target.value as Kind)}>
-              <option value="bank_spend">Bank spend (money out)</option>
-              <option value="bank_receive">Bank receipt (money in)</option>
-            </select>
-          </label>
           <label>
             Bank account
             <select id="bank-account" value={entry.bankId} onChange={(event) => edit({ bankId: event.target.value })} required>
@@ -294,6 +316,7 @@ export function BankDocumentScreen({ active, titleId }: ScreenProps) {
             Narrative
             <input value={entry.narrative} onChange={(event) => edit({ narrative: event.target.value })} autoComplete="off" />
           </label>
+        </div>
         </div>
 
         <table className="grid" aria-label="Lines">
@@ -370,6 +393,7 @@ export function BankDocumentScreen({ active, titleId }: ScreenProps) {
             ))}
           </tbody>
         </table>
+        <div className="pane-foot">
         <div className="actions">
           <button type="button" onClick={addLine}>
             Add line
@@ -384,11 +408,15 @@ export function BankDocumentScreen({ active, titleId }: ScreenProps) {
             New <kbd>Ctrl+N</kbd>
           </button>
         </div>
+        </div>
       </form>
 
-      {preview !== undefined && (
-        <section className="panel" aria-labelledby="bank-preview-title">
+      <aside className="pane pane-detail" aria-labelledby="bank-preview-title">
+        <div className="pane-body">
           <h2 id="bank-preview-title">Preview of the tax</h2>
+          {preview === undefined && <p className="pane-empty">Save and preview to see the tax and totals of each line.</p>}
+        </div>
+        {preview !== undefined && (
           <table aria-labelledby="bank-preview-title">
             <thead>
               <tr>
@@ -423,8 +451,9 @@ export function BankDocumentScreen({ active, titleId }: ScreenProps) {
               </tr>
             </tfoot>
           </table>
-        </section>
-      )}
+        )}
+      </aside>
+      </div>
     </main>
   );
 }

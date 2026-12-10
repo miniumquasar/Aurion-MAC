@@ -104,66 +104,28 @@ export function TrackingScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Tracking
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Tracking
+        </h1>
+        <span className="status status-pending">
+          {categories.length} {categories.length === 1 ? "category" : "categories"}
+        </span>
+      </header>
       <p className="summary">
         Tracking categories and values mark posting lines, for example Region: North, South. A name can be changed, and an
         entry can be archived and made active again. Nothing is deleted.
       </p>
       <Notices notice={notice} />
 
-      <div className="panel">
-        <form onSubmit={addCategory} aria-labelledby="tracking-category-title">
-          <h2 id="tracking-category-title">New category</h2>
-          <div className="fields">
-            <label>
-              Name
-              <input id="tracking-new-category" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} autoComplete="off" required />
-            </label>
-          </div>
-          <div className="actions">
-            <button type="submit" className="primary" disabled={busy}>
-              Add category <kbd>Enter</kbd>
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <div className="panel">
-        <form onSubmit={addValue} aria-labelledby="tracking-value-title">
-          <h2 id="tracking-value-title">New value</h2>
-          <div className="fields">
-            <label>
-              Category
-              <select value={valueCategory} onChange={(event) => setValueCategory(event.target.value)} required>
-                <option value="">Choose a category</option>
-                {categories
-                  .filter((category) => category.active)
-                  .map((category) => (
-                    <option key={category.category_id} value={category.category_id}>
-                      {category.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              Name
-              <input id="tracking-new-value" value={newValue} onChange={(event) => setNewValue(event.target.value)} autoComplete="off" required />
-            </label>
-          </div>
-          <div className="actions">
-            <button type="submit" className="primary" disabled={busy}>
-              Add value <kbd>Enter</kbd>
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <h2 id="tracking-list-title">Categories and values</h2>
+      <div className="workbench">
+      <section className="pane" aria-labelledby="tracking-list-title">
+      <h2 id="tracking-list-title" className="visually-hidden">
+        Categories and values
+      </h2>
       {categories.length === 0 ? (
-        <p className="summary">No tracking category exists yet.</p>
+        <p className="pane-empty">No tracking category exists yet.</p>
       ) : (
         <table aria-labelledby="tracking-list-title">
           <thead>
@@ -270,6 +232,52 @@ export function TrackingScreen({ active, titleId }: ScreenProps) {
           </tbody>
         </table>
       )}
+      </section>
+
+      <aside className="pane pane-detail" aria-label="Add a category or a value">
+        <form className="pane-body" onSubmit={addCategory} aria-labelledby="tracking-category-title">
+          <h2 id="tracking-category-title">New category</h2>
+          <div className="fields">
+            <label>
+              Name
+              <input id="tracking-new-category" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} autoComplete="off" required />
+            </label>
+          </div>
+          <div className="actions">
+            <button type="submit" className="primary" disabled={busy}>
+              Add category <kbd>Enter</kbd>
+            </button>
+          </div>
+        </form>
+        <form className="pane-foot" onSubmit={addValue} aria-labelledby="tracking-value-title">
+          <h2 id="tracking-value-title">New value</h2>
+          <div className="fields">
+            <label>
+              Category
+              <select value={valueCategory} onChange={(event) => setValueCategory(event.target.value)} required>
+                <option value="">Choose a category</option>
+                {categories
+                  .filter((category) => category.active)
+                  .map((category) => (
+                    <option key={category.category_id} value={category.category_id}>
+                      {category.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Name
+              <input id="tracking-new-value" value={newValue} onChange={(event) => setNewValue(event.target.value)} autoComplete="off" required />
+            </label>
+          </div>
+          <div className="actions">
+            <button type="submit" className="primary" disabled={busy}>
+              Add value <kbd>Enter</kbd>
+            </button>
+          </div>
+        </form>
+      </aside>
+      </div>
     </main>
   );
 }

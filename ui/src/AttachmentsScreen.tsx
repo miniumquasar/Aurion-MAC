@@ -159,17 +159,104 @@ export function AttachmentsScreen({ active, titleId }: ScreenProps) {
     });
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Attachments
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Attachments
+        </h1>
+        <span className="status status-pending">
+          {links.length} {links.length === 1 ? "file" : "files"}
+        </span>
+      </header>
       <p className="summary">
         Attach a file from this computer to a posted document or a draft. It is encrypted and kept inside the vault, and
         travels with a backup. Check the files to find any that is missing or changed; none is repaired here.
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={attach} aria-labelledby="attachments-attach-title">
+      <div className="workbench">
+      <section className="pane" aria-labelledby="attachments-list-title">
+        <div className="pane-body">
+          <h2 id="attachments-list-title">Files on this {kind === "document" ? "document" : "draft"}</h2>
+          {links.length === 0 ? <p className="pane-empty">No file is attached here.</p> : null}
+        </div>
+        {links.length === 0 ? null : (
+          <table aria-labelledby="attachments-list-title">
+            <thead>
+              <tr>
+                <th scope="col">File</th>
+                <th scope="col">Size</th>
+                <th scope="col">Attached</th>
+                <th scope="col">Save a verified copy to</th>
+              </tr>
+            </thead>
+            <tbody>
+              {links.map((link) => (
+                <tr key={link.attachment_id}>
+                  <th scope="row">{link.file_name}</th>
+                  <td>{link.byte_size} bytes</td>
+                  <td>{link.linked_at}</td>
+                  <td>
+                    <input
+                      aria-label={`Save ${link.file_name} to`}
+                      id={`attachments-save-${link.attachment_id}`}
+                      value={saveTo[link.attachment_id] ?? ""}
+                      onChange={(event) => setSaveTo({ ...saveTo, [link.attachment_id]: event.target.value })}
+                      placeholder="/Users/you/Desktop/copy.pdf"
+                      autoComplete="off"
+                    />
+                    <button type="button" id={`attachments-open-${link.attachment_id}`} onClick={() => open(link)} disabled={busy}>
+                      Save copy
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <div className="pane-foot">
+          <h2 id="attachments-check-title">Check every attached file</h2>
+          <p>
+            Reads each file in the vault, decrypts it and compares its hash with its name. A file is missing, damaged, or
+            unreferenced when no document uses it.
+          </p>
+          <div className="actions">
+            <button type="button" id="attachments-check" onClick={verify} disabled={busy}>
+              Check files
+            </button>
+            {isOwner && check !== undefined && check.unreferenced.length > 0 ? (
+              <button type="button" id="attachments-clean" onClick={clean} disabled={busy}>
+                Remove {check.unreferenced.length} unreferenced {check.unreferenced.length === 1 ? "file" : "files"}
+              </button>
+            ) : null}
+          </div>
+          {check !== undefined ? (
+            <div aria-live="polite">
+              <p>{check.present} verify.</p>
+              {check.missing.length > 0 ? (
+                <p>
+                  Missing: {check.missing.map((problem) => problem.files.join(", ") || problem.blob_key).join("; ")}.
+                </p>
+              ) : null}
+              {check.damaged.length > 0 ? (
+                <p>
+                  Damaged: {check.damaged.map((problem) => problem.files.join(", ") || problem.blob_key).join("; ")}.
+                </p>
+              ) : null}
+              {check.unreferenced.length > 0 ? (
+                <p>
+                  {check.unreferenced.length} unreferenced {check.unreferenced.length === 1 ? "file" : "files"}: written, but no document uses{" "}
+                  {check.unreferenced.length === 1 ? "it" : "them"}.
+                  {isOwner ? "" : " Only an Owner can remove them."}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      <form className="pane pane-detail" onSubmit={attach} aria-labelledby="attachments-attach-title">
+        <div className="pane-body">
         <h2 id="attachments-attach-title">Attach a file</h2>
         <fieldset>
           <legend>Attach to</legend>
@@ -212,91 +299,15 @@ export function AttachmentsScreen({ active, titleId }: ScreenProps) {
             />
           </label>
         </div>
-        <div className="actions">
-          <button type="submit" className="primary" disabled={busy}>
-            Attach file <kbd>Enter</kbd>
-          </button>
+        </div>
+        <div className="pane-foot">
+          <div className="actions">
+            <button type="submit" className="primary" disabled={busy}>
+              Attach file <kbd>Enter</kbd>
+            </button>
+          </div>
         </div>
       </form>
-
-      <div className="panel">
-        <h2 id="attachments-list-title">Files on this {kind === "document" ? "document" : "draft"}</h2>
-        {links.length === 0 ? (
-          <p>No file is attached here.</p>
-        ) : (
-          <table aria-labelledby="attachments-list-title">
-            <thead>
-              <tr>
-                <th scope="col">File</th>
-                <th scope="col">Size</th>
-                <th scope="col">Attached</th>
-                <th scope="col">Save a verified copy to</th>
-              </tr>
-            </thead>
-            <tbody>
-              {links.map((link) => (
-                <tr key={link.attachment_id}>
-                  <th scope="row">{link.file_name}</th>
-                  <td>{link.byte_size} bytes</td>
-                  <td>{link.linked_at}</td>
-                  <td>
-                    <input
-                      aria-label={`Save ${link.file_name} to`}
-                      id={`attachments-save-${link.attachment_id}`}
-                      value={saveTo[link.attachment_id] ?? ""}
-                      onChange={(event) => setSaveTo({ ...saveTo, [link.attachment_id]: event.target.value })}
-                      placeholder="/Users/you/Desktop/copy.pdf"
-                      autoComplete="off"
-                    />
-                    <button type="button" id={`attachments-open-${link.attachment_id}`} onClick={() => open(link)} disabled={busy}>
-                      Save copy
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      <div className="panel">
-        <h2 id="attachments-check-title">Check every attached file</h2>
-        <p>
-          Reads each file in the vault, decrypts it and compares its hash with its name. A file is missing, damaged, or
-          unreferenced when no document uses it.
-        </p>
-        <div className="actions">
-          <button type="button" id="attachments-check" onClick={verify} disabled={busy}>
-            Check files
-          </button>
-          {isOwner && check !== undefined && check.unreferenced.length > 0 ? (
-            <button type="button" id="attachments-clean" onClick={clean} disabled={busy}>
-              Remove {check.unreferenced.length} unreferenced {check.unreferenced.length === 1 ? "file" : "files"}
-            </button>
-          ) : null}
-        </div>
-        {check !== undefined ? (
-          <div aria-live="polite">
-            <p>{check.present} verify.</p>
-            {check.missing.length > 0 ? (
-              <p>
-                Missing: {check.missing.map((problem) => problem.files.join(", ") || problem.blob_key).join("; ")}.
-              </p>
-            ) : null}
-            {check.damaged.length > 0 ? (
-              <p>
-                Damaged: {check.damaged.map((problem) => problem.files.join(", ") || problem.blob_key).join("; ")}.
-              </p>
-            ) : null}
-            {check.unreferenced.length > 0 ? (
-              <p>
-                {check.unreferenced.length} unreferenced {check.unreferenced.length === 1 ? "file" : "files"}: written, but no document uses{" "}
-                {check.unreferenced.length === 1 ? "it" : "them"}.
-                {isOwner ? "" : " Only an Owner can remove them."}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
       </div>
     </main>
   );

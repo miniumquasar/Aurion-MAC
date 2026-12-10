@@ -230,10 +230,29 @@ export function BatchCodingScreen({ active, titleId }: ScreenProps) {
   const posted = rows.filter((row) => row.state.kind === "posted").length;
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Batch coding
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Batch coding
+        </h1>
+        <label className="page-head-field">
+          <span className="visually-hidden">Bank account</span>
+          <select id="batch-bank" value={bankId} onChange={(event) => chooseBank(event.target.value)}>
+            <option value="">Choose a bank account</option>
+            {banks.map((account) => (
+              <option key={account.account_id} value={account.account_id}>
+                {account.code} {account.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" onClick={() => void loadLines(bankId)} disabled={busy || bankId === ""}>
+          Reload lines
+        </button>
+        <span className={rows.length > 0 && posted === rows.length ? "status status-pass" : "status status-pending"}>
+          {rows.length === 0 ? "No lines" : `${posted} of ${rows.length} posted`}
+        </span>
+      </header>
       <p className="summary">
         Every line of the bank account that no document covers is a row. Type the account code, the tax code name, the
         contact name, tracking values joined with + (for example North+P1) and a narrative; a dash or an empty cell means
@@ -242,27 +261,6 @@ export function BatchCodingScreen({ active, titleId }: ScreenProps) {
         with the tax taken out of the line amount.
       </p>
       <Notices notice={notice} />
-
-      <div className="panel">
-        <div className="fields">
-          <label>
-            Bank account
-            <select id="batch-bank" value={bankId} onChange={(event) => chooseBank(event.target.value)}>
-              <option value="">Choose a bank account</option>
-              {banks.map((account) => (
-                <option key={account.account_id} value={account.account_id}>
-                  {account.code} {account.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="actions">
-          <button type="button" onClick={() => void loadLines(bankId)} disabled={busy || bankId === ""}>
-            Reload lines
-          </button>
-        </div>
-      </div>
 
       <datalist id="batch-accounts">
         {accounts.map((account) => (
@@ -282,14 +280,13 @@ export function BatchCodingScreen({ active, titleId }: ScreenProps) {
         ))}
       </datalist>
 
-      <h2 id="batch-rows-title">Lines to code</h2>
+      <section className="pane" aria-labelledby="batch-rows-title">
+        <h2 id="batch-rows-title" className="visually-hidden">
+          Lines to code
+        </h2>
       {rows.length === 0 ? (
-        <p className="summary">{bankId === "" ? "Choose a bank account." : "No unmatched line is left for this account."}</p>
+        <p className="pane-empty">{bankId === "" ? "Choose a bank account." : "No unmatched line is left for this account."}</p>
       ) : (
-        <>
-          <p className="summary">
-            {posted} of {rows.length} posted.
-          </p>
           <table className="grid" aria-labelledby="batch-rows-title">
             <thead>
               <tr>
@@ -312,7 +309,7 @@ export function BatchCodingScreen({ active, titleId }: ScreenProps) {
                 return (
                   <tr key={row.line.line_id} onKeyDown={(event) => onRowKeyDown(event, index)}>
                     <td>{row.line.date}</td>
-                    <td>{row.line.description}</td>
+                    <td className="narrative">{row.line.description}</td>
                     <td className="amount">{row.line.amount}</td>
                     <td>
                       <input
@@ -373,8 +370,8 @@ export function BatchCodingScreen({ active, titleId }: ScreenProps) {
               })}
             </tbody>
           </table>
-        </>
       )}
+      </section>
     </main>
   );
 }

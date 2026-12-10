@@ -88,20 +88,24 @@ export function MatchProposals({ active }: { active: boolean }) {
   };
 
   return (
-    <section aria-label="Match proposals">
-      <h2>Match proposals</h2>
-      <p className="summary">
-        A bank line and a posting that agree in amount and fall within the match window, with no other candidate.
-        Confirming makes the match; the amounts are checked again as you do.
-      </p>
-      <Notices notice={notice} />
-      <div className="actions">
-        <button type="button" onClick={lookForMatches}>
-          Look for matches
-        </button>
+    <section className="pane" aria-label="Match proposals">
+      <div className="pane-body">
+        <h2>
+          Match proposals <span className="count">{proposals.length}</span>
+        </h2>
+        <p className="summary">
+          A bank line and a posting that agree in amount and fall within the match window, with no other candidate.
+          Confirming makes the match; the amounts are checked again as you do.
+        </p>
+        <Notices notice={notice} />
+        <div className="actions">
+          <button type="button" onClick={lookForMatches}>
+            Look for matches
+          </button>
+        </div>
       </div>
       {proposals.length === 0 ? (
-        <p className="summary">No match is proposed.</p>
+        <p className="pane-empty">No match is proposed.</p>
       ) : (
         <table aria-label="Match proposals waiting">
           <thead>
@@ -122,7 +126,7 @@ export function MatchProposals({ active }: { active: boolean }) {
             {proposals.map((proposal) => (
               <tr key={proposal.match_proposal_id}>
                 <td>{proposal.date}</td>
-                <td>{proposal.description}</td>
+                <td className="narrative">{proposal.description}</td>
                 <td className="amount">
                   {proposal.amount} {proposal.currency}
                 </td>

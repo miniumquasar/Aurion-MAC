@@ -245,17 +245,69 @@ export function AccountsScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active} onKeyDown={onScreenKeyDown}>
-      <h1 id={titleId} tabIndex={-1}>
-        Accounts
-      </h1>
+    <main className="screen screen-wide" hidden={!active} onKeyDown={onScreenKeyDown}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Accounts
+        </h1>
+        <span className="status status-pending">
+          {accounts.length} {accounts.length === 1 ? "account" : "accounts"}
+        </span>
+      </header>
       <p className="summary">
         Enter on a row loads the account into the form. Ctrl+S saves, Ctrl+N starts a new account. An
         account is deactivated, never deleted. On macOS, Option+Tab also stops at checkboxes and buttons.
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={onSubmit} aria-labelledby="account-form-title">
+      <div className="workbench">
+        <section className="pane" aria-labelledby="chart-title">
+          <h2 id="chart-title" className="visually-hidden">
+            Chart of accounts
+          </h2>
+          {accounts.length === 0 ? (
+            <p className="pane-empty">No accounts yet.</p>
+          ) : (
+            <table aria-labelledby="chart-title">
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Alternate name</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Flags</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.map((account) => (
+                  <tr
+                    key={account.account_id}
+                    tabIndex={0}
+                    className={account.account_id === form.accountId ? "row-action row-current" : "row-action"}
+                    onClick={() => load(account)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        load(account);
+                      }
+                    }}
+                  >
+                    <th scope="row">{account.code}</th>
+                    <td>{account.name}</td>
+                    <td>{account.alt_name ?? ""}</td>
+                    <td>{TYPE_LABEL[account.type]}</td>
+                    <td>{account.flags.map((flag) => FLAG_LABEL[flag]).join(", ")}</td>
+                    <td>{account.active ? "Active" : "Inactive"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+      <form className="pane pane-detail" onSubmit={onSubmit} aria-labelledby="account-form-title">
+        <div className="pane-body">
         <h2 id="account-form-title">
           {form.accountId === undefined ? "New account" : `Edit account ${form.code}`}
         </h2>
@@ -352,56 +404,19 @@ export function AccountsScreen({ active, titleId }: ScreenProps) {
             Retained earnings and restricted equity apply to Equity accounts only.
           </p>
         </fieldset>
-        <div className="actions">
-          <button type="submit" className="primary" disabled={busy}>
-            Save <kbd>Ctrl+S</kbd>
-          </button>
-          <button type="button" onClick={startNew}>
-            New account <kbd>Ctrl+N</kbd>
-          </button>
+        </div>
+        <div className="pane-foot">
+          <div className="actions">
+            <button type="submit" className="primary" disabled={busy}>
+              Save <kbd>Ctrl+S</kbd>
+            </button>
+            <button type="button" onClick={startNew}>
+              New account <kbd>Ctrl+N</kbd>
+            </button>
+          </div>
         </div>
       </form>
-
-      <h2 id="chart-title">Chart of accounts</h2>
-      {accounts.length === 0 ? (
-        <p className="summary">No accounts yet.</p>
-      ) : (
-        <table aria-labelledby="chart-title">
-          <thead>
-            <tr>
-              <th scope="col">Code</th>
-              <th scope="col">Name</th>
-              <th scope="col">Alternate name</th>
-              <th scope="col">Type</th>
-              <th scope="col">Flags</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {accounts.map((account) => (
-              <tr
-                key={account.account_id}
-                tabIndex={0}
-                className={account.account_id === form.accountId ? "row-action row-current" : "row-action"}
-                onClick={() => load(account)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    load(account);
-                  }
-                }}
-              >
-                <th scope="row">{account.code}</th>
-                <td>{account.name}</td>
-                <td>{account.alt_name ?? ""}</td>
-                <td>{TYPE_LABEL[account.type]}</td>
-                <td>{account.flags.map((flag) => FLAG_LABEL[flag]).join(", ")}</td>
-                <td>{account.active ? "Active" : "Inactive"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      </div>
     </main>
   );
 }

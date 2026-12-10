@@ -825,3 +825,23 @@ legend {
 .pane td:first-child {
   white-space: nowrap;
 }
+
+/* Stacked panes and workbenches keep a gap between them. */
+.screen-wide > .pane,
+.screen-wide > .workbench,
+.screen-wide > .stats {
+  margin-bottom: 16px;
+}
+
+/* A labelled control in the page head sits on one line. */
+.page-head-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+/* A grid wider than its pane scrolls sideways instead of being cut off. */
+.pane {
+  overflow-x: auto;
+}

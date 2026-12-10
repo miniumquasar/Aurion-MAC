@@ -118,10 +118,35 @@ export function YearEndScreen({ active, titleId }: ScreenProps) {
     });
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Year-end close
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Year-end close
+        </h1>
+        {years.length === 0 ? null : (
+          <label className="page-head-field">
+            <span className="visually-hidden">Year</span>
+            <select
+              id="close-year"
+              value={yearId}
+              onChange={(event) => {
+                setYearId(event.target.value);
+                setPreview(undefined);
+              }}
+            >
+              {years.map((year) => (
+                <option key={year.fiscal_year_id} value={year.fiscal_year_id}>
+                  {year.start} to {year.end}
+                  {year.closed ? " (closed)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {selected === undefined ? null : (
+          <span className={selected.closed ? "status status-pass" : "status status-pending"}>{selected.closed ? "Closed" : "Open"}</span>
+        )}
+      </header>
       <p className="summary">
         The close posts one document that moves every profit and loss balance of the year into the retained
         earnings account and sets the lock date to the year end. Read it first; nothing is posted until you close.
@@ -131,85 +156,89 @@ export function YearEndScreen({ active, titleId }: ScreenProps) {
       {years.length === 0 ? (
         <p className="summary">There is no fiscal year. Create one on the Periods and lock screen.</p>
       ) : (
-        <div className="panel" role="group" aria-labelledby="close-form-title">
-          <h2 id="close-form-title">Fiscal year</h2>
-          <div className="fields">
-            <label>
-              Year
-              <select
-                id="close-year"
-                value={yearId}
-                onChange={(event) => {
-                  setYearId(event.target.value);
-                  setPreview(undefined);
-                }}
-              >
-                {years.map((year) => (
-                  <option key={year.fiscal_year_id} value={year.fiscal_year_id}>
-                    {year.start} to {year.end}
-                    {year.closed ? " (closed)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="actions">
-            <button type="button" onClick={() => void build()} disabled={busy || yearId === ""}>
-              Show the close
-            </button>
-            <button type="button" className="primary" onClick={() => void close()} disabled={busy || preview === undefined}>
-              Close the year
-            </button>
-          </div>
+        <div className="workbench">
+          <section className="pane" aria-labelledby="close-lines-title">
+            <div className="pane-body">
+              <h2 id="close-lines-title">
+                {preview === undefined ? (
+                  "The closing document"
+                ) : (
+                  <>
+                    The closing document, dated {preview.date}
+                    {preview.adjustment ? " (adjustment period)" : ""} <span className="count">{preview.lines.length}</span>
+                  </>
+                )}
+              </h2>
+              {preview === undefined ? (
+                <p className="pane-empty">Choose Show the close to read the document before anything is posted.</p>
+              ) : (
+                <p className="summary">{preview.narrative}</p>
+              )}
+            </div>
+            {preview === undefined ? null : (
+              <table aria-labelledby="close-lines-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Account</th>
+                    <th scope="col">Debit or credit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {preview.lines.map((line) => (
+                    <tr key={line.account_id}>
+                      <th scope="row">{accountName(line.account_id)}</th>
+                      <td>{line.amount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <aside className="pane pane-detail" aria-label="Close or reopen the year">
+            <div className="pane-body" role="group" aria-labelledby="close-form-title">
+              <h2 id="close-form-title">Fiscal year</h2>
+              {selected === undefined ? null : (
+                <dl className="facts">
+                  <dt>First day</dt>
+                  <dd>{selected.start}</dd>
+                  <dt>Last day</dt>
+                  <dd>{selected.end}</dd>
+                </dl>
+              )}
+              <div className="actions">
+                <button type="button" onClick={() => void build()} disabled={busy || yearId === ""}>
+                  Show the close
+                </button>
+                <button type="button" className="primary" onClick={() => void close()} disabled={busy || preview === undefined}>
+                  Close the year
+                </button>
+              </div>
+            </div>
+
+            {selected?.closed === true ? (
+              <div className="pane-foot" role="group" aria-labelledby="reopen-title">
+                <h2 id="reopen-title">Reopen this year</h2>
+                <p className="summary">
+                  The close is reversed, not deleted, and the lock date goes to the day before the year end. Only the
+                  Owner may do this, and only when the policy allows it.
+                </p>
+                <div className="fields">
+                  <label>
+                    Reason
+                    <input value={reason} onChange={(event) => setReason(event.target.value)} autoComplete="off" />
+                  </label>
+                </div>
+                <div className="actions">
+                  <button type="button" onClick={() => void reopen()} disabled={busy}>
+                    Reopen the year
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </aside>
         </div>
       )}
-
-      {preview === undefined ? null : (
-        <>
-          <h2 id="close-lines-title">
-            The closing document, dated {preview.date}
-            {preview.adjustment ? " (adjustment period)" : ""}
-          </h2>
-          <p className="summary">{preview.narrative}</p>
-          <table aria-labelledby="close-lines-title">
-            <thead>
-              <tr>
-                <th scope="col">Account</th>
-                <th scope="col">Debit or credit</th>
-              </tr>
-            </thead>
-            <tbody>
-              {preview.lines.map((line) => (
-                <tr key={line.account_id}>
-                  <th scope="row">{accountName(line.account_id)}</th>
-                  <td>{line.amount}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-
-      {selected?.closed === true ? (
-        <div className="panel" role="group" aria-labelledby="reopen-title">
-          <h2 id="reopen-title">Reopen this year</h2>
-          <p className="summary">
-            The close is reversed, not deleted, and the lock date goes to the day before the year end. Only the
-            Owner may do this, and only when the policy allows it.
-          </p>
-          <div className="fields">
-            <label>
-              Reason
-              <input value={reason} onChange={(event) => setReason(event.target.value)} autoComplete="off" />
-            </label>
-          </div>
-          <div className="actions">
-            <button type="button" onClick={() => void reopen()} disabled={busy}>
-              Reopen the year
-            </button>
-          </div>
-        </div>
-      ) : null}
     </main>
   );
 }

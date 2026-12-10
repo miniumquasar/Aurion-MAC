@@ -46,10 +46,21 @@ export function SelfcheckScreen({ active, titleId }: ScreenProps) {
   }, [opened]);
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Self-check
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Self-check
+        </h1>
+        {load.state === "ready" ? (
+          <span className={load.report.rows.some((row) => row.status === "FAIL") ? STATUS_CLASS.FAIL : STATUS_CLASS.PASS}>
+            {load.report.rows.some((row) => row.status === "FAIL") ? "Failing" : "No failure"}
+          </span>
+        ) : (
+          <span className={load.state === "failed" ? STATUS_CLASS.FAIL : STATUS_CLASS.PENDING}>
+            {load.state === "failed" ? "Did not run" : "Running"}
+          </span>
+        )}
+      </header>
       {load.state === "loading" && <p role="status">Running the invariant checks.</p>}
       {load.state === "failed" && (
         <p role="alert" className="failure">
@@ -67,6 +78,21 @@ function ReportTable({ report }: { report: SelfcheckReport }) {
       <p className="summary">
         Slice {report.slice}. {report.rows.length} invariants.
       </p>
+      <dl className="stats" aria-label="Where the invariants stand">
+        <div className="stat">
+          <dt>Pass</dt>
+          <dd>{report.rows.filter((row) => row.status === "PASS").length}</dd>
+        </div>
+        <div className={report.rows.some((row) => row.status === "FAIL") ? "stat stat-key" : "stat"}>
+          <dt>Fail</dt>
+          <dd>{report.rows.filter((row) => row.status === "FAIL").length}</dd>
+        </div>
+        <div className="stat">
+          <dt>Pending</dt>
+          <dd>{report.rows.filter((row) => row.status === "PENDING").length}</dd>
+        </div>
+      </dl>
+      <section className="pane" aria-label="Invariants">
       <table>
         <thead>
           <tr>
@@ -89,6 +115,7 @@ function ReportTable({ report }: { report: SelfcheckReport }) {
           ))}
         </tbody>
       </table>
+      </section>
     </>
   );
 }

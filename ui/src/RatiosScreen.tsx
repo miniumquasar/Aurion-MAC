@@ -69,25 +69,37 @@ export function RatiosScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Ratios
-      </h1>
-      <form onSubmit={compute} aria-label="Period">
-        <label>
-          From <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} required />
-        </label>{" "}
-        <label>
-          To <input type="date" value={to} onChange={(event) => setTo(event.target.value)} required />
-        </label>{" "}
-        <button type="submit">Show ratios</button>{" "}
-        <button type="button" onClick={rebuild}>
-          Rebuild the read models
-        </button>
-      </form>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Ratios
+        </h1>
+        <form className="fields" onSubmit={compute} aria-label="Period">
+          <label>
+            From <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} required />
+          </label>
+          <label>
+            To <input type="date" value={to} onChange={(event) => setTo(event.target.value)} required />
+          </label>
+          <button type="submit" className="primary">
+            Show ratios
+          </button>
+          <button type="button" onClick={rebuild}>
+            Rebuild the read models
+          </button>
+        </form>
+        <span className={report === undefined ? "status status-pending" : "status status-pass"}>
+          {report === undefined ? "Not run" : `${report.ratios.length} ratios`}
+        </span>
+      </header>
       <Notices notice={notice} />
-      {report === undefined ? null : (
-        <section aria-labelledby="ratios-title">
+      {report === undefined ? (
+        <section className="pane" aria-label="Ratios">
+          <p className="pane-empty">Choose the period and show the ratios.</p>
+        </section>
+      ) : (
+        <section className="pane" aria-labelledby="ratios-title">
+          <div className="pane-body">
           <h2 id="ratios-title">
             {report.from} to {report.to}, {report.days} days
           </h2>
@@ -132,17 +144,18 @@ export function RatiosScreen({ active, titleId }: ScreenProps) {
               </li>
             ))}
           </ul>
-        </section>
-      )}
-      {activity === undefined ? null : (
-        <section aria-labelledby="activity-title">
-          <h2 id="activity-title">Activity</h2>
-          <p>
-            Documents by type:{" "}
-            {activity.by_type.length === 0 ? "none" : activity.by_type.map((row) => `${row.key} ${row.count}`).join(", ")}
-          </p>
-          <p>Documents by colour: {activity.by_colour.map((row) => `${row.key} ${row.count}`).join(", ")}</p>
-          <p>Proposals by decision: {activity.by_decision.map((row) => `${row.key} ${row.count}`).join(", ")}</p>
+          </div>
+          {activity === undefined ? null : (
+            <section className="pane-foot" aria-labelledby="activity-title">
+              <h2 id="activity-title">Activity</h2>
+              <p>
+                Documents by type:{" "}
+                {activity.by_type.length === 0 ? "none" : activity.by_type.map((row) => `${row.key} ${row.count}`).join(", ")}
+              </p>
+              <p>Documents by colour: {activity.by_colour.map((row) => `${row.key} ${row.count}`).join(", ")}</p>
+              <p>Proposals by decision: {activity.by_decision.map((row) => `${row.key} ${row.count}`).join(", ")}</p>
+            </section>
+          )}
         </section>
       )}
     </main>

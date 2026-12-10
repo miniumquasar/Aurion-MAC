@@ -296,10 +296,22 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
   const contactName = (id: string) => contacts.find((contact) => contact.contact_id === id)?.name ?? id;
 
   return (
-    <main className="screen" hidden={!active} onKeyDown={onScreenKeyDown}>
-      <h1 id={titleId} tabIndex={-1}>
-        Sales invoice and credit note
-      </h1>
+    <main className="screen screen-wide" hidden={!active} onKeyDown={onScreenKeyDown}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Sales invoice and credit note
+        </h1>
+        <label className="page-head-field">
+          <span className="visually-hidden">Document</span>
+          <select id="invoice-kind" value={entry.kind} onChange={(event) => edit({ kind: event.target.value as Entry["kind"] })}>
+            <option value="sales_invoice">Sales invoice</option>
+            <option value="sales_credit_note">Sales credit note</option>
+          </select>
+        </label>
+        <span className={preview === undefined ? "status status-pending" : "status status-pass"}>
+          {preview !== undefined ? "Previewed" : draftId === undefined ? "Not saved" : "Draft"}
+        </span>
+      </header>
       <p className="summary">
         Ctrl+S saves the draft and shows its tax and totals; Ctrl+Enter posts the draft that is shown. Ctrl+N
         starts a new invoice. In an exclusive invoice the amounts are net of tax; in an inclusive one they
@@ -307,16 +319,30 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={onSubmit} aria-labelledby="invoice-form-title">
+      <dl className="stats" aria-label="Totals of the preview">
+        <div className="stat">
+          <dt>Net</dt>
+          <dd>{preview?.net_total ?? "–"}</dd>
+        </div>
+        <div className="stat">
+          <dt>Tax</dt>
+          <dd>{preview?.tax_total ?? "–"}</dd>
+        </div>
+        <div className="stat stat-key">
+          <dt>Gross</dt>
+          <dd>{preview?.gross_total ?? "–"}</dd>
+        </div>
+        <div className="stat">
+          <dt>Lines</dt>
+          <dd className="stat-words">{entry.lines.length} entered</dd>
+        </div>
+      </dl>
+
+      <div className="workbench">
+      <form className="pane" onSubmit={onSubmit} aria-labelledby="invoice-form-title">
+        <div className="pane-body">
         <h2 id="invoice-form-title">{draftId === undefined ? "New invoice" : `Invoice draft ${draftId}`}</h2>
         <div className="fields">
-          <label>
-            Document
-            <select id="invoice-kind" value={entry.kind} onChange={(event) => edit({ kind: event.target.value as Entry["kind"] })}>
-              <option value="sales_invoice">Sales invoice</option>
-              <option value="sales_credit_note">Sales credit note</option>
-            </select>
-          </label>
           <label>
             Customer
             <select id="invoice-contact" value={entry.contactId} onChange={(event) => edit({ contactId: event.target.value })} required>
@@ -477,11 +503,14 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
             ))}
           </tbody>
         </table>
-
         <div className="actions">
           <button type="button" onClick={addLine}>
             Add line
           </button>
+        </div>
+        </div>
+
+        <div className="pane-foot actions">
           <button type="submit" className="primary" disabled={busy}>
             Save and preview <kbd>Ctrl+S</kbd>
           </button>
@@ -494,8 +523,14 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
         </div>
       </form>
 
-      {preview !== undefined && (
-        <section className="panel" aria-labelledby="preview-title">
+      <aside className="pane pane-detail" aria-label="The tax of this document">
+      {preview === undefined ? (
+        <div className="pane-body">
+          <h2>Preview of the tax</h2>
+          <p className="pane-empty">Save and preview to see the tax and totals the kernel works out.</p>
+        </div>
+      ) : (
+        <section className="pane-body" aria-labelledby="preview-title">
           <h2 id="preview-title">Preview of the tax</h2>
           <table aria-labelledby="preview-title">
             <thead>
@@ -540,7 +575,7 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
       )}
 
       {proof !== undefined && (
-        <section className="panel" aria-labelledby="proof-title">
+        <section className="pane-foot" aria-labelledby="proof-title">
           <h2 id="proof-title">What the posted document stored about its tax</h2>
           <p className="summary">
             Pin set {proof.pin_set_id ?? "none"}; module {proof.module_versions.join(", ") || "none"}.
@@ -582,10 +617,15 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
           ))}
         </section>
       )}
+      </aside>
+      </div>
 
-      <h2 id="open-items-title">Open receivables</h2>
+      <h2 id="open-items-title">
+        Open receivables <span className="count">{items.length}</span>
+      </h2>
+      <section className="pane" aria-labelledby="open-items-title">
       {items.length === 0 ? (
-        <p className="summary">No open receivables.</p>
+        <p className="pane-empty">No open receivables.</p>
       ) : (
         <table aria-labelledby="open-items-title">
           <thead>
@@ -626,6 +666,7 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
           </tbody>
         </table>
       )}
+      </section>
     </main>
   );
 }

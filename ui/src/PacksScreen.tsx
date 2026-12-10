@@ -52,6 +52,8 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
   const [settingCartridge, setSettingCartridge] = useState("");
   const [settingKey, setSettingKey] = useState("");
   const [settingValue, setSettingValue] = useState("");
+  // Which list the left pane shows; a view choice only.
+  const [tab, setTab] = useState<"packs" | "rules" | "drift">("packs");
   const inFlight = useRef(false);
 
   const reload = useCallback(async () => {
@@ -198,60 +200,149 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Packs and rates
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Packs and rates
+        </h1>
+        <span className={inVault ? "status status-pass" : "status status-pending"}>{inVault ? "Vault open" : "No vault open"}</span>
+      </header>
       <p className="summary">
         A pack is a signed file that carries a country&apos;s chart of accounts, rates and rules. Installing one changes no
         vault: only the Owner pins it to a vault. An unsigned or changed pack is refused whole, with its code.
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={install} aria-labelledby="install-title">
-        <h2 id="install-title">Install a pack</h2>
-        <div className="fields">
-          <label>
-            Pack file, ending in .aurpack
-            <input
-              id="pack-path"
-              value={path}
-              onChange={(event) => setPath(event.target.value)}
-              placeholder="/Users/you/Downloads/uk-1.aurpack"
-              autoComplete="off"
-              required
-            />
-          </label>
-        </div>
-        <div className="actions">
-          <button type="submit" className="primary">
-            Install pack
-          </button>
-        </div>
-      </form>
+      <div className="workbench">
+        <section className="pane" aria-label="Packs, rule versions and drift">
+          <div className="tabs" role="tablist" aria-label="Lists">
+            <button type="button" role="tab" className="tab" aria-selected={tab === "packs"} onClick={() => setTab("packs")}>
+              Installed packs <span className="count">{packs.length}</span>
+            </button>
+            {inVault && (
+              <button type="button" role="tab" className="tab" aria-selected={tab === "rules"} onClick={() => setTab("rules")}>
+                Rule versions <span className="count">{allVersions.length}</span>
+              </button>
+            )}
+            <button type="button" role="tab" className="tab" aria-selected={tab === "drift"} onClick={() => setTab("drift")}>
+              Drift <span className="count">{drift?.length ?? 0}</span>
+            </button>
+          </div>
 
-      <form className="panel" onSubmit={showDrift} aria-labelledby="drift-title">
-        <h2 id="drift-title">Drift report after a pin-set change</h2>
-        <div className="fields">
-          <label>
-            Earlier pin set
-            <input id="drift-previous" value={driftPrevious} onChange={(event) => setDriftPrevious(event.target.value)} inputMode="numeric" autoComplete="off" />
-          </label>
-          <label>
-            Newer pin set
-            <input id="drift-current" value={driftCurrent} onChange={(event) => setDriftCurrent(event.target.value)} inputMode="numeric" autoComplete="off" />
-          </label>
-        </div>
-        <div className="actions">
-          <button type="submit" className="primary">
-            Show drift report
-          </button>
-        </div>
-        {drift !== undefined &&
-          (drift.length === 0 ? (
-            <p className="summary">No posted document would price differently.</p>
+          {tab === "packs" || (tab === "rules" && !inVault) ? (
+            <>
+              <h2 id="packs-title" className="visually-hidden">
+                Installed packs
+              </h2>
+              {packs.length === 0 ? (
+                <p className="pane-empty">No pack is installed yet.</p>
+              ) : (
+                <table aria-labelledby="packs-title">
+                  <thead>
+                    <tr>
+                      <th scope="col">Cartridge</th>
+                      <th scope="col">Kind</th>
+                      <th scope="col">Pack version</th>
+                      <th scope="col">Module version</th>
+                      <th scope="col">Covers from</th>
+                      <th scope="col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {packs.map((pack) => (
+                      <tr
+                        key={`${pack.cartridge_id}-${pack.pack_version}`}
+                        className={info?.cartridge_id === pack.cartridge_id && info.pack_version === pack.pack_version ? "row-current" : undefined}
+                      >
+                        <th scope="row">{pack.cartridge_id}</th>
+                        <td>{pack.kind}</td>
+                        <td>{pack.pack_version}</td>
+                        <td>{pack.module_version}</td>
+                        <td>{pack.covers_from}</td>
+                        <td>
+                          <button type="button" onClick={() => showInfo(pack)}>
+                            Details
+                          </button>{" "}
+                          {inVault && (
+                            <button type="button" onClick={() => pin(pack)}>
+                              Pin to this vault
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </>
+          ) : tab === "rules" ? (
+            <>
+              {inForce === undefined && allVersions.length === 0 ? (
+                <p className="pane-empty">Look up a rule id on the right to see the version in force and every version.</p>
+              ) : null}
+              {inForce !== undefined && (
+                <>
+                  <div className="pane-body">
+                    <h3 id="inforce-title">
+                      In force on {inForce.date} (pin set {inForce.pinSet})
+                    </h3>
+                  </div>
+                  <table aria-labelledby="inforce-title">
+                    <thead>
+                      <tr>
+                        <th scope="col">Rule version id</th>
+                        <th scope="col">Valid from</th>
+                        <th scope="col">Rate</th>
+                        <th scope="col">Source</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {inForce.versions.map((version) => (
+                        <tr key={versionId(version)}>
+                          <th scope="row">{versionId(version)}</th>
+                          <td>{version.valid_from}</td>
+                          <td>{rateOf(version)}</td>
+                          <td>{version.source}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
+              {allVersions.length > 0 && (
+                <>
+                  <div className="pane-body">
+                    <h3 id="versions-title">Every version of {allVersions[0].rule_id}</h3>
+                  </div>
+                  <table aria-labelledby="versions-title">
+                    <thead>
+                      <tr>
+                        <th scope="col">Rule version id</th>
+                        <th scope="col">Valid from</th>
+                        <th scope="col">Rate</th>
+                        <th scope="col">Source</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {allVersions.map((version) => (
+                        <tr key={versionId(version)}>
+                          <th scope="row">{versionId(version)}</th>
+                          <td>{version.valid_from}</td>
+                          <td>{rateOf(version)}</td>
+                          <td>{version.source}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
+            </>
+          ) : drift === undefined ? (
+            <p className="pane-empty">Choose two pin sets on the right and show the drift report.</p>
+          ) : drift.length === 0 ? (
+            <p className="pane-empty">No posted document would price differently.</p>
           ) : (
-            <table aria-labelledby="drift-title">
+            <table aria-label="Drift report after a pin-set change">
               <thead>
                 <tr>
                   <th scope="col">Document</th>
@@ -273,194 +364,164 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
                 ))}
               </tbody>
             </table>
-          ))}
-      </form>
-
-      <h2 id="packs-title">Installed packs</h2>
-      {packs.length === 0 ? (
-        <p className="summary">No pack is installed yet.</p>
-      ) : (
-        <table aria-labelledby="packs-title">
-          <thead>
-            <tr>
-              <th scope="col">Cartridge</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Pack version</th>
-              <th scope="col">Module version</th>
-              <th scope="col">Covers from</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {packs.map((pack) => (
-              <tr key={`${pack.cartridge_id}-${pack.pack_version}`}>
-                <th scope="row">{pack.cartridge_id}</th>
-                <td>{pack.kind}</td>
-                <td>{pack.pack_version}</td>
-                <td>{pack.module_version}</td>
-                <td>{pack.covers_from}</td>
-                <td>
-                  <button type="button" onClick={() => showInfo(pack)}>
-                    Details
-                  </button>{" "}
-                  {inVault && (
-                    <button type="button" onClick={() => pin(pack)}>
-                      Pin to this vault
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {info !== undefined && (
-        <section className="panel" aria-labelledby="info-title">
-          <h2 id="info-title">
-            {info.cartridge_id} pack version {info.pack_version}
-          </h2>
-          <p className="summary">
-            Obligations: {info.obligations.length === 0 ? "none" : info.obligations.join(", ")}. Settings the pack
-            declares: {info.configuration_keys.length === 0 ? "none" : info.configuration_keys.join(", ")}.
-          </p>
-          <h3 id="watch-title">Watch list: announced changes that are not law yet</h3>
-          {info.watch_list.length === 0 ? (
-            <p className="summary">The pack lists no announced change.</p>
-          ) : (
-            <table aria-labelledby="watch-title">
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Change</th>
-                  <th scope="col">Source</th>
-                </tr>
-              </thead>
-              <tbody>
-                {info.watch_list.map((entry) => (
-                  <tr key={`${entry.date}-${entry.description}`}>
-                    <th scope="row">{entry.date}</th>
-                    <td>{entry.description}</td>
-                    <td>{entry.source}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           )}
-          <p className="summary">A watch-list entry changes no computed value until a pack update makes it a rule.</p>
         </section>
-      )}
 
-      {inVault && (
-        <>
-          <form className="panel" onSubmit={lookUp} aria-labelledby="lookup-title">
-            <h2 id="lookup-title">Rule version in force on a date</h2>
+        <aside className="pane pane-detail" aria-label="The chosen pack and the pack forms">
+          {info === undefined ? (
+            <div className="pane-body">
+              <h2>Pack</h2>
+              <p className="pane-empty">Choose Details on a pack to see its obligations, settings and watch list.</p>
+            </div>
+          ) : (
+            <section className="pane-body" aria-labelledby="info-title">
+              <h2 id="info-title">
+                {info.cartridge_id} pack version {info.pack_version}
+              </h2>
+              <p className="summary">
+                Obligations: {info.obligations.length === 0 ? "none" : info.obligations.join(", ")}. Settings the pack
+                declares: {info.configuration_keys.length === 0 ? "none" : info.configuration_keys.join(", ")}.
+              </p>
+              <h3 id="watch-title">Watch list: announced changes that are not law yet</h3>
+              {info.watch_list.length === 0 ? (
+                <p className="summary">The pack lists no announced change.</p>
+              ) : (
+                <table aria-labelledby="watch-title">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">Change</th>
+                      <th scope="col">Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {info.watch_list.map((entry) => (
+                      <tr key={`${entry.date}-${entry.description}`}>
+                        <th scope="row">{entry.date}</th>
+                        <td>{entry.description}</td>
+                        <td>{entry.source}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p className="summary">A watch-list entry changes no computed value until a pack update makes it a rule.</p>
+            </section>
+          )}
+
+          <form className="pane-foot" onSubmit={install} aria-labelledby="install-title">
+            <h2 id="install-title">Install a pack</h2>
             <div className="fields">
               <label>
-                Rule id
+                Pack file, ending in .aurpack
                 <input
-                  id="rule-id"
-                  value={ruleId}
-                  onChange={(event) => setRuleId(event.target.value)}
-                  placeholder="uk.vat.rate.standard"
+                  id="pack-path"
+                  value={path}
+                  onChange={(event) => setPath(event.target.value)}
+                  placeholder="/Users/you/Downloads/uk-1.aurpack"
                   autoComplete="off"
                   required
                 />
               </label>
-              <label>
-                Date
-                <input id="rule-date" value={onDate} onChange={(event) => setOnDate(event.target.value)} autoComplete="off" required />
-              </label>
             </div>
             <div className="actions">
               <button type="submit" className="primary">
-                Show the version in force
+                Install pack
               </button>
             </div>
           </form>
 
-          {inForce !== undefined && (
-            <section aria-labelledby="inforce-title">
-              <h3 id="inforce-title">
-                In force on {inForce.date} (pin set {inForce.pinSet})
-              </h3>
-              <table aria-labelledby="inforce-title">
-                <thead>
-                  <tr>
-                    <th scope="col">Rule version id</th>
-                    <th scope="col">Valid from</th>
-                    <th scope="col">Rate</th>
-                    <th scope="col">Source</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {inForce.versions.map((version) => (
-                    <tr key={versionId(version)}>
-                      <th scope="row">{versionId(version)}</th>
-                      <td>{version.valid_from}</td>
-                      <td>{rateOf(version)}</td>
-                      <td>{version.source}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
+          {inVault && (
+            <>
+              <form
+                className="pane-foot"
+                onSubmit={(event) => {
+                  setTab("rules");
+                  lookUp(event);
+                }}
+                aria-labelledby="lookup-title"
+              >
+                <h2 id="lookup-title">Rule version in force on a date</h2>
+                <div className="fields">
+                  <label>
+                    Rule id
+                    <input
+                      id="rule-id"
+                      value={ruleId}
+                      onChange={(event) => setRuleId(event.target.value)}
+                      placeholder="uk.vat.rate.standard"
+                      autoComplete="off"
+                      required
+                    />
+                  </label>
+                  <label>
+                    Date
+                    <input id="rule-date" value={onDate} onChange={(event) => setOnDate(event.target.value)} autoComplete="off" required />
+                  </label>
+                </div>
+                <div className="actions">
+                  <button type="submit" className="primary">
+                    Show the version in force
+                  </button>
+                </div>
+              </form>
+
+              <form className="pane-foot" onSubmit={saveSetting} aria-labelledby="setting-title">
+                <h2 id="setting-title">Cartridge settings</h2>
+                <p className="summary">
+                  The Owner sets the values a pack declares. A key the pack does not declare, or a value of the wrong kind, is
+                  refused. Choose Details on a pack to see its keys.
+                </p>
+                <div className="fields">
+                  <label>
+                    Cartridge
+                    <input id="setting-cartridge" value={settingCartridge} onChange={(event) => setSettingCartridge(event.target.value)} autoComplete="off" required />
+                  </label>
+                  <label>
+                    Key
+                    <input id="setting-key" value={settingKey} onChange={(event) => setSettingKey(event.target.value)} placeholder="vat.scheme" autoComplete="off" required />
+                  </label>
+                  <label>
+                    Value
+                    <input id="setting-value" value={settingValue} onChange={(event) => setSettingValue(event.target.value)} autoComplete="off" required />
+                  </label>
+                </div>
+                <div className="actions">
+                  <button type="submit" className="primary">
+                    Save setting
+                  </button>
+                </div>
+              </form>
+            </>
           )}
 
-          {allVersions.length > 0 && (
-            <section aria-labelledby="versions-title">
-              <h3 id="versions-title">Every version of {allVersions[0].rule_id}</h3>
-              <table aria-labelledby="versions-title">
-                <thead>
-                  <tr>
-                    <th scope="col">Rule version id</th>
-                    <th scope="col">Valid from</th>
-                    <th scope="col">Rate</th>
-                    <th scope="col">Source</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {allVersions.map((version) => (
-                    <tr key={versionId(version)}>
-                      <th scope="row">{versionId(version)}</th>
-                      <td>{version.valid_from}</td>
-                      <td>{rateOf(version)}</td>
-                      <td>{version.source}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          )}
-
-          <form className="panel" onSubmit={saveSetting} aria-labelledby="setting-title">
-            <h2 id="setting-title">Cartridge settings</h2>
-            <p className="summary">
-              The Owner sets the values a pack declares. A key the pack does not declare, or a value of the wrong kind, is
-              refused. Choose Details on a pack to see its keys.
-            </p>
+          <form
+            className="pane-foot"
+            onSubmit={(event) => {
+              setTab("drift");
+              showDrift(event);
+            }}
+            aria-labelledby="drift-title"
+          >
+            <h2 id="drift-title">Drift report after a pin-set change</h2>
             <div className="fields">
               <label>
-                Cartridge
-                <input id="setting-cartridge" value={settingCartridge} onChange={(event) => setSettingCartridge(event.target.value)} autoComplete="off" required />
+                Earlier pin set
+                <input id="drift-previous" value={driftPrevious} onChange={(event) => setDriftPrevious(event.target.value)} inputMode="numeric" autoComplete="off" />
               </label>
               <label>
-                Key
-                <input id="setting-key" value={settingKey} onChange={(event) => setSettingKey(event.target.value)} placeholder="vat.scheme" autoComplete="off" required />
-              </label>
-              <label>
-                Value
-                <input id="setting-value" value={settingValue} onChange={(event) => setSettingValue(event.target.value)} autoComplete="off" required />
+                Newer pin set
+                <input id="drift-current" value={driftCurrent} onChange={(event) => setDriftCurrent(event.target.value)} inputMode="numeric" autoComplete="off" />
               </label>
             </div>
             <div className="actions">
               <button type="submit" className="primary">
-                Save setting
+                Show drift report
               </button>
             </div>
           </form>
-        </>
-      )}
+        </aside>
+      </div>
     </main>
   );
 }

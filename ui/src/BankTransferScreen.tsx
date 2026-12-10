@@ -98,17 +98,19 @@ export function BankTransferScreen({ active, titleId }: ScreenProps) {
 
   return (
     <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Bank transfer
-      </h1>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Bank transfer
+        </h1>      </header>
       <p className="summary">
         Moves money from one bank account to another. It credits the account it leaves and debits the account it enters,
         and has no tax. Enter posts it.
       </p>
       <Notices notice={notice} />
-      <form className="panel" onSubmit={onSubmit} aria-labelledby="transfer-title">
-        <h2 id="transfer-title">New transfer</h2>
-        <div className="fields">
+      <form className="pane" onSubmit={onSubmit} aria-labelledby="transfer-title">
+        <div className="pane-body">
+          <h2 id="transfer-title">New transfer</h2>
+          <div className="fields">
           <label>
             From
             <select id="transfer-from" value={entry.fromId} onChange={(event) => edit({ fromId: event.target.value })} required>
@@ -143,11 +145,14 @@ export function BankTransferScreen({ active, titleId }: ScreenProps) {
             Narrative
             <input value={entry.narrative} onChange={(event) => edit({ narrative: event.target.value })} autoComplete="off" />
           </label>
+          </div>
         </div>
-        <div className="actions">
-          <button type="submit" className="primary" disabled={busy}>
-            Post transfer <kbd>Enter</kbd>
-          </button>
+        <div className="pane-foot">
+          <div className="actions">
+            <button type="submit" className="primary" disabled={busy}>
+              Post transfer <kbd>Enter</kbd>
+            </button>
+          </div>
         </div>
       </form>
     </main>

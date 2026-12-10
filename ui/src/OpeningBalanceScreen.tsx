@@ -157,10 +157,15 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
   };
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Opening balances
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Opening balances
+        </h1>
+        <span className={result !== undefined && resultMode === "commit" && result.document !== undefined ? "status status-pass" : "status status-pending"}>
+          {result === undefined ? "Not read" : resultMode === "preview" ? "Preview" : "Posted"}
+        </span>
+      </header>
       <p className="summary">
         Starts a book from a trial balance file. Columns count from 1. Preview reads the file and shows its totals; Post
         stores one opening document in the opening journal, and only when the debits equal the credits. A line on a
@@ -168,7 +173,40 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={onSubmit} aria-labelledby="opening-title">
+      {result !== undefined && (
+        <dl className="stats" aria-label="What the file holds">
+          <div className="stat">
+            <dt>Lines</dt>
+            <dd>{result.lines}</dd>
+          </div>
+          <div className="stat">
+            <dt>Rows with no balance, skipped</dt>
+            <dd>{result.skipped_zero}</dd>
+          </div>
+          <div className="stat">
+            <dt>Debits</dt>
+            <dd>{result.debit_total ?? "–"}</dd>
+          </div>
+          <div className="stat">
+            <dt>Credits</dt>
+            <dd>{result.credit_total ?? "–"}</dd>
+          </div>
+          <div className="stat stat-key">
+            <dt>Balance</dt>
+            <dd className="stat-words">
+              {result.debit_total !== undefined && result.credit_total !== undefined
+                ? result.balanced
+                  ? "They balance"
+                  : "They do not balance"
+                : "Shown once every row can be read"}
+            </dd>
+          </div>
+        </dl>
+      )}
+
+      <div className="workbench">
+      <form className="pane" onSubmit={onSubmit} aria-labelledby="opening-title">
+        <div className="pane-body">
         <h2 id="opening-title">File and columns</h2>
         <div className="fields">
           <label className="wide">
@@ -247,25 +285,34 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
             </select>
           </label>
         </div>
-        <div className="actions">
-          <button type="button" onClick={() => void run("preview")} disabled={busy}>
-            Preview
-          </button>
-          <button type="submit" className="primary" disabled={busy}>
-            Post <kbd>Enter</kbd>
-          </button>
+        </div>
+        <div className="pane-foot">
+          <div className="actions">
+            <button type="button" onClick={() => void run("preview")} disabled={busy}>
+              Preview
+            </button>
+            <button type="submit" className="primary" disabled={busy}>
+              Post <kbd>Enter</kbd>
+            </button>
+          </div>
         </div>
       </form>
 
-      {result !== undefined && (
-        <section className="panel" aria-labelledby="opening-result-title">
-          <h2 id="opening-result-title">{resultMode === "preview" ? "Preview" : "Posted"}</h2>
-          <p className="summary">
-            Lines: {result.lines}. Rows with no balance, skipped: {result.skipped_zero}.
-            {result.debit_total !== undefined && result.credit_total !== undefined
-              ? ` Debits ${result.debit_total}, credits ${result.credit_total}: ${result.balanced ? "they balance" : "they do not balance"}.`
-              : " Totals are shown once every row can be read."}
-          </p>
+      {result === undefined ? (
+        <section className="pane pane-detail" aria-label="Result">
+          <p className="pane-empty">Preview the file to see its lines and totals here.</p>
+        </section>
+      ) : (
+        <section className="pane pane-detail" aria-labelledby="opening-result-title">
+          <div className="pane-body">
+            <h2 id="opening-result-title">{resultMode === "preview" ? "Preview" : "Posted"}</h2>
+            <p className="summary">
+              Lines: {result.lines}. Rows with no balance, skipped: {result.skipped_zero}.
+              {result.debit_total !== undefined && result.credit_total !== undefined
+                ? ` Debits ${result.debit_total}, credits ${result.credit_total}: ${result.balanced ? "they balance" : "they do not balance"}.`
+                : " Totals are shown once every row can be read."}
+            </p>
+          </div>
           {result.errors.length > 0 && (
             <table aria-label="Rows that could not be read">
               <thead>
@@ -288,6 +335,7 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
           )}
         </section>
       )}
+      </div>
     </main>
   );
 }

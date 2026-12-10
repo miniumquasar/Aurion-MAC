@@ -66,18 +66,24 @@ export function PayablesScreen({ active, titleId }: ScreenProps) {
   const nameOf = (id: string) => suppliers.find((contact) => contact.contact_id === id)?.name ?? id;
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Payables
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Payables
+        </h1>
+        <span className="status status-pending">{items.length} open</span>
+      </header>
       <p className="summary">
         Each row is a posted bill that is still owed. Enter on a Reverse button reverses that bill. Post a new
         bill on the Supplier bill screen.
       </p>
       <Notices notice={notice} />
-      <h2 id="payables-title">Open payables</h2>
+      <section className="pane" aria-labelledby="payables-title">
+      <div className="pane-body">
+        <h2 id="payables-title">Open payables</h2>
+      </div>
       {items.length === 0 ? (
-        <p className="summary">Nothing is owed to suppliers.</p>
+        <p className="pane-empty">Nothing is owed to suppliers.</p>
       ) : (
         <table aria-labelledby="payables-title">
           <thead>
@@ -118,6 +124,7 @@ export function PayablesScreen({ active, titleId }: ScreenProps) {
           </tbody>
         </table>
       )}
+      </section>
     </main>
   );
 }

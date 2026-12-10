@@ -99,34 +99,26 @@ export function ReceivablesScreen({ active, titleId }: ScreenProps) {
   const nameOf = (id: string) => contacts.find((contact) => contact.contact_id === id)?.name ?? id;
 
   return (
-    <main className="screen" hidden={!active}>
-      <h1 id={titleId} tabIndex={-1}>
-        Receivables
-      </h1>
+    <main className="screen screen-wide" hidden={!active}>
+      <header className="page-head">
+        <h1 id={titleId} tabIndex={-1}>
+          Receivables
+        </h1>
+        <span className="status status-pending">{items.length} open</span>
+      </header>
       <p className="summary">
         Open invoices, and receipts that are not fully allocated (shown negative). Allocate a receipt on the
         Receipt and payment screen. An allocation is cancelled by its number.
       </p>
       <Notices notice={notice} />
 
-      <form className="panel" onSubmit={unallocate} aria-labelledby="unallocate-title">
-        <h2 id="unallocate-title">Un-allocate</h2>
-        <div className="fields">
-          <label>
-            Allocation number
-            <input value={allocationId} onChange={(event) => setAllocationId(event.target.value)} autoComplete="off" required />
-          </label>
-        </div>
-        <div className="actions">
-          <button type="submit" disabled={busy}>
-            Un-allocate
-          </button>
-        </div>
-      </form>
-
-      <h2 id="receivables-title">Open receivables</h2>
+      <div className="workbench">
+      <section className="pane" aria-labelledby="receivables-title">
+      <div className="pane-body">
+        <h2 id="receivables-title">Open receivables</h2>
+      </div>
       {items.length === 0 ? (
-        <p className="summary">Nothing is open.</p>
+        <p className="pane-empty">Nothing is open.</p>
       ) : (
         <table aria-labelledby="receivables-title">
           <thead>
@@ -169,6 +161,25 @@ export function ReceivablesScreen({ active, titleId }: ScreenProps) {
           </tbody>
         </table>
       )}
+      </section>
+
+      <aside className="pane pane-detail" aria-label="Allocation actions">
+        <form className="pane-body" onSubmit={unallocate} aria-labelledby="unallocate-title">
+          <h2 id="unallocate-title">Un-allocate</h2>
+          <div className="fields">
+            <label>
+              Allocation number
+              <input value={allocationId} onChange={(event) => setAllocationId(event.target.value)} autoComplete="off" required />
+            </label>
+          </div>
+          <div className="actions">
+            <button type="submit" disabled={busy}>
+              Un-allocate
+            </button>
+          </div>
+        </form>
+      </aside>
+      </div>
     </main>
   );
 }

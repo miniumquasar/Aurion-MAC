@@ -320,7 +320,7 @@ export function App() {
           <PostingListScreen active={on("postings")} titleId={titleId("postings")} drill={drill} onBack={closeDrill} />
         </Fragment>
       )}
-      <PacksScreen key={sessionId ?? "no-vault"} active={on("packs")} titleId={titleId("packs")} />
+      <PacksScreen key={`packs-${sessionId ?? "no-vault"}`} active={on("packs")} titleId={titleId("packs")} />
       <LibraryScreen active={on("library")} titleId={titleId("library")} onNavigate={show} />
       <VaultScreen active={on("vault")} titleId={titleId("vault")} onNavigate={show} />
       <SelfcheckScreen active={on("selfcheck")} titleId={titleId("selfcheck")} />

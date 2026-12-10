@@ -15,7 +15,7 @@ use crate::ids::opaque_id;
 use crate::posting::{
     self, BookId, CommitReceipt, CurrentDate, DocumentDates, DocumentId, DocumentIntent,
     DocumentType, IdempotencyKey, IntentHeader, IntentLine, PostingLine, ProvenanceFacts,
-    ReversalRequest,
+    ReversalRequest, UnitHandle,
 };
 use crate::{Date, LedgerConnection, LedgerError, UtcTimestamp};
 
@@ -145,16 +145,10 @@ pub fn save_manual_journal_draft(
         .map_err(|error| LedgerError::StorageFailed(error.to_string()))?;
     ledger.unit(|unit| {
         let connection = unit.connection;
-        chart::book_in(connection)?
-            .filter(|book| book.book_id == input.book_id)
-            .ok_or(LedgerError::NotFound)?;
         let Some(draft_id) = draft_id else {
-            connection.execute(
-                "INSERT INTO l1_manual_journal_draft (book_id, input) VALUES (?1, ?2)",
-                params![input.book_id.0, text],
-            )?;
-            return Ok(ManualJournalDraftId(connection.last_insert_rowid()));
+            return insert_draft(connection, input.book_id, &text);
         };
+        check_book(connection, input.book_id)?;
         let posted: Option<Option<i64>> = connection
             .query_row(
                 "SELECT posted_document_id FROM l1_manual_journal_draft \
@@ -175,6 +169,41 @@ pub fn save_manual_journal_draft(
             }
         }
     })
+}
+
+/// The book check of a draft save: `NotFound` for an unknown book.
+fn check_book(connection: &Connection, book_id: BookId) -> Result<(), LedgerError> {
+    chart::book_in(connection)?
+        .filter(|book| book.book_id == book_id)
+        .map(|_| ())
+        .ok_or(LedgerError::NotFound)
+}
+
+/// The book check and the INSERT of a new draft row.
+fn insert_draft(
+    connection: &Connection,
+    book_id: BookId,
+    text: &str,
+) -> Result<ManualJournalDraftId, LedgerError> {
+    check_book(connection, book_id)?;
+    connection.execute(
+        "INSERT INTO l1_manual_journal_draft (book_id, input) VALUES (?1, ?2)",
+        params![book_id.0, text],
+    )?;
+    Ok(ManualJournalDraftId(connection.last_insert_rowid()))
+}
+
+/// A new manual-journal draft inside an open unit, so a higher layer's row commits with it or
+/// not at all. The unit holds the acting human; like any draft save it writes no audit row.
+///
+/// Errors: `NotFound` for an unknown book. Nothing is written on an error.
+pub fn insert_manual_journal_draft_in(
+    unit: &UnitHandle<'_, '_>,
+    input: &ManualJournalInput,
+) -> Result<ManualJournalDraftId, LedgerError> {
+    let text = serde_json::to_string(input)
+        .map_err(|error| LedgerError::StorageFailed(error.to_string()))?;
+    insert_draft(unit.sql(), input.book_id, &text)
 }
 
 /// `l1.journal.post_manual_journal_draft` (D-183): loads the draft, runs

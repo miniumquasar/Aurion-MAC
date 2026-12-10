@@ -41,6 +41,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0031_l5_skills",
         include_str!("../migrations/0031_l5_skills.sql"),
     ),
+    (
+        32,
+        "0032_l5_recurring",
+        include_str!("../migrations/0032_l5_recurring.sql"),
+    ),
 ];
 
 /// The L5 migrations as the units `l0.vault_container.migrate` applies.
@@ -90,6 +95,7 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     matcher::register(commands)?;
     matcher::register_matches(commands)?;
     matcher::register_skills(commands)?;
+    matcher::register_recurring(commands)?;
     Ok(())
 }
 

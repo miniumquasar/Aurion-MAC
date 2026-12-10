@@ -23,6 +23,7 @@ use crate::proposal::{Proposal, ProposalError, ProposalPayload};
 mod classify;
 mod match_commands;
 mod matches;
+mod recurring;
 mod skills;
 
 pub use self::match_commands::{
@@ -32,6 +33,12 @@ pub use self::match_commands::{
 pub use self::matches::{
     MatchProposal, MatchProposalView, approve_match, approve_match_in, list_match_proposals,
     match_proposal, propose_from_matches, propose_from_matches_in,
+};
+pub use self::recurring::{
+    ListRecurringJournalsArgs, MAX_DUE_PER_RUN, RecurringDefinition, RecurringDue,
+    RecurringJournalView, RecurringRunView, RecurringSchedule, RunRecurringJournalsArgs,
+    SaveRecurringJournalArgs, list_recurring_journals, register_recurring, run_recurring_journals,
+    save_recurring_journal,
 };
 pub use self::skills::{
     ListSkillsArgs, ProposeFromSkillsArgs, SaveSkillArgs, SkillContradiction, SkillCoverage,

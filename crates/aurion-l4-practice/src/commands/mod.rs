@@ -263,6 +263,12 @@ pub enum CommandName {
     ListSkills,
     /// Reports what the treatment skills cover and, unless a dry run, makes their proposals.
     ProposeFromSkills,
+    /// Saves a recurring journal as a new version.
+    SaveRecurringJournal,
+    /// Lists the latest version of each recurring journal.
+    ListRecurringJournals,
+    /// Reports the recurring journals that are due and, unless a dry run, makes their drafts.
+    RunRecurringJournals,
 }
 
 impl CommandName {
@@ -375,6 +381,9 @@ impl CommandName {
         CommandName::SaveSkill,
         CommandName::ListSkills,
         CommandName::ProposeFromSkills,
+        CommandName::SaveRecurringJournal,
+        CommandName::ListRecurringJournals,
+        CommandName::RunRecurringJournals,
     ];
 
     /// The name as it is written on the channel.
@@ -487,6 +496,9 @@ impl CommandName {
             CommandName::SaveSkill => "save_skill",
             CommandName::ListSkills => "list_skills",
             CommandName::ProposeFromSkills => "propose_from_skills",
+            CommandName::SaveRecurringJournal => "save_recurring_journal",
+            CommandName::ListRecurringJournals => "list_recurring_journals",
+            CommandName::RunRecurringJournals => "run_recurring_journals",
         }
     }
 
@@ -605,6 +617,9 @@ impl CommandName {
             | CommandName::SaveSkill
             | CommandName::ListSkills
             | CommandName::ProposeFromSkills
+            | CommandName::SaveRecurringJournal
+            | CommandName::ListRecurringJournals
+            | CommandName::RunRecurringJournals
             | CommandName::ReproduceDocument => None,
         }
     }

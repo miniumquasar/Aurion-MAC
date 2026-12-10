@@ -231,7 +231,7 @@ const CONTROL_OPEN: Module[] = [
   { id: "access", label: "Roles and access", views: [{ screen: "users", label: "Users", key: "U" }] },
   { id: "continuity", label: "Backup and restore", views: [{ screen: "vault", label: "Backup and restore", key: "9" }] },
   { id: "selfcheck", label: "Self-check", views: [{ screen: "selfcheck", label: "Self-check", key: "4" }] },
-  { id: "automations", label: "Automations", views: [], covers: "Repeated work prepared from the treatments a person has confirmed, for a person to release." },
+  { id: "automations", label: "Automations", views: [{ screen: "automations", label: "Recurring journals", key: "]" }] },
   { id: "treatment_skills", label: "Treatment skills", views: [{ screen: "treatment_skills", label: "Treatment skills", key: "[" }] },
   { id: "audit_log", label: "Audit log", views: [], covers: "Every act on the books, who made it and the evidence, as a list to filter." },
   { id: "integrations", label: "Integrations", views: [], covers: "Connections to other systems. The air-gap is on unless the owner turns it off." },

@@ -64,6 +64,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::RebuildRuleIndex
         | C::ListMatchProposals
         | C::ListSkills
+        | C::ListRecurringJournals
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
@@ -76,6 +77,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         // Any human with posting rights (D-157), and a backup (D-174).
         C::SaveAccount
         | C::SaveManualJournalDraft
+        | C::RunRecurringJournals
         | C::PostManualJournal
         | C::ReverseManualJournal
         | C::SaveContact
@@ -111,6 +113,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::CloseMonth
         | C::ExportAuditTrail
         | C::SaveSkill
+        | C::SaveRecurringJournal
         | C::ReopenReconciliation => REVIEWER_OR_OWNER,
         // The Owner's acts.
         C::CreateFiscalYear

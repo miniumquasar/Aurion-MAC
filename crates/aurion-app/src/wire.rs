@@ -322,6 +322,12 @@ pub enum CommandArgs {
     ListSkills(aurion_l5_review::matcher::ListSkillsArgs),
     /// Reports what the treatment skills cover and, unless a dry run, makes their proposals.
     ProposeFromSkills(aurion_l5_review::matcher::ProposeFromSkillsArgs),
+    /// Saves a recurring journal as a new version.
+    SaveRecurringJournal(SaveRecurringJournalRequest),
+    /// Lists the latest version of each recurring journal.
+    ListRecurringJournals(aurion_l5_review::matcher::ListRecurringJournalsArgs),
+    /// Reports the recurring journals that are due and, unless a dry run, makes their drafts.
+    RunRecurringJournals(aurion_l5_review::matcher::RunRecurringJournalsArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -524,6 +530,12 @@ pub enum CommandResult {
     SkillList(aurion_l5_review::matcher::SkillListView),
     /// The answer of `propose_from_skills`.
     SkillRun(aurion_l5_review::matcher::SkillRunView),
+    /// The answer of `save_recurring_journal`.
+    RecurringJournal(RecurringJournalRecord),
+    /// The answer of `list_recurring_journals`.
+    RecurringJournalList(Vec<RecurringJournalRecord>),
+    /// The answer of `run_recurring_journals`.
+    RecurringRun(aurion_l5_review::matcher::RecurringRunView),
 }
 
 /// The five account types.
@@ -711,6 +723,57 @@ pub struct SaveDraftRequest {
     pub adjustment: bool,
     /// The lines.
     pub lines: Vec<JournalLine>,
+}
+
+/// The arguments of `save_recurring_journal`. The amounts are text as typed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct SaveRecurringJournalRequest {
+    /// The recurring journal to save a new version of; absent to create one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub recurring_id: Option<String>,
+    /// Its name.
+    pub name: String,
+    /// The narrative of each draft.
+    pub narrative: String,
+    /// The lines of each draft.
+    pub lines: Vec<JournalLine>,
+    /// The dates it falls on.
+    pub schedule: aurion_l5_review::matcher::RecurringSchedule,
+    /// The first date, `YYYY-MM-DD`.
+    pub first_date: String,
+    /// The last date, `YYYY-MM-DD`; empty when it has none.
+    pub last_date: String,
+    /// Whether a run makes drafts for it.
+    pub enabled: bool,
+}
+
+/// The latest version of a recurring journal, with the amounts as they were typed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct RecurringJournalRecord {
+    /// The recurring journal's id.
+    pub recurring_id: String,
+    /// The version, from 1.
+    pub version: u32,
+    /// Its name.
+    pub name: String,
+    /// When this version was saved.
+    pub saved_at: String,
+    /// The narrative of each draft.
+    pub narrative: String,
+    /// The lines of each draft.
+    pub lines: Vec<JournalLine>,
+    /// The dates it falls on.
+    pub schedule: aurion_l5_review::matcher::RecurringSchedule,
+    /// The first date, `YYYY-MM-DD`.
+    pub first_date: String,
+    /// The last date, `YYYY-MM-DD`; empty when it has none.
+    pub last_date: String,
+    /// Whether a run makes drafts for it.
+    pub enabled: bool,
 }
 
 /// What a draft save returns.
@@ -1277,6 +1340,58 @@ impl SaveDraftRequest {
     }
 }
 
+impl SaveRecurringJournalRequest {
+    fn into_args(
+        self,
+    ) -> Result<aurion_l5_review::matcher::SaveRecurringJournalArgs, CommandFailure> {
+        let lines = self
+            .lines
+            .into_iter()
+            .map(JournalLine::into_input)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(aurion_l5_review::matcher::SaveRecurringJournalArgs {
+            recurring_id: self.recurring_id,
+            name: self.name,
+            definition: aurion_l5_review::matcher::RecurringDefinition {
+                narrative: self.narrative,
+                lines,
+                schedule: self.schedule,
+                first_date: parse::<Date>(&self.first_date)?,
+                last_date: non_empty(&self.last_date)
+                    .as_deref()
+                    .map(parse::<Date>)
+                    .transpose()?,
+                enabled: self.enabled,
+            },
+        })
+    }
+}
+
+impl From<aurion_l5_review::matcher::RecurringJournalView> for RecurringJournalRecord {
+    fn from(view: aurion_l5_review::matcher::RecurringJournalView) -> Self {
+        let definition = view.definition;
+        RecurringJournalRecord {
+            recurring_id: view.recurring_id,
+            version: view.version,
+            name: view.name,
+            saved_at: view.saved_at,
+            narrative: definition.narrative,
+            lines: definition
+                .lines
+                .into_iter()
+                .map(JournalLine::of_input)
+                .collect(),
+            schedule: definition.schedule,
+            first_date: definition.first_date.to_string(),
+            last_date: definition
+                .last_date
+                .map(|date| date.to_string())
+                .unwrap_or_default(),
+            enabled: definition.enabled,
+        }
+    }
+}
+
 impl From<ManualJournalDraftView> for DraftRecord {
     fn from(draft: ManualJournalDraftView) -> Self {
         DraftRecord {
@@ -1624,6 +1739,9 @@ impl CommandArgs {
             CommandArgs::SaveSkill(_) => CommandName::SaveSkill,
             CommandArgs::ListSkills(_) => CommandName::ListSkills,
             CommandArgs::ProposeFromSkills(_) => CommandName::ProposeFromSkills,
+            CommandArgs::SaveRecurringJournal(_) => CommandName::SaveRecurringJournal,
+            CommandArgs::ListRecurringJournals(_) => CommandName::ListRecurringJournals,
+            CommandArgs::RunRecurringJournals(_) => CommandName::RunRecurringJournals,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1773,6 +1891,9 @@ impl CommandArgs {
             CommandArgs::SaveSkill(request) => payload(&request)?,
             CommandArgs::ListSkills(request) => payload(&request)?,
             CommandArgs::ProposeFromSkills(request) => payload(&request)?,
+            CommandArgs::SaveRecurringJournal(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListRecurringJournals(request) => payload(&request)?,
+            CommandArgs::RunRecurringJournals(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2018,6 +2139,16 @@ impl CommandResult {
             CommandName::SaveSkill => CommandResult::Skill(read(outcome)?),
             CommandName::ListSkills => CommandResult::SkillList(read(outcome)?),
             CommandName::ProposeFromSkills => CommandResult::SkillRun(read(outcome)?),
+            CommandName::SaveRecurringJournal => CommandResult::RecurringJournal(
+                read::<aurion_l5_review::matcher::RecurringJournalView>(outcome)?.into(),
+            ),
+            CommandName::ListRecurringJournals => CommandResult::RecurringJournalList(
+                read::<Vec<aurion_l5_review::matcher::RecurringJournalView>>(outcome)?
+                    .into_iter()
+                    .map(RecurringJournalRecord::from)
+                    .collect(),
+            ),
+            CommandName::RunRecurringJournals => CommandResult::RecurringRun(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

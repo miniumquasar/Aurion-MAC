@@ -400,6 +400,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_skill",
             "list_skills",
             "propose_from_skills",
+            "save_recurring_journal",
+            "list_recurring_journals",
+            "run_recurring_journals",
         ]
     );
     for name in CommandName::ALL {
@@ -474,6 +477,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveSkill
                 | CommandName::ListSkills
                 | CommandName::ProposeFromSkills
+                | CommandName::SaveRecurringJournal
+                | CommandName::ListRecurringJournals
+                | CommandName::RunRecurringJournals
         ) {
             continue;
         }

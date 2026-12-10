@@ -403,6 +403,7 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_recurring_journal",
             "list_recurring_journals",
             "run_recurring_journals",
+            "list_audit_events",
         ]
     );
     for name in CommandName::ALL {

@@ -19,8 +19,8 @@ use aurion_l1_ledger::Date;
 use aurion_l1_ledger::audit::MasterDataReceipt;
 use aurion_l1_ledger::chart::TrackingCategory;
 use aurion_l4_practice::commands::{
-    AuditTrailExportView, BlobCheckView, BlobRemovalView, ExportAuditTrailArgs,
-    OpenedAttachmentView,
+    AuditLogView, AuditTrailExportView, BlobCheckView, BlobRemovalView, ExportAuditTrailArgs,
+    ListAuditEventsArgs, OpenedAttachmentView,
 };
 use aurion_l5_review::close::{BuildChecklistArgs, Checklist, CloseMonthArgs, MonthClosedView};
 use aurion_l5_review::proposal::Colour;
@@ -328,6 +328,8 @@ pub enum CommandArgs {
     ListRecurringJournals(aurion_l5_review::matcher::ListRecurringJournalsArgs),
     /// Reports the recurring journals that are due and, unless a dry run, makes their drafts.
     RunRecurringJournals(aurion_l5_review::matcher::RunRecurringJournalsArgs),
+    /// Lists one page of the audit chain, newest first.
+    ListAuditEvents(ListAuditEventsArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -536,6 +538,8 @@ pub enum CommandResult {
     RecurringJournalList(Vec<RecurringJournalRecord>),
     /// The answer of `run_recurring_journals`.
     RecurringRun(aurion_l5_review::matcher::RecurringRunView),
+    /// The answer of `list_audit_events`.
+    AuditLog(AuditLogView),
 }
 
 /// The five account types.
@@ -1742,6 +1746,7 @@ impl CommandArgs {
             CommandArgs::SaveRecurringJournal(_) => CommandName::SaveRecurringJournal,
             CommandArgs::ListRecurringJournals(_) => CommandName::ListRecurringJournals,
             CommandArgs::RunRecurringJournals(_) => CommandName::RunRecurringJournals,
+            CommandArgs::ListAuditEvents(_) => CommandName::ListAuditEvents,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1894,6 +1899,7 @@ impl CommandArgs {
             CommandArgs::SaveRecurringJournal(request) => payload(&request.into_args()?)?,
             CommandArgs::ListRecurringJournals(request) => payload(&request)?,
             CommandArgs::RunRecurringJournals(request) => payload(&request)?,
+            CommandArgs::ListAuditEvents(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2149,6 +2155,7 @@ impl CommandResult {
                     .collect(),
             ),
             CommandName::RunRecurringJournals => CommandResult::RecurringRun(read(outcome)?),
+            CommandName::ListAuditEvents => CommandResult::AuditLog(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

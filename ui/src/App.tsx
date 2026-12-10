@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { AccountsScreen } from "./AccountsScreen";
 import { AgedListScreen } from "./AgedListScreen";
 import { AttachmentsScreen } from "./AttachmentsScreen";
+import { AuditLogScreen } from "./AuditLogScreen";
 import { AutomationsScreen } from "./AutomationsScreen";
 import { BankDocumentScreen } from "./BankDocumentScreen";
 import { BankImportScreen } from "./BankImportScreen";
@@ -53,6 +54,7 @@ export type Screen =
   | "tax_codes"
   | "treatment_skills"
   | "automations"
+  | "audit_log"
   | "sales_invoice"
   | "supplier_bill"
   | "payables"
@@ -102,7 +104,7 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log"];
 
 // Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J and Alt+N by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
@@ -144,6 +146,7 @@ const BY_KEY_CODE: Record<string, Screen> = {
   Backquote: "home",
   BracketLeft: "treatment_skills",
   BracketRight: "automations",
+  Backslash: "audit_log",
   Minus: "ratios",
   Equal: "charts",
   KeyU: "users",
@@ -278,6 +281,7 @@ export function App() {
           <TaxCodesScreen active={on("tax_codes")} titleId={titleId("tax_codes")} />
           <TreatmentSkillsScreen active={on("treatment_skills")} titleId={titleId("treatment_skills")} />
           <AutomationsScreen active={on("automations")} titleId={titleId("automations")} />
+          <AuditLogScreen active={on("audit_log")} titleId={titleId("audit_log")} />
           <SalesInvoiceScreen active={on("sales_invoice")} titleId={titleId("sales_invoice")} />
           <SupplierBillScreen active={on("supplier_bill")} titleId={titleId("supplier_bill")} />
           <PayablesScreen active={on("payables")} titleId={titleId("payables")} />

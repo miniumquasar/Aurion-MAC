@@ -8,7 +8,10 @@ use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 
-use aurion_l1_ledger::audit::{self, detached_sha256};
+use aurion_l1_ledger::audit::{
+    self, ActorRef, AuditEvent, AuditPageQuery, AuditRange, UserId, detached_sha256,
+};
+use aurion_l1_ledger::{Date, UtcTimestamp};
 use aurion_l3_jurisdiction::book_data::ChecklistItem;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -137,6 +140,228 @@ fn export_audit_trail(
     })
 }
 
+/// `list_audit_events`: which audit rows to show. An empty text is no bound.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ListAuditEventsArgs {
+    /// The first day, `YYYY-MM-DD`, included.
+    pub from: String,
+    /// The last day, `YYYY-MM-DD`, included.
+    pub to: String,
+    /// The action code; empty for any.
+    pub action: String,
+    /// The `key` of an [`AuditActorOption`]; empty for anyone.
+    pub actor: String,
+    /// Only rows before this sequence number; absent for the newest page.
+    pub before_seq: Option<String>,
+}
+
+/// One audit row, as the kernel recorded it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AuditRowView {
+    /// The sequence number.
+    pub seq: String,
+    /// The time, `YYYY-MM-DDTHH:MM:SSZ`.
+    pub utc: String,
+    /// Who acted: the user's name, or the non-human kind.
+    pub actor: String,
+    /// The action code.
+    pub action: String,
+    /// The object, as `<kind>:<id>`.
+    pub object_ref: String,
+    /// The row's hash.
+    pub hash: String,
+    /// The first characters of the hash.
+    pub hash_short: String,
+}
+
+/// An actor the audit log can be filtered by.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AuditActorOption {
+    /// What `ListAuditEventsArgs::actor` takes.
+    pub key: String,
+    /// What a person reads.
+    pub label: String,
+}
+
+/// Whether the whole chain verifies.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AuditChainView {
+    /// Whether every row verifies.
+    pub ok: bool,
+    /// The first row that does not verify.
+    pub first_bad_seq: Option<String>,
+    /// The first characters of the hash of the last row that verifies.
+    pub head_hash_short: String,
+}
+
+/// One page of the audit log, newest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AuditLogView {
+    /// The rows of this page.
+    pub rows: Vec<AuditRowView>,
+    /// The cursor of the next older page; absent when there are no more rows.
+    pub older_before_seq: Option<String>,
+    /// The chain check; on the newest page only.
+    pub chain: Option<AuditChainView>,
+    /// Every action code in the chain; on the newest page only.
+    pub actions: Vec<String>,
+    /// Every actor in the chain; on the newest page only.
+    pub actors: Vec<AuditActorOption>,
+}
+
+/// How many rows one page of the audit log holds.
+pub const PAGE_ROWS: u32 = 200;
+const SHORT_HASH: usize = 12;
+
+fn short_hash(hash: &str) -> String {
+    hash.chars().take(SHORT_HASH).collect()
+}
+
+/// The first second of `from` and the last second of `to`; an empty text is no bound.
+fn day_bounds(
+    from: &str,
+    to: &str,
+) -> Result<(Option<UtcTimestamp>, Option<UtcTimestamp>), CommandError> {
+    let day = |text: &str| -> Result<Option<Date>, CommandError> {
+        match text.trim() {
+            "" => Ok(None),
+            text => text
+                .parse::<Date>()
+                .map(Some)
+                .map_err(|_| CommandError::ShapeInvalid),
+        }
+    };
+    let (from, to) = (day(from)?, day(to)?);
+    if matches!((from, to), (Some(from), Some(to)) if from > to) {
+        return Err(CommandError::ShapeInvalid);
+    }
+    let at = |date: Option<Date>, hour, minute, second| {
+        date.map(|date| {
+            UtcTimestamp::from_date_and_time(date, hour, minute, second)
+                .ok_or(CommandError::ShapeInvalid)
+        })
+        .transpose()
+    };
+    Ok((at(from, 0, 0, 0)?, at(to, 23, 59, 59)?))
+}
+
+/// At most `page` events, in the order given, and the cursor of the next page when more came in.
+fn cut_page(mut events: Vec<AuditEvent>, page: usize) -> (Vec<AuditEvent>, Option<i64>) {
+    let more = events.len() > page;
+    events.truncate(page);
+    let older = more.then(|| events.last().map(|event| event.seq)).flatten();
+    (events, older)
+}
+
+fn actor_key(actor: &ActorRef) -> String {
+    match actor {
+        ActorRef::Human(user_id) => user_id.to_string(),
+        ActorRef::NonHuman(kind) => kind.clone(),
+    }
+}
+
+fn actor_of(key: &str) -> Option<ActorRef> {
+    if key.is_empty() {
+        return None;
+    }
+    Some(match key.parse::<UserId>() {
+        Ok(user_id) => ActorRef::Human(user_id),
+        Err(_) => ActorRef::NonHuman(key.to_owned()),
+    })
+}
+
+fn actor_label(actor: &ActorRef, names: &[(String, String)]) -> String {
+    match actor {
+        ActorRef::Human(user_id) => {
+            let id = user_id.to_string();
+            names
+                .iter()
+                .find(|(user, _)| *user == id)
+                .map_or_else(|| format!("User {id}"), |(_, name)| name.clone())
+        }
+        ActorRef::NonHuman(kind) => kind.clone(),
+    }
+}
+
+/// `l4.commands.list_audit_events`: one page of the audit chain, newest first. The newest page
+/// also verifies the whole chain and lists the actions and actors to filter by; a chain that
+/// does not verify shows no rows. Reads only.
+fn list_audit_events(
+    session: &mut Session,
+    arguments: ListAuditEventsArgs,
+    _clock: &dyn Clock,
+) -> Result<AuditLogView, CommandError> {
+    let (from_utc, to_utc) = day_bounds(&arguments.from, &arguments.to)?;
+    let before_seq = arguments
+        .before_seq
+        .map(|text| text.parse::<i64>())
+        .transpose()
+        .map_err(|_| CommandError::ShapeInvalid)?;
+    let names: Vec<(String, String)> = permissions::list_users(session)?
+        .into_iter()
+        .map(|user| (user.user_id.to_string(), user.name))
+        .collect();
+    let mut view = AuditLogView {
+        rows: Vec::new(),
+        older_before_seq: None,
+        chain: None,
+        actions: Vec::new(),
+        actors: Vec::new(),
+    };
+    if before_seq.is_none() {
+        let chain = audit::verify_chain(session.connection(), &AuditRange::ALL)?;
+        view.chain = Some(AuditChainView {
+            ok: chain.ok,
+            first_bad_seq: chain.first_bad_seq.map(|seq| seq.to_string()),
+            head_hash_short: short_hash(&chain.tail_hash),
+        });
+        if !chain.ok {
+            return Ok(view);
+        }
+        let (actions, actors) = audit::facets(session.connection())?;
+        view.actions = actions;
+        view.actors = actors
+            .iter()
+            .map(|actor| AuditActorOption {
+                key: actor_key(actor),
+                label: actor_label(actor, &names),
+            })
+            .collect();
+    }
+    let events = audit::list_page(
+        session.connection(),
+        &AuditPageQuery {
+            from_utc,
+            to_utc,
+            action: Some(arguments.action).filter(|action| !action.is_empty()),
+            actor: actor_of(&arguments.actor),
+            before_seq,
+            limit: PAGE_ROWS + 1,
+        },
+    )?;
+    let (events, older) = cut_page(events, PAGE_ROWS as usize);
+    view.older_before_seq = older.map(|seq| seq.to_string());
+    view.rows = events
+        .into_iter()
+        .map(|event| AuditRowView {
+            seq: event.seq.to_string(),
+            utc: event.utc.to_string(),
+            actor: actor_label(&event.actor, &names),
+            action: event.action.as_str().to_owned(),
+            object_ref: event.object_ref,
+            hash_short: short_hash(&event.hash),
+            hash: event.hash,
+        })
+        .collect();
+    Ok(view)
+}
+
 /// Registers the handlers of S14 that L4 owns.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add(
@@ -144,5 +369,45 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::ExportAuditTrail,
         &[Role::Reviewer, Role::Owner],
         export_audit_trail,
+    )?;
+    add(
+        commands,
+        CommandName::ListAuditEvents,
+        &[Role::Reviewer, Role::Owner],
+        list_audit_events,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn audit_page_cuts_and_bounds() {
+        let event = |seq: i64| -> AuditEvent {
+            serde_json::from_value(json!({
+                "seq": seq,
+                "utc": "2027-01-31T12:00:00Z",
+                "actor": {"kind": "system"},
+                "action": "AUDIT_EXPORTED",
+                "object_ref": "audit_trail:1",
+                "payload_digest": "",
+                "prev_hash": "",
+                "hash": "",
+            }))
+            .expect("an event")
+        };
+        let three = || vec![event(9), event(8), event(7)];
+        let (kept, older) = cut_page(three(), 2);
+        assert_eq!(kept.iter().map(|e| e.seq).collect::<Vec<_>>(), [9, 8]);
+        assert_eq!(older, Some(8));
+        assert_eq!(cut_page(three(), 3).1, None);
+
+        let (from, to) = day_bounds("2027-01-31", "2027-01-31").expect("bounds");
+        assert_eq!(from.expect("from").to_string(), "2027-01-31T00:00:00Z");
+        assert_eq!(to.expect("to").to_string(), "2027-01-31T23:59:59Z");
+        for (from, to) in [("2027-02-01", "2027-01-31"), ("31/01/2027", "")] {
+            assert_eq!(day_bounds(from, to), Err(CommandError::ShapeInvalid));
+        }
+    }
 }

@@ -628,6 +628,70 @@ pub fn list_events(
     Ok(events)
 }
 
+/// Which rows `list_page` returns: every bound that is absent is not applied.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuditPageQuery {
+    /// Only rows at or after this time.
+    pub from_utc: Option<UtcTimestamp>,
+    /// Only rows at or before this time.
+    pub to_utc: Option<UtcTimestamp>,
+    /// Only rows with this action code.
+    pub action: Option<String>,
+    /// Only rows by this actor.
+    pub actor: Option<ActorRef>,
+    /// Only rows before this sequence number.
+    pub before_seq: Option<i64>,
+    /// At most this many rows.
+    pub limit: u32,
+}
+
+/// `l1.audit.list_page`: the rows that match `query`, newest first, at most `query.limit`.
+///
+/// A stored row that cannot be read back as an event is `ChainBroken`.
+pub fn list_page(
+    ledger: &LedgerConnection,
+    query: &AuditPageQuery,
+) -> Result<Vec<AuditEvent>, LedgerError> {
+    let mut statement = ledger.connection.prepare(&format!(
+        "SELECT {ROW_COLUMNS} FROM l1_audit_event \
+         WHERE (?1 IS NULL OR utc >= ?1) AND (?2 IS NULL OR utc <= ?2) \
+         AND (?3 IS NULL OR action = ?3) AND (?4 IS NULL OR actor = ?4) \
+         AND (?5 IS NULL OR seq < ?5) ORDER BY seq DESC LIMIT ?6"
+    ))?;
+    let rows = statement.query_map(
+        rusqlite::params![
+            query.from_utc.map(|utc| utc.to_string()),
+            query.to_utc.map(|utc| utc.to_string()),
+            query.action,
+            query.actor.as_ref().map(|actor| actor.canonical().to_text()),
+            query.before_seq,
+            query.limit,
+        ],
+        StoredRow::read,
+    )?;
+    let mut events = Vec::new();
+    for row in rows {
+        events.push(row?.verified().ok_or(LedgerError::ChainBroken)?);
+    }
+    Ok(events)
+}
+
+/// `l1.audit.facets`: the distinct action codes and the distinct actors of the chain, each in
+/// stored text order. A stored actor that cannot be read back is `ChainBroken`.
+pub fn facets(ledger: &LedgerConnection) -> Result<(Vec<String>, Vec<ActorRef>), LedgerError> {
+    let texts = |sql: &str| -> Result<Vec<String>, LedgerError> {
+        let mut statement = ledger.connection.prepare(sql)?;
+        let rows = statement.query_map([], |row| row.get::<_, String>(0))?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    };
+    let actions = texts("SELECT DISTINCT action FROM l1_audit_event ORDER BY action")?;
+    let actors = texts("SELECT DISTINCT actor FROM l1_audit_event ORDER BY actor")?
+        .iter()
+        .map(|text| ActorRef::from_canonical_text(text).ok_or(LedgerError::ChainBroken))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((actions, actors))
+}
+
 /// `l1.audit.verify_chain`: recomputes a run of the chain. A row fails when
 /// its sequence number is not the one after the row before it, when its
 /// `prev_hash` is not that row's hash, or when its own hash is not the hash

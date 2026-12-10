@@ -269,6 +269,8 @@ pub enum CommandName {
     ListRecurringJournals,
     /// Reports the recurring journals that are due and, unless a dry run, makes their drafts.
     RunRecurringJournals,
+    /// Lists one page of the audit chain, newest first, with the chain check.
+    ListAuditEvents,
 }
 
 impl CommandName {
@@ -384,6 +386,7 @@ impl CommandName {
         CommandName::SaveRecurringJournal,
         CommandName::ListRecurringJournals,
         CommandName::RunRecurringJournals,
+        CommandName::ListAuditEvents,
     ];
 
     /// The name as it is written on the channel.
@@ -499,6 +502,7 @@ impl CommandName {
             CommandName::SaveRecurringJournal => "save_recurring_journal",
             CommandName::ListRecurringJournals => "list_recurring_journals",
             CommandName::RunRecurringJournals => "run_recurring_journals",
+            CommandName::ListAuditEvents => "list_audit_events",
         }
     }
 
@@ -620,6 +624,7 @@ impl CommandName {
             | CommandName::SaveRecurringJournal
             | CommandName::ListRecurringJournals
             | CommandName::RunRecurringJournals
+            | CommandName::ListAuditEvents
             | CommandName::ReproduceDocument => None,
         }
     }
@@ -1119,8 +1124,9 @@ pub use self::handlers_s13::{
     ListAttachmentsArgs, OpenAttachmentArgs, OpenedAttachmentView,
 };
 pub use self::handlers_s14::{
-    AuditTrailExportView, BACKUP_MAX_AGE_DEFAULT_DAYS, BACKUP_MAX_AGE_KEY, CloseFacts,
-    ExportAuditTrailArgs, close_facts,
+    AuditActorOption, AuditChainView, AuditLogView, AuditRowView, AuditTrailExportView,
+    BACKUP_MAX_AGE_DEFAULT_DAYS, BACKUP_MAX_AGE_KEY, CloseFacts, ExportAuditTrailArgs,
+    ListAuditEventsArgs, PAGE_ROWS, close_facts,
 };
 pub use self::vault::ListVaultsArgs;
 pub use self::egress::{

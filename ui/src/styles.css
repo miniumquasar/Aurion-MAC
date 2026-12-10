@@ -1,154 +1,224 @@
+/* Tokens, type and the parts every screen is built from. The chrome of the
+   window is in shell/shell.css; what differs by platform is in platform/. */
+
 :root {
   color-scheme: light dark;
-  --page: #f6f7f9;
+
+  --canvas: #f6f8fa;
   --surface: #ffffff;
-  --ink: #16191d;
-  --muted: #5b6470;
-  --rule: #d9dde3;
-  --pass: #0f6b3c;
-  --pass-surface: #e2f4ea;
-  --fail: #a4161a;
-  --fail-surface: #fbe4e4;
-  --pending: #5b6470;
-  --pending-surface: #eceef1;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 15px;
-  line-height: 1.45;
+  --sunken: #f0f3f6;
+  --raised: #ffffff;
+  --border: #e1e6ec;
+  --border-strong: #c9d1da;
+  --text: #0f1b2a;
+  --text-secondary: #465463;
+  --text-muted: #667382;
+  --accent: #0b5f7a;
+  --accent-fill: #0b5f7a;
+  --accent-ink: #ffffff;
+  --accent-tint: #e8f3f6;
+  --positive: #1b7a56;
+  --positive-tint: #e6f3ec;
+  --caution: #8a5700;
+  --caution-tint: #fbf1db;
+  --negative: #b4232f;
+  --negative-tint: #fbe9ea;
+  --track: #e7ebf0;
+  --proposal-border: #9cc5d2;
+  --overlay-shadow: 0 8px 24px rgba(15, 27, 42, 0.12);
+  --scrim: rgba(15, 27, 42, 0.46);
+
+  --hair: 1px;
+  --row: 32px;
+  --control: 28px;
+  --radius-small: 4px;
+  --radius: 6px;
+  --radius-large: 8px;
+  --ease: 140ms ease-out;
+
+  --font: system-ui, sans-serif;
+  --mono: ui-monospace, monospace;
+
+  /* The names the first screens were written against. */
+  --page: var(--canvas);
+  --ink: var(--text);
+  --muted: var(--text-muted);
+  --rule: var(--border);
+  --pass: var(--positive);
+  --pass-surface: var(--positive-tint);
+  --fail: var(--negative);
+  --fail-surface: var(--negative-tint);
+  --pending: var(--text-secondary);
+  --pending-surface: var(--sunken);
+  --focus: var(--accent);
+  --current-row: var(--accent-tint);
+
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* The dark tokens are written twice: once for a window that follows the
+   system, once for a window the person set to dark. */
 @media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #0b1118;
+    --surface: #111922;
+    --sunken: #151e28;
+    --raised: #17212c;
+    --border: #223040;
+    --border-strong: #33465b;
+    --text: #e6ebf1;
+    --text-secondary: #a9b4c0;
+    --text-muted: #8693a1;
+    --accent: #5bb8d4;
+    --accent-fill: #1c7f9e;
+    --accent-ink: #ffffff;
+    --accent-tint: #12303b;
+    --positive: #4cc38a;
+    --positive-tint: #1a3332;
+    --caution: #e2b341;
+    --caution-tint: #303027;
+    --negative: #f0787f;
+    --negative-tint: #322730;
+    --track: #1e2a37;
+    --proposal-border: #1f5568;
+    --overlay-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    --scrim: rgba(0, 0, 0, 0.56);
+  }
+}
+
+:root[data-theme="dark"] {
+  --canvas: #0b1118;
+  --surface: #111922;
+  --sunken: #151e28;
+  --raised: #17212c;
+  --border: #223040;
+  --border-strong: #33465b;
+  --text: #e6ebf1;
+  --text-secondary: #a9b4c0;
+  --text-muted: #8693a1;
+  --accent: #5bb8d4;
+  --accent-fill: #1c7f9e;
+  --accent-ink: #ffffff;
+  --accent-tint: #12303b;
+  --positive: #4cc38a;
+  --positive-tint: #1a3332;
+  --caution: #e2b341;
+  --caution-tint: #303027;
+  --negative: #f0787f;
+  --negative-tint: #322730;
+  --track: #1e2a37;
+  --proposal-border: #1f5568;
+  --overlay-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --scrim: rgba(0, 0, 0, 0.56);
+}
+
+/* A wide-gamut display (a MacBook panel, a Studio Display, a Pro Display
+   XDR) gets the same hues at the saturation sRGB cannot reach. Lightness is
+   unchanged, so contrast is too. */
+@media (color-gamut: p3) {
   :root {
-    --page: #14171b;
-    --surface: #1c2026;
-    --ink: #e8eaed;
-    --muted: #a0a8b3;
-    --rule: #323842;
-    --pass: #7bd8a4;
-    --pass-surface: #173527;
-    --fail: #ff9a9d;
-    --fail-surface: #45191b;
-    --pending: #a0a8b3;
-    --pending-surface: #2a2f37;
+    --accent: color(display-p3 0.05 0.37 0.49);
+    --accent-fill: color(display-p3 0.05 0.37 0.49);
+    --positive: color(display-p3 0.1 0.48 0.33);
+    --caution: color(display-p3 0.55 0.34 0);
+    --negative: color(display-p3 0.72 0.1 0.17);
+  }
+
+  :root[data-theme="dark"] {
+    --accent: color(display-p3 0.33 0.73 0.85);
+    --accent-fill: color(display-p3 0.1 0.5 0.63);
+    --positive: color(display-p3 0.25 0.78 0.53);
+    --caution: color(display-p3 0.9 0.7 0.2);
+    --negative: color(display-p3 0.96 0.43 0.47);
+  }
+}
+
+@media (color-gamut: p3) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: color(display-p3 0.33 0.73 0.85);
+    --accent-fill: color(display-p3 0.1 0.5 0.63);
+    --positive: color(display-p3 0.25 0.78 0.53);
+    --caution: color(display-p3 0.9 0.7 0.2);
+    --negative: color(display-p3 0.96 0.43 0.47);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: var(--border-strong);
+    --text-muted: var(--text-secondary);
+  }
+}
+
+:root[data-density="comfortable"] {
+  --row: 40px;
+}
+
+:root[data-density="dense"] {
+  --row: 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ease: 0ms;
   }
 }
 
 body {
   margin: 0;
-  background: var(--page);
-  color: var(--ink);
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--text);
 }
 
+/* ---- A screen ---- */
+
 .screen {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 24px 24px 48px;
+  box-sizing: border-box;
+  max-width: 1600px;
+  padding: 8px 16px 32px;
 }
 
 h1 {
-  margin: 0 0 4px;
-  font-size: 22px;
+  margin: 4px 0 2px;
+  font-size: 20px;
   font-weight: 600;
+  line-height: 1.3;
+}
+
+h2 {
+  margin: 20px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.panel h2 {
+  margin-top: 0;
 }
 
 .summary {
-  margin: 0 0 16px;
-  color: var(--muted);
+  max-width: 88ch;
+  margin: 0 0 12px;
+  color: var(--text-secondary);
 }
 
-.failure {
-  padding: 12px 14px;
-  border: 1px solid var(--fail);
-  border-radius: 6px;
-  background: var(--fail-surface);
-  color: var(--fail);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  font-variant-numeric: tabular-nums;
-}
-
-th,
-td {
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--rule);
-  text-align: left;
-  vertical-align: baseline;
-}
-
-thead th {
-  position: sticky;
-  top: 0;
-  background: var(--surface);
-  color: var(--muted);
+.breadcrumb {
+  margin: 0;
+  color: var(--text-muted);
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-tbody th {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-tbody tr:last-child th,
-tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.name {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.status {
-  display: inline-block;
-  min-width: 68px;
-  padding: 1px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-align: center;
-}
-
-.status-pass {
-  background: var(--pass-surface);
-  color: var(--pass);
-}
-
-.status-fail {
-  background: var(--fail-surface);
-  color: var(--fail);
-}
-
-.status-pending {
-  background: var(--pending-surface);
-  color: var(--pending);
-}
-
-/* The S01 screens: navigation, forms, grids and notices. */
-
-:root {
-  --accent: #1f5fbf;
-  --accent-ink: #ffffff;
-  --focus: #1f5fbf;
-  --current-row: #eaf1fb;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --accent: #7fb0ff;
-    --accent-ink: #0d1520;
-    --focus: #9cc2ff;
-    --current-row: #1e2b3d;
-  }
 }
 
 :focus-visible {
@@ -164,91 +234,224 @@ h1:focus-visible {
   outline: 2px solid var(--focus);
 }
 
-h2 {
-  margin: 24px 0 8px;
-  font-size: 16px;
+/* ---- Tables ---- */
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+th,
+td {
+  height: var(--row);
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-bottom: var(--hair) solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 30px;
+  background: var(--sunken);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+thead tr:first-child th:first-child {
+  border-top-left-radius: var(--radius);
+}
+
+thead tr:first-child th:last-child {
+  border-top-right-radius: var(--radius);
+}
+
+tbody th {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+tbody tr:last-child th,
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tfoot th,
+tfoot td {
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 3px double var(--border-strong);
   font-weight: 600;
 }
 
-.panel h2 {
-  margin-top: 0;
+.total-line th,
+.total-line td {
+  border-top: 1px solid var(--border-strong);
+  font-weight: 600;
 }
 
-.nav {
-  background: var(--surface);
-  border-bottom: 1px solid var(--rule);
+.amount {
+  text-align: right;
 }
 
-.nav ul {
+.name {
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.grid {
+  margin-top: 12px;
+}
+
+.grid td {
+  padding: 2px 6px;
+}
+
+.grid select,
+.grid input {
+  width: 100%;
+}
+
+.row-action {
+  cursor: default;
+  transition: background-color var(--ease);
+}
+
+.row-action:hover {
+  background: var(--sunken);
+}
+
+.row-current,
+.row-current:hover {
+  background: var(--accent-tint);
+}
+
+tr.row-action:focus-visible {
+  outline-offset: -2px;
+}
+
+.inline-form td {
+  height: auto;
+  padding: 12px;
+  background: var(--sunken);
+}
+
+.inline-form [role="group"] {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 8px 24px;
-  list-style: none;
+  gap: 8px 12px;
+  align-items: flex-end;
 }
 
-.nav button[aria-current="page"] {
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
+.inline-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
 }
+
+/* ---- Controls ---- */
 
 button {
-  padding: 5px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
+  height: var(--control);
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: var(--hair) solid var(--border-strong);
+  border-radius: var(--radius);
   background: var(--surface);
-  color: var(--ink);
+  color: var(--text);
   font: inherit;
-  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--ease),
+    border-color var(--ease);
+}
+
+button:hover:not(:disabled) {
+  background: var(--sunken);
 }
 
 button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
   color: var(--accent-ink);
 }
 
+button.primary:hover:not(:disabled) {
+  background: var(--accent-fill);
+  filter: brightness(1.08);
+}
+
 button:disabled {
-  opacity: 0.6;
-  cursor: default;
+  opacity: 0.5;
 }
 
 kbd {
   margin-left: 4px;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-family: var(--mono);
   font-size: 11px;
   opacity: 0.75;
 }
 
 input,
 select {
-  padding: 5px 8px;
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  background: var(--page);
-  color: var(--ink);
+  height: var(--control);
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: var(--hair) solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
+  font-variant-numeric: inherit;
 }
 
-input[type="checkbox"] {
+input::placeholder {
+  color: var(--text-muted);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 14px;
+  height: 14px;
   padding: 0;
+  accent-color: var(--accent-fill);
+}
+
+input[type="file"] {
+  height: auto;
+  padding: 4px;
+}
+
+input.amount {
+  min-width: 9em;
 }
 
 .panel {
-  margin: 0 0 16px;
-  padding: 16px;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
+  margin: 0 0 12px;
+  padding: 12px 16px 16px;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
 .fields {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 16px;
+  gap: 10px 16px;
   align-items: flex-end;
 }
 
@@ -256,8 +459,8 @@ input[type="checkbox"] {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 
 .fields label.wide {
@@ -273,24 +476,16 @@ input[type="checkbox"] {
 
 .fields input,
 .fields select {
-  color: var(--ink);
-  font-size: 15px;
+  color: var(--text);
+  font-size: 13px;
 }
 
 .checks {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 20px;
-  margin: 16px 0 0;
+  margin: 12px 0 0;
   padding: 8px 12px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-}
-
-.checks legend {
-  padding: 0 4px;
-  color: var(--muted);
-  font-size: 13px;
 }
 
 .checks label {
@@ -300,76 +495,84 @@ input[type="checkbox"] {
 .hint {
   flex-basis: 100%;
   margin: 0;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
-.grid {
-  margin-top: 16px;
+fieldset {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--radius);
 }
 
-.grid td {
-  padding: 4px 6px;
+legend {
+  padding: 0 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 
-.grid select,
-.grid input {
-  width: 100%;
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+/* ---- Status and notices ---- */
+
+.status,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
   box-sizing: border-box;
-}
-
-.amount {
-  text-align: right;
-}
-
-input.amount {
-  min-width: 9em;
-}
-
-.row-action {
-  cursor: pointer;
-}
-
-.row-action:hover,
-.row-current {
-  background: var(--current-row);
-}
-
-tr.row-action:focus-visible {
-  outline-offset: -2px;
-}
-
-.inline-form td {
-  background: var(--current-row);
-}
-
-.inline-form [role="group"] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: flex-end;
-}
-
-.inline-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-tfoot th,
-tfoot td {
-  border-top: 2px solid var(--rule);
-  border-bottom: 0;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: var(--radius-small);
+  font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.status {
+  min-width: 64px;
+}
+
+.status-pass {
+  background: var(--positive-tint);
+  color: var(--positive);
+}
+
+.status-fail {
+  background: var(--negative-tint);
+  color: var(--negative);
+}
+
+.status-pending {
+  background: var(--sunken);
+  color: var(--text-secondary);
+}
+
+.chip-outline {
+  border: var(--hair) solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.failure {
+  padding: 10px 12px;
+  border: var(--hair) solid var(--negative);
+  border-radius: var(--radius);
+  background: var(--negative-tint);
+  color: var(--negative);
 }
 
 .notices {
@@ -379,7 +582,7 @@ tfoot td {
 .notice {
   margin: 0 0 8px;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .notice:empty {
@@ -388,15 +591,23 @@ tfoot td {
 }
 
 .notice-done:not(:empty) {
-  border: 1px solid var(--pass);
-  background: var(--pass-surface);
-  color: var(--pass);
+  border: var(--hair) solid var(--positive);
+  background: var(--positive-tint);
+  color: var(--positive);
 }
 
 .notice-refused:not(:empty) {
-  border: 1px solid var(--fail);
-  background: var(--fail-surface);
-  color: var(--fail);
+  border: var(--hair) solid var(--negative);
+  background: var(--negative-tint);
+  color: var(--negative);
+}
+
+.warning {
+  padding: 10px 12px;
+  border-left: 3px solid var(--negative);
+  border-radius: var(--radius-small);
+  background: var(--negative-tint);
+  color: var(--text);
 }
 
 .visually-hidden {
@@ -408,60 +619,42 @@ tfoot td {
   white-space: nowrap;
 }
 
-.total-line th,
-.total-line td {
-  border-top: 1px solid var(--rule);
-  font-weight: 600;
-}
-
-/* S03: the vault screens */
-fieldset {
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  margin: 0.75rem 0;
-  padding: 0.5rem 0.9rem;
-}
-
-legend {
-  padding: 0 0.3rem;
-  color: var(--muted);
-}
-
-.check {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0.3rem 0;
-}
-
-.warning {
-  border-left: 4px solid var(--fail);
-  background: var(--fail-surface);
-  color: var(--ink);
-  padding: 0.6rem 0.8rem;
-}
-
 .recovery-key {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 1.15rem;
+  margin: 12px 0;
+  font-family: var(--mono);
+  font-size: 16px;
   letter-spacing: 0.04em;
   word-break: break-all;
   user-select: all;
-  margin: 0.75rem 0;
 }
 
 .facts {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.2rem 1rem;
-  margin: 0.75rem 0;
+  gap: 4px 16px;
+  margin: 12px 0;
 }
 
 .facts dt {
-  color: var(--muted);
+  color: var(--text-secondary);
 }
 
 .facts dd {
   margin: 0;
   word-break: break-all;
+}
+
+.not-built {
+  max-width: 72ch;
+  margin-top: 12px;
+}
+
+.not-built-covers {
+  margin: 12px 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.not-built .summary {
+  margin: 0;
 }

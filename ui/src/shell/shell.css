@@ -1,0 +1,591 @@
+/* The chrome of the window: top bar, stage rail, module panel, context bar
+   and command bar. This is the layout Windows uses; platform/mac.css moves
+   the top bar across the full width to sit under the traffic lights. */
+
+.app {
+  display: grid;
+  grid-template-columns: 56px 200px minmax(0, 1fr);
+  grid-template-rows: 48px 36px minmax(0, 1fr);
+  grid-template-areas:
+    "rail modules topbar"
+    "rail modules context"
+    "rail modules work";
+  height: 100vh;
+}
+
+.app-no-modules {
+  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-areas:
+    "rail topbar"
+    "rail context"
+    "rail work";
+}
+
+.icon {
+  flex: none;
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 5px;
+  border: var(--hair) solid var(--border-strong);
+  border-radius: var(--radius-small);
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  opacity: 1;
+}
+
+/* ---- Top bar ---- */
+
+.topbar {
+  grid-area: topbar;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: var(--hair) solid var(--border);
+  background: var(--surface);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.topbar-space {
+  flex: 1 1 0;
+  align-self: stretch;
+}
+
+.switcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  max-width: 260px;
+  padding: 0 8px 0 4px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.switcher-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-small);
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.switcher-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.search {
+  display: flex;
+  flex: 0 1 620px;
+  align-items: center;
+  gap: 8px;
+  min-width: 180px;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--canvas);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.search-words {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.icon-button[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+/* ---- Stage rail ---- */
+
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  border-right: var(--hair) solid var(--border);
+  background: var(--surface);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rail-logo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 48px;
+}
+
+.rail-logo-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+}
+
+.rail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 4px 0 8px;
+  list-style: none;
+}
+
+.rail-item-divided {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: var(--hair) solid var(--border);
+}
+
+.rail-button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.rail-button[aria-current="true"],
+.rail-button[aria-current="true"]:hover {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.rail-number {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font-family: var(--mono);
+  font-size: 9px;
+  opacity: 0.7;
+}
+
+.rail-label {
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+/* ---- Module panel ---- */
+
+.modules {
+  grid-area: modules;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: var(--hair) solid var(--border);
+  background: var(--surface);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.modules-head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-bottom: var(--hair) solid var(--border);
+}
+
+.eyebrow {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.modules-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.modules-summary {
+  margin: 0;
+  padding: 10px 12px 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.modules-list {
+  flex: 1;
+  margin: 0;
+  padding: 4px 8px 12px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.module {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+
+.module[aria-current="page"],
+.module[aria-current="page"]:hover {
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.module-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.module-unbuilt {
+  color: var(--text-muted);
+}
+
+.module-soon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--sunken);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+/* ---- Context bar ---- */
+
+.contextbar {
+  grid-area: context;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  overflow: hidden;
+  border-bottom: var(--hair) solid var(--border);
+  background: var(--canvas);
+  white-space: nowrap;
+}
+
+.context-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.context-chip-caution {
+  border-color: transparent;
+  background: var(--caution-tint);
+  color: var(--caution);
+}
+
+.context-label {
+  color: var(--text-muted);
+}
+
+.context-chip-caution .context-label {
+  color: inherit;
+}
+
+.context-value {
+  font-weight: 500;
+}
+
+.context-space {
+  flex: 1;
+}
+
+.context-note {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.context-note-positive {
+  color: var(--positive);
+}
+
+.context-note-caution {
+  color: var(--caution);
+}
+
+/* ---- Workspace ---- */
+
+.workspace {
+  grid-area: work;
+  min-width: 0;
+  overflow: auto;
+  background: var(--canvas);
+}
+
+.views {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: var(--hair) solid var(--border);
+  background: var(--surface);
+}
+
+.view {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.view:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text);
+}
+
+.view[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.view .keycap {
+  border-color: transparent;
+  opacity: 0.8;
+}
+
+/* ---- Command bar ---- */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  background: var(--scrim);
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 48px));
+  max-height: 64vh;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--radius-large);
+  background: var(--raised);
+  box-shadow: var(--overlay-shadow);
+  animation: palette-in var(--ease);
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.palette-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: var(--hair) solid var(--border);
+  color: var(--text-muted);
+}
+
+.palette-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+}
+
+.palette-input:focus-visible {
+  outline: none;
+}
+
+.segmented {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+
+.segment {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.segment[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 var(--hair) var(--border);
+}
+
+.palette-results {
+  flex: 1;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+}
+
+.palette-row-current {
+  background: var(--accent-tint);
+}
+
+.palette-label {
+  font-weight: 500;
+}
+
+.palette-where {
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--text-muted);
+}
+
+.palette-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px;
+  border-top: var(--hair) solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* A display wider than a laptop's gets room, not stretched tables: the
+   module panel widens and the page keeps a readable measure. */
+@media (min-width: 2200px) {
+  .app {
+    grid-template-columns: 56px 240px minmax(0, 1fr);
+  }
+
+  .app-no-modules {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .screen {
+    max-width: 1920px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .views,
+  .contextbar {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}

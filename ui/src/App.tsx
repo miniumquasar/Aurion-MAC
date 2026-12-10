@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 
 import { AccountsScreen } from "./AccountsScreen";
 import { AgedListScreen } from "./AgedListScreen";
@@ -29,6 +29,9 @@ import { SalesInvoiceScreen } from "./SalesInvoiceScreen";
 import { SelfcheckScreen } from "./SelfcheckScreen";
 import { SlicesScreen } from "./SlicesScreen";
 import { ReturnScreen } from "./ReturnScreen";
+import { findModule, placeOf, stagesFor } from "./shell/nav";
+import { NotBuilt } from "./shell/NotBuilt";
+import { Shell } from "./shell/Shell";
 import { StatutoryScreen } from "./StatutoryScreen";
 import { useAppState } from "./session";
 import { StatementScreen } from "./StatementScreen";
@@ -92,55 +95,6 @@ export type DrillRequest = {
 
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
-type Entry = { screen: Exclude<Screen, "postings">; label: string; key: string };
-
-// The Posting list is reached by opening a cell, so it has no entry here.
-// The ledger screens exist only while a vault is open; the vault screens
-// are what a window with no vault offers.
-const LEDGER_SCREENS: Entry[] = [
-  { screen: "accounts", label: "Accounts", key: "1" },
-  { screen: "journal", label: "Journal entry", key: "2" },
-  { screen: "contacts", label: "Contacts", key: "C" },
-  { screen: "tax_codes", label: "Tax codes", key: "T" },
-  { screen: "sales_invoice", label: "Sales invoice", key: "I" },
-  { screen: "supplier_bill", label: "Supplier bill", key: "B" },
-  { screen: "payables", label: "Payables", key: "P" },
-  { screen: "receipts", label: "Receipt and payment", key: "R" },
-  { screen: "receivables", label: "Receivables", key: "V" },
-  { screen: "aged_receivables", label: "Aged receivables", key: "A" },
-  { screen: "aged_payables", label: "Aged payables", key: "D" },
-  { screen: "bank_document", label: "Bank spend and receive", key: "K" },
-  { screen: "bank_transfer", label: "Bank transfer", key: "F" },
-  { screen: "bank_import", label: "Bank import", key: "M" },
-  { screen: "batch_coding", label: "Batch coding", key: "Q" },
-  { screen: "reconcile", label: "Reconcile", key: "E" },
-  { screen: "opening_balances", label: "Opening balances", key: "O" },
-  { screen: "tracking", label: "Tracking", key: "X" },
-  { screen: "attachments", label: "Attachments", key: "Z" },
-  { screen: "trial_balance", label: "Trial balance", key: "3" },
-  { screen: "profit_and_loss", label: "Profit and loss", key: "5" },
-  { screen: "balance_sheet", label: "Balance sheet", key: "6" },
-  { screen: "periods", label: "Periods and lock", key: "L" },
-  { screen: "statutory", label: "Statutory periods", key: "S" },
-  { screen: "return", label: "VAT return draft", key: "H" },
-  { screen: "slices", label: "Management slices", key: "G" },
-  { screen: "year_end", label: "Year-end close", key: "Y" },
-  { screen: "close", label: "Close", key: "W" },
-  { screen: "proposals", label: "Proposals", key: "0" },
-  { screen: "ratios", label: "Ratios", key: "-" },
-  { screen: "charts", label: "Charts", key: "=" },
-  { screen: "users", label: "Users", key: "U" },
-];
-const START_SCREENS: Entry[] = [
-  { screen: "create_vault", label: "Create vault", key: "7" },
-  { screen: "open_vault", label: "Open vault", key: "8" },
-];
-const COMMON_SCREENS: Entry[] = [
-  { screen: "library", label: "Library", key: "J" },
-  { screen: "packs", label: "Packs and rates", key: "N" },
-  { screen: "vault", label: "Backup and restore", key: "9" },
-  { screen: "selfcheck", label: "Self-check", key: "4" },
-];
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
 const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "ratios", "charts", "users", "postings"];
 
@@ -191,11 +145,13 @@ export function titleId(screen: Screen): string {
   return `title-${screen}`;
 }
 
-// The window: a navigation bar and the screens. Every screen stays
-// mounted, so a half-typed journal and its idempotency key survive a
-// switch; the inactive ones are hidden.
+const UNBUILT_TITLE = "title-unbuilt";
+
+// The window: the shell and the screens. Every screen stays mounted, so a
+// half-typed journal and its idempotency key survive a switch; the inactive
+// ones are hidden.
 export function App() {
-  const { session } = useAppState();
+  const { session, openPath } = useAppState();
   const sessionId = session?.session_id;
   const [screen, setScreen] = useState<Screen>("open_vault");
   const [switches, setSwitches] = useState(0);
@@ -204,8 +160,17 @@ export function App() {
   // Posting list hands the person back to the cell they opened.
   const [refocus, setRefocus] = useState<string | undefined>(undefined);
 
+  // The module with no engine whose page is shown in place of a screen.
+  const [unbuilt, setUnbuilt] = useState<{ stageId: string; moduleId: string } | undefined>(undefined);
+
   const show = useCallback((next: Screen) => {
+    setUnbuilt(undefined);
     setScreen(next);
+    setSwitches((count) => count + 1);
+  }, []);
+
+  const showModule = useCallback((stageId: string, moduleId: string) => {
+    setUnbuilt({ stageId, moduleId });
     setSwitches((count) => count + 1);
   }, []);
 
@@ -229,6 +194,7 @@ export function App() {
   // vault that was open.
   useEffect(() => {
     setDrill(undefined);
+    setUnbuilt(undefined);
     if (sessionId !== undefined && PRE_SESSION.includes(screen)) {
       show("accounts");
     } else if (sessionId === undefined && NEEDS_SESSION.includes(screen)) {
@@ -242,9 +208,9 @@ export function App() {
   // next Tab starts inside that screen.
   useEffect(() => {
     if (switches > 0) {
-      document.getElementById(titleId(screen))?.focus();
+      document.getElementById(unbuilt === undefined ? titleId(screen) : UNBUILT_TITLE)?.focus();
     }
-  }, [screen, switches]);
+  }, [screen, switches, unbuilt]);
 
   const openDrill = useCallback(
     (request: DrillRequest) => {
@@ -269,96 +235,96 @@ export function App() {
     }
   }, [refocus, screen]);
 
-  const entries = [...(sessionId === undefined ? START_SCREENS : LEDGER_SCREENS), ...COMMON_SCREENS];
+  const stages = useMemo(() => stagesFor(sessionId !== undefined), [sessionId]);
+  const unbuiltPlace = unbuilt === undefined ? undefined : findModule(stages, unbuilt.stageId, unbuilt.moduleId);
+  // The Posting list belongs to the screen whose cell opened it.
+  const place = unbuiltPlace ?? placeOf(stages, screen === "postings" && drill !== undefined ? drill.back : screen);
+  // While the page of an unbuilt module is up, no screen is the active one.
+  const on = (candidate: Screen) => unbuiltPlace === undefined && screen === candidate;
   return (
-    <>
-      <nav className="nav" aria-label="Screens">
-        <ul>
-          {entries.map((entry) => (
-            <li key={entry.screen}>
-              <button
-                type="button"
-                aria-current={entry.screen === screen ? "page" : undefined}
-                aria-keyshortcuts={`Alt+${entry.key}`}
-                onClick={() => show(entry.screen)}
-              >
-                {entry.label} <kbd>Alt+{entry.key}</kbd>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+    <Shell
+      stages={stages}
+      place={place}
+      screen={screen}
+      onScreenPage={unbuiltPlace === undefined}
+      session={session}
+      vaultPath={openPath}
+      moves={switches}
+      onScreen={show}
+      onModule={showModule}
+    >
+      {unbuiltPlace === undefined ? null : <NotBuilt place={unbuiltPlace} titleId={UNBUILT_TITLE} />}
       {sessionId === undefined ? (
         <>
-          <CreateVaultScreen active={screen === "create_vault"} titleId={titleId("create_vault")} />
-          <OpenVaultScreen active={screen === "open_vault"} titleId={titleId("open_vault")} />
+          <CreateVaultScreen active={on("create_vault")} titleId={titleId("create_vault")} />
+          <OpenVaultScreen active={on("open_vault")} titleId={titleId("open_vault")} />
         </>
       ) : (
         // A new session remounts every ledger screen: none keeps what it
         // read from another vault.
         <Fragment key={sessionId}>
-          <AccountsScreen active={screen === "accounts"} titleId={titleId("accounts")} />
-          <JournalScreen active={screen === "journal"} titleId={titleId("journal")} />
-          <ContactsScreen active={screen === "contacts"} titleId={titleId("contacts")} />
-          <TaxCodesScreen active={screen === "tax_codes"} titleId={titleId("tax_codes")} />
-          <SalesInvoiceScreen active={screen === "sales_invoice"} titleId={titleId("sales_invoice")} />
-          <SupplierBillScreen active={screen === "supplier_bill"} titleId={titleId("supplier_bill")} />
-          <PayablesScreen active={screen === "payables"} titleId={titleId("payables")} />
-          <ReceiptScreen active={screen === "receipts"} titleId={titleId("receipts")} />
-          <ReceivablesScreen active={screen === "receivables"} titleId={titleId("receivables")} />
+          <AccountsScreen active={on("accounts")} titleId={titleId("accounts")} />
+          <JournalScreen active={on("journal")} titleId={titleId("journal")} />
+          <ContactsScreen active={on("contacts")} titleId={titleId("contacts")} />
+          <TaxCodesScreen active={on("tax_codes")} titleId={titleId("tax_codes")} />
+          <SalesInvoiceScreen active={on("sales_invoice")} titleId={titleId("sales_invoice")} />
+          <SupplierBillScreen active={on("supplier_bill")} titleId={titleId("supplier_bill")} />
+          <PayablesScreen active={on("payables")} titleId={titleId("payables")} />
+          <ReceiptScreen active={on("receipts")} titleId={titleId("receipts")} />
+          <ReceivablesScreen active={on("receivables")} titleId={titleId("receivables")} />
           <AgedListScreen
             side="receivable"
             screen="aged_receivables"
-            active={screen === "aged_receivables"}
+            active={on("aged_receivables")}
             titleId={titleId("aged_receivables")}
             onDrill={openDrill}
           />
           <AgedListScreen
             side="payable"
             screen="aged_payables"
-            active={screen === "aged_payables"}
+            active={on("aged_payables")}
             titleId={titleId("aged_payables")}
             onDrill={openDrill}
           />
-          <BankDocumentScreen active={screen === "bank_document"} titleId={titleId("bank_document")} />
-          <BankTransferScreen active={screen === "bank_transfer"} titleId={titleId("bank_transfer")} />
-          <BankImportScreen active={screen === "bank_import"} titleId={titleId("bank_import")} />
-          <BatchCodingScreen active={screen === "batch_coding"} titleId={titleId("batch_coding")} />
-          <ReconcileScreen active={screen === "reconcile"} titleId={titleId("reconcile")} />
-          <OpeningBalanceScreen active={screen === "opening_balances"} titleId={titleId("opening_balances")} />
-          <TrackingScreen active={screen === "tracking"} titleId={titleId("tracking")} />
-          <AttachmentsScreen active={screen === "attachments"} titleId={titleId("attachments")} />
-          <TrialBalanceScreen active={screen === "trial_balance"} titleId={titleId("trial_balance")} onDrill={openDrill} />
+          <BankDocumentScreen active={on("bank_document")} titleId={titleId("bank_document")} />
+          <BankTransferScreen active={on("bank_transfer")} titleId={titleId("bank_transfer")} />
+          <BankImportScreen active={on("bank_import")} titleId={titleId("bank_import")} />
+          <BatchCodingScreen active={on("batch_coding")} titleId={titleId("batch_coding")} />
+          <ReconcileScreen active={on("reconcile")} titleId={titleId("reconcile")} />
+          <OpeningBalanceScreen active={on("opening_balances")} titleId={titleId("opening_balances")} />
+          <TrackingScreen active={on("tracking")} titleId={titleId("tracking")} />
+          <AttachmentsScreen active={on("attachments")} titleId={titleId("attachments")} />
+          <TrialBalanceScreen active={on("trial_balance")} titleId={titleId("trial_balance")} onDrill={openDrill} />
           <StatementScreen
             kind="profit_and_loss"
-            active={screen === "profit_and_loss"}
+            active={on("profit_and_loss")}
             titleId={titleId("profit_and_loss")}
             onDrill={openDrill}
           />
           <StatementScreen
             kind="balance_sheet"
-            active={screen === "balance_sheet"}
+            active={on("balance_sheet")}
             titleId={titleId("balance_sheet")}
             onDrill={openDrill}
           />
-          <PeriodsScreen active={screen === "periods"} titleId={titleId("periods")} />
-          <StatutoryScreen active={screen === "statutory"} titleId={titleId("statutory")} />
-          <ReturnScreen active={screen === "return"} titleId={titleId("return")} />
-          <SlicesScreen active={screen === "slices"} titleId={titleId("slices")} />
-          <YearEndScreen active={screen === "year_end"} titleId={titleId("year_end")} />
-          <CloseScreen active={screen === "close"} titleId={titleId("close")} />
-          <ProposalsScreen active={screen === "proposals"} titleId={titleId("proposals")} />
-          <RatiosScreen active={screen === "ratios"} titleId={titleId("ratios")} />
-          <ChartsScreen active={screen === "charts"} titleId={titleId("charts")} />
-          <UsersScreen active={screen === "users"} titleId={titleId("users")} />
-          <PostingListScreen active={screen === "postings"} titleId={titleId("postings")} drill={drill} onBack={closeDrill} />
+          <PeriodsScreen active={on("periods")} titleId={titleId("periods")} />
+          <StatutoryScreen active={on("statutory")} titleId={titleId("statutory")} />
+          <ReturnScreen active={on("return")} titleId={titleId("return")} />
+          <SlicesScreen active={on("slices")} titleId={titleId("slices")} />
+          <YearEndScreen active={on("year_end")} titleId={titleId("year_end")} />
+          <CloseScreen active={on("close")} titleId={titleId("close")} />
+          <ProposalsScreen active={on("proposals")} titleId={titleId("proposals")} />
+          <RatiosScreen active={on("ratios")} titleId={titleId("ratios")} />
+          <ChartsScreen active={on("charts")} titleId={titleId("charts")} />
+          <UsersScreen active={on("users")} titleId={titleId("users")} />
+          <PostingListScreen active={on("postings")} titleId={titleId("postings")} drill={drill} onBack={closeDrill} />
         </Fragment>
       )}
-      <PacksScreen key={sessionId ?? "no-vault"} active={screen === "packs"} titleId={titleId("packs")} />
-      <LibraryScreen active={screen === "library"} titleId={titleId("library")} onNavigate={show} />
-      <VaultScreen active={screen === "vault"} titleId={titleId("vault")} onNavigate={show} />
-      <SelfcheckScreen active={screen === "selfcheck"} titleId={titleId("selfcheck")} />
-    </>
+      <PacksScreen key={sessionId ?? "no-vault"} active={on("packs")} titleId={titleId("packs")} />
+      <LibraryScreen active={on("library")} titleId={titleId("library")} onNavigate={show} />
+      <VaultScreen active={on("vault")} titleId={titleId("vault")} onNavigate={show} />
+      <SelfcheckScreen active={on("selfcheck")} titleId={titleId("selfcheck")} />
+    </Shell>
   );
 }
 

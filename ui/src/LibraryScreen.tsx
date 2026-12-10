@@ -7,7 +7,7 @@ import { closeText } from "./closeText";
 import type { VaultEntry } from "./generated/VaultEntry";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
-import { setPendingRestore, setSession, useAppState } from "./session";
+import { setOpenPath, setPendingRestore, setSession, useAppState } from "./session";
 
 type LibraryProps = ScreenProps & { onNavigate: (screen: Screen) => void };
 
@@ -98,6 +98,7 @@ export function LibraryScreen({ active, titleId, onNavigate }: LibraryProps) {
         return;
       }
       setSecret("");
+      setOpenPath(path.trim());
       setSession(reply.value);
       setNotice({ kind: "done", text: `Opened ${path.trim()}. ${told ?? ""}`.trim() });
       onNavigate("library");

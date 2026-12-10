@@ -7,7 +7,7 @@ import type { NewVaultSession } from "./generated/NewVaultSession";
 import type { PackView } from "./generated/PackView";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
-import { setSession } from "./session";
+import { setOpenPath, setSession } from "./session";
 
 // The currencies the kernel compiles (the codes of S00). The kernel refuses
 // any other with UnknownCurrency.
@@ -103,6 +103,7 @@ export function CreateVaultScreen({ active, titleId }: ScreenProps) {
 
   const enter = () => {
     if (created !== undefined) {
+      setOpenPath(path.trim());
       setSession(created.session);
       setCreated(undefined);
     }

@@ -21,7 +21,19 @@ const STATUS_CLASS: Record<SelfcheckStatus, string> = {
 export function SelfcheckScreen({ active, titleId }: ScreenProps) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
 
+  // The checks take the kernel many seconds, so they run when the screen is
+  // first opened, not while the window is starting.
+  const [opened, setOpened] = useState(false);
   useEffect(() => {
+    if (active) {
+      setOpened(true);
+    }
+  }, [active]);
+
+  useEffect(() => {
+    if (!opened) {
+      return;
+    }
     let current = true;
     send({ command: "selfcheck", args: {} }, "selfcheck_report").then((reply) => {
       if (current) {
@@ -31,7 +43,7 @@ export function SelfcheckScreen({ active, titleId }: ScreenProps) {
     return () => {
       current = false;
     };
-  }, []);
+  }, [opened]);
 
   return (
     <main className="screen" hidden={!active}>

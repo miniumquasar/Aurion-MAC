@@ -5,7 +5,7 @@ import type { ScreenProps } from "./App";
 import { send } from "./channel";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
-import { setSession, useAppState } from "./session";
+import { setOpenPath, setSession, useAppState } from "./session";
 
 type Kind = "passphrase" | "recovery_key";
 
@@ -51,6 +51,7 @@ export function OpenVaultScreen({ active, titleId }: ScreenProps) {
     }
     setSecret("");
     setNotice(NO_NOTICE);
+    setOpenPath(path.trim());
     setSession(reply.value);
   };
 

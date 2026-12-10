@@ -1,0 +1,122 @@
+/* macOS only. The window has no title bar of its own: the top bar is the
+   title bar, runs the full width and leaves room for the traffic lights. */
+
+:root[data-platform="mac"] {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --ease: 160ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-platform="mac"] {
+    --ease: 0ms;
+  }
+}
+
+/* A Retina panel draws a true hairline; a 1x display keeps one pixel. */
+@media (min-resolution: 2dppx) {
+  :root[data-platform="mac"] {
+    --hair: 0.5px;
+    --border: var(--border-strong);
+  }
+}
+
+[data-platform="mac"] .app {
+  grid-template-areas:
+    "topbar topbar topbar"
+    "rail modules context"
+    "rail modules work";
+}
+
+[data-platform="mac"] .app-no-modules {
+  grid-template-areas:
+    "topbar topbar"
+    "rail context"
+    "rail work";
+}
+
+/* shortcut: the inset stays in full screen, where the traffic lights hide;
+   read the window's full-screen state when that gap matters. */
+[data-platform="mac"] .topbar {
+  padding-left: 84px;
+}
+
+[data-platform="mac"] .rail-logo {
+  display: none;
+}
+
+[data-platform="mac"] .rail-list {
+  padding-top: 8px;
+}
+
+/* Mac controls do not turn the pointer into a hand. */
+[data-platform="mac"] button,
+[data-platform="mac"] .palette-row {
+  cursor: default;
+}
+
+/* The focus ring of the system: a soft halo in the accent colour. */
+[data-platform="mac"] :focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 1px;
+}
+
+[data-platform="mac"] input:focus-visible,
+[data-platform="mac"] select:focus-visible {
+  outline-offset: 0;
+}
+
+[data-platform="mac"] .palette-input:focus-visible,
+[data-platform="mac"] h1:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* A window that is not the front one quiets its chrome, as Mac windows do. */
+[data-platform="mac"][data-window="inactive"] .topbar > *,
+[data-platform="mac"][data-window="inactive"] .rail,
+[data-platform="mac"][data-window="inactive"] .modules {
+  opacity: 0.6;
+}
+
+[data-platform="mac"] .topbar > *,
+[data-platform="mac"] .rail,
+[data-platform="mac"] .modules {
+  transition: opacity var(--ease);
+}
+
+/* Overlays sit on blurred glass. */
+[data-platform="mac"] .scrim {
+  background: color-mix(in srgb, var(--scrim) 55%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+[data-platform="mac"] .palette {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--raised) 86%, transparent);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  box-shadow:
+    0 0 0 var(--hair) var(--border-strong),
+    0 24px 60px rgba(0, 0, 0, 0.28);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-platform="mac"] .scrim {
+    background: var(--scrim);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  [data-platform="mac"] .palette {
+    background: var(--raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+[data-platform="mac"] .view,
+[data-platform="mac"] .module,
+[data-platform="mac"] .rail-button {
+  -webkit-tap-highlight-color: transparent;
+}

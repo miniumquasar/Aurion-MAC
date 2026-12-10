@@ -1,0 +1,51 @@
+/* Windows only. The system draws the title bar; the shell sits under it with
+   the stage rail running the full height, as the design draws it. */
+
+:root[data-platform="windows"] {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  --ease: 140ms cubic-bezier(0, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-platform="windows"] {
+    --ease: 0ms;
+  }
+}
+
+[data-platform="windows"] button,
+[data-platform="windows"] .palette-row {
+  cursor: pointer;
+}
+
+[data-platform="windows"] button:disabled {
+  cursor: default;
+}
+
+/* The Windows focus rectangle: a solid two-pixel ring in the text colour. */
+[data-platform="windows"] :focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+[data-platform="windows"] .palette-input:focus-visible {
+  outline: none;
+}
+
+/* Thin scroll bars that keep out of the grid's way. */
+[data-platform="windows"] * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* High contrast mode keeps the system's own colours and still shows where
+   the current stage, module and view are. */
+@media (forced-colors: active) {
+  [data-platform="windows"] .rail-button[aria-current="true"],
+  [data-platform="windows"] .module[aria-current="page"],
+  [data-platform="windows"] .view[aria-current="page"],
+  [data-platform="windows"] .palette-row-current {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

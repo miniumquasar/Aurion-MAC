@@ -11,6 +11,7 @@ import { CloseScreen } from "./CloseScreen";
 import { ContactsScreen } from "./ContactsScreen";
 import { CreateVaultScreen } from "./CreateVaultScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
+import { HomeScreen } from "./HomeScreen";
 import { JournalScreen } from "./JournalScreen";
 import { LibraryScreen } from "./LibraryScreen";
 import { OpenVaultScreen } from "./OpenVaultScreen";
@@ -73,6 +74,7 @@ export type Screen =
   | "year_end"
   | "close"
   | "proposals"
+  | "home"
   | "ratios"
   | "charts"
   | "users"
@@ -96,7 +98,7 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "ratios", "charts", "users", "postings"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings"];
 
 // Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J and Alt+N by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
@@ -135,6 +137,7 @@ const BY_KEY_CODE: Record<string, Screen> = {
   KeyY: "year_end",
   KeyW: "close",
   Digit0: "proposals",
+  Backquote: "home",
   Minus: "ratios",
   Equal: "charts",
   KeyU: "users",
@@ -196,7 +199,7 @@ export function App() {
     setDrill(undefined);
     setUnbuilt(undefined);
     if (sessionId !== undefined && PRE_SESSION.includes(screen)) {
-      show("accounts");
+      show("home");
     } else if (sessionId === undefined && NEEDS_SESSION.includes(screen)) {
       show("open_vault");
     }
@@ -313,6 +316,7 @@ export function App() {
           <SlicesScreen active={on("slices")} titleId={titleId("slices")} />
           <YearEndScreen active={on("year_end")} titleId={titleId("year_end")} />
           <CloseScreen active={on("close")} titleId={titleId("close")} />
+          <HomeScreen active={on("home")} titleId={titleId("home")} onNavigate={show} />
           <ProposalsScreen active={on("proposals")} titleId={titleId("proposals")} />
           <RatiosScreen active={on("ratios")} titleId={titleId("ratios")} />
           <ChartsScreen active={on("charts")} titleId={titleId("charts")} />

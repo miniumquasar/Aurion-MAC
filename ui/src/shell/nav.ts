@@ -213,7 +213,7 @@ const INBOX: Stage = {
   label: "Inbox",
   icon: "inbox",
   summary: "Prepared work waiting for a person",
-  modules: [{ id: "needs_you", label: "Needs you", views: [{ screen: "proposals", label: "Proposals", key: "0" }] }],
+  modules: [{ id: "needs_you", label: "Needs you", views: [{ screen: "home", label: "Home", key: "`" }, { screen: "proposals", label: "Proposals", key: "0" }] }],
 };
 
 const CLIENTS: Stage = {

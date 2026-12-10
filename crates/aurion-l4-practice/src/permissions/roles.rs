@@ -65,6 +65,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListMatchProposals
         | C::ListSkills
         | C::ListRecurringJournals
+        | C::BudgetAgainstActual
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
@@ -76,6 +77,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::RestoreVault => EVERY_USER,
         // Any human with posting rights (D-157), and a backup (D-174).
         C::SaveAccount
+        | C::SaveBudget
         | C::SaveManualJournalDraft
         | C::RunRecurringJournals
         | C::PostManualJournal

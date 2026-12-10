@@ -20,12 +20,17 @@ use ts_rs::TS;
 
 use crate::proposal::{Proposal, ProposalError, ProposalPayload};
 
+mod budgets;
 mod classify;
 mod match_commands;
 mod matches;
 mod recurring;
 mod skills;
 
+pub use self::budgets::{
+    BudgetAgainstActualArgs, BudgetFigures, BudgetReportView, BudgetRow, BudgetSavedView,
+    BudgetVerdict, SaveBudgetArgs, budget_against_actual, register_budgets, save_budget,
+};
 pub use self::match_commands::{
     ApproveMatchArgs, ListMatchProposalsArgs, MatchApprovedView, MatchProposalList,
     MatchesProposedView, ProposeFromMatchesArgs, register_matches,

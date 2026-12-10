@@ -271,6 +271,10 @@ pub enum CommandName {
     RunRecurringJournals,
     /// Lists one page of the audit chain, newest first, with the chain check.
     ListAuditEvents,
+    /// Saves the months of one account in the budget of a fiscal year, as a new version.
+    SaveBudget,
+    /// Sets the budget of a fiscal year against the profit and loss, through a month.
+    BudgetAgainstActual,
 }
 
 impl CommandName {
@@ -387,6 +391,8 @@ impl CommandName {
         CommandName::ListRecurringJournals,
         CommandName::RunRecurringJournals,
         CommandName::ListAuditEvents,
+        CommandName::SaveBudget,
+        CommandName::BudgetAgainstActual,
     ];
 
     /// The name as it is written on the channel.
@@ -503,6 +509,8 @@ impl CommandName {
             CommandName::ListRecurringJournals => "list_recurring_journals",
             CommandName::RunRecurringJournals => "run_recurring_journals",
             CommandName::ListAuditEvents => "list_audit_events",
+            CommandName::SaveBudget => "save_budget",
+            CommandName::BudgetAgainstActual => "budget_against_actual",
         }
     }
 
@@ -625,6 +633,8 @@ impl CommandName {
             | CommandName::ListRecurringJournals
             | CommandName::RunRecurringJournals
             | CommandName::ListAuditEvents
+            | CommandName::SaveBudget
+            | CommandName::BudgetAgainstActual
             | CommandName::ReproduceDocument => None,
         }
     }

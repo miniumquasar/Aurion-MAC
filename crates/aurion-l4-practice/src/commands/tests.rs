@@ -404,6 +404,8 @@ fn command_names_are_the_closed_list_of_s09() {
             "list_recurring_journals",
             "run_recurring_journals",
             "list_audit_events",
+            "save_budget",
+            "budget_against_actual",
         ]
     );
     for name in CommandName::ALL {
@@ -481,6 +483,8 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveRecurringJournal
                 | CommandName::ListRecurringJournals
                 | CommandName::RunRecurringJournals
+                | CommandName::SaveBudget
+                | CommandName::BudgetAgainstActual
         ) {
             continue;
         }

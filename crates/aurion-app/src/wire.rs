@@ -330,6 +330,10 @@ pub enum CommandArgs {
     RunRecurringJournals(aurion_l5_review::matcher::RunRecurringJournalsArgs),
     /// Lists one page of the audit chain, newest first.
     ListAuditEvents(ListAuditEventsArgs),
+    /// Saves the months of one account in the budget of a fiscal year.
+    SaveBudget(aurion_l5_review::matcher::SaveBudgetArgs),
+    /// Sets the budget of a fiscal year against the profit and loss.
+    BudgetAgainstActual(aurion_l5_review::matcher::BudgetAgainstActualArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -540,6 +544,10 @@ pub enum CommandResult {
     RecurringRun(aurion_l5_review::matcher::RecurringRunView),
     /// The answer of `list_audit_events`.
     AuditLog(AuditLogView),
+    /// The answer of `save_budget`.
+    BudgetSaved(aurion_l5_review::matcher::BudgetSavedView),
+    /// The answer of `budget_against_actual`.
+    BudgetReport(aurion_l5_review::matcher::BudgetReportView),
 }
 
 /// The five account types.
@@ -1747,6 +1755,8 @@ impl CommandArgs {
             CommandArgs::ListRecurringJournals(_) => CommandName::ListRecurringJournals,
             CommandArgs::RunRecurringJournals(_) => CommandName::RunRecurringJournals,
             CommandArgs::ListAuditEvents(_) => CommandName::ListAuditEvents,
+            CommandArgs::SaveBudget(_) => CommandName::SaveBudget,
+            CommandArgs::BudgetAgainstActual(_) => CommandName::BudgetAgainstActual,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1900,6 +1910,8 @@ impl CommandArgs {
             CommandArgs::ListRecurringJournals(request) => payload(&request)?,
             CommandArgs::RunRecurringJournals(request) => payload(&request)?,
             CommandArgs::ListAuditEvents(request) => payload(&request)?,
+            CommandArgs::SaveBudget(request) => payload(&request)?,
+            CommandArgs::BudgetAgainstActual(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2156,6 +2168,8 @@ impl CommandResult {
             ),
             CommandName::RunRecurringJournals => CommandResult::RecurringRun(read(outcome)?),
             CommandName::ListAuditEvents => CommandResult::AuditLog(read(outcome)?),
+            CommandName::SaveBudget => CommandResult::BudgetSaved(read(outcome)?),
+            CommandName::BudgetAgainstActual => CommandResult::BudgetReport(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

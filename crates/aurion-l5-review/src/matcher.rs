@@ -40,6 +40,7 @@ mod register_of_models;
 mod returns;
 mod revenue;
 mod scenarios;
+mod shareholder_returns;
 mod skills;
 mod treasury;
 mod valuation;
@@ -138,6 +139,11 @@ pub use self::scenarios::{
     ForecastVersionRef, ListScenariosArgs, SaveScenarioArgs, ScenarioColumn, ScenarioComparison,
     ScenarioFigures, ScenarioOverride, ScenarioView, ScenariosView, compare_scenarios,
     forecast_accuracy, list_scenarios, register_scenarios, save_scenario,
+};
+pub use self::shareholder_returns::{
+    DistributableMapRecord, DividendRunView, PrepareDividendArgs, SaveDistributableMapArgs,
+    SaveShareholderReturnArgs, ShareholderReturnKind, ShareholderReturnView, ShareholderReturnsArgs,
+    ShareholderReturnsView, register_shareholder_returns,
 };
 pub use self::skills::{
     ListSkillsArgs, ProposeFromSkillsArgs, SaveSkillArgs, SkillContradiction, SkillCoverage,

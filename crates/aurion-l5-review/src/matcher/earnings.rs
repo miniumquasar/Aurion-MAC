@@ -103,7 +103,7 @@ pub fn stored_earnings_map(
 }
 
 /// The accounts of one input, checked and in id order.
-fn chosen(
+pub(super) fn chosen(
     texts: &[String],
     wanted: AccountType,
     accounts: &[Account],

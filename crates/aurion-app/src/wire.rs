@@ -438,6 +438,14 @@ pub enum CommandArgs {
     ListFairValues(aurion_l5_review::matcher::ListFairValuesArgs),
     /// Reports a measurement's remeasurement and, unless a dry run, makes its draft.
     PrepareRemeasurement(aurion_l5_review::matcher::PrepareRemeasurementArgs),
+    /// Saves the distributable reserves map as a new version.
+    SaveDistributableMap(aurion_l5_review::matcher::SaveDistributableMapArgs),
+    /// Saves a dividend or buy-back proposal as a new version.
+    SaveShareholderReturn(aurion_l5_review::matcher::SaveShareholderReturnArgs),
+    /// The distributable reserves as at a date, and every proposal with its check.
+    ShareholderReturns(aurion_l5_review::matcher::ShareholderReturnsArgs),
+    /// Checks a dividend proposal and, unless a dry run, makes its draft.
+    PrepareDividend(aurion_l5_review::matcher::PrepareDividendArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -744,6 +752,14 @@ pub enum CommandResult {
     FairValues(aurion_l5_review::matcher::FairValuesView),
     /// The answer of `prepare_remeasurement`.
     RemeasurementRun(Box<aurion_l5_review::matcher::RemeasurementRunView>),
+    /// The answer of `save_distributable_map`.
+    DistributableMapSaved(aurion_l5_review::matcher::DistributableMapRecord),
+    /// The answer of `save_shareholder_return`.
+    ShareholderReturn(Box<aurion_l5_review::matcher::ShareholderReturnView>),
+    /// The answer of `shareholder_returns`.
+    ShareholderReturns(aurion_l5_review::matcher::ShareholderReturnsView),
+    /// The answer of `prepare_dividend`.
+    DividendRun(Box<aurion_l5_review::matcher::DividendRunView>),
 }
 
 /// The five account types.
@@ -2005,6 +2021,10 @@ impl CommandArgs {
             CommandArgs::SaveFairValue(_) => CommandName::SaveFairValue,
             CommandArgs::ListFairValues(_) => CommandName::ListFairValues,
             CommandArgs::PrepareRemeasurement(_) => CommandName::PrepareRemeasurement,
+            CommandArgs::SaveDistributableMap(_) => CommandName::SaveDistributableMap,
+            CommandArgs::SaveShareholderReturn(_) => CommandName::SaveShareholderReturn,
+            CommandArgs::ShareholderReturns(_) => CommandName::ShareholderReturns,
+            CommandArgs::PrepareDividend(_) => CommandName::PrepareDividend,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2212,6 +2232,10 @@ impl CommandArgs {
             CommandArgs::SaveFairValue(request) => payload(&request)?,
             CommandArgs::ListFairValues(request) => payload(&request)?,
             CommandArgs::PrepareRemeasurement(request) => payload(&request)?,
+            CommandArgs::SaveDistributableMap(request) => payload(&request)?,
+            CommandArgs::SaveShareholderReturn(request) => payload(&request)?,
+            CommandArgs::ShareholderReturns(request) => payload(&request)?,
+            CommandArgs::PrepareDividend(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2535,6 +2559,14 @@ impl CommandResult {
             CommandName::PrepareRemeasurement => {
                 CommandResult::RemeasurementRun(Box::new(read(outcome)?))
             }
+            CommandName::SaveDistributableMap => {
+                CommandResult::DistributableMapSaved(read(outcome)?)
+            }
+            CommandName::SaveShareholderReturn => {
+                CommandResult::ShareholderReturn(Box::new(read(outcome)?))
+            }
+            CommandName::ShareholderReturns => CommandResult::ShareholderReturns(read(outcome)?),
+            CommandName::PrepareDividend => CommandResult::DividendRun(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

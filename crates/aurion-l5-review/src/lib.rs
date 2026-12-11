@@ -136,6 +136,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0050_l5_fair_value",
         include_str!("../migrations/0050_l5_fair_value.sql"),
     ),
+    (
+        51,
+        "0051_l5_shareholder_returns",
+        include_str!("../migrations/0051_l5_shareholder_returns.sql"),
+    ),
 ];
 
 /// The L5 migrations as the units `l0.vault_container.migrate` applies.
@@ -204,6 +209,7 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     matcher::register_model_reviews(commands)?;
     matcher::register_controls(commands)?;
     matcher::register_fair_value(commands)?;
+    matcher::register_shareholder_returns(commands)?;
     Ok(())
 }
 

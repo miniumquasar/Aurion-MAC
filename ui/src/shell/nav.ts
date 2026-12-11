@@ -204,7 +204,7 @@ const ALLOCATE: Stage = {
     { id: "pricing", label: "Pricing and margins", views: [], covers: "Price and margin by product and customer." },
     { id: "mergers", label: "Mergers and acquisitions", views: [], covers: "The earnings effect of a deal." },
     { id: "capital_structure", label: "Capital structure", views: [{ screen: "capital_structure", label: "Cost of capital" }] },
-    { id: "shareholder_returns", label: "Shareholder returns", views: [], covers: "Dividends and buy-backs against distributable reserves." },
+    { id: "shareholder_returns", label: "Shareholder returns", views: [{ screen: "shareholder_returns", label: "Dividends and buy-backs" }] },
   ],
 };
 

@@ -458,6 +458,10 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_fair_value",
             "list_fair_values",
             "prepare_remeasurement",
+            "save_distributable_map",
+            "save_shareholder_return",
+            "shareholder_returns",
+            "prepare_dividend",
         ]
     );
     for name in CommandName::ALL {
@@ -579,6 +583,10 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveFairValue
                 | CommandName::ListFairValues
                 | CommandName::PrepareRemeasurement
+                | CommandName::SaveDistributableMap
+                | CommandName::SaveShareholderReturn
+                | CommandName::ShareholderReturns
+                | CommandName::PrepareDividend
                 | CommandName::SaveCapitalStructure
                 | CommandName::CapitalStructure
                 | CommandName::ReturnsAndEva

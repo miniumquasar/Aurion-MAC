@@ -379,6 +379,14 @@ pub enum CommandName {
     ListFairValues,
     /// Reports a measurement's remeasurement and, unless a dry run, makes its draft.
     PrepareRemeasurement,
+    /// Saves the distributable reserves map as a new version.
+    SaveDistributableMap,
+    /// Saves a dividend or buy-back proposal as a new version.
+    SaveShareholderReturn,
+    /// The distributable reserves as at a date, and every proposal with its check.
+    ShareholderReturns,
+    /// Checks a dividend proposal and, unless a dry run, makes its draft.
+    PrepareDividend,
 }
 
 impl CommandName {
@@ -549,6 +557,10 @@ impl CommandName {
         CommandName::SaveFairValue,
         CommandName::ListFairValues,
         CommandName::PrepareRemeasurement,
+        CommandName::SaveDistributableMap,
+        CommandName::SaveShareholderReturn,
+        CommandName::ShareholderReturns,
+        CommandName::PrepareDividend,
     ];
 
     /// The name as it is written on the channel.
@@ -719,6 +731,10 @@ impl CommandName {
             CommandName::SaveFairValue => "save_fair_value",
             CommandName::ListFairValues => "list_fair_values",
             CommandName::PrepareRemeasurement => "prepare_remeasurement",
+            CommandName::SaveDistributableMap => "save_distributable_map",
+            CommandName::SaveShareholderReturn => "save_shareholder_return",
+            CommandName::ShareholderReturns => "shareholder_returns",
+            CommandName::PrepareDividend => "prepare_dividend",
         }
     }
 
@@ -895,6 +911,10 @@ impl CommandName {
             | CommandName::SaveFairValue
             | CommandName::ListFairValues
             | CommandName::PrepareRemeasurement
+            | CommandName::SaveDistributableMap
+            | CommandName::SaveShareholderReturn
+            | CommandName::ShareholderReturns
+            | CommandName::PrepareDividend
             | CommandName::ReproduceDocument => None,
         }
     }

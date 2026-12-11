@@ -34,6 +34,7 @@ mod journal_audit;
 mod match_commands;
 mod matches;
 mod recurring;
+mod register_of_models;
 mod returns;
 mod revenue;
 mod scenarios;
@@ -107,6 +108,11 @@ pub use self::returns::{
     CapitalStructureArgs, CapitalStructureRecord, CapitalStructureView, ReturnsArgs, ReturnsView,
     SaveCapitalStructureArgs, capital_structure, register_returns, returns_and_eva, rounded,
     save_capital_structure,
+};
+pub use self::register_of_models::{
+    ModelEntry, ModelKind, ModelRegisterArgs, ModelRegisterView, ModelReview, ModelReviewedView,
+    ModelStanding, ReviewModelArgs, ReviewOutcome, model_register, register_model_reviews,
+    review_model,
 };
 pub use self::revenue::{
     ListRevenueContractsArgs, ObligationArgs, PrepareRecognitionArgs, RecognitionDue,

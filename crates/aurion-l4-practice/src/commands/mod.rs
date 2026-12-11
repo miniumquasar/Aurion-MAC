@@ -359,6 +359,10 @@ pub enum CommandName {
     ListValuations,
     /// The value range of a valuation by method, with its assumptions.
     ValuationRange,
+    /// The saved models of every kind, each with its version, owner and review standing.
+    ModelRegister,
+    /// Records a person's review of the current version of a saved model.
+    ReviewModel,
 }
 
 impl CommandName {
@@ -519,6 +523,8 @@ impl CommandName {
         CommandName::SaveValuation,
         CommandName::ListValuations,
         CommandName::ValuationRange,
+        CommandName::ModelRegister,
+        CommandName::ReviewModel,
     ];
 
     /// The name as it is written on the channel.
@@ -679,6 +685,8 @@ impl CommandName {
             CommandName::SaveValuation => "save_valuation",
             CommandName::ListValuations => "list_valuations",
             CommandName::ValuationRange => "valuation_range",
+            CommandName::ModelRegister => "model_register",
+            CommandName::ReviewModel => "review_model",
         }
     }
 
@@ -845,6 +853,8 @@ impl CommandName {
             | CommandName::SaveValuation
             | CommandName::ListValuations
             | CommandName::ValuationRange
+            | CommandName::ModelRegister
+            | CommandName::ReviewModel
             | CommandName::ReproduceDocument => None,
         }
     }

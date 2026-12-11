@@ -67,6 +67,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::BoardPack
         | C::ListValuations
         | C::ValuationRange
+        | C::ModelRegister
         | C::CapitalStructure
         | C::ReturnsAndEva
         | C::TaxComputation
@@ -156,6 +157,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListAuditEvents
         | C::JournalAudit
         | C::ReviewAuditEntry
+        | C::ReviewModel
         | C::MarkBoardPackFinal
         | C::SaveSkill
         | C::SaveRecurringJournal

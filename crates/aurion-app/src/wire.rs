@@ -418,6 +418,10 @@ pub enum CommandArgs {
     ListValuations(aurion_l5_review::matcher::ListValuationsArgs),
     /// The value range of a valuation by method, with its assumptions.
     ValuationRange(aurion_l6_readmodels::valuation::ValuationRangeArgs),
+    /// The saved models of every kind, each with its version, owner and review standing.
+    ModelRegister(aurion_l5_review::matcher::ModelRegisterArgs),
+    /// Records a person's review of the current version of a saved model.
+    ReviewModel(aurion_l5_review::matcher::ReviewModelArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -710,6 +714,10 @@ pub enum CommandResult {
     Valuations(aurion_l5_review::matcher::ValuationsView),
     /// The answer of `valuation_range`.
     ValuationRange(Box<aurion_l6_readmodels::valuation::ValuationView>),
+    /// The answer of `model_register`.
+    ModelRegister(aurion_l5_review::matcher::ModelRegisterView),
+    /// The answer of `review_model`.
+    ModelReviewed(aurion_l5_review::matcher::ModelReviewedView),
 }
 
 /// The five account types.
@@ -1961,6 +1969,8 @@ impl CommandArgs {
             CommandArgs::SaveValuation(_) => CommandName::SaveValuation,
             CommandArgs::ListValuations(_) => CommandName::ListValuations,
             CommandArgs::ValuationRange(_) => CommandName::ValuationRange,
+            CommandArgs::ModelRegister(_) => CommandName::ModelRegister,
+            CommandArgs::ReviewModel(_) => CommandName::ReviewModel,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2158,6 +2168,8 @@ impl CommandArgs {
             CommandArgs::SaveValuation(request) => payload(&request)?,
             CommandArgs::ListValuations(request) => payload(&request)?,
             CommandArgs::ValuationRange(request) => payload(&request)?,
+            CommandArgs::ModelRegister(request) => payload(&request)?,
+            CommandArgs::ReviewModel(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2469,6 +2481,8 @@ impl CommandResult {
             CommandName::SaveValuation => CommandResult::ValuationSaved(read(outcome)?),
             CommandName::ListValuations => CommandResult::Valuations(read(outcome)?),
             CommandName::ValuationRange => CommandResult::ValuationRange(Box::new(read(outcome)?)),
+            CommandName::ModelRegister => CommandResult::ModelRegister(read(outcome)?),
+            CommandName::ReviewModel => CommandResult::ModelReviewed(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

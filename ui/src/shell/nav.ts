@@ -187,7 +187,7 @@ const MODEL: Stage = {
     { id: "market_risk", label: "Market risk", views: [], covers: "Currency and rate exposure." },
     { id: "valuation", label: "Valuation", views: [{ screen: "valuation", label: "Valuation range" }] },
     { id: "fair_value", label: "Fair value", views: [], covers: "Fair-value measurements, their level and their inputs." },
-    { id: "model_register", label: "Model register", views: [], covers: "Every model, its owner, its version and its last review." },
+    { id: "model_register", label: "Model register", views: [{ screen: "model_register", label: "Model register" }] },
   ],
 };
 

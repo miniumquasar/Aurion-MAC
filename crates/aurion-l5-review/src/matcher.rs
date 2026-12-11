@@ -29,6 +29,7 @@ mod controls;
 mod corporate_tax;
 mod credit_risk;
 mod earnings;
+mod fair_value;
 mod flux;
 mod forecast;
 mod journal_audit;
@@ -81,6 +82,11 @@ pub use self::credit_risk::{
 pub use self::earnings::{
     EarningsMapRecord, SaveEarningsMapArgs, register_earnings, save_earnings_map,
     stored_earnings_map,
+};
+pub use self::fair_value::{
+    FairValueInput, FairValueLevel, FairValueView, FairValuesView, Level3Reconciliation,
+    ListFairValuesArgs, PrepareRemeasurementArgs, RemeasurementRunView, SaveFairValueArgs,
+    register_fair_value,
 };
 pub use self::flux::{
     FluxExplanation, FluxExplanationSavedView, FluxPeriod, FluxReviewArgs, FluxReviewView, FluxRow,

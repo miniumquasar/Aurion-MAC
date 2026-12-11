@@ -10,7 +10,7 @@ import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
 // One of the two account choices in the page head.
-function AccountSelect({
+export function AccountSelect({
   label,
   accounts,
   value,

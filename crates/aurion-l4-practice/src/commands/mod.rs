@@ -373,6 +373,12 @@ pub enum CommandName {
     CertifyControls,
     /// Revenue, gross margin and contribution by tracking value over a range of dates.
     UnitEconomics,
+    /// Saves a fair value measurement as a new version.
+    SaveFairValue,
+    /// Lists the latest version of each fair value measurement, with its difference.
+    ListFairValues,
+    /// Reports a measurement's remeasurement and, unless a dry run, makes its draft.
+    PrepareRemeasurement,
 }
 
 impl CommandName {
@@ -540,6 +546,9 @@ impl CommandName {
         CommandName::RecordControlTest,
         CommandName::CertifyControls,
         CommandName::UnitEconomics,
+        CommandName::SaveFairValue,
+        CommandName::ListFairValues,
+        CommandName::PrepareRemeasurement,
     ];
 
     /// The name as it is written on the channel.
@@ -707,6 +716,9 @@ impl CommandName {
             CommandName::RecordControlTest => "record_control_test",
             CommandName::CertifyControls => "certify_controls",
             CommandName::UnitEconomics => "unit_economics",
+            CommandName::SaveFairValue => "save_fair_value",
+            CommandName::ListFairValues => "list_fair_values",
+            CommandName::PrepareRemeasurement => "prepare_remeasurement",
         }
     }
 
@@ -880,6 +892,9 @@ impl CommandName {
             | CommandName::RecordControlTest
             | CommandName::CertifyControls
             | CommandName::UnitEconomics
+            | CommandName::SaveFairValue
+            | CommandName::ListFairValues
+            | CommandName::PrepareRemeasurement
             | CommandName::ReproduceDocument => None,
         }
     }

@@ -455,6 +455,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "record_control_test",
             "certify_controls",
             "unit_economics",
+            "save_fair_value",
+            "list_fair_values",
+            "prepare_remeasurement",
         ]
     );
     for name in CommandName::ALL {
@@ -573,6 +576,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveRevenueContract
                 | CommandName::ListRevenueContracts
                 | CommandName::PrepareRecognition
+                | CommandName::SaveFairValue
+                | CommandName::ListFairValues
+                | CommandName::PrepareRemeasurement
                 | CommandName::SaveCapitalStructure
                 | CommandName::CapitalStructure
                 | CommandName::ReturnsAndEva

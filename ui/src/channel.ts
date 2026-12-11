@@ -137,6 +137,7 @@ const MESSAGES: Record<string, string> = {
   BeforeUnreversedClose: "The lock date cannot go before a year-end close that has not been reversed. Reopen the year first.",
   ChecklistNotClear: "An item of the checklist fails, so the month cannot be closed. The failing items are named in the brackets.",
   KeyControlsOpen: "Key controls are overdue or failed, so the month cannot be certified; they are named in brackets.",
+  UnobservableInput: "A level 1 or 2 measurement cannot rest on a significant unobservable input (named in brackets).",
   ChecklistChanged: "The books changed since this checklist was built. It is built again; read it, then close.",
   TransitionNotAllowed:"The statutory period does not move between these states.",
   YearAlreadyClosed: "This fiscal year is closed already.",

@@ -432,6 +432,12 @@ pub enum CommandArgs {
     CertifyControls(aurion_l5_review::matcher::CertifyControlsArgs),
     /// Revenue, gross margin and contribution by tracking value over a range of dates.
     UnitEconomics(aurion_l6_readmodels::unit_economics::UnitEconomicsArgs),
+    /// Saves a fair value measurement as a new version.
+    SaveFairValue(aurion_l5_review::matcher::SaveFairValueArgs),
+    /// Lists the latest version of each fair value measurement, with its difference.
+    ListFairValues(aurion_l5_review::matcher::ListFairValuesArgs),
+    /// Reports a measurement's remeasurement and, unless a dry run, makes its draft.
+    PrepareRemeasurement(aurion_l5_review::matcher::PrepareRemeasurementArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -732,6 +738,12 @@ pub enum CommandResult {
     Controls(Box<aurion_l5_review::matcher::ControlsView>),
     /// The answer of `unit_economics`.
     UnitEconomics(Box<aurion_l6_readmodels::unit_economics::UnitEconomicsView>),
+    /// The answer of `save_fair_value`.
+    FairValue(Box<aurion_l5_review::matcher::FairValueView>),
+    /// The answer of `list_fair_values`.
+    FairValues(aurion_l5_review::matcher::FairValuesView),
+    /// The answer of `prepare_remeasurement`.
+    RemeasurementRun(Box<aurion_l5_review::matcher::RemeasurementRunView>),
 }
 
 /// The five account types.
@@ -1990,6 +2002,9 @@ impl CommandArgs {
             CommandArgs::RecordControlTest(_) => CommandName::RecordControlTest,
             CommandArgs::CertifyControls(_) => CommandName::CertifyControls,
             CommandArgs::UnitEconomics(_) => CommandName::UnitEconomics,
+            CommandArgs::SaveFairValue(_) => CommandName::SaveFairValue,
+            CommandArgs::ListFairValues(_) => CommandName::ListFairValues,
+            CommandArgs::PrepareRemeasurement(_) => CommandName::PrepareRemeasurement,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2194,6 +2209,9 @@ impl CommandArgs {
             CommandArgs::RecordControlTest(request) => payload(&request)?,
             CommandArgs::CertifyControls(request) => payload(&request)?,
             CommandArgs::UnitEconomics(request) => payload(&request)?,
+            CommandArgs::SaveFairValue(request) => payload(&request)?,
+            CommandArgs::ListFairValues(request) => payload(&request)?,
+            CommandArgs::PrepareRemeasurement(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2512,6 +2530,11 @@ impl CommandResult {
             | CommandName::RecordControlTest
             | CommandName::CertifyControls => CommandResult::Controls(Box::new(read(outcome)?)),
             CommandName::UnitEconomics => CommandResult::UnitEconomics(Box::new(read(outcome)?)),
+            CommandName::SaveFairValue => CommandResult::FairValue(Box::new(read(outcome)?)),
+            CommandName::ListFairValues => CommandResult::FairValues(read(outcome)?),
+            CommandName::PrepareRemeasurement => {
+                CommandResult::RemeasurementRun(Box::new(read(outcome)?))
+            }
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

@@ -82,6 +82,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::BudgetAgainstActual
         | C::ListAssets
         | C::ListRevenueContracts
+        | C::ListFairValues
         | C::ListCapitalProjects
         | C::ListForecasts
         | C::ListScenarios
@@ -104,6 +105,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::SaveLossRates
         | C::SaveAsset
         | C::SaveRevenueContract
+        | C::SaveFairValue
         | C::SaveCapitalProject
         | C::SaveFacility
         | C::SaveCovenant
@@ -121,6 +123,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::RunRecurringJournals
         | C::PrepareDepreciation
         | C::PrepareRecognition
+        | C::PrepareRemeasurement
         | C::PrepareCreditProvision
         | C::PostManualJournal
         | C::ReverseManualJournal

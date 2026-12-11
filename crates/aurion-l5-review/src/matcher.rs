@@ -31,6 +31,7 @@ mod journal_audit;
 mod match_commands;
 mod matches;
 mod recurring;
+mod revenue;
 mod scenarios;
 mod skills;
 mod treasury;
@@ -81,6 +82,12 @@ pub use self::recurring::{
     RecurringJournalView, RecurringRunView, RecurringSchedule, RunRecurringJournalsArgs,
     SaveRecurringJournalArgs, list_recurring_journals, register_recurring, run_recurring_journals,
     save_recurring_journal,
+};
+pub use self::revenue::{
+    ListRevenueContractsArgs, ObligationArgs, PrepareRecognitionArgs, RecognitionDue,
+    RecognitionMethod, RecognitionRunView, RevenueContractView, RevenueContractsView,
+    RevenueScheduleRow, SaveRevenueContractArgs, list_revenue_contracts, prepare_recognition,
+    register_revenue, save_revenue_contract,
 };
 pub use self::scenarios::{
     AccuracyFigures, AccuracyRow, AccuracyView, CompareScenariosArgs, ForecastAccuracyArgs,

@@ -91,6 +91,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0041_l5_treasury",
         include_str!("../migrations/0041_l5_treasury.sql"),
     ),
+    (
+        42,
+        "0042_l5_revenue",
+        include_str!("../migrations/0042_l5_revenue.sql"),
+    ),
 ];
 
 /// The L5 migrations as the units `l0.vault_container.migrate` applies.
@@ -150,6 +155,7 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     matcher::register_forecast(commands)?;
     matcher::register_scenarios(commands)?;
     matcher::register_treasury(commands)?;
+    matcher::register_revenue(commands)?;
     Ok(())
 }
 

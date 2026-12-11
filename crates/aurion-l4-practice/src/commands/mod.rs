@@ -321,6 +321,12 @@ pub enum CommandName {
     SaveCovenant,
     /// The cash, the undrawn facilities and the covenants as at a date.
     TreasuryPosition,
+    /// Saves a revenue contract as a new version.
+    SaveRevenueContract,
+    /// Lists the latest version of each revenue contract, with the schedule of one.
+    ListRevenueContracts,
+    /// Reports the revenue recognition that is due and, unless a dry run, makes its drafts.
+    PrepareRecognition,
 }
 
 impl CommandName {
@@ -462,6 +468,9 @@ impl CommandName {
         CommandName::SaveFacility,
         CommandName::SaveCovenant,
         CommandName::TreasuryPosition,
+        CommandName::SaveRevenueContract,
+        CommandName::ListRevenueContracts,
+        CommandName::PrepareRecognition,
     ];
 
     /// The name as it is written on the channel.
@@ -603,6 +612,9 @@ impl CommandName {
             CommandName::SaveFacility => "save_facility",
             CommandName::SaveCovenant => "save_covenant",
             CommandName::TreasuryPosition => "treasury_position",
+            CommandName::SaveRevenueContract => "save_revenue_contract",
+            CommandName::ListRevenueContracts => "list_revenue_contracts",
+            CommandName::PrepareRecognition => "prepare_recognition",
         }
     }
 
@@ -750,6 +762,9 @@ impl CommandName {
             | CommandName::SaveFacility
             | CommandName::SaveCovenant
             | CommandName::TreasuryPosition
+            | CommandName::SaveRevenueContract
+            | CommandName::ListRevenueContracts
+            | CommandName::PrepareRecognition
             | CommandName::ReproduceDocument => None,
         }
     }

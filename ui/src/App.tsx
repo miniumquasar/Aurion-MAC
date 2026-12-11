@@ -35,6 +35,7 @@ import { RatiosScreen } from "./RatiosScreen";
 import { ReconcileScreen } from "./ReconcileScreen";
 import { ReceiptScreen } from "./ReceiptScreen";
 import { ReceivablesScreen } from "./ReceivablesScreen";
+import { RevenueRecognitionScreen } from "./RevenueRecognitionScreen";
 import { SalesInvoiceScreen } from "./SalesInvoiceScreen";
 import { ForecastAccuracyScreen, ScenariosScreen, StressTestsScreen } from "./ScenariosScreen";
 import { SelfcheckScreen } from "./SelfcheckScreen";
@@ -76,6 +77,7 @@ export type Screen =
   | "stress"
   | "credit_risk"
   | "fixed_assets"
+  | "revenue_recognition"
   | "flux"
   | "three_statement"
   | "treasury"
@@ -128,9 +130,9 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "flux", "three_statement", "continuous_audit", "credit_risk", "capital_projects", "capital_allocation", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "treasury"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "three_statement", "continuous_audit", "credit_risk", "capital_projects", "capital_allocation", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "treasury"];
 
-// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F6, Alt+F7, Alt+F8, Alt+F9, Alt+F10 and Alt+F11 by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F6, Alt+F7, Alt+F8, Alt+F9, Alt+F10, Alt+F11 and Alt+F12 by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -179,6 +181,7 @@ const BY_KEY_CODE: Record<string, Screen> = {
   F9: "forecast",
   F10: "scenarios",
   F11: "treasury",
+  F12: "revenue_recognition",
   Comma: "flux",
   Slash: "continuous_audit",
   Period: "three_statement",
@@ -319,6 +322,7 @@ export function App() {
           <AuditLogScreen active={on("audit_log")} titleId={titleId("audit_log")} />
           <BudgetsScreen active={on("budgets")} titleId={titleId("budgets")} />
           <FixedAssetsScreen active={on("fixed_assets")} titleId={titleId("fixed_assets")} />
+          <RevenueRecognitionScreen active={on("revenue_recognition")} titleId={titleId("revenue_recognition")} />
           <CreditRiskScreen active={on("credit_risk")} titleId={titleId("credit_risk")} />
           <CapitalProjectsScreen active={on("capital_projects")} titleId={titleId("capital_projects")} />
           <CapitalAllocationScreen active={on("capital_allocation")} titleId={titleId("capital_allocation")} />

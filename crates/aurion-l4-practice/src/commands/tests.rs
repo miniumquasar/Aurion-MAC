@@ -429,6 +429,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_facility",
             "save_covenant",
             "treasury_position",
+            "save_revenue_contract",
+            "list_revenue_contracts",
+            "prepare_recognition",
         ]
     );
     for name in CommandName::ALL {
@@ -527,6 +530,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::PrepareCreditProvision
                 | CommandName::ListAssets
                 | CommandName::PrepareDepreciation
+                | CommandName::SaveRevenueContract
+                | CommandName::ListRevenueContracts
+                | CommandName::PrepareRecognition
                 | CommandName::FluxReview
                 | CommandName::SaveFluxExplanation
                 | CommandName::JournalAudit

@@ -60,7 +60,7 @@ function formOf(asset: AssetView): Form {
 
 // One of the three account choices: the active accounts of a type, and the
 // account already chosen when it is no longer one of them.
-function AccountSelect({
+export function AccountSelect({
   label,
   type,
   accounts,

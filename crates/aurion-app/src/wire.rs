@@ -380,6 +380,12 @@ pub enum CommandArgs {
     SaveCovenant(aurion_l5_review::matcher::SaveCovenantArgs),
     /// The cash, the undrawn facilities and the covenants as at a date.
     TreasuryPosition(aurion_l6_readmodels::treasury::TreasuryPositionArgs),
+    /// Saves a revenue contract as a new version.
+    SaveRevenueContract(aurion_l5_review::matcher::SaveRevenueContractArgs),
+    /// Lists the latest version of each revenue contract, with the schedule of one.
+    ListRevenueContracts(aurion_l5_review::matcher::ListRevenueContractsArgs),
+    /// Reports the revenue recognition that is due and, unless a dry run, makes its drafts.
+    PrepareRecognition(aurion_l5_review::matcher::PrepareRecognitionArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -640,6 +646,12 @@ pub enum CommandResult {
     CovenantSaved(aurion_l5_review::matcher::CovenantRecord),
     /// The answer of `treasury_position`.
     TreasuryPosition(aurion_l6_readmodels::treasury::TreasuryPosition),
+    /// The answer of `save_revenue_contract`.
+    RevenueContract(aurion_l5_review::matcher::RevenueContractView),
+    /// The answer of `list_revenue_contracts`.
+    RevenueContracts(aurion_l5_review::matcher::RevenueContractsView),
+    /// The answer of `prepare_recognition`.
+    RecognitionRun(aurion_l5_review::matcher::RecognitionRunView),
 }
 
 /// The five account types.
@@ -1872,6 +1884,9 @@ impl CommandArgs {
             CommandArgs::SaveFacility(_) => CommandName::SaveFacility,
             CommandArgs::SaveCovenant(_) => CommandName::SaveCovenant,
             CommandArgs::TreasuryPosition(_) => CommandName::TreasuryPosition,
+            CommandArgs::SaveRevenueContract(_) => CommandName::SaveRevenueContract,
+            CommandArgs::ListRevenueContracts(_) => CommandName::ListRevenueContracts,
+            CommandArgs::PrepareRecognition(_) => CommandName::PrepareRecognition,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2050,6 +2065,9 @@ impl CommandArgs {
             CommandArgs::SaveFacility(request) => payload(&request)?,
             CommandArgs::SaveCovenant(request) => payload(&request)?,
             CommandArgs::TreasuryPosition(request) => payload(&request)?,
+            CommandArgs::SaveRevenueContract(request) => payload(&request)?,
+            CommandArgs::ListRevenueContracts(request) => payload(&request)?,
+            CommandArgs::PrepareRecognition(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2335,6 +2353,9 @@ impl CommandResult {
             CommandName::SaveFacility => CommandResult::FacilitySaved(read(outcome)?),
             CommandName::SaveCovenant => CommandResult::CovenantSaved(read(outcome)?),
             CommandName::TreasuryPosition => CommandResult::TreasuryPosition(read(outcome)?),
+            CommandName::SaveRevenueContract => CommandResult::RevenueContract(read(outcome)?),
+            CommandName::ListRevenueContracts => CommandResult::RevenueContracts(read(outcome)?),
+            CommandName::PrepareRecognition => CommandResult::RecognitionRun(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

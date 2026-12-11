@@ -28,7 +28,7 @@ use crate::proposal::{ProposalError, add as add_command, digest_of, refused};
 const STRAIGHT_LINE: &str = "straight_line";
 
 /// The longest useful life, in months.
-const MAX_LIFE_MONTHS: u32 = 600;
+pub(super) const MAX_LIFE_MONTHS: u32 = 600;
 
 /// `save_asset`: a new asset, or a new version of one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -253,7 +253,7 @@ fn shape<T>(_: T) -> ProposalError {
 /// each dated the last day of its month. Every row but the last charges the depreciable amount
 /// divided by the life, cut down to a whole minor unit; the last charges what is left, so the
 /// rows total the cost less the residual value.
-fn schedule(
+pub(super) fn schedule(
     acquired: Date,
     cost: Money,
     residual: Money,
@@ -293,7 +293,7 @@ fn schedule(
 
 /// The rows dated after `after` and up to `as_at`, oldest first, at most `cap` of them; the flag
 /// says one more is due. `after` is the latest month a draft was already made for.
-fn due(
+pub(super) fn due(
     rows: &[(Date, Money)],
     after: Option<Date>,
     as_at: Date,

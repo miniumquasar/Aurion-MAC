@@ -110,7 +110,7 @@ const RECORD: Stage = {
     { id: "command_centre", label: "Command centre", views: [], covers: "Cash, profit, close progress and what needs a person, on one page." },
     { id: "spend", label: "Spend", views: [], covers: "Coding at the point of spend, receipts still missing and unusual items." },
     { id: "assets", label: "Assets and schedules", views: [{ screen: "fixed_assets", label: "Fixed assets", key: "'" }] },
-    { id: "revenue", label: "Revenue recognition", views: [], covers: "Contracts, performance obligations and the revenue each period recognises." },
+    { id: "revenue", label: "Revenue recognition", views: [{ screen: "revenue_recognition", label: "Contracts", key: "F12" }] },
     { id: "consolidation", label: "Consolidation", views: [], covers: "Several entities in one group: eliminations, intercompany matching and translation." },
   ],
 };

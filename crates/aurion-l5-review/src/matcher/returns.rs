@@ -217,7 +217,8 @@ fn current(ledger: &(impl LedgerRead + ?Sized)) -> Result<CapitalStructureRecord
 }
 
 /// `n` over `d`, the midpoint away from zero. `d` is above zero.
-fn rounded(n: i128, d: i128) -> i128 {
+#[must_use]
+pub fn rounded(n: i128, d: i128) -> i128 {
     let q = (2 * n.abs() + d) / (2 * d);
     if n < 0 { -q } else { q }
 }

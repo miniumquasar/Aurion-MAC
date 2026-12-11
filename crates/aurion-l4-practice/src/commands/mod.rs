@@ -343,6 +343,10 @@ pub enum CommandName {
     CommandCentre,
     /// The money going out that needs a person: uncoded lines, missing receipts, unusual spends.
     SpendReview,
+    /// Saves the accounts mapped to the earnings quality inputs as a new version.
+    SaveEarningsMap,
+    /// The Altman Z'' score and the Beneish M-score of a fiscal year.
+    EarningsQuality,
 }
 
 impl CommandName {
@@ -495,6 +499,8 @@ impl CommandName {
         CommandName::PrepareTaxJournal,
         CommandName::CommandCentre,
         CommandName::SpendReview,
+        CommandName::SaveEarningsMap,
+        CommandName::EarningsQuality,
     ];
 
     /// The name as it is written on the channel.
@@ -647,6 +653,8 @@ impl CommandName {
             CommandName::PrepareTaxJournal => "prepare_tax_journal",
             CommandName::CommandCentre => "command_centre",
             CommandName::SpendReview => "spend_review",
+            CommandName::SaveEarningsMap => "save_earnings_map",
+            CommandName::EarningsQuality => "earnings_quality",
         }
     }
 
@@ -805,6 +813,8 @@ impl CommandName {
             | CommandName::PrepareTaxJournal
             | CommandName::CommandCentre
             | CommandName::SpendReview
+            | CommandName::SaveEarningsMap
+            | CommandName::EarningsQuality
             | CommandName::ReproduceDocument => None,
         }
     }

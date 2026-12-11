@@ -11,6 +11,7 @@ pub mod charts;
 pub mod command_centre;
 pub mod commands;
 pub mod compare;
+pub mod earnings_quality;
 pub mod ratios;
 pub mod spend;
 pub mod treasury;

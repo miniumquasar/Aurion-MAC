@@ -402,6 +402,10 @@ pub enum CommandArgs {
     CommandCentre(aurion_l6_readmodels::command_centre::CommandCentreArgs),
     /// The money going out that needs a person: uncoded lines, missing receipts, unusual spends.
     SpendReview(aurion_l6_readmodels::spend::SpendReviewArgs),
+    /// Saves the accounts mapped to the earnings quality inputs as a new version.
+    SaveEarningsMap(aurion_l5_review::matcher::SaveEarningsMapArgs),
+    /// The Altman Z'' score and the Beneish M-score of a fiscal year.
+    EarningsQuality(aurion_l6_readmodels::earnings_quality::EarningsQualityArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -682,6 +686,10 @@ pub enum CommandResult {
     CommandCentre(aurion_l6_readmodels::command_centre::CommandCentreView),
     /// The answer of `spend_review`.
     SpendReview(aurion_l6_readmodels::spend::SpendView),
+    /// The answer of `save_earnings_map`.
+    EarningsMapSaved(aurion_l5_review::matcher::EarningsMapRecord),
+    /// The answer of `earnings_quality`.
+    EarningsQuality(Box<aurion_l6_readmodels::earnings_quality::EarningsQualityView>),
 }
 
 /// The five account types.
@@ -1925,6 +1933,8 @@ impl CommandArgs {
             CommandArgs::PrepareTaxJournal(_) => CommandName::PrepareTaxJournal,
             CommandArgs::CommandCentre(_) => CommandName::CommandCentre,
             CommandArgs::SpendReview(_) => CommandName::SpendReview,
+            CommandArgs::SaveEarningsMap(_) => CommandName::SaveEarningsMap,
+            CommandArgs::EarningsQuality(_) => CommandName::EarningsQuality,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2114,6 +2124,8 @@ impl CommandArgs {
             CommandArgs::PrepareTaxJournal(request) => payload(&request)?,
             CommandArgs::CommandCentre(request) => payload(&request)?,
             CommandArgs::SpendReview(request) => payload(&request)?,
+            CommandArgs::SaveEarningsMap(request) => payload(&request)?,
+            CommandArgs::EarningsQuality(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2415,6 +2427,10 @@ impl CommandResult {
             CommandName::PrepareTaxJournal => CommandResult::TaxJournalRun(read(outcome)?),
             CommandName::CommandCentre => CommandResult::CommandCentre(read(outcome)?),
             CommandName::SpendReview => CommandResult::SpendReview(read(outcome)?),
+            CommandName::SaveEarningsMap => CommandResult::EarningsMapSaved(read(outcome)?),
+            CommandName::EarningsQuality => {
+                CommandResult::EarningsQuality(Box::new(read(outcome)?))
+            }
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2671,6 +2687,14 @@ mod tests {
                     to: None,
                 }),
                 json!({"command": "spend_review", "args": {"from": null, "to": null}}),
+            ),
+            (
+                CommandArgs::EarningsQuality(
+                    aurion_l6_readmodels::earnings_quality::EarningsQualityArgs {
+                        fiscal_year_id: "1".to_owned(),
+                    },
+                ),
+                json!({"command": "earnings_quality", "args": {"fiscal_year_id": "1"}}),
             ),
         ];
         for (value, text) in cases {

@@ -106,6 +106,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0044_l5_corporate_tax",
         include_str!("../migrations/0044_l5_corporate_tax.sql"),
     ),
+    (
+        45,
+        "0045_l5_earnings_map",
+        include_str!("../migrations/0045_l5_earnings_map.sql"),
+    ),
 ];
 
 /// The L5 migrations as the units `l0.vault_container.migrate` applies.
@@ -168,6 +173,7 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     matcher::register_revenue(commands)?;
     matcher::register_returns(commands)?;
     matcher::register_corporate_tax(commands)?;
+    matcher::register_earnings(commands)?;
     Ok(())
 }
 

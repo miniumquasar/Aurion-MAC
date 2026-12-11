@@ -104,7 +104,7 @@ impl From<LedgerError> for RatioError {
     }
 }
 
-fn name_of(class: AnalysisClass) -> &'static str {
+pub(crate) fn name_of(class: AnalysisClass) -> &'static str {
     match class {
         C::Cash => "cash",
         C::TradeReceivables => "trade_receivables",
@@ -147,20 +147,24 @@ struct ClassTotal {
     sources: Vec<SourceRow>,
 }
 
-fn presented(statement: &Statement, code: &str, scale: u32) -> Option<Decimal> {
+/// The presented amount of a row in minor units: a negated line turned.
+pub(crate) fn presented_minor(statement: &Statement, code: &str) -> Option<i128> {
     statement
         .lines
         .iter()
         .find(|line| line.cell.row_key == code)
         .map(|line| {
             let minor = i128::from(line.amount.minor);
-            let signed = if line.presentation_sign == PresentationSign::Negated {
+            if line.presentation_sign == PresentationSign::Negated {
                 -minor
             } else {
                 minor
-            };
-            Decimal::from_i128_with_scale(signed, scale)
+            }
         })
+}
+
+fn presented(statement: &Statement, code: &str, scale: u32) -> Option<Decimal> {
+    presented_minor(statement, code).map(|minor| Decimal::from_i128_with_scale(minor, scale))
 }
 
 /// A ratio's definition: groups of classes.
@@ -171,18 +175,21 @@ struct Def {
     denominator: &'static [AnalysisClass],
 }
 
-const CURRENT_LIABILITIES: &[AnalysisClass] = &[C::TradePayables, C::OtherCurrentLiabilities];
+pub(crate) const CURRENT_ASSETS: &[AnalysisClass] = &[
+    C::Cash,
+    C::TradeReceivables,
+    C::Inventory,
+    C::OtherCurrentAssets,
+];
+
+pub(crate) const CURRENT_LIABILITIES: &[AnalysisClass] =
+    &[C::TradePayables, C::OtherCurrentLiabilities];
 
 const DEFS: [Def; 8] = [
     Def {
         id: "current_ratio",
         name: "Current ratio",
-        numerator: &[
-            C::Cash,
-            C::TradeReceivables,
-            C::Inventory,
-            C::OtherCurrentAssets,
-        ],
+        numerator: CURRENT_ASSETS,
         denominator: CURRENT_LIABILITIES,
     },
     Def {

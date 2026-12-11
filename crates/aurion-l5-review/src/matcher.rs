@@ -26,6 +26,7 @@ mod capital;
 mod classify;
 mod corporate_tax;
 mod credit_risk;
+mod earnings;
 mod flux;
 mod forecast;
 mod journal_audit;
@@ -62,6 +63,10 @@ pub use self::credit_risk::{
     LossCustomer, LossRatesSavedView, PrepareCreditProvisionArgs, SaveLossRatesArgs,
     expected_credit_loss, prepare_credit_provision, register_credit_risk, save_loss_rates,
 };
+pub use self::earnings::{
+    EarningsMapRecord, SaveEarningsMapArgs, register_earnings, save_earnings_map,
+    stored_earnings_map,
+};
 pub use self::flux::{
     FluxExplanation, FluxExplanationSavedView, FluxPeriod, FluxReviewArgs, FluxReviewView, FluxRow,
     FluxStatus, SaveFluxExplanationArgs, flux_review, register_flux, save_flux_explanation,
@@ -92,7 +97,7 @@ pub use self::recurring::{
 };
 pub use self::returns::{
     CapitalStructureArgs, CapitalStructureRecord, CapitalStructureView, ReturnsArgs, ReturnsView,
-    SaveCapitalStructureArgs, capital_structure, register_returns, returns_and_eva,
+    SaveCapitalStructureArgs, capital_structure, register_returns, returns_and_eva, rounded,
     save_capital_structure,
 };
 pub use self::revenue::{

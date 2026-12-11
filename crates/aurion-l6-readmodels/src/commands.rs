@@ -14,6 +14,7 @@ use ts_rs::TS;
 use crate::activity::{ActivityStats, activity_statistics};
 use crate::cache::{self, CacheError, CacheStats, Table};
 use crate::command_centre::{CommandCentreArgs, command_centre};
+use crate::earnings_quality::{EarningsQualityArgs, earnings_quality};
 use crate::ratios::{RatioReport, compute_ratios};
 use crate::spend::{SpendReviewArgs, spend_review};
 
@@ -209,12 +210,16 @@ impl CommandHandler for ChartHandler {
                 clock.today().0,
             )?);
         }
+        if self.name == CommandName::EarningsQuality {
+            let arguments: EarningsQualityArgs = payload.read()?;
+            return CommandOutcome::of(&earnings_quality(session.connection(), &arguments)?);
+        }
         chart_and_compare(session, self.name, payload)
     }
 }
 
 /// Registers `compare_periods`, `chart_series` (S41), `cash_flow_statement`, `treasury_position`,
-/// `command_centre` and `spend_review`: offline, for every role.
+/// `command_centre`, `spend_review` and `earnings_quality`: offline, for every role.
 ///
 /// # Errors
 /// `DuplicateCommand` when one is already registered.
@@ -227,6 +232,7 @@ pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::TreasuryPosition,
         CommandName::CommandCentre,
         CommandName::SpendReview,
+        CommandName::EarningsQuality,
     ] {
         let spec = CommandSpec {
             name,

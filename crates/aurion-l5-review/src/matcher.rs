@@ -33,6 +33,7 @@ mod matches;
 mod recurring;
 mod scenarios;
 mod skills;
+mod treasury;
 
 pub use self::assets::{
     AssetRegisterView, AssetScheduleRow, AssetView, DepreciationDue, DepreciationRunView,
@@ -91,6 +92,10 @@ pub use self::skills::{
     ListSkillsArgs, ProposeFromSkillsArgs, SaveSkillArgs, SkillContradiction, SkillCoverage,
     SkillDirection, SkillListView, SkillRule, SkillRunView, SkillView, list_skills,
     propose_from_skills, register_skills, save_skill,
+};
+pub use self::treasury::{
+    CovenantComparison, CovenantRecord, FacilityRecord, SaveCovenantArgs, SaveFacilityArgs,
+    TreasuryRecords, register_treasury, save_covenant, save_facility, stored_treasury,
 };
 pub use self::classify::{
     ClassifiedView, ClassifyWithModelArgs, ModelError, classify_with_model, register,

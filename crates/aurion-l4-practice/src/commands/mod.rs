@@ -315,6 +315,12 @@ pub enum CommandName {
     CompareScenarios,
     /// Sets a forecast version against the actuals of its months that have ended.
     ForecastAccuracy,
+    /// Saves a borrowing facility as a new version.
+    SaveFacility,
+    /// Saves a covenant as a new version.
+    SaveCovenant,
+    /// The cash, the undrawn facilities and the covenants as at a date.
+    TreasuryPosition,
 }
 
 impl CommandName {
@@ -453,6 +459,9 @@ impl CommandName {
         CommandName::ListScenarios,
         CommandName::CompareScenarios,
         CommandName::ForecastAccuracy,
+        CommandName::SaveFacility,
+        CommandName::SaveCovenant,
+        CommandName::TreasuryPosition,
     ];
 
     /// The name as it is written on the channel.
@@ -591,6 +600,9 @@ impl CommandName {
             CommandName::ListScenarios => "list_scenarios",
             CommandName::CompareScenarios => "compare_scenarios",
             CommandName::ForecastAccuracy => "forecast_accuracy",
+            CommandName::SaveFacility => "save_facility",
+            CommandName::SaveCovenant => "save_covenant",
+            CommandName::TreasuryPosition => "treasury_position",
         }
     }
 
@@ -735,6 +747,9 @@ impl CommandName {
             | CommandName::ListScenarios
             | CommandName::CompareScenarios
             | CommandName::ForecastAccuracy
+            | CommandName::SaveFacility
+            | CommandName::SaveCovenant
+            | CommandName::TreasuryPosition
             | CommandName::ReproduceDocument => None,
         }
     }

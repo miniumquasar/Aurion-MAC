@@ -426,6 +426,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "list_scenarios",
             "compare_scenarios",
             "forecast_accuracy",
+            "save_facility",
+            "save_covenant",
+            "treasury_position",
         ]
     );
     for name in CommandName::ALL {
@@ -516,6 +519,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::ListScenarios
                 | CommandName::CompareScenarios
                 | CommandName::ForecastAccuracy
+                | CommandName::SaveFacility
+                | CommandName::SaveCovenant
+                | CommandName::TreasuryPosition
                 | CommandName::SaveLossRates
                 | CommandName::ExpectedCreditLoss
                 | CommandName::PrepareCreditProvision

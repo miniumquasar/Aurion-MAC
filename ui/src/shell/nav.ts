@@ -168,7 +168,7 @@ const PLAN: Stage = {
     { id: "budgets", label: "Budgets", views: [{ screen: "budgets", label: "Budget against actual", key: ";" }] },
     { id: "drivers", label: "Drivers", views: [{ screen: "drivers", label: "Drivers" }] },
     { id: "scenarios", label: "Scenarios", views: [{ screen: "scenarios", label: "Scenarios", key: "F10" }] },
-    { id: "treasury", label: "Treasury", views: [], covers: "Liquidity, facilities and covenant headroom." },
+    { id: "treasury", label: "Treasury", views: [{ screen: "treasury", label: "Liquidity and covenants", key: "F11" }] },
     { id: "three_statement", label: "Three-statement model", views: [{ screen: "three_statement", label: "Three statements", key: "." }] },
     { id: "forecast_accuracy", label: "Forecast accuracy", views: [{ screen: "forecast_accuracy", label: "Forecast accuracy" }] },
   ],

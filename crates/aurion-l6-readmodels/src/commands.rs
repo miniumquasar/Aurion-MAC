@@ -165,6 +165,15 @@ fn chart_and_compare(
                 .map_err(|error| other(&error.code()))?;
             CommandOutcome::of(&report)
         }
+        CommandName::TreasuryPosition => {
+            let arguments: crate::treasury::TreasuryPositionArgs = payload.read()?;
+            let as_at = arguments
+                .as_at
+                .parse::<Date>()
+                .map_err(|_| CommandError::ShapeInvalid)?;
+            let position = crate::treasury::treasury_position(session.connection(), as_at)?;
+            CommandOutcome::of(&position)
+        }
         _ => {
             let spec: crate::charts::ChartSpec = payload.read()?;
             let series = crate::charts::chart_series(session.connection(), &spec)
@@ -190,8 +199,8 @@ impl CommandHandler for ChartHandler {
     }
 }
 
-/// Registers `compare_periods`, `chart_series` (S41) and `cash_flow_statement`: offline, for every
-/// role.
+/// Registers `compare_periods`, `chart_series` (S41), `cash_flow_statement` and
+/// `treasury_position`: offline, for every role.
 ///
 /// # Errors
 /// `DuplicateCommand` when one is already registered.
@@ -201,6 +210,7 @@ pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::ComparePeriods,
         CommandName::ChartSeries,
         CommandName::CashFlowStatement,
+        CommandName::TreasuryPosition,
     ] {
         let spec = CommandSpec {
             name,

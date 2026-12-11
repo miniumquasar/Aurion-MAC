@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use aurion_l1_ledger::chart::{
-    AccountFlag, AccountType, AnalysisClass, ChartFilter, book, list_accounts,
+    Account, AccountFlag, AccountId, AccountType, AnalysisClass, ChartFilter, book, list_accounts,
 };
 use aurion_l1_ledger::posting::{
     DateRange, PeriodSelector, TrialBalanceRow, profit_and_loss, trial_balance,
@@ -237,6 +237,52 @@ fn assemble(
     })
 }
 
+fn accounts_by_id(ledger: &LedgerConnection) -> Result<BTreeMap<AccountId, Account>, LedgerError> {
+    Ok(list_accounts(ledger, &ChartFilter::default())?
+        .into_iter()
+        .map(|account| (account.account_id, account))
+        .collect())
+}
+
+fn account_of<'a>(
+    accounts: &'a BTreeMap<AccountId, Account>,
+    row: &TrialBalanceRow,
+) -> Result<(&'a Account, Placement), LedgerError> {
+    accounts
+        .get(&row.account_id)
+        .map(|account| {
+            let placement =
+                placement_of(account.account_type, &account.flags, account.analysis_class);
+            (account, placement)
+        })
+        .ok_or(LedgerError::NotFound)
+}
+
+/// The cash at the end of `date`: the balances from the first day to `date` of the accounts placed
+/// as cash (the `ControlBank` flag or the Cash class), in the base currency.
+pub(crate) fn cash_at(ledger: &LedgerConnection, date: Date) -> Result<Money, LedgerError> {
+    let book = book(ledger)?;
+    let first: Date = "0001-01-01"
+        .parse()
+        .map_err(|_| LedgerError::ShapeInvalid)?;
+    let range = PeriodSelector::Range(DateRange {
+        start: first,
+        end: date,
+    });
+    let rows = trial_balance(ledger, book.book_id, &range)?.rows;
+    let accounts = accounts_by_id(ledger)?;
+    let mut total = Money {
+        minor: 0,
+        currency: book.base_currency,
+    };
+    for row in &rows {
+        if account_of(&accounts, row)?.1 == Placement::Cash {
+            total = add(total, row.balance)?;
+        }
+    }
+    Ok(total)
+}
+
 /// `l6.cash_flow.cash_flow`: the cash flow statement from `from` to `to`, both included.
 ///
 /// # Errors
@@ -261,32 +307,11 @@ pub fn cash_flow(
         .iter()
         .find(|line| line.cell.row_key == "result")
         .map_or(zero, |line| line.amount);
-    let first: Date = "0001-01-01"
-        .parse()
-        .map_err(|_| LedgerError::ShapeInvalid)?;
     let period = trial_balance(ledger, book.book_id, &range(from, to))?;
-    let closing = trial_balance(ledger, book.book_id, &range(first, to))?;
-    let opening = match from.add_days(-1) {
-        Some(day) => trial_balance(ledger, book.book_id, &range(first, day))?.rows,
-        None => Vec::new(),
-    };
-    let accounts: BTreeMap<_, _> = list_accounts(ledger, &ChartFilter::default())?
-        .into_iter()
-        .map(|account| (account.account_id, account))
-        .collect();
-    let account_of = |row: &TrialBalanceRow| {
-        accounts
-            .get(&row.account_id)
-            .map(|account| {
-                let placement =
-                    placement_of(account.account_type, &account.flags, account.analysis_class);
-                (account, placement)
-            })
-            .ok_or(LedgerError::NotFound)
-    };
+    let accounts = accounts_by_id(ledger)?;
     let mut movements = Vec::new();
     for row in &period.rows {
-        let (account, placement) = account_of(row)?;
+        let (account, placement) = account_of(&accounts, row)?;
         movements.push(Movement {
             placement,
             code: account.code.clone(),
@@ -294,17 +319,11 @@ pub fn cash_flow(
             amount: row.balance,
         });
     }
-    let cash = |rows: &[TrialBalanceRow]| -> Result<Money, LedgerError> {
-        let mut total = zero;
-        for row in rows {
-            if account_of(row)?.1 == Placement::Cash {
-                total = add(total, row.balance)?;
-            }
-        }
-        Ok(total)
+    let opening_cash = match from.add_days(-1) {
+        Some(day) => cash_at(ledger, day)?,
+        None => zero,
     };
-    let opening_cash = cash(&opening)?;
-    let closing_cash = cash(&closing.rows)?;
+    let closing_cash = cash_at(ledger, to)?;
     Ok(assemble(
         from,
         to,

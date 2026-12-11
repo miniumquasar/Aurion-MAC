@@ -11,5 +11,6 @@ pub mod charts;
 pub mod commands;
 pub mod compare;
 pub mod ratios;
+pub mod treasury;
 
 pub use self::commands::{register, register_charts};

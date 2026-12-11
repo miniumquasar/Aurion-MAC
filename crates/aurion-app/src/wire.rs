@@ -374,6 +374,12 @@ pub enum CommandArgs {
     CompareScenarios(aurion_l5_review::matcher::CompareScenariosArgs),
     /// Sets a forecast version against the actuals of its months that have ended.
     ForecastAccuracy(aurion_l5_review::matcher::ForecastAccuracyArgs),
+    /// Saves a borrowing facility as a new version.
+    SaveFacility(aurion_l5_review::matcher::SaveFacilityArgs),
+    /// Saves a covenant as a new version.
+    SaveCovenant(aurion_l5_review::matcher::SaveCovenantArgs),
+    /// The cash, the undrawn facilities and the covenants as at a date.
+    TreasuryPosition(aurion_l6_readmodels::treasury::TreasuryPositionArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -628,6 +634,12 @@ pub enum CommandResult {
     ScenarioComparison(aurion_l5_review::matcher::ScenarioComparison),
     /// The answer of `forecast_accuracy`.
     ForecastAccuracy(aurion_l5_review::matcher::AccuracyView),
+    /// The answer of `save_facility`.
+    FacilitySaved(aurion_l5_review::matcher::FacilityRecord),
+    /// The answer of `save_covenant`.
+    CovenantSaved(aurion_l5_review::matcher::CovenantRecord),
+    /// The answer of `treasury_position`.
+    TreasuryPosition(aurion_l6_readmodels::treasury::TreasuryPosition),
 }
 
 /// The five account types.
@@ -1857,6 +1869,9 @@ impl CommandArgs {
             CommandArgs::ListScenarios(_) => CommandName::ListScenarios,
             CommandArgs::CompareScenarios(_) => CommandName::CompareScenarios,
             CommandArgs::ForecastAccuracy(_) => CommandName::ForecastAccuracy,
+            CommandArgs::SaveFacility(_) => CommandName::SaveFacility,
+            CommandArgs::SaveCovenant(_) => CommandName::SaveCovenant,
+            CommandArgs::TreasuryPosition(_) => CommandName::TreasuryPosition,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2032,6 +2047,9 @@ impl CommandArgs {
             CommandArgs::ListScenarios(request) => payload(&request)?,
             CommandArgs::CompareScenarios(request) => payload(&request)?,
             CommandArgs::ForecastAccuracy(request) => payload(&request)?,
+            CommandArgs::SaveFacility(request) => payload(&request)?,
+            CommandArgs::SaveCovenant(request) => payload(&request)?,
+            CommandArgs::TreasuryPosition(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2314,6 +2332,9 @@ impl CommandResult {
             CommandName::ListScenarios => CommandResult::Scenarios(read(outcome)?),
             CommandName::CompareScenarios => CommandResult::ScenarioComparison(read(outcome)?),
             CommandName::ForecastAccuracy => CommandResult::ForecastAccuracy(read(outcome)?),
+            CommandName::SaveFacility => CommandResult::FacilitySaved(read(outcome)?),
+            CommandName::SaveCovenant => CommandResult::CovenantSaved(read(outcome)?),
+            CommandName::TreasuryPosition => CommandResult::TreasuryPosition(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2549,6 +2570,14 @@ mod tests {
             (
                 CommandArgs::ListScenarios(aurion_l5_review::matcher::ListScenariosArgs {}),
                 json!({"command": "list_scenarios", "args": {}}),
+            ),
+            (
+                CommandArgs::TreasuryPosition(
+                    aurion_l6_readmodels::treasury::TreasuryPositionArgs {
+                        as_at: "2030-06-30".to_owned(),
+                    },
+                ),
+                json!({"command": "treasury_position", "args": {"as_at": "2030-06-30"}}),
             ),
         ];
         for (value, text) in cases {

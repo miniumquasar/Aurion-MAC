@@ -36,6 +36,8 @@ export function FluxReviewScreen({ active, titleId }: ScreenProps) {
   const [form, setForm] = useState<Form | undefined>(undefined);
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [busy, setBusy] = useState(false);
+  // The kernel answers NotFound to a request without periods only when the book has no fiscal year.
+  const [noYear, setNoYear] = useState(false);
   const inFlight = useRef(false);
   // Counts the review requests: a reply that a later request overtook is dropped.
   const asked = useRef(0);
@@ -52,12 +54,18 @@ export function FluxReviewScreen({ active, titleId }: ScreenProps) {
     if (turn !== asked.current) {
       return undefined;
     }
+    if (!reply.ok && reply.code === "NotFound" && current === null && prior === null) {
+      setNoYear(true);
+      setNotice(NO_NOTICE);
+      return undefined;
+    }
     if (!reply.ok) {
       // The review on screen stays: a refused threshold or period changed nothing.
       setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
       return undefined;
     }
     shown.current = thresholds;
+    setNoYear(false);
     setView(reply.value);
     return reply.value;
   }, []);
@@ -223,6 +231,7 @@ export function FluxReviewScreen({ active, titleId }: ScreenProps) {
             <h2 id="flux-movements-title">
               Movements <span className="count">{rows.length}</span>
             </h2>
+            {noYear ? <p className="pane-empty">No fiscal year yet. Add one on the Periods and lock screen.</p> : null}
             {view !== undefined && rows.length === 0 ? <p className="pane-empty">No account has an amount in either period.</p> : null}
           </div>
           {rows.length === 0 ? null : (

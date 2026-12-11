@@ -346,6 +346,10 @@ pub enum CommandArgs {
     FluxReview(aurion_l5_review::matcher::FluxReviewArgs),
     /// Saves the explanation of one account's movement between two periods.
     SaveFluxExplanation(aurion_l5_review::matcher::SaveFluxExplanationArgs),
+    /// Runs the continuous audit tests over the journals of a range of dates.
+    JournalAudit(aurion_l5_review::matcher::JournalAuditArgs),
+    /// Marks a held journal as reviewed, with a reason.
+    ReviewAuditEntry(aurion_l5_review::matcher::ReviewAuditEntryArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -572,6 +576,10 @@ pub enum CommandResult {
     FluxReview(aurion_l5_review::matcher::FluxReviewView),
     /// The answer of `save_flux_explanation`.
     FluxExplanationSaved(aurion_l5_review::matcher::FluxExplanationSavedView),
+    /// The answer of `journal_audit`.
+    JournalAudit(aurion_l5_review::matcher::JournalAuditView),
+    /// The answer of `review_audit_entry`.
+    AuditEntryReviewed(aurion_l5_review::matcher::AuditEntryReviewedView),
 }
 
 /// The five account types.
@@ -1787,6 +1795,8 @@ impl CommandArgs {
             CommandArgs::PrepareDepreciation(_) => CommandName::PrepareDepreciation,
             CommandArgs::FluxReview(_) => CommandName::FluxReview,
             CommandArgs::SaveFluxExplanation(_) => CommandName::SaveFluxExplanation,
+            CommandArgs::JournalAudit(_) => CommandName::JournalAudit,
+            CommandArgs::ReviewAuditEntry(_) => CommandName::ReviewAuditEntry,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1948,6 +1958,8 @@ impl CommandArgs {
             CommandArgs::PrepareDepreciation(request) => payload(&request)?,
             CommandArgs::FluxReview(request) => payload(&request)?,
             CommandArgs::SaveFluxExplanation(request) => payload(&request)?,
+            CommandArgs::JournalAudit(request) => payload(&request)?,
+            CommandArgs::ReviewAuditEntry(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2214,6 +2226,8 @@ impl CommandResult {
             CommandName::SaveFluxExplanation => {
                 CommandResult::FluxExplanationSaved(read(outcome)?)
             }
+            CommandName::JournalAudit => CommandResult::JournalAudit(read(outcome)?),
+            CommandName::ReviewAuditEntry => CommandResult::AuditEntryReviewed(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

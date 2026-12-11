@@ -24,6 +24,7 @@ mod assets;
 mod budgets;
 mod classify;
 mod flux;
+mod journal_audit;
 mod match_commands;
 mod matches;
 mod recurring;
@@ -41,6 +42,11 @@ pub use self::budgets::{
 pub use self::flux::{
     FluxExplanation, FluxExplanationSavedView, FluxPeriod, FluxReviewArgs, FluxReviewView, FluxRow,
     FluxStatus, SaveFluxExplanationArgs, flux_review, register_flux, save_flux_explanation,
+};
+pub use self::journal_audit::{
+    AuditEntryReviewedView, AuditReview, AuditTestView, HeldEntry, JournalAuditArgs,
+    JournalAuditView, ReviewAuditEntryArgs, journal_audit, register_journal_audit,
+    review_audit_entry,
 };
 pub use self::match_commands::{
     ApproveMatchArgs, ListMatchProposalsArgs, MatchApprovedView, MatchProposalList,

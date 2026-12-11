@@ -287,6 +287,10 @@ pub enum CommandName {
     FluxReview,
     /// Saves the explanation of one account's movement between two periods, as a new version.
     SaveFluxExplanation,
+    /// Runs the continuous audit tests over the journals of a range of dates.
+    JournalAudit,
+    /// Marks a held journal as reviewed, with a reason, as a new version.
+    ReviewAuditEntry,
 }
 
 impl CommandName {
@@ -411,6 +415,8 @@ impl CommandName {
         CommandName::PrepareDepreciation,
         CommandName::FluxReview,
         CommandName::SaveFluxExplanation,
+        CommandName::JournalAudit,
+        CommandName::ReviewAuditEntry,
     ];
 
     /// The name as it is written on the channel.
@@ -535,6 +541,8 @@ impl CommandName {
             CommandName::PrepareDepreciation => "prepare_depreciation",
             CommandName::FluxReview => "flux_review",
             CommandName::SaveFluxExplanation => "save_flux_explanation",
+            CommandName::JournalAudit => "journal_audit",
+            CommandName::ReviewAuditEntry => "review_audit_entry",
         }
     }
 
@@ -665,6 +673,8 @@ impl CommandName {
             | CommandName::PrepareDepreciation
             | CommandName::FluxReview
             | CommandName::SaveFluxExplanation
+            | CommandName::JournalAudit
+            | CommandName::ReviewAuditEntry
             | CommandName::ReproduceDocument => None,
         }
     }

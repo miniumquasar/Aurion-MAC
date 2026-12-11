@@ -121,6 +121,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::CloseMonth
         | C::ExportAuditTrail
         | C::ListAuditEvents
+        | C::JournalAudit
+        | C::ReviewAuditEntry
         | C::SaveSkill
         | C::SaveRecurringJournal
         | C::ReopenReconciliation => REVIEWER_OR_OWNER,

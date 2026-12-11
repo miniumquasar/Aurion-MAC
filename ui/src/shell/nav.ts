@@ -133,7 +133,7 @@ const COMPLY: Stage = {
     },
     { id: "corporate_tax", label: "Corporate tax", views: [], covers: "The corporation tax computation and deferred tax, prepared for a person to file." },
     { id: "transfer_pricing", label: "Transfer pricing", views: [], covers: "Intercompany pricing policies and the evidence behind them." },
-    { id: "continuous_audit", label: "Continuous audit", views: [], covers: "Tests run over every journal, with the entries they hold for review." },
+    { id: "continuous_audit", label: "Continuous audit", views: [{ screen: "continuous_audit", label: "Continuous audit", key: "/" }] },
     { id: "controls", label: "Controls", views: [], covers: "The control framework, its tests and the certification that rests on them." },
     { id: "sealed_ledger", label: "Sealed ledger", views: [], covers: "Intercompany invoices sealed and acknowledged by both entities." },
   ],

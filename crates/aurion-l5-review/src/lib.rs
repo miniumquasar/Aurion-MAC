@@ -61,6 +61,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0035_l5_flux",
         include_str!("../migrations/0035_l5_flux.sql"),
     ),
+    (
+        36,
+        "0036_l5_audit_review",
+        include_str!("../migrations/0036_l5_audit_review.sql"),
+    ),
 ];
 
 /// The L5 migrations as the units `l0.vault_container.migrate` applies.
@@ -114,6 +119,7 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     matcher::register_budgets(commands)?;
     matcher::register_assets(commands)?;
     matcher::register_flux(commands)?;
+    matcher::register_journal_audit(commands)?;
     Ok(())
 }
 

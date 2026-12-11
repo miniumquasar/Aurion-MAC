@@ -450,6 +450,10 @@ pub enum CommandArgs {
     SaveDeal(aurion_l5_review::matcher::SaveDealArgs),
     /// The effect of each saved deal on the acquirer's earnings per share.
     Mergers(aurion_l6_readmodels::mergers::MergersArgs),
+    /// Marks a facility's rate fixed or floating, as a new version of the basis map.
+    SaveRateBasis(aurion_l5_review::matcher::SaveRateBasisArgs),
+    /// The floating debt in use and its yearly cost under a rate shock, as at a date.
+    MarketRisk(aurion_l5_review::matcher::MarketRiskArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -768,6 +772,10 @@ pub enum CommandResult {
     DealSaved(Box<aurion_l5_review::matcher::DealRecord>),
     /// The answer of `mergers`.
     Mergers(Box<aurion_l6_readmodels::mergers::MergersView>),
+    /// The answer of `save_rate_basis`.
+    RateBasisSaved(aurion_l5_review::matcher::RateBasisSavedView),
+    /// The answer of `market_risk`.
+    MarketRisk(Box<aurion_l5_review::matcher::MarketRiskView>),
 }
 
 /// The five account types.
@@ -2035,6 +2043,8 @@ impl CommandArgs {
             CommandArgs::PrepareDividend(_) => CommandName::PrepareDividend,
             CommandArgs::SaveDeal(_) => CommandName::SaveDeal,
             CommandArgs::Mergers(_) => CommandName::Mergers,
+            CommandArgs::SaveRateBasis(_) => CommandName::SaveRateBasis,
+            CommandArgs::MarketRisk(_) => CommandName::MarketRisk,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2248,6 +2258,8 @@ impl CommandArgs {
             CommandArgs::PrepareDividend(request) => payload(&request)?,
             CommandArgs::SaveDeal(request) => payload(&request)?,
             CommandArgs::Mergers(request) => payload(&request)?,
+            CommandArgs::SaveRateBasis(request) => payload(&request)?,
+            CommandArgs::MarketRisk(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2581,6 +2593,8 @@ impl CommandResult {
             CommandName::PrepareDividend => CommandResult::DividendRun(Box::new(read(outcome)?)),
             CommandName::SaveDeal => CommandResult::DealSaved(Box::new(read(outcome)?)),
             CommandName::Mergers => CommandResult::Mergers(Box::new(read(outcome)?)),
+            CommandName::SaveRateBasis => CommandResult::RateBasisSaved(read(outcome)?),
+            CommandName::MarketRisk => CommandResult::MarketRisk(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

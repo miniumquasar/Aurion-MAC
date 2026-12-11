@@ -184,7 +184,7 @@ const MODEL: Stage = {
     { id: "risk_lab", label: "Risk lab", views: [], covers: "Simulation of the forecast under uncertainty." },
     { id: "stress", label: "Stress tests", views: [{ screen: "stress", label: "Stress tests" }] },
     { id: "credit_risk", label: "Credit risk", views: [{ screen: "credit_risk", label: "Expected credit loss", key: "F6" }] },
-    { id: "market_risk", label: "Market risk", views: [], covers: "Currency and rate exposure." },
+    { id: "market_risk", label: "Market risk", views: [{ screen: "market_risk", label: "Rate and currency exposure" }] },
     { id: "valuation", label: "Valuation", views: [{ screen: "valuation", label: "Valuation range" }] },
     { id: "fair_value", label: "Fair value", views: [{ screen: "fair_value", label: "Measurements" }] },
     { id: "model_register", label: "Model register", views: [{ screen: "model_register", label: "Model register" }] },

@@ -33,6 +33,7 @@ mod fair_value;
 mod flux;
 mod forecast;
 mod journal_audit;
+mod market_risk;
 mod match_commands;
 mod matches;
 mod mergers;
@@ -104,6 +105,10 @@ pub use self::journal_audit::{
     AuditEntryReviewedView, AuditReview, AuditTestView, HeldEntry, JournalAuditArgs,
     JournalAuditView, ReviewAuditEntryArgs, journal_audit, register_journal_audit,
     review_audit_entry,
+};
+pub use self::market_risk::{
+    MarketRiskArgs, MarketRiskView, RateBasis, RateBasisSavedView, RateLine, SaveRateBasisArgs,
+    register_market_risk,
 };
 pub use self::match_commands::{
     ApproveMatchArgs, ListMatchProposalsArgs, MatchApprovedView, MatchProposalList,

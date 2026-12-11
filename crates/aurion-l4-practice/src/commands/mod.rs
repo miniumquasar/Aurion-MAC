@@ -391,6 +391,10 @@ pub enum CommandName {
     SaveDeal,
     /// The effect of each saved deal on the acquirer's earnings per share.
     Mergers,
+    /// Marks a facility's rate fixed or floating, as a new version of the basis map.
+    SaveRateBasis,
+    /// The floating debt in use and its yearly cost under a rate shock, as at a date.
+    MarketRisk,
 }
 
 impl CommandName {
@@ -567,6 +571,8 @@ impl CommandName {
         CommandName::PrepareDividend,
         CommandName::SaveDeal,
         CommandName::Mergers,
+        CommandName::SaveRateBasis,
+        CommandName::MarketRisk,
     ];
 
     /// The name as it is written on the channel.
@@ -743,6 +749,8 @@ impl CommandName {
             CommandName::PrepareDividend => "prepare_dividend",
             CommandName::SaveDeal => "save_deal",
             CommandName::Mergers => "mergers",
+            CommandName::SaveRateBasis => "save_rate_basis",
+            CommandName::MarketRisk => "market_risk",
         }
     }
 
@@ -925,6 +933,8 @@ impl CommandName {
             | CommandName::PrepareDividend
             | CommandName::SaveDeal
             | CommandName::Mergers
+            | CommandName::SaveRateBasis
+            | CommandName::MarketRisk
             | CommandName::ReproduceDocument => None,
         }
     }

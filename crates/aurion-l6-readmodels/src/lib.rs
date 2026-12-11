@@ -6,6 +6,7 @@
 
 pub mod activity;
 pub mod cache;
+pub mod cash_flow;
 pub mod charts;
 pub mod commands;
 pub mod compare;

@@ -257,6 +257,8 @@ pub enum CommandName {
     ComparePeriods,
     /// The points of a trend or comparison chart (S41).
     ChartSeries,
+    /// The cash flow statement of a period, with its check against cash.
+    CashFlowStatement,
     /// Saves a treatment skill as a new version (rules a person wrote).
     SaveSkill,
     /// Lists the latest version of each treatment skill.
@@ -394,6 +396,7 @@ impl CommandName {
         CommandName::RebuildReadModels,
         CommandName::ComparePeriods,
         CommandName::ChartSeries,
+        CommandName::CashFlowStatement,
         CommandName::SaveSkill,
         CommandName::ListSkills,
         CommandName::ProposeFromSkills,
@@ -517,6 +520,7 @@ impl CommandName {
             CommandName::RebuildReadModels => "rebuild_read_models",
             CommandName::ComparePeriods => "compare_periods",
             CommandName::ChartSeries => "chart_series",
+            CommandName::CashFlowStatement => "cash_flow_statement",
             CommandName::SaveSkill => "save_skill",
             CommandName::ListSkills => "list_skills",
             CommandName::ProposeFromSkills => "propose_from_skills",
@@ -646,6 +650,7 @@ impl CommandName {
             | CommandName::RebuildReadModels
             | CommandName::ComparePeriods
             | CommandName::ChartSeries
+            | CommandName::CashFlowStatement
             | CommandName::SaveSkill
             | CommandName::ListSkills
             | CommandName::ProposeFromSkills

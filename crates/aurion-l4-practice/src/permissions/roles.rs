@@ -59,6 +59,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::RebuildReadModels
         | C::ComparePeriods
         | C::ChartSeries
+        | C::CashFlowStatement
         | C::AirGapState
         | C::AllowList
         | C::RebuildRuleIndex

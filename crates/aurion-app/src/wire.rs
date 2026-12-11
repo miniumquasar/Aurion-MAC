@@ -316,6 +316,8 @@ pub enum CommandArgs {
     ComparePeriods(aurion_l6_readmodels::compare::ComparisonSpec),
     /// The points of a trend or comparison chart.
     ChartSeries(aurion_l6_readmodels::charts::ChartSpec),
+    /// The cash flow statement of a period.
+    CashFlowStatement(aurion_l6_readmodels::commands::PeriodArgs),
     /// Saves a treatment skill as a new version.
     SaveSkill(aurion_l5_review::matcher::SaveSkillArgs),
     /// Lists the latest version of each treatment skill.
@@ -540,6 +542,8 @@ pub enum CommandResult {
     ComparisonTable(aurion_l6_readmodels::compare::ComparisonTable),
     /// The answer of `chart_series`.
     ChartSeries(aurion_l6_readmodels::charts::ChartSeries),
+    /// The answer of `cash_flow_statement`.
+    CashFlow(aurion_l6_readmodels::cash_flow::CashFlowReport),
     /// The answer of `save_skill`.
     Skill(aurion_l5_review::matcher::SkillView),
     /// The answer of `list_skills`.
@@ -1768,6 +1772,7 @@ impl CommandArgs {
             CommandArgs::RebuildReadModels(_) => CommandName::RebuildReadModels,
             CommandArgs::ComparePeriods(_) => CommandName::ComparePeriods,
             CommandArgs::ChartSeries(_) => CommandName::ChartSeries,
+            CommandArgs::CashFlowStatement(_) => CommandName::CashFlowStatement,
             CommandArgs::SaveSkill(_) => CommandName::SaveSkill,
             CommandArgs::ListSkills(_) => CommandName::ListSkills,
             CommandArgs::ProposeFromSkills(_) => CommandName::ProposeFromSkills,
@@ -1928,6 +1933,7 @@ impl CommandArgs {
             CommandArgs::RebuildReadModels(request) => payload(&request)?,
             CommandArgs::ComparePeriods(request) => payload(&request)?,
             CommandArgs::ChartSeries(request) => payload(&request)?,
+            CommandArgs::CashFlowStatement(request) => payload(&request)?,
             CommandArgs::SaveSkill(request) => payload(&request)?,
             CommandArgs::ListSkills(request) => payload(&request)?,
             CommandArgs::ProposeFromSkills(request) => payload(&request)?,
@@ -2184,6 +2190,7 @@ impl CommandResult {
             CommandName::RebuildReadModels => CommandResult::CacheStats(read(outcome)?),
             CommandName::ComparePeriods => CommandResult::ComparisonTable(read(outcome)?),
             CommandName::ChartSeries => CommandResult::ChartSeries(read(outcome)?),
+            CommandName::CashFlowStatement => CommandResult::CashFlow(read(outcome)?),
             CommandName::SaveSkill => CommandResult::Skill(read(outcome)?),
             CommandName::ListSkills => CommandResult::SkillList(read(outcome)?),
             CommandName::ProposeFromSkills => CommandResult::SkillRun(read(outcome)?),

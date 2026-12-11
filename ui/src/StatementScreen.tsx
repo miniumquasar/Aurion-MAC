@@ -15,12 +15,12 @@ type StatementProps = ScreenProps &
 
 // A total line closes a section; the result closes the profit and loss. The
 // screen only styles them: every figure is the kernel's `display` text.
-function isTotal(line: StatementLineRecord): boolean {
+export function isTotal(line: StatementLineRecord): boolean {
   return line.cell.row_key.startsWith("total.") || line.cell.row_key === "result";
 }
 
 // The code column holds an account's code; fixed lines have none.
-function codeOf(line: StatementLineRecord): string {
+export function codeOf(line: StatementLineRecord): string {
   return isTotal(line) || line.cell.row_key === "current_earnings" ? "" : line.cell.row_key;
 }
 

@@ -169,7 +169,7 @@ const PLAN: Stage = {
     { id: "drivers", label: "Drivers", views: [], covers: "The named drivers a forecast is built from, each with a source and a date." },
     { id: "scenarios", label: "Scenarios", views: [], covers: "Scenario projections set side by side." },
     { id: "treasury", label: "Treasury", views: [], covers: "Liquidity, facilities and covenant headroom." },
-    { id: "three_statement", label: "Three-statement model", views: [], covers: "Profit and loss, balance sheet and cash flow, linked." },
+    { id: "three_statement", label: "Three-statement model", views: [{ screen: "three_statement", label: "Three statements", key: "." }] },
     { id: "forecast_accuracy", label: "Forecast accuracy", views: [], covers: "How earlier forecasts compared with what happened." },
   ],
 };

@@ -158,6 +158,13 @@ fn chart_and_compare(
                 .map_err(|error| other(&error.code()))?;
             CommandOutcome::of(&table)
         }
+        CommandName::CashFlowStatement => {
+            let arguments: PeriodArgs = payload.read()?;
+            let (from, to) = dates(&arguments)?;
+            let report = crate::cash_flow::cash_flow(session.connection(), from, to)
+                .map_err(|error| other(&error.code()))?;
+            CommandOutcome::of(&report)
+        }
         _ => {
             let spec: crate::charts::ChartSpec = payload.read()?;
             let series = crate::charts::chart_series(session.connection(), &spec)
@@ -183,13 +190,18 @@ impl CommandHandler for ChartHandler {
     }
 }
 
-/// Registers `compare_periods` and `chart_series` (S41): offline, for every role.
+/// Registers `compare_periods`, `chart_series` (S41) and `cash_flow_statement`: offline, for every
+/// role.
 ///
 /// # Errors
 /// `DuplicateCommand` when one is already registered.
 pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
     let readers: &'static [Role] = &[Role::Owner, Role::Reviewer, Role::Preparer, Role::Viewer];
-    for name in [CommandName::ComparePeriods, CommandName::ChartSeries] {
+    for name in [
+        CommandName::ComparePeriods,
+        CommandName::ChartSeries,
+        CommandName::CashFlowStatement,
+    ] {
         let spec = CommandSpec {
             name,
             roles: readers,

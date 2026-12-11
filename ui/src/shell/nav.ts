@@ -185,7 +185,7 @@ const MODEL: Stage = {
     { id: "stress", label: "Stress tests", views: [{ screen: "stress", label: "Stress tests" }] },
     { id: "credit_risk", label: "Credit risk", views: [{ screen: "credit_risk", label: "Expected credit loss", key: "F6" }] },
     { id: "market_risk", label: "Market risk", views: [], covers: "Currency and rate exposure." },
-    { id: "valuation", label: "Valuation", views: [], covers: "A valuation range by method, with the assumptions each method stands on." },
+    { id: "valuation", label: "Valuation", views: [{ screen: "valuation", label: "Valuation range" }] },
     { id: "fair_value", label: "Fair value", views: [], covers: "Fair-value measurements, their level and their inputs." },
     { id: "model_register", label: "Model register", views: [], covers: "Every model, its owner, its version and its last review." },
   ],

@@ -412,6 +412,12 @@ pub enum CommandArgs {
     SaveBoardCommentary(aurion_l5_review::matcher::SaveBoardCommentaryArgs),
     /// Marks the latest version of a month's board pack commentary final.
     MarkBoardPackFinal(aurion_l5_review::matcher::MarkBoardPackFinalArgs),
+    /// Saves a valuation's assumptions as a new version.
+    SaveValuation(aurion_l5_review::matcher::SaveValuationArgs),
+    /// The current valuations and the forecast versions a valuation may read.
+    ListValuations(aurion_l5_review::matcher::ListValuationsArgs),
+    /// The value range of a valuation by method, with its assumptions.
+    ValuationRange(aurion_l6_readmodels::valuation::ValuationRangeArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -698,6 +704,12 @@ pub enum CommandResult {
     EarningsQuality(Box<aurion_l6_readmodels::earnings_quality::EarningsQualityView>),
     /// The answer of `board_pack`, `save_board_commentary` and `mark_board_pack_final`.
     BoardPack(Box<aurion_l5_review::matcher::BoardPackView>),
+    /// The answer of `save_valuation`.
+    ValuationSaved(aurion_l5_review::matcher::ValuationRecord),
+    /// The answer of `list_valuations`.
+    Valuations(aurion_l5_review::matcher::ValuationsView),
+    /// The answer of `valuation_range`.
+    ValuationRange(Box<aurion_l6_readmodels::valuation::ValuationView>),
 }
 
 /// The five account types.
@@ -1946,6 +1958,9 @@ impl CommandArgs {
             CommandArgs::BoardPack(_) => CommandName::BoardPack,
             CommandArgs::SaveBoardCommentary(_) => CommandName::SaveBoardCommentary,
             CommandArgs::MarkBoardPackFinal(_) => CommandName::MarkBoardPackFinal,
+            CommandArgs::SaveValuation(_) => CommandName::SaveValuation,
+            CommandArgs::ListValuations(_) => CommandName::ListValuations,
+            CommandArgs::ValuationRange(_) => CommandName::ValuationRange,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2140,6 +2155,9 @@ impl CommandArgs {
             CommandArgs::BoardPack(request) => payload(&request)?,
             CommandArgs::SaveBoardCommentary(request) => payload(&request)?,
             CommandArgs::MarkBoardPackFinal(request) => payload(&request)?,
+            CommandArgs::SaveValuation(request) => payload(&request)?,
+            CommandArgs::ListValuations(request) => payload(&request)?,
+            CommandArgs::ValuationRange(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2448,6 +2466,9 @@ impl CommandResult {
             CommandName::BoardPack
             | CommandName::SaveBoardCommentary
             | CommandName::MarkBoardPackFinal => CommandResult::BoardPack(Box::new(read(outcome)?)),
+            CommandName::SaveValuation => CommandResult::ValuationSaved(read(outcome)?),
+            CommandName::ListValuations => CommandResult::Valuations(read(outcome)?),
+            CommandName::ValuationRange => CommandResult::ValuationRange(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2719,6 +2740,12 @@ mod tests {
                     month: None,
                 }),
                 json!({"command": "board_pack", "args": {"fiscal_year_id": "1", "month": null}}),
+            ),
+            (
+                CommandArgs::ValuationRange(aurion_l6_readmodels::valuation::ValuationRangeArgs {
+                    valuation_id: "1".to_owned(),
+                }),
+                json!({"command": "valuation_range", "args": {"valuation_id": "1"}}),
             ),
         ];
         for (value, text) in cases {

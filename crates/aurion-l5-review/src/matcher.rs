@@ -39,6 +39,7 @@ mod revenue;
 mod scenarios;
 mod skills;
 mod treasury;
+mod valuation;
 
 pub use self::assets::{
     AssetRegisterView, AssetScheduleRow, AssetView, DepreciationDue, DepreciationRunView,
@@ -56,8 +57,8 @@ pub use self::budgets::{
 };
 pub use self::capital::{
     CapitalFlowRow, CapitalProjectView, CapitalProjectsView, CapitalRankRow, CapitalResult,
-    ListCapitalProjectsArgs, SaveCapitalProjectArgs, list_capital_projects, register_capital,
-    save_capital_project,
+    ListCapitalProjectsArgs, SaveCapitalProjectArgs, factors, list_capital_projects,
+    register_capital, save_capital_project, two_places,
 };
 pub use self::corporate_tax::{
     PrepareTaxJournalArgs, SaveTaxComputationArgs, TaxAdjustment, TaxComputationArgs,
@@ -81,6 +82,7 @@ pub use self::forecast::{
     DriverKind, DriverView, ForecastAccount, ForecastLine, ForecastMethod, ForecastProjection,
     ForecastRow, ForecastTotals, ForecastView, ForecastsView, ListForecastsArgs, SaveDriverArgs,
     SaveForecastArgs, list_forecasts, register_forecast, save_driver, save_forecast,
+    signed_hundredths,
 };
 pub use self::journal_audit::{
     AuditEntryReviewedView, AuditReview, AuditTestView, HeldEntry, JournalAuditArgs,
@@ -126,6 +128,11 @@ pub use self::skills::{
 pub use self::treasury::{
     CovenantComparison, CovenantRecord, FacilityRecord, SaveCovenantArgs, SaveFacilityArgs,
     TreasuryRecords, register_treasury, save_covenant, save_facility, stored_treasury,
+};
+pub use self::valuation::{
+    DcfInput, FlowSource, ListValuationsArgs, MultipleInput, NetDebtSource, RateSource,
+    SaveValuationArgs, ValuationMetric, ValuationRecord, ValuationsView, forecast_years,
+    list_valuations, register_valuation, save_valuation, stored_valuation,
 };
 pub use self::classify::{
     ClassifiedView, ClassifyWithModelArgs, ModelError, classify_with_model, register,

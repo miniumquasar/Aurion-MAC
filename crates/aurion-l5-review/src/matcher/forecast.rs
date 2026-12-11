@@ -347,7 +347,8 @@ pub(super) fn shape<T>(_: T) -> ProposalError {
 }
 
 /// A percentage as hundredths of a percent, below zero with a leading `-`.
-fn signed_hundredths(text: &str) -> Option<i64> {
+#[must_use]
+pub fn signed_hundredths(text: &str) -> Option<i64> {
     let text = text.trim();
     let (negative, size) = match text.strip_prefix('-') {
         Some(size) => (true, size),

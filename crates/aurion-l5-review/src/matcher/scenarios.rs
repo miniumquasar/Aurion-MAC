@@ -257,7 +257,7 @@ const SCENARIOS: Table = Table {
 };
 
 /// Every version of every forecast.
-const ALL_VERSIONS: &str = "SELECT forecast_id, version, name, saved_at, definition \
+pub(super) const ALL_VERSIONS: &str = "SELECT forecast_id, version, name, saved_at, definition \
                             FROM l5_forecast_version ORDER BY forecast_id, version";
 
 /// The version of each driver that was current at `?1`; fixed-width UTC text sorts as time.
@@ -350,7 +350,7 @@ fn accuracy(forecast: &[Money], actual: &[Money], zero: Money) -> Result<Accurac
 /// The forecast version an id and a version name.
 ///
 /// `ShapeInvalid` for text that is not a number; `NotFound` for no such version.
-fn version_of<'a>(
+pub(super) fn version_of<'a>(
     all: &'a [Stored<ForecastDefinition>],
     forecast_id: &str,
     version: &str,
@@ -394,7 +394,7 @@ fn results(
     ])
 }
 
-fn version_ref(version: &Stored<ForecastDefinition>) -> ForecastVersionRef {
+pub(super) fn version_ref(version: &Stored<ForecastDefinition>) -> ForecastVersionRef {
     let mut driver_ids: Vec<String> = Vec::new();
     for id in version.definition.lines.iter().filter_map(|line| line.driver_id.as_ref()) {
         if !driver_ids.contains(id) {

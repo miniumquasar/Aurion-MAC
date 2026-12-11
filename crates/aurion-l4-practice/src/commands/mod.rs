@@ -353,6 +353,12 @@ pub enum CommandName {
     SaveBoardCommentary,
     /// Marks the latest version of a month's board pack commentary final.
     MarkBoardPackFinal,
+    /// Saves a valuation's assumptions as a new version.
+    SaveValuation,
+    /// The current valuations and the forecast versions a valuation may read.
+    ListValuations,
+    /// The value range of a valuation by method, with its assumptions.
+    ValuationRange,
 }
 
 impl CommandName {
@@ -510,6 +516,9 @@ impl CommandName {
         CommandName::BoardPack,
         CommandName::SaveBoardCommentary,
         CommandName::MarkBoardPackFinal,
+        CommandName::SaveValuation,
+        CommandName::ListValuations,
+        CommandName::ValuationRange,
     ];
 
     /// The name as it is written on the channel.
@@ -667,6 +676,9 @@ impl CommandName {
             CommandName::BoardPack => "board_pack",
             CommandName::SaveBoardCommentary => "save_board_commentary",
             CommandName::MarkBoardPackFinal => "mark_board_pack_final",
+            CommandName::SaveValuation => "save_valuation",
+            CommandName::ListValuations => "list_valuations",
+            CommandName::ValuationRange => "valuation_range",
         }
     }
 
@@ -830,6 +842,9 @@ impl CommandName {
             | CommandName::BoardPack
             | CommandName::SaveBoardCommentary
             | CommandName::MarkBoardPackFinal
+            | CommandName::SaveValuation
+            | CommandName::ListValuations
+            | CommandName::ValuationRange
             | CommandName::ReproduceDocument => None,
         }
     }

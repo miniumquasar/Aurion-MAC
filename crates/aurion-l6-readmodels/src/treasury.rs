@@ -123,7 +123,7 @@ pub(crate) fn years_on(date: Date, years: i32) -> Option<Date> {
 
 /// The first day of the twelve months that end on `as_at`: the day after it, a year earlier,
 /// with 29 February rolled on to 1 March so the window is never a day too long.
-fn start_of_year_to(as_at: Date) -> Option<Date> {
+pub(crate) fn start_of_year_to(as_at: Date) -> Option<Date> {
     let next = as_at.add_days(1)?;
     let year = next.year().checked_sub(1)?;
     Date::from_ymd(year, next.month(), next.day()).or_else(|| Date::from_ymd(year, 3, 1))
@@ -133,7 +133,7 @@ fn shape<T>(_: T) -> LedgerError {
     LedgerError::ShapeInvalid
 }
 
-fn status_of(
+pub(crate) fn status_of(
     facility: &FacilityRecord,
     as_at: Date,
     horizon: Date,

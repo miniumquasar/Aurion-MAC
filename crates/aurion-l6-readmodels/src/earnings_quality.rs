@@ -560,7 +560,7 @@ fn beneish(t: &Year, prior: Result<&Year, String>) -> Result<QualityScore, Money
 }
 
 /// The presented amount of a row of a statement; nil when it has no line.
-fn row(statement: &Statement, code: &str, zero: Money) -> Result<Money, MoneyError> {
+pub(crate) fn row(statement: &Statement, code: &str, zero: Money) -> Result<Money, MoneyError> {
     let minor = presented_minor(statement, code).unwrap_or(0);
     Ok(Money {
         minor: i64::try_from(minor).map_err(|_| MoneyError::Overflow)?,

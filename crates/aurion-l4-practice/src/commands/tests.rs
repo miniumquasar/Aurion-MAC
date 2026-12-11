@@ -445,6 +445,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "board_pack",
             "save_board_commentary",
             "mark_board_pack_final",
+            "save_valuation",
+            "list_valuations",
+            "valuation_range",
         ]
     );
     for name in CommandName::ALL {
@@ -545,6 +548,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::BoardPack
                 | CommandName::SaveBoardCommentary
                 | CommandName::MarkBoardPackFinal
+                | CommandName::SaveValuation
+                | CommandName::ListValuations
+                | CommandName::ValuationRange
                 | CommandName::SaveLossRates
                 | CommandName::ExpectedCreditLoss
                 | CommandName::PrepareCreditProvision

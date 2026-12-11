@@ -183,7 +183,8 @@ fn shape<T>(_: T) -> ProposalError {
 }
 
 /// A count of hundredths as text with two decimals.
-pub(super) fn two_places(q: i128) -> String {
+#[must_use]
+pub fn two_places(q: i128) -> String {
     let sign = if q < 0 { "-" } else { "" };
     let size = q.unsigned_abs();
     format!("{sign}{}.{:02}", size / 100, size % 100)
@@ -191,7 +192,8 @@ pub(super) fn two_places(q: i128) -> String {
 
 /// The discount factor of each period: 1 for period 0, then the one before divided by one plus
 /// the rate, kept to 16 decimal places, half-even, at each step.
-fn factors(rate: Decimal, periods: usize) -> Option<Vec<Decimal>> {
+#[must_use]
+pub fn factors(rate: Decimal, periods: usize) -> Option<Vec<Decimal>> {
     let divisor = Decimal::ONE.checked_add(rate)?;
     let mut all = Vec::with_capacity(periods);
     let mut factor = Decimal::ONE;

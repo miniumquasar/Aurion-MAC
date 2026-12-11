@@ -10,7 +10,7 @@ import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
 // What each built-in item says in words. A pack's own item shows its id.
-const ITEM_NAMES: Record<string, string> = {
+export const ITEM_NAMES: Record<string, string> = {
   bank_reconciled: "Bank accounts are reconciled to the month end",
   no_drafts_in_period: "No draft is dated in the month",
   control_equals_open_items: "Receivables and payables control accounts equal their open items",

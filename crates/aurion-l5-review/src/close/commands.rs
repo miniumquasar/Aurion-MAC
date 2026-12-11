@@ -59,7 +59,10 @@ fn closed(error: CloseError) -> CommandError {
 }
 
 /// The inputs of a checklist: the clock, and what L4 knows of this vault.
-fn inputs_of(session: &Session, clock: &dyn Clock) -> Result<CloseInputs, CommandError> {
+///
+/// # Errors
+/// The error of reading the close facts.
+pub fn inputs_of(session: &Session, clock: &dyn Clock) -> Result<CloseInputs, CommandError> {
     let facts = close_facts(session)?;
     Ok(CloseInputs {
         now: clock.now(),

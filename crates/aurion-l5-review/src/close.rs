@@ -17,7 +17,9 @@ mod build;
 mod commands;
 mod rules;
 
-pub use self::commands::{BuildChecklistArgs, CloseMonthArgs, MonthClosedView, register};
+pub use self::commands::{
+    BuildChecklistArgs, CloseMonthArgs, MonthClosedView, inputs_of, register,
+};
 pub use self::rules::{KIND_REQUIRED_CATEGORY, KIND_UNPAID_BILL_WINDOW, KIND_UNTAGGED_LINE};
 
 pub use self::build::{

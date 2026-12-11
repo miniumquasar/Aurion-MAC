@@ -339,6 +339,8 @@ pub enum CommandName {
     TaxComputation,
     /// Reports the tax journal that is due and, unless a dry run, makes its draft.
     PrepareTaxJournal,
+    /// What needs a person today: cash, the results, the close checks and the work waiting.
+    CommandCentre,
 }
 
 impl CommandName {
@@ -489,6 +491,7 @@ impl CommandName {
         CommandName::SaveTaxComputation,
         CommandName::TaxComputation,
         CommandName::PrepareTaxJournal,
+        CommandName::CommandCentre,
     ];
 
     /// The name as it is written on the channel.
@@ -639,6 +642,7 @@ impl CommandName {
             CommandName::SaveTaxComputation => "save_tax_computation",
             CommandName::TaxComputation => "tax_computation",
             CommandName::PrepareTaxJournal => "prepare_tax_journal",
+            CommandName::CommandCentre => "command_centre",
         }
     }
 
@@ -795,6 +799,7 @@ impl CommandName {
             | CommandName::SaveTaxComputation
             | CommandName::TaxComputation
             | CommandName::PrepareTaxJournal
+            | CommandName::CommandCentre
             | CommandName::ReproduceDocument => None,
         }
     }

@@ -8,6 +8,7 @@ pub mod activity;
 pub mod cache;
 pub mod cash_flow;
 pub mod charts;
+pub mod command_centre;
 pub mod commands;
 pub mod compare;
 pub mod ratios;

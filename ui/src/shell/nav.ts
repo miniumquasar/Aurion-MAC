@@ -107,7 +107,7 @@ const RECORD: Stage = {
         { screen: "balance_sheet", label: "Balance sheet", key: "6" },
       ],
     },
-    { id: "command_centre", label: "Command centre", views: [], covers: "Cash, profit, close progress and what needs a person, on one page." },
+    { id: "command_centre", label: "Command centre", views: [{ screen: "command_centre", label: "Command centre", key: "F1" }] },
     { id: "spend", label: "Spend", views: [], covers: "Coding at the point of spend, receipts still missing and unusual items." },
     { id: "assets", label: "Assets and schedules", views: [{ screen: "fixed_assets", label: "Fixed assets", key: "'" }] },
     { id: "revenue", label: "Revenue recognition", views: [{ screen: "revenue_recognition", label: "Contracts", key: "F12" }] },

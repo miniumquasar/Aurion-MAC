@@ -198,8 +198,8 @@ const ALLOCATE: Stage = {
   icon: "allocate",
   summary: "Capital decisions",
   modules: [
-    { id: "capital_allocation", label: "Capital allocation", views: [], covers: "Capital proposals ranked against one another." },
-    { id: "capital_projects", label: "Capital projects", views: [], covers: "Project appraisal: net present value, return and payback." },
+    { id: "capital_allocation", label: "Capital allocation", views: [{ screen: "capital_allocation", label: "Ranked projects", key: "F8" }] },
+    { id: "capital_projects", label: "Capital projects", views: [{ screen: "capital_projects", label: "Project appraisal", key: "F7" }] },
     { id: "returns", label: "Returns and EVA", views: [], covers: "Return on capital and economic profit." },
     { id: "pricing", label: "Pricing and margins", views: [], covers: "Price and margin by product and customer." },
     { id: "mergers", label: "Mergers and acquisitions", views: [], covers: "The earnings effect of a deal." },

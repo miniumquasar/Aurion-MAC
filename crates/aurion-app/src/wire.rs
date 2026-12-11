@@ -356,6 +356,10 @@ pub enum CommandArgs {
     ExpectedCreditLoss(aurion_l5_review::matcher::ExpectedCreditLossArgs),
     /// Reports the provision that is due and, unless a dry run, makes its draft.
     PrepareCreditProvision(aurion_l5_review::matcher::PrepareCreditProvisionArgs),
+    /// Saves a capital project as a new version.
+    SaveCapitalProject(aurion_l5_review::matcher::SaveCapitalProjectArgs),
+    /// Lists the latest version of each capital project, appraised, with the ranking.
+    ListCapitalProjects(aurion_l5_review::matcher::ListCapitalProjectsArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -592,6 +596,10 @@ pub enum CommandResult {
     ExpectedCreditLoss(aurion_l5_review::matcher::ExpectedCreditLossView),
     /// The answer of `prepare_credit_provision`.
     CreditProvisionRun(aurion_l5_review::matcher::CreditProvisionRunView),
+    /// The answer of `save_capital_project`.
+    CapitalProject(aurion_l5_review::matcher::CapitalProjectView),
+    /// The answer of `list_capital_projects`.
+    CapitalProjects(aurion_l5_review::matcher::CapitalProjectsView),
 }
 
 /// The five account types.
@@ -1812,6 +1820,8 @@ impl CommandArgs {
             CommandArgs::SaveLossRates(_) => CommandName::SaveLossRates,
             CommandArgs::ExpectedCreditLoss(_) => CommandName::ExpectedCreditLoss,
             CommandArgs::PrepareCreditProvision(_) => CommandName::PrepareCreditProvision,
+            CommandArgs::SaveCapitalProject(_) => CommandName::SaveCapitalProject,
+            CommandArgs::ListCapitalProjects(_) => CommandName::ListCapitalProjects,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1978,6 +1988,8 @@ impl CommandArgs {
             CommandArgs::SaveLossRates(request) => payload(&request)?,
             CommandArgs::ExpectedCreditLoss(request) => payload(&request)?,
             CommandArgs::PrepareCreditProvision(request) => payload(&request)?,
+            CommandArgs::SaveCapitalProject(request) => payload(&request)?,
+            CommandArgs::ListCapitalProjects(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2251,6 +2263,8 @@ impl CommandResult {
             CommandName::PrepareCreditProvision => {
                 CommandResult::CreditProvisionRun(read(outcome)?)
             }
+            CommandName::SaveCapitalProject => CommandResult::CapitalProject(read(outcome)?),
+            CommandName::ListCapitalProjects => CommandResult::CapitalProjects(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2472,6 +2486,12 @@ mod tests {
                 json!({"command": "prepare_credit_provision", "args": {
                     "as_at": "2030-01-31", "provision_account_id": "4",
                     "expense_account_id": "5", "dry_run": true}}),
+            ),
+            (
+                CommandArgs::ListCapitalProjects(
+                    aurion_l5_review::matcher::ListCapitalProjectsArgs {},
+                ),
+                json!({"command": "list_capital_projects", "args": {}}),
             ),
         ];
         for (value, text) in cases {

@@ -297,6 +297,10 @@ pub enum CommandName {
     ExpectedCreditLoss,
     /// Reports the provision that is due and, unless a dry run, makes its draft.
     PrepareCreditProvision,
+    /// Saves a capital project as a new version.
+    SaveCapitalProject,
+    /// Lists the latest version of each capital project, appraised, with the ranking.
+    ListCapitalProjects,
 }
 
 impl CommandName {
@@ -426,6 +430,8 @@ impl CommandName {
         CommandName::SaveLossRates,
         CommandName::ExpectedCreditLoss,
         CommandName::PrepareCreditProvision,
+        CommandName::SaveCapitalProject,
+        CommandName::ListCapitalProjects,
     ];
 
     /// The name as it is written on the channel.
@@ -555,6 +561,8 @@ impl CommandName {
             CommandName::SaveLossRates => "save_loss_rates",
             CommandName::ExpectedCreditLoss => "expected_credit_loss",
             CommandName::PrepareCreditProvision => "prepare_credit_provision",
+            CommandName::SaveCapitalProject => "save_capital_project",
+            CommandName::ListCapitalProjects => "list_capital_projects",
         }
     }
 
@@ -690,6 +698,8 @@ impl CommandName {
             | CommandName::SaveLossRates
             | CommandName::ExpectedCreditLoss
             | CommandName::PrepareCreditProvision
+            | CommandName::SaveCapitalProject
+            | CommandName::ListCapitalProjects
             | CommandName::ReproduceDocument => None,
         }
     }

@@ -22,6 +22,7 @@ use crate::proposal::{Proposal, ProposalError, ProposalPayload};
 
 mod assets;
 mod budgets;
+mod capital;
 mod classify;
 mod credit_risk;
 mod flux;
@@ -39,6 +40,11 @@ pub use self::assets::{
 pub use self::budgets::{
     BudgetAgainstActualArgs, BudgetFigures, BudgetReportView, BudgetRow, BudgetSavedView,
     BudgetVerdict, SaveBudgetArgs, budget_against_actual, register_budgets, save_budget,
+};
+pub use self::capital::{
+    CapitalFlowRow, CapitalProjectView, CapitalProjectsView, CapitalRankRow, CapitalResult,
+    ListCapitalProjectsArgs, SaveCapitalProjectArgs, list_capital_projects, register_capital,
+    save_capital_project,
 };
 pub use self::credit_risk::{
     CreditProvisionRunView, ExpectedCreditLossArgs, ExpectedCreditLossView, LossBucket,

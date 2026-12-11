@@ -183,7 +183,7 @@ const MODEL: Stage = {
   modules: [
     { id: "risk_lab", label: "Risk lab", views: [], covers: "Simulation of the forecast under uncertainty." },
     { id: "stress", label: "Stress tests", views: [], covers: "Named shocks applied to the forecast." },
-    { id: "credit_risk", label: "Credit risk", views: [], covers: "Expected credit loss on receivables." },
+    { id: "credit_risk", label: "Credit risk", views: [{ screen: "credit_risk", label: "Expected credit loss", key: "F6" }] },
     { id: "market_risk", label: "Market risk", views: [], covers: "Currency and rate exposure." },
     { id: "valuation", label: "Valuation", views: [], covers: "A valuation range by method, with the assumptions each method stands on." },
     { id: "fair_value", label: "Fair value", views: [], covers: "Fair-value measurements, their level and their inputs." },

@@ -14,6 +14,7 @@ import { CloseScreen } from "./CloseScreen";
 import { ContinuousAuditScreen } from "./ContinuousAuditScreen";
 import { ContactsScreen } from "./ContactsScreen";
 import { CreateVaultScreen } from "./CreateVaultScreen";
+import { CreditRiskScreen } from "./CreditRiskScreen";
 import { FixedAssetsScreen } from "./FixedAssetsScreen";
 import { FluxReviewScreen } from "./FluxReviewScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
@@ -62,6 +63,7 @@ export type Screen =
   | "audit_log"
   | "budgets"
   | "continuous_audit"
+  | "credit_risk"
   | "fixed_assets"
   | "flux"
   | "three_statement"
@@ -114,9 +116,9 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "flux", "three_statement", "continuous_audit"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "flux", "three_statement", "continuous_audit", "credit_risk"];
 
-// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J and Alt+N by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N and Alt+F6 by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -159,6 +161,7 @@ const BY_KEY_CODE: Record<string, Screen> = {
   Backslash: "audit_log",
   Semicolon: "budgets",
   Quote: "fixed_assets",
+  F6: "credit_risk",
   Comma: "flux",
   Slash: "continuous_audit",
   Period: "three_statement",
@@ -299,6 +302,7 @@ export function App() {
           <AuditLogScreen active={on("audit_log")} titleId={titleId("audit_log")} />
           <BudgetsScreen active={on("budgets")} titleId={titleId("budgets")} />
           <FixedAssetsScreen active={on("fixed_assets")} titleId={titleId("fixed_assets")} />
+          <CreditRiskScreen active={on("credit_risk")} titleId={titleId("credit_risk")} />
           <FluxReviewScreen active={on("flux")} titleId={titleId("flux")} />
           <ContinuousAuditScreen active={on("continuous_audit")} titleId={titleId("continuous_audit")} />
           <ThreeStatementScreen active={on("three_statement")} titleId={titleId("three_statement")} />

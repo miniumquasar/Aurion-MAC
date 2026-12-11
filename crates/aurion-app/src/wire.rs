@@ -350,6 +350,12 @@ pub enum CommandArgs {
     JournalAudit(aurion_l5_review::matcher::JournalAuditArgs),
     /// Marks a held journal as reviewed, with a reason.
     ReviewAuditEntry(aurion_l5_review::matcher::ReviewAuditEntryArgs),
+    /// Saves the loss rates of the aged buckets as a new version.
+    SaveLossRates(aurion_l5_review::matcher::SaveLossRatesArgs),
+    /// Works out the expected credit loss on the open receivables as at a date.
+    ExpectedCreditLoss(aurion_l5_review::matcher::ExpectedCreditLossArgs),
+    /// Reports the provision that is due and, unless a dry run, makes its draft.
+    PrepareCreditProvision(aurion_l5_review::matcher::PrepareCreditProvisionArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -580,6 +586,12 @@ pub enum CommandResult {
     JournalAudit(aurion_l5_review::matcher::JournalAuditView),
     /// The answer of `review_audit_entry`.
     AuditEntryReviewed(aurion_l5_review::matcher::AuditEntryReviewedView),
+    /// The answer of `save_loss_rates`.
+    LossRatesSaved(aurion_l5_review::matcher::LossRatesSavedView),
+    /// The answer of `expected_credit_loss`.
+    ExpectedCreditLoss(aurion_l5_review::matcher::ExpectedCreditLossView),
+    /// The answer of `prepare_credit_provision`.
+    CreditProvisionRun(aurion_l5_review::matcher::CreditProvisionRunView),
 }
 
 /// The five account types.
@@ -1797,6 +1809,9 @@ impl CommandArgs {
             CommandArgs::SaveFluxExplanation(_) => CommandName::SaveFluxExplanation,
             CommandArgs::JournalAudit(_) => CommandName::JournalAudit,
             CommandArgs::ReviewAuditEntry(_) => CommandName::ReviewAuditEntry,
+            CommandArgs::SaveLossRates(_) => CommandName::SaveLossRates,
+            CommandArgs::ExpectedCreditLoss(_) => CommandName::ExpectedCreditLoss,
+            CommandArgs::PrepareCreditProvision(_) => CommandName::PrepareCreditProvision,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1960,6 +1975,9 @@ impl CommandArgs {
             CommandArgs::SaveFluxExplanation(request) => payload(&request)?,
             CommandArgs::JournalAudit(request) => payload(&request)?,
             CommandArgs::ReviewAuditEntry(request) => payload(&request)?,
+            CommandArgs::SaveLossRates(request) => payload(&request)?,
+            CommandArgs::ExpectedCreditLoss(request) => payload(&request)?,
+            CommandArgs::PrepareCreditProvision(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2228,6 +2246,11 @@ impl CommandResult {
             }
             CommandName::JournalAudit => CommandResult::JournalAudit(read(outcome)?),
             CommandName::ReviewAuditEntry => CommandResult::AuditEntryReviewed(read(outcome)?),
+            CommandName::SaveLossRates => CommandResult::LossRatesSaved(read(outcome)?),
+            CommandName::ExpectedCreditLoss => CommandResult::ExpectedCreditLoss(read(outcome)?),
+            CommandName::PrepareCreditProvision => {
+                CommandResult::CreditProvisionRun(read(outcome)?)
+            }
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2423,6 +2446,33 @@ mod tests {
                 json!({"command": "drill_down", "args": {"target": {
                     "target": "document", "value": {"document_id": "7"}}}}),
             ),
+            (
+                CommandArgs::SaveLossRates(aurion_l5_review::matcher::SaveLossRatesArgs {
+                    rates: vec!["1.50".to_owned()],
+                }),
+                json!({"command": "save_loss_rates", "args": {"rates": ["1.50"]}}),
+            ),
+            (
+                CommandArgs::ExpectedCreditLoss(aurion_l5_review::matcher::ExpectedCreditLossArgs {
+                    as_at: "2030-01-31".to_owned(),
+                    provision_account_id: None,
+                }),
+                json!({"command": "expected_credit_loss", "args": {
+                    "as_at": "2030-01-31", "provision_account_id": null}}),
+            ),
+            (
+                CommandArgs::PrepareCreditProvision(
+                    aurion_l5_review::matcher::PrepareCreditProvisionArgs {
+                        as_at: "2030-01-31".to_owned(),
+                        provision_account_id: "4".to_owned(),
+                        expense_account_id: "5".to_owned(),
+                        dry_run: true,
+                    },
+                ),
+                json!({"command": "prepare_credit_provision", "args": {
+                    "as_at": "2030-01-31", "provision_account_id": "4",
+                    "expense_account_id": "5", "dry_run": true}}),
+            ),
         ];
         for (value, text) in cases {
             assert_eq!(wire(&value), text);
@@ -2547,6 +2597,63 @@ mod tests {
                     "reverses_document_id": "7", "colour": "purple", "lines": [
                         {"account_id": "1", "debit": "", "credit": "6800.00", "narrative": ""}]}]}),
             ),
+            (
+                CommandResult::LossRatesSaved(aurion_l5_review::matcher::LossRatesSavedView {
+                    version: 2,
+                    saved_at: "2030-01-31T00:00:00Z".to_owned(),
+                }),
+                json!({"result": "loss_rates_saved", "value": {
+                    "version": 2, "saved_at": "2030-01-31T00:00:00Z"}}),
+            ),
+            (
+                CommandResult::ExpectedCreditLoss(
+                    aurion_l5_review::matcher::ExpectedCreditLossView {
+                        as_at: "2030-01-31".to_owned(),
+                        version: 2,
+                        buckets: vec![aurion_l5_review::matcher::LossBucket {
+                            label: "Current".to_owned(),
+                            gross: "100.00".to_owned(),
+                            rate: "1.50".to_owned(),
+                            expected_loss: "1.50".to_owned(),
+                        }],
+                        customers: vec![aurion_l5_review::matcher::LossCustomer {
+                            contact_id: "3".to_owned(),
+                            name: "Acme".to_owned(),
+                            gross: "100.00".to_owned(),
+                            expected_loss: "1.50".to_owned(),
+                        }],
+                        gross: "100.00".to_owned(),
+                        expected_loss: "1.50".to_owned(),
+                        ledger_allowance: None,
+                        difference: None,
+                    },
+                ),
+                json!({"result": "expected_credit_loss", "value": {
+                    "as_at": "2030-01-31", "version": 2,
+                    "buckets": [{"label": "Current", "gross": "100.00", "rate": "1.50",
+                        "expected_loss": "1.50"}],
+                    "customers": [{"contact_id": "3", "name": "Acme", "gross": "100.00",
+                        "expected_loss": "1.50"}],
+                    "gross": "100.00", "expected_loss": "1.50",
+                    "ledger_allowance": null, "difference": null}}),
+            ),
+            (
+                CommandResult::CreditProvisionRun(
+                    aurion_l5_review::matcher::CreditProvisionRunView {
+                        dry_run: false,
+                        as_at: "2030-01-31".to_owned(),
+                        expected_loss: "1.50".to_owned(),
+                        ledger_allowance: "0.00".to_owned(),
+                        difference: "1.50".to_owned(),
+                        draft_id: Some("9".to_owned()),
+                        already_prepared: false,
+                    },
+                ),
+                json!({"result": "credit_provision_run", "value": {
+                    "dry_run": false, "as_at": "2030-01-31", "expected_loss": "1.50",
+                    "ledger_allowance": "0.00", "difference": "1.50", "draft_id": "9",
+                    "already_prepared": false}}),
+            ),
         ];
         for (value, text) in cases {
             assert_eq!(wire(&value), text);
@@ -2666,6 +2773,33 @@ mod tests {
             payload_of(CommandArgs::ListAccounts(ListAccountsRequest {})).expect("a request");
         assert_eq!(command, CommandName::ListAccounts);
         serde_json::from_value::<ListAccountsArgs>(payload).expect("the L4 struct");
+
+        // The credit risk commands carry their L5 struct as it is.
+        let rates = aurion_l5_review::matcher::SaveLossRatesArgs {
+            rates: vec!["1.50".to_owned()],
+        };
+        let (command, payload) =
+            payload_of(CommandArgs::SaveLossRates(rates.clone())).expect("a request");
+        assert_eq!(command, CommandName::SaveLossRates);
+        assert_eq!(serde_json::from_value(payload).ok(), Some(rates));
+        let loss = aurion_l5_review::matcher::ExpectedCreditLossArgs {
+            as_at: "2030-01-31".to_owned(),
+            provision_account_id: Some("4".to_owned()),
+        };
+        let (command, payload) =
+            payload_of(CommandArgs::ExpectedCreditLoss(loss.clone())).expect("a request");
+        assert_eq!(command, CommandName::ExpectedCreditLoss);
+        assert_eq!(serde_json::from_value(payload).ok(), Some(loss));
+        let provision = aurion_l5_review::matcher::PrepareCreditProvisionArgs {
+            as_at: "2030-01-31".to_owned(),
+            provision_account_id: "4".to_owned(),
+            expense_account_id: "5".to_owned(),
+            dry_run: false,
+        };
+        let (command, payload) =
+            payload_of(CommandArgs::PrepareCreditProvision(provision.clone())).expect("a request");
+        assert_eq!(command, CommandName::PrepareCreditProvision);
+        assert_eq!(serde_json::from_value(payload).ok(), Some(provision));
 
         let (command, payload) = payload_of(CommandArgs::SaveAccount(SaveAccountRequest {
             account_id: Some("4".to_owned()),

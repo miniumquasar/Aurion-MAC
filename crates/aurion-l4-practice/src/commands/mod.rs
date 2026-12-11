@@ -291,6 +291,12 @@ pub enum CommandName {
     JournalAudit,
     /// Marks a held journal as reviewed, with a reason, as a new version.
     ReviewAuditEntry,
+    /// Saves the loss rates of the aged buckets as a new version.
+    SaveLossRates,
+    /// Works out the expected credit loss on the open receivables as at a date.
+    ExpectedCreditLoss,
+    /// Reports the provision that is due and, unless a dry run, makes its draft.
+    PrepareCreditProvision,
 }
 
 impl CommandName {
@@ -417,6 +423,9 @@ impl CommandName {
         CommandName::SaveFluxExplanation,
         CommandName::JournalAudit,
         CommandName::ReviewAuditEntry,
+        CommandName::SaveLossRates,
+        CommandName::ExpectedCreditLoss,
+        CommandName::PrepareCreditProvision,
     ];
 
     /// The name as it is written on the channel.
@@ -543,6 +552,9 @@ impl CommandName {
             CommandName::SaveFluxExplanation => "save_flux_explanation",
             CommandName::JournalAudit => "journal_audit",
             CommandName::ReviewAuditEntry => "review_audit_entry",
+            CommandName::SaveLossRates => "save_loss_rates",
+            CommandName::ExpectedCreditLoss => "expected_credit_loss",
+            CommandName::PrepareCreditProvision => "prepare_credit_provision",
         }
     }
 
@@ -675,6 +687,9 @@ impl CommandName {
             | CommandName::SaveFluxExplanation
             | CommandName::JournalAudit
             | CommandName::ReviewAuditEntry
+            | CommandName::SaveLossRates
+            | CommandName::ExpectedCreditLoss
+            | CommandName::PrepareCreditProvision
             | CommandName::ReproduceDocument => None,
         }
     }

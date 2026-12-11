@@ -68,6 +68,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListRecurringJournals
         | C::BudgetAgainstActual
         | C::ListAssets
+        | C::ExpectedCreditLoss
         | C::FluxReview
         | C::ListPacks
         | C::RuleInForce
@@ -81,11 +82,13 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         // Any human with posting rights (D-157), and a backup (D-174).
         C::SaveAccount
         | C::SaveBudget
+        | C::SaveLossRates
         | C::SaveAsset
         | C::SaveFluxExplanation
         | C::SaveManualJournalDraft
         | C::RunRecurringJournals
         | C::PrepareDepreciation
+        | C::PrepareCreditProvision
         | C::PostManualJournal
         | C::ReverseManualJournal
         | C::SaveContact

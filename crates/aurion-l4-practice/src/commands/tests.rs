@@ -414,6 +414,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_flux_explanation",
             "journal_audit",
             "review_audit_entry",
+            "save_loss_rates",
+            "expected_credit_loss",
+            "prepare_credit_provision",
         ]
     );
     for name in CommandName::ALL {
@@ -495,6 +498,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveBudget
                 | CommandName::BudgetAgainstActual
                 | CommandName::SaveAsset
+                | CommandName::SaveLossRates
+                | CommandName::ExpectedCreditLoss
+                | CommandName::PrepareCreditProvision
                 | CommandName::ListAssets
                 | CommandName::PrepareDepreciation
                 | CommandName::FluxReview

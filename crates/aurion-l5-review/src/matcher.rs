@@ -23,6 +23,7 @@ use crate::proposal::{Proposal, ProposalError, ProposalPayload};
 mod assets;
 mod budgets;
 mod classify;
+mod credit_risk;
 mod flux;
 mod journal_audit;
 mod match_commands;
@@ -38,6 +39,11 @@ pub use self::assets::{
 pub use self::budgets::{
     BudgetAgainstActualArgs, BudgetFigures, BudgetReportView, BudgetRow, BudgetSavedView,
     BudgetVerdict, SaveBudgetArgs, budget_against_actual, register_budgets, save_budget,
+};
+pub use self::credit_risk::{
+    CreditProvisionRunView, ExpectedCreditLossArgs, ExpectedCreditLossView, LossBucket,
+    LossCustomer, LossRatesSavedView, PrepareCreditProvisionArgs, SaveLossRatesArgs,
+    expected_credit_loss, prepare_credit_provision, register_credit_risk, save_loss_rates,
 };
 pub use self::flux::{
     FluxExplanation, FluxExplanationSavedView, FluxPeriod, FluxReviewArgs, FluxReviewView, FluxRow,

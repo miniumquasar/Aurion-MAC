@@ -157,7 +157,7 @@ fn shape<T>(_: T) -> ProposalError {
 }
 
 /// A percentage as hundredths of a percent: up to nine digits, then up to two decimals.
-fn hundredths(text: &str) -> Option<u64> {
+pub(super) fn hundredths(text: &str) -> Option<u64> {
     let text = text.trim();
     if text.is_empty() {
         return Some(0);

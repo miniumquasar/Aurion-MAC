@@ -422,6 +422,14 @@ pub enum CommandArgs {
     ModelRegister(aurion_l5_review::matcher::ModelRegisterArgs),
     /// Records a person's review of the current version of a saved model.
     ReviewModel(aurion_l5_review::matcher::ReviewModelArgs),
+    /// The controls in the period that holds a month, their tests and the month's certification.
+    Controls(aurion_l5_review::matcher::ControlsArgs),
+    /// Saves a control as a new version.
+    SaveControl(aurion_l5_review::matcher::SaveControlArgs),
+    /// Records a test of a control for a month.
+    RecordControlTest(aurion_l5_review::matcher::RecordControlTestArgs),
+    /// Records the Owner's certification of a month's controls.
+    CertifyControls(aurion_l5_review::matcher::CertifyControlsArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -718,6 +726,8 @@ pub enum CommandResult {
     ModelRegister(aurion_l5_review::matcher::ModelRegisterView),
     /// The answer of `review_model`.
     ModelReviewed(aurion_l5_review::matcher::ModelReviewedView),
+    /// The answer of `controls`, `save_control`, `record_control_test` and `certify_controls`.
+    Controls(Box<aurion_l5_review::matcher::ControlsView>),
 }
 
 /// The five account types.
@@ -1971,6 +1981,10 @@ impl CommandArgs {
             CommandArgs::ValuationRange(_) => CommandName::ValuationRange,
             CommandArgs::ModelRegister(_) => CommandName::ModelRegister,
             CommandArgs::ReviewModel(_) => CommandName::ReviewModel,
+            CommandArgs::Controls(_) => CommandName::Controls,
+            CommandArgs::SaveControl(_) => CommandName::SaveControl,
+            CommandArgs::RecordControlTest(_) => CommandName::RecordControlTest,
+            CommandArgs::CertifyControls(_) => CommandName::CertifyControls,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2170,6 +2184,10 @@ impl CommandArgs {
             CommandArgs::ValuationRange(request) => payload(&request)?,
             CommandArgs::ModelRegister(request) => payload(&request)?,
             CommandArgs::ReviewModel(request) => payload(&request)?,
+            CommandArgs::Controls(request) => payload(&request)?,
+            CommandArgs::SaveControl(request) => payload(&request)?,
+            CommandArgs::RecordControlTest(request) => payload(&request)?,
+            CommandArgs::CertifyControls(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2483,6 +2501,10 @@ impl CommandResult {
             CommandName::ValuationRange => CommandResult::ValuationRange(Box::new(read(outcome)?)),
             CommandName::ModelRegister => CommandResult::ModelRegister(read(outcome)?),
             CommandName::ReviewModel => CommandResult::ModelReviewed(read(outcome)?),
+            CommandName::Controls
+            | CommandName::SaveControl
+            | CommandName::RecordControlTest
+            | CommandName::CertifyControls => CommandResult::Controls(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

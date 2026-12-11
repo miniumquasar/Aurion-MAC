@@ -150,7 +150,7 @@ fn shape<T>(_: T) -> ProposalError {
     ProposalError::Ledger(LedgerError::ShapeInvalid)
 }
 
-fn label_of(first: Date) -> String {
+pub(super) fn label_of(first: Date) -> String {
     first.to_string().chars().take(7).collect()
 }
 
@@ -192,9 +192,9 @@ fn next_status(
 }
 
 /// The year's id, the year, its months and the position of the month asked for.
-type Place = (i64, FiscalYearView, Vec<(Date, Date)>, usize);
+pub(super) type Place = (i64, FiscalYearView, Vec<(Date, Date)>, usize);
 
-fn place(
+pub(super) fn place(
     ledger: &(impl LedgerRead + ?Sized),
     fiscal_year_id: &str,
     month: Option<&str>,

@@ -68,6 +68,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListValuations
         | C::ValuationRange
         | C::ModelRegister
+        | C::Controls
         | C::CapitalStructure
         | C::ReturnsAndEva
         | C::TaxComputation
@@ -147,6 +148,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::Unmatch
         | C::SaveReconciliation
         | C::FinaliseReconciliation
+        | C::RecordControlTest
         | C::BackupVault => POSTING_RIGHTS,
         // Lock, year-end close, Finalise a statutory period, reopen a reconciliation.
         C::SetLockDate
@@ -158,6 +160,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::JournalAudit
         | C::ReviewAuditEntry
         | C::ReviewModel
+        | C::SaveControl
         | C::MarkBoardPackFinal
         | C::SaveSkill
         | C::SaveRecurringJournal
@@ -180,6 +183,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::DriftReport
         | C::PrepareReturn
         | C::CleanUnreferencedBlobs
+        | C::CertifyControls
         | C::AcceptRestore => OWNER,
     }
 }

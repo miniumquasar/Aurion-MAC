@@ -450,6 +450,10 @@ fn command_names_are_the_closed_list_of_s09() {
             "valuation_range",
             "model_register",
             "review_model",
+            "controls",
+            "save_control",
+            "record_control_test",
+            "certify_controls",
         ]
     );
     for name in CommandName::ALL {
@@ -555,6 +559,10 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::ValuationRange
                 | CommandName::ModelRegister
                 | CommandName::ReviewModel
+                | CommandName::Controls
+                | CommandName::SaveControl
+                | CommandName::RecordControlTest
+                | CommandName::CertifyControls
                 | CommandName::SaveLossRates
                 | CommandName::ExpectedCreditLoss
                 | CommandName::PrepareCreditProvision

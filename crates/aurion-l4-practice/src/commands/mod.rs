@@ -363,6 +363,14 @@ pub enum CommandName {
     ModelRegister,
     /// Records a person's review of the current version of a saved model.
     ReviewModel,
+    /// The controls in the period that holds a month, their tests and the month's certification.
+    Controls,
+    /// Saves a control as a new version.
+    SaveControl,
+    /// Records a test of a control for a month.
+    RecordControlTest,
+    /// Records the Owner's certification of a month's controls.
+    CertifyControls,
 }
 
 impl CommandName {
@@ -525,6 +533,10 @@ impl CommandName {
         CommandName::ValuationRange,
         CommandName::ModelRegister,
         CommandName::ReviewModel,
+        CommandName::Controls,
+        CommandName::SaveControl,
+        CommandName::RecordControlTest,
+        CommandName::CertifyControls,
     ];
 
     /// The name as it is written on the channel.
@@ -687,6 +699,10 @@ impl CommandName {
             CommandName::ValuationRange => "valuation_range",
             CommandName::ModelRegister => "model_register",
             CommandName::ReviewModel => "review_model",
+            CommandName::Controls => "controls",
+            CommandName::SaveControl => "save_control",
+            CommandName::RecordControlTest => "record_control_test",
+            CommandName::CertifyControls => "certify_controls",
         }
     }
 
@@ -855,6 +871,10 @@ impl CommandName {
             | CommandName::ValuationRange
             | CommandName::ModelRegister
             | CommandName::ReviewModel
+            | CommandName::Controls
+            | CommandName::SaveControl
+            | CommandName::RecordControlTest
+            | CommandName::CertifyControls
             | CommandName::ReproduceDocument => None,
         }
     }

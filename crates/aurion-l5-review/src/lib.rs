@@ -126,6 +126,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0048_l5_model_review",
         include_str!("../migrations/0048_l5_model_review.sql"),
     ),
+    (
+        49,
+        "0049_l5_controls",
+        include_str!("../migrations/0049_l5_controls.sql"),
+    ),
 ];
 
 /// The L5 migrations as the units `l0.vault_container.migrate` applies.
@@ -192,6 +197,7 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     matcher::register_board_pack(commands)?;
     matcher::register_valuation(commands)?;
     matcher::register_model_reviews(commands)?;
+    matcher::register_controls(commands)?;
     Ok(())
 }
 

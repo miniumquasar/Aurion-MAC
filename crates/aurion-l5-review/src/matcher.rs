@@ -25,6 +25,7 @@ mod board_pack;
 mod budgets;
 mod capital;
 mod classify;
+mod controls;
 mod corporate_tax;
 mod credit_risk;
 mod earnings;
@@ -60,6 +61,12 @@ pub use self::capital::{
     CapitalFlowRow, CapitalProjectView, CapitalProjectsView, CapitalRankRow, CapitalResult,
     ListCapitalProjectsArgs, SaveCapitalProjectArgs, factors, list_capital_projects,
     register_capital, save_capital_project, two_places,
+};
+pub use self::controls::{
+    CertifyControlsArgs, ControlCertification, ControlDefinition, ControlEntry, ControlFrequency,
+    ControlStatus, ControlTest, ControlsArgs, ControlsView, RecordControlTestArgs,
+    SaveControlArgs, TestOutcome, controls, record_control_test, register_controls,
+    save_control,
 };
 pub use self::corporate_tax::{
     PrepareTaxJournalArgs, SaveTaxComputationArgs, TaxAdjustment, TaxComputationArgs,

@@ -148,7 +148,7 @@ const ANALYSE: Stage = {
   modules: [
     { id: "ratios", label: "Ratios and diagnostics", views: [{ screen: "ratios", label: "Ratios", key: "-" }] },
     { id: "trends", label: "Trends and comparisons", views: [{ screen: "charts", label: "Charts", key: "=" }] },
-    { id: "flux", label: "Flux review", views: [], covers: "Period-on-period movements over a threshold, each with its explanation." },
+    { id: "flux", label: "Flux review", views: [{ screen: "flux", label: "Flux review", key: "," }] },
     { id: "bridges", label: "Bridges", views: [], covers: "Price, volume and mix bridges that add up to the movement they explain." },
     { id: "earnings_quality", label: "Earnings quality", views: [], covers: "Distress and manipulation scores with the figures behind them." },
     { id: "unit_economics", label: "Unit economics", views: [], covers: "Margin by customer, product and channel." },

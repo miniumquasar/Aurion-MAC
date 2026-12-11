@@ -281,6 +281,10 @@ pub enum CommandName {
     ListAssets,
     /// Reports the depreciation that is due and, unless a dry run, makes its drafts.
     PrepareDepreciation,
+    /// Sets each account's amount in one period against another, with the thresholds.
+    FluxReview,
+    /// Saves the explanation of one account's movement between two periods, as a new version.
+    SaveFluxExplanation,
 }
 
 impl CommandName {
@@ -402,6 +406,8 @@ impl CommandName {
         CommandName::SaveAsset,
         CommandName::ListAssets,
         CommandName::PrepareDepreciation,
+        CommandName::FluxReview,
+        CommandName::SaveFluxExplanation,
     ];
 
     /// The name as it is written on the channel.
@@ -523,6 +529,8 @@ impl CommandName {
             CommandName::SaveAsset => "save_asset",
             CommandName::ListAssets => "list_assets",
             CommandName::PrepareDepreciation => "prepare_depreciation",
+            CommandName::FluxReview => "flux_review",
+            CommandName::SaveFluxExplanation => "save_flux_explanation",
         }
     }
 
@@ -650,6 +658,8 @@ impl CommandName {
             | CommandName::SaveAsset
             | CommandName::ListAssets
             | CommandName::PrepareDepreciation
+            | CommandName::FluxReview
+            | CommandName::SaveFluxExplanation
             | CommandName::ReproduceDocument => None,
         }
     }

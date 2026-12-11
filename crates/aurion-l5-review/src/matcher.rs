@@ -23,6 +23,7 @@ use crate::proposal::{Proposal, ProposalError, ProposalPayload};
 mod assets;
 mod budgets;
 mod classify;
+mod flux;
 mod match_commands;
 mod matches;
 mod recurring;
@@ -36,6 +37,10 @@ pub use self::assets::{
 pub use self::budgets::{
     BudgetAgainstActualArgs, BudgetFigures, BudgetReportView, BudgetRow, BudgetSavedView,
     BudgetVerdict, SaveBudgetArgs, budget_against_actual, register_budgets, save_budget,
+};
+pub use self::flux::{
+    FluxExplanation, FluxExplanationSavedView, FluxPeriod, FluxReviewArgs, FluxReviewView, FluxRow,
+    FluxStatus, SaveFluxExplanationArgs, flux_review, register_flux, save_flux_explanation,
 };
 pub use self::match_commands::{
     ApproveMatchArgs, ListMatchProposalsArgs, MatchApprovedView, MatchProposalList,

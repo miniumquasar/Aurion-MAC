@@ -340,6 +340,10 @@ pub enum CommandArgs {
     ListAssets(aurion_l5_review::matcher::ListAssetsArgs),
     /// Reports the depreciation that is due and, unless a dry run, makes its drafts.
     PrepareDepreciation(aurion_l5_review::matcher::PrepareDepreciationArgs),
+    /// Sets each account's amount in one period against another.
+    FluxReview(aurion_l5_review::matcher::FluxReviewArgs),
+    /// Saves the explanation of one account's movement between two periods.
+    SaveFluxExplanation(aurion_l5_review::matcher::SaveFluxExplanationArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -560,6 +564,10 @@ pub enum CommandResult {
     AssetRegister(aurion_l5_review::matcher::AssetRegisterView),
     /// The answer of `prepare_depreciation`.
     DepreciationRun(aurion_l5_review::matcher::DepreciationRunView),
+    /// The answer of `flux_review`.
+    FluxReview(aurion_l5_review::matcher::FluxReviewView),
+    /// The answer of `save_flux_explanation`.
+    FluxExplanationSaved(aurion_l5_review::matcher::FluxExplanationSavedView),
 }
 
 /// The five account types.
@@ -1772,6 +1780,8 @@ impl CommandArgs {
             CommandArgs::SaveAsset(_) => CommandName::SaveAsset,
             CommandArgs::ListAssets(_) => CommandName::ListAssets,
             CommandArgs::PrepareDepreciation(_) => CommandName::PrepareDepreciation,
+            CommandArgs::FluxReview(_) => CommandName::FluxReview,
+            CommandArgs::SaveFluxExplanation(_) => CommandName::SaveFluxExplanation,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1930,6 +1940,8 @@ impl CommandArgs {
             CommandArgs::SaveAsset(request) => payload(&request)?,
             CommandArgs::ListAssets(request) => payload(&request)?,
             CommandArgs::PrepareDepreciation(request) => payload(&request)?,
+            CommandArgs::FluxReview(request) => payload(&request)?,
+            CommandArgs::SaveFluxExplanation(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2191,6 +2203,10 @@ impl CommandResult {
             CommandName::SaveAsset => CommandResult::Asset(read(outcome)?),
             CommandName::ListAssets => CommandResult::AssetRegister(read(outcome)?),
             CommandName::PrepareDepreciation => CommandResult::DepreciationRun(read(outcome)?),
+            CommandName::FluxReview => CommandResult::FluxReview(read(outcome)?),
+            CommandName::SaveFluxExplanation => {
+                CommandResult::FluxExplanationSaved(read(outcome)?)
+            }
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

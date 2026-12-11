@@ -154,7 +154,7 @@ pub(super) fn amount_of(text: &str, currency: CurrencyCode) -> Result<Money, Pro
 }
 
 /// The calendar months of a year, each clipped to it, as its first and last date.
-fn months_of(start: Date, end: Date) -> Vec<(Date, Date)> {
+pub(super) fn months_of(start: Date, end: Date) -> Vec<(Date, Date)> {
     let mut months = Vec::new();
     let mut first = start;
     while first <= end {
@@ -186,7 +186,7 @@ fn to_date(months: &[Money], through: usize) -> Result<Money, MoneyError> {
 }
 
 /// A statement line in presentation sign: income, expenses and a profit positive.
-fn presented(line: &StatementLine) -> Result<Money, MoneyError> {
+pub(super) fn presented(line: &StatementLine) -> Result<Money, MoneyError> {
     match line.presentation_sign {
         PresentationSign::Negated => aurion_money::sub(
             Money {
@@ -200,7 +200,7 @@ fn presented(line: &StatementLine) -> Result<Money, MoneyError> {
 }
 
 /// The variance as a percentage of the budget, in hundredths, the midpoint away from zero.
-fn percent_text(variance_minor: i64, budget_minor: i64) -> Option<String> {
+pub(super) fn percent_text(variance_minor: i64, budget_minor: i64) -> Option<String> {
     if budget_minor == 0 {
         return None;
     }

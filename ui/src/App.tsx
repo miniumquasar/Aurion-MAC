@@ -15,6 +15,7 @@ import { ContinuousAuditScreen } from "./ContinuousAuditScreen";
 import { ContactsScreen } from "./ContactsScreen";
 import { CreateVaultScreen } from "./CreateVaultScreen";
 import { CapitalAllocationScreen, CapitalProjectsScreen } from "./CapitalProjectsScreen";
+import { CapitalStructureScreen, ReturnsScreen } from "./CapitalReturnsScreen";
 import { CreditRiskScreen } from "./CreditRiskScreen";
 import { FixedAssetsScreen } from "./FixedAssetsScreen";
 import { DriversScreen, ForecastScreen } from "./ForecastScreen";
@@ -70,6 +71,8 @@ export type Screen =
   | "continuous_audit"
   | "capital_allocation"
   | "capital_projects"
+  | "capital_structure"
+  | "returns_eva"
   | "drivers"
   | "forecast"
   | "forecast_accuracy"
@@ -130,7 +133,7 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "three_statement", "continuous_audit", "credit_risk", "capital_projects", "capital_allocation", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "treasury"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "three_statement", "continuous_audit", "credit_risk", "capital_projects", "capital_allocation", "capital_structure", "returns_eva", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "treasury"];
 
 // Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F6, Alt+F7, Alt+F8, Alt+F9, Alt+F10, Alt+F11 and Alt+F12 by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
@@ -326,6 +329,8 @@ export function App() {
           <CreditRiskScreen active={on("credit_risk")} titleId={titleId("credit_risk")} />
           <CapitalProjectsScreen active={on("capital_projects")} titleId={titleId("capital_projects")} />
           <CapitalAllocationScreen active={on("capital_allocation")} titleId={titleId("capital_allocation")} />
+          <CapitalStructureScreen active={on("capital_structure")} titleId={titleId("capital_structure")} />
+          <ReturnsScreen active={on("returns_eva")} titleId={titleId("returns_eva")} />
           <ForecastScreen active={on("forecast")} titleId={titleId("forecast")} />
           <DriversScreen active={on("drivers")} titleId={titleId("drivers")} />
           <ScenariosScreen active={on("scenarios")} titleId={titleId("scenarios")} />

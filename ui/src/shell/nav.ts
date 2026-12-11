@@ -200,10 +200,10 @@ const ALLOCATE: Stage = {
   modules: [
     { id: "capital_allocation", label: "Capital allocation", views: [{ screen: "capital_allocation", label: "Ranked projects", key: "F8" }] },
     { id: "capital_projects", label: "Capital projects", views: [{ screen: "capital_projects", label: "Project appraisal", key: "F7" }] },
-    { id: "returns", label: "Returns and EVA", views: [], covers: "Return on capital and economic profit." },
+    { id: "returns", label: "Returns and EVA", views: [{ screen: "returns_eva", label: "Returns and EVA" }] },
     { id: "pricing", label: "Pricing and margins", views: [], covers: "Price and margin by product and customer." },
     { id: "mergers", label: "Mergers and acquisitions", views: [], covers: "The earnings effect of a deal." },
-    { id: "capital_structure", label: "Capital structure", views: [], covers: "Debt, equity and the cost of capital." },
+    { id: "capital_structure", label: "Capital structure", views: [{ screen: "capital_structure", label: "Cost of capital" }] },
     { id: "shareholder_returns", label: "Shareholder returns", views: [], covers: "Dividends and buy-backs against distributable reserves." },
   ],
 };

@@ -386,6 +386,12 @@ pub enum CommandArgs {
     ListRevenueContracts(aurion_l5_review::matcher::ListRevenueContractsArgs),
     /// Reports the revenue recognition that is due and, unless a dry run, makes its drafts.
     PrepareRecognition(aurion_l5_review::matcher::PrepareRecognitionArgs),
+    /// Saves the capital structure assumptions as a new version.
+    SaveCapitalStructure(aurion_l5_review::matcher::SaveCapitalStructureArgs),
+    /// The debt, the equity and the weighted cost of capital as at a date.
+    CapitalStructure(aurion_l5_review::matcher::CapitalStructureArgs),
+    /// The return on invested capital and the economic profit of a period.
+    ReturnsAndEva(aurion_l5_review::matcher::ReturnsArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -652,6 +658,12 @@ pub enum CommandResult {
     RevenueContracts(aurion_l5_review::matcher::RevenueContractsView),
     /// The answer of `prepare_recognition`.
     RecognitionRun(aurion_l5_review::matcher::RecognitionRunView),
+    /// The answer of `save_capital_structure`.
+    CapitalStructureSaved(aurion_l5_review::matcher::CapitalStructureRecord),
+    /// The answer of `capital_structure`.
+    CapitalStructure(Box<aurion_l5_review::matcher::CapitalStructureView>),
+    /// The answer of `returns_and_eva`.
+    Returns(Box<aurion_l5_review::matcher::ReturnsView>),
 }
 
 /// The five account types.
@@ -1887,6 +1899,9 @@ impl CommandArgs {
             CommandArgs::SaveRevenueContract(_) => CommandName::SaveRevenueContract,
             CommandArgs::ListRevenueContracts(_) => CommandName::ListRevenueContracts,
             CommandArgs::PrepareRecognition(_) => CommandName::PrepareRecognition,
+            CommandArgs::SaveCapitalStructure(_) => CommandName::SaveCapitalStructure,
+            CommandArgs::CapitalStructure(_) => CommandName::CapitalStructure,
+            CommandArgs::ReturnsAndEva(_) => CommandName::ReturnsAndEva,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2068,6 +2083,9 @@ impl CommandArgs {
             CommandArgs::SaveRevenueContract(request) => payload(&request)?,
             CommandArgs::ListRevenueContracts(request) => payload(&request)?,
             CommandArgs::PrepareRecognition(request) => payload(&request)?,
+            CommandArgs::SaveCapitalStructure(request) => payload(&request)?,
+            CommandArgs::CapitalStructure(request) => payload(&request)?,
+            CommandArgs::ReturnsAndEva(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2356,6 +2374,13 @@ impl CommandResult {
             CommandName::SaveRevenueContract => CommandResult::RevenueContract(read(outcome)?),
             CommandName::ListRevenueContracts => CommandResult::RevenueContracts(read(outcome)?),
             CommandName::PrepareRecognition => CommandResult::RecognitionRun(read(outcome)?),
+            CommandName::SaveCapitalStructure => {
+                CommandResult::CapitalStructureSaved(read(outcome)?)
+            }
+            CommandName::CapitalStructure => {
+                CommandResult::CapitalStructure(Box::new(read(outcome)?))
+            }
+            CommandName::ReturnsAndEva => CommandResult::Returns(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

@@ -31,6 +31,7 @@ mod journal_audit;
 mod match_commands;
 mod matches;
 mod recurring;
+mod returns;
 mod revenue;
 mod scenarios;
 mod skills;
@@ -82,6 +83,11 @@ pub use self::recurring::{
     RecurringJournalView, RecurringRunView, RecurringSchedule, RunRecurringJournalsArgs,
     SaveRecurringJournalArgs, list_recurring_journals, register_recurring, run_recurring_journals,
     save_recurring_journal,
+};
+pub use self::returns::{
+    CapitalStructureArgs, CapitalStructureRecord, CapitalStructureView, ReturnsArgs, ReturnsView,
+    SaveCapitalStructureArgs, capital_structure, register_returns, returns_and_eva,
+    save_capital_structure,
 };
 pub use self::revenue::{
     ListRevenueContractsArgs, ObligationArgs, PrepareRecognitionArgs, RecognitionDue,

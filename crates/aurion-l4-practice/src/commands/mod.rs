@@ -327,6 +327,12 @@ pub enum CommandName {
     ListRevenueContracts,
     /// Reports the revenue recognition that is due and, unless a dry run, makes its drafts.
     PrepareRecognition,
+    /// Saves the capital structure assumptions as a new version.
+    SaveCapitalStructure,
+    /// The debt, the equity and the weighted cost of capital as at a date.
+    CapitalStructure,
+    /// The return on invested capital and the economic profit of a period.
+    ReturnsAndEva,
 }
 
 impl CommandName {
@@ -471,6 +477,9 @@ impl CommandName {
         CommandName::SaveRevenueContract,
         CommandName::ListRevenueContracts,
         CommandName::PrepareRecognition,
+        CommandName::SaveCapitalStructure,
+        CommandName::CapitalStructure,
+        CommandName::ReturnsAndEva,
     ];
 
     /// The name as it is written on the channel.
@@ -615,6 +624,9 @@ impl CommandName {
             CommandName::SaveRevenueContract => "save_revenue_contract",
             CommandName::ListRevenueContracts => "list_revenue_contracts",
             CommandName::PrepareRecognition => "prepare_recognition",
+            CommandName::SaveCapitalStructure => "save_capital_structure",
+            CommandName::CapitalStructure => "capital_structure",
+            CommandName::ReturnsAndEva => "returns_and_eva",
         }
     }
 
@@ -765,6 +777,9 @@ impl CommandName {
             | CommandName::SaveRevenueContract
             | CommandName::ListRevenueContracts
             | CommandName::PrepareRecognition
+            | CommandName::SaveCapitalStructure
+            | CommandName::CapitalStructure
+            | CommandName::ReturnsAndEva
             | CommandName::ReproduceDocument => None,
         }
     }

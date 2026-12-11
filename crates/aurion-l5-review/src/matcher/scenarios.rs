@@ -268,7 +268,7 @@ const DRIVERS_AS_AT: &str = "SELECT v.driver_id, v.version, v.name, v.saved_at, 
                              ORDER BY v.driver_id";
 
 /// The inputs with the value of each named driver changed to the override's.
-fn overridden(inputs: &Inputs, overrides: &[ScenarioOverride]) -> Inputs {
+pub(super) fn overridden(inputs: &Inputs, overrides: &[ScenarioOverride]) -> Inputs {
     let mut changed = inputs.clone();
     for driver in &mut changed.drivers {
         let id = driver.id.to_string();

@@ -89,6 +89,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListCapitalProjects
         | C::ListForecasts
         | C::ListScenarios
+        | C::ListSimulations
+        | C::RunSimulation
         | C::CompareScenarios
         | C::ForecastAccuracy
         | C::ExpectedCreditLoss
@@ -125,6 +127,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::SaveDriver
         | C::SaveForecast
         | C::SaveScenario
+        | C::SaveSimulation
         | C::SaveFluxExplanation
         | C::SaveManualJournalDraft
         | C::RunRecurringJournals

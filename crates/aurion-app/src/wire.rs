@@ -454,6 +454,12 @@ pub enum CommandArgs {
     SaveRateBasis(aurion_l5_review::matcher::SaveRateBasisArgs),
     /// The floating debt in use and its yearly cost under a rate shock, as at a date.
     MarketRisk(aurion_l5_review::matcher::MarketRiskArgs),
+    /// Saves a simulation of a forecast version's drivers, as a new version.
+    SaveSimulation(aurion_l5_review::matcher::SaveSimulationArgs),
+    /// The forecast versions, the current drivers and the current simulations.
+    ListSimulations(aurion_l5_review::matcher::ListSimulationsArgs),
+    /// A simulation run: the spread of the forecast's result over its runs.
+    RunSimulation(aurion_l5_review::matcher::RunSimulationArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -776,6 +782,12 @@ pub enum CommandResult {
     RateBasisSaved(aurion_l5_review::matcher::RateBasisSavedView),
     /// The answer of `market_risk`.
     MarketRisk(Box<aurion_l5_review::matcher::MarketRiskView>),
+    /// The answer of `save_simulation`.
+    SimulationSaved(Box<aurion_l5_review::matcher::SimulationView>),
+    /// The answer of `list_simulations`.
+    Simulations(aurion_l5_review::matcher::SimulationsView),
+    /// The answer of `run_simulation`.
+    SimulationRun(Box<aurion_l5_review::matcher::SimulationRunView>),
 }
 
 /// The five account types.
@@ -2045,6 +2057,9 @@ impl CommandArgs {
             CommandArgs::Mergers(_) => CommandName::Mergers,
             CommandArgs::SaveRateBasis(_) => CommandName::SaveRateBasis,
             CommandArgs::MarketRisk(_) => CommandName::MarketRisk,
+            CommandArgs::SaveSimulation(_) => CommandName::SaveSimulation,
+            CommandArgs::ListSimulations(_) => CommandName::ListSimulations,
+            CommandArgs::RunSimulation(_) => CommandName::RunSimulation,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2260,6 +2275,9 @@ impl CommandArgs {
             CommandArgs::Mergers(request) => payload(&request)?,
             CommandArgs::SaveRateBasis(request) => payload(&request)?,
             CommandArgs::MarketRisk(request) => payload(&request)?,
+            CommandArgs::SaveSimulation(request) => payload(&request)?,
+            CommandArgs::ListSimulations(request) => payload(&request)?,
+            CommandArgs::RunSimulation(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2595,6 +2613,9 @@ impl CommandResult {
             CommandName::Mergers => CommandResult::Mergers(Box::new(read(outcome)?)),
             CommandName::SaveRateBasis => CommandResult::RateBasisSaved(read(outcome)?),
             CommandName::MarketRisk => CommandResult::MarketRisk(Box::new(read(outcome)?)),
+            CommandName::SaveSimulation => CommandResult::SimulationSaved(Box::new(read(outcome)?)),
+            CommandName::ListSimulations => CommandResult::Simulations(read(outcome)?),
+            CommandName::RunSimulation => CommandResult::SimulationRun(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2830,6 +2851,10 @@ mod tests {
             (
                 CommandArgs::ListScenarios(aurion_l5_review::matcher::ListScenariosArgs {}),
                 json!({"command": "list_scenarios", "args": {}}),
+            ),
+            (
+                CommandArgs::ListSimulations(aurion_l5_review::matcher::ListSimulationsArgs {}),
+                json!({"command": "list_simulations", "args": {}}),
             ),
             (
                 CommandArgs::TreasuryPosition(

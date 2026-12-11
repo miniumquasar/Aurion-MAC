@@ -751,21 +751,31 @@ fn posted_by<'a>(
 
 /// A forecast worked out from the drivers of `inputs` and the actuals of the month before it
 /// starts: those of the documents approved by `as_at` when given, all of them otherwise.
-// shortcut: an account whose code is a statement total key (total.*, result) reads that total as
-// its actual; read the statement lines by position if one is ever coded so.
 pub(super) fn projected<'a>(
     ledger: &LedgerConnection,
     inputs: &'a Inputs,
     definition: &ForecastDefinition,
     as_at: Option<&str>,
 ) -> Result<Projected<'a>, ProposalError> {
+    projected_from(
+        inputs,
+        definition,
+        &base_actuals(ledger, inputs, definition, as_at)?,
+    )
+}
+
+/// The actuals of the month before a forecast starts, by account code: those of the documents
+/// approved by `as_at` when given, all of them otherwise.
+// shortcut: an account whose code is a statement total key (total.*, result) reads that total as
+// its actual; read the statement lines by position if one is ever coded so.
+pub(super) fn base_actuals(
+    ledger: &LedgerConnection,
+    inputs: &Inputs,
+    definition: &ForecastDefinition,
+    as_at: Option<&str>,
+) -> Result<BTreeMap<String, Money>, ProposalError> {
     let start = format!("{}-01", definition.start_month).parse::<Date>()?;
-    let count = month_count(&definition.months).ok_or(LedgerError::ShapeInvalid)?;
-    let starts = month_starts(start, count);
     let base_end = start.add_days(-1).ok_or(LedgerError::ShapeInvalid)?;
-    if starts.len() != count {
-        return Err(LedgerError::ShapeInvalid.into());
-    }
     let base = DateRange {
         start: base_end.month_start(),
         end: base_end,
@@ -778,6 +788,24 @@ pub(super) fn projected<'a>(
             amounts(&statement)?
         }
     };
+    Ok(actuals
+        .into_iter()
+        .map(|(code, amount)| (code.to_owned(), amount))
+        .collect())
+}
+
+/// A forecast worked out from the drivers of `inputs` and the actuals of its base month. Pure.
+pub(super) fn projected_from<'a>(
+    inputs: &'a Inputs,
+    definition: &ForecastDefinition,
+    actuals: &BTreeMap<String, Money>,
+) -> Result<Projected<'a>, ProposalError> {
+    let start = format!("{}-01", definition.start_month).parse::<Date>()?;
+    let count = month_count(&definition.months).ok_or(LedgerError::ShapeInvalid)?;
+    let starts = month_starts(start, count);
+    if starts.len() != count {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
     let zero = Money {
         minor: 0,
         currency: inputs.currency,

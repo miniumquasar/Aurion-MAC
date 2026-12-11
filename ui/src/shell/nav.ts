@@ -181,7 +181,7 @@ const MODEL: Stage = {
   icon: "model",
   summary: "Risk, valuation and fair value",
   modules: [
-    { id: "risk_lab", label: "Risk lab", views: [], covers: "Simulation of the forecast under uncertainty." },
+    { id: "risk_lab", label: "Risk lab", views: [{ screen: "risk_lab", label: "Simulations" }] },
     { id: "stress", label: "Stress tests", views: [{ screen: "stress", label: "Stress tests" }] },
     { id: "credit_risk", label: "Credit risk", views: [{ screen: "credit_risk", label: "Expected credit loss", key: "F6" }] },
     { id: "market_risk", label: "Market risk", views: [{ screen: "market_risk", label: "Rate and currency exposure" }] },

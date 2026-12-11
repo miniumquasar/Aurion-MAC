@@ -466,6 +466,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "mergers",
             "save_rate_basis",
             "market_risk",
+            "save_simulation",
+            "list_simulations",
+            "run_simulation",
         ]
     );
     for name in CommandName::ALL {
@@ -595,6 +598,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::Mergers
                 | CommandName::SaveRateBasis
                 | CommandName::MarketRisk
+                | CommandName::SaveSimulation
+                | CommandName::ListSimulations
+                | CommandName::RunSimulation
                 | CommandName::SaveCapitalStructure
                 | CommandName::CapitalStructure
                 | CommandName::ReturnsAndEva

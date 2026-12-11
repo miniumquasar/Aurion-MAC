@@ -41,6 +41,7 @@ mod recurring;
 mod register_of_models;
 mod returns;
 mod revenue;
+mod risk_lab;
 mod scenarios;
 mod shareholder_returns;
 mod skills;
@@ -142,6 +143,11 @@ pub use self::revenue::{
     RecognitionMethod, RecognitionRunView, RevenueContractView, RevenueContractsView,
     RevenueScheduleRow, SaveRevenueContractArgs, list_revenue_contracts, prepare_recognition,
     register_revenue, save_revenue_contract,
+};
+pub use self::risk_lab::{
+    ListSimulationsArgs, RiskFigures, RunSimulationArgs, SaveSimulationArgs, SimulatedDriver,
+    SimulationRunView, SimulationView, SimulationsView, list_simulations, register_risk_lab,
+    run_simulation, save_simulation,
 };
 pub use self::scenarios::{
     AccuracyFigures, AccuracyRow, AccuracyView, CompareScenariosArgs, ForecastAccuracyArgs,

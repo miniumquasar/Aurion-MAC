@@ -51,11 +51,11 @@ function useScenarios(active: boolean) {
 }
 
 // A forecast version as one select value: the kernel names it by two decimal texts.
-function versionKey(forecastId: string, version: string): string {
+export function versionKey(forecastId: string, version: string): string {
   return `${forecastId}:${version}`;
 }
 
-function versionLabel(ref: ForecastVersionRef): string {
+export function versionLabel(ref: ForecastVersionRef): string {
   return `${ref.name}, version ${ref.version}`;
 }
 
@@ -74,7 +74,7 @@ function percentOrNa(text: string | null): string {
   return text === null ? "n/a" : `${text}%`;
 }
 
-function labelOfDriver(drivers: DriverView[], driverId: string): string {
+export function labelOfDriver(drivers: DriverView[], driverId: string): string {
   const driver = drivers.find((candidate) => candidate.driver_id === driverId);
   return driver === undefined ? `Driver ${driverId}` : driverLabel(driver);
 }

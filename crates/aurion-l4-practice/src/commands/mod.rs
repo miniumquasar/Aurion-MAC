@@ -395,6 +395,12 @@ pub enum CommandName {
     SaveRateBasis,
     /// The floating debt in use and its yearly cost under a rate shock, as at a date.
     MarketRisk,
+    /// Saves a simulation of a forecast version's drivers, as a new version.
+    SaveSimulation,
+    /// The forecast versions, the current drivers and the current simulations.
+    ListSimulations,
+    /// A simulation run: the spread of the forecast's result over its runs.
+    RunSimulation,
 }
 
 impl CommandName {
@@ -573,6 +579,9 @@ impl CommandName {
         CommandName::Mergers,
         CommandName::SaveRateBasis,
         CommandName::MarketRisk,
+        CommandName::SaveSimulation,
+        CommandName::ListSimulations,
+        CommandName::RunSimulation,
     ];
 
     /// The name as it is written on the channel.
@@ -751,6 +760,9 @@ impl CommandName {
             CommandName::Mergers => "mergers",
             CommandName::SaveRateBasis => "save_rate_basis",
             CommandName::MarketRisk => "market_risk",
+            CommandName::SaveSimulation => "save_simulation",
+            CommandName::ListSimulations => "list_simulations",
+            CommandName::RunSimulation => "run_simulation",
         }
     }
 
@@ -935,6 +947,9 @@ impl CommandName {
             | CommandName::Mergers
             | CommandName::SaveRateBasis
             | CommandName::MarketRisk
+            | CommandName::SaveSimulation
+            | CommandName::ListSimulations
+            | CommandName::RunSimulation
             | CommandName::ReproduceDocument => None,
         }
     }

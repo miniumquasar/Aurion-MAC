@@ -202,7 +202,7 @@ const ALLOCATE: Stage = {
     { id: "capital_projects", label: "Capital projects", views: [{ screen: "capital_projects", label: "Project appraisal", key: "F7" }] },
     { id: "returns", label: "Returns and EVA", views: [{ screen: "returns_eva", label: "Returns and EVA" }] },
     { id: "pricing", label: "Pricing and margins", views: [], covers: "Price and margin by product and customer." },
-    { id: "mergers", label: "Mergers and acquisitions", views: [], covers: "The earnings effect of a deal." },
+    { id: "mergers", label: "Mergers and acquisitions", views: [{ screen: "mergers", label: "Earnings effect" }] },
     { id: "capital_structure", label: "Capital structure", views: [{ screen: "capital_structure", label: "Cost of capital" }] },
     { id: "shareholder_returns", label: "Shareholder returns", views: [{ screen: "shareholder_returns", label: "Dividends and buy-backs" }] },
   ],

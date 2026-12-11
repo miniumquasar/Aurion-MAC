@@ -166,6 +166,7 @@ const MESSAGES: Record<string, string> = {
   NoRuleInForce: "No rule version is in force on this date. Nothing was substituted: the rule has not started yet, or it has been withdrawn.",
   ConfigurationInvalid: "The pinned pack does not accept this setting: the key is not one it declares, or the value is not of its kind.",
   LongYearExceptionNotAllowed: "The pinned pack's ledger policy does not list this kind of longer year.",
+  FinancingMix: "The financing mix must add up to 100.00% (it adds up to the percent in brackets).",
 };
 
 export function messageFor(code: string): string {

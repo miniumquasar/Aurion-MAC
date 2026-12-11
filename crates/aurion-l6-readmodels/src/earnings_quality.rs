@@ -213,7 +213,7 @@ fn kernel(error: impl Into<LedgerError>) -> CommandError {
 }
 
 /// `value` at `scale` places, as text.
-fn places(value: i128, scale: u32) -> Result<String, MoneyError> {
+pub(crate) fn places(value: i128, scale: u32) -> Result<String, MoneyError> {
     Decimal::try_from_i128_with_scale(value, scale)
         .map(|value| value.to_string())
         .map_err(|_| MoneyError::Overflow)

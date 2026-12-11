@@ -96,11 +96,15 @@ struct Method {
     range: Option<[Money; 3]>,
 }
 
-fn text(amount: Money) -> String {
+pub(crate) fn text(amount: Money) -> String {
     money_text(amount).text
 }
 
-fn line(label: impl Into<String>, value: String, basis: impl Into<String>) -> ValuationLine {
+pub(crate) fn line(
+    label: impl Into<String>,
+    value: String,
+    basis: impl Into<String>,
+) -> ValuationLine {
     ValuationLine {
         label: label.into(),
         value,
@@ -137,23 +141,23 @@ fn computed(method: &str, range: [Money; 3], sentence: String, lines: Vec<Valuat
     }
 }
 
-fn kernel(error: impl Into<LedgerError>) -> CommandError {
+pub(crate) fn kernel(error: impl Into<LedgerError>) -> CommandError {
     CommandError::Other(error.into().code().to_owned())
 }
 
-fn l5(error: ProposalError) -> CommandError {
+pub(crate) fn l5(error: ProposalError) -> CommandError {
     CommandError::Other(error.code())
 }
 
 /// A stored percent or multiple in hundredths.
-fn hundredths(text: &str) -> Result<i128, CommandError> {
+pub(crate) fn hundredths(text: &str) -> Result<i128, CommandError> {
     signed_hundredths(text)
         .map(i128::from)
         .ok_or_else(|| kernel(LedgerError::ShapeInvalid))
 }
 
 /// `amount · n / d` to the minor unit, the midpoint away from zero; `d` is above zero.
-fn scaled(amount: Money, n: i128, d: i128) -> Result<Money, MoneyError> {
+pub(crate) fn scaled(amount: Money, n: i128, d: i128) -> Result<Money, MoneyError> {
     if d <= 0 {
         return Err(MoneyError::InvalidAmount);
     }

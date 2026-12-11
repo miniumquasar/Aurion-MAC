@@ -387,6 +387,10 @@ pub enum CommandName {
     ShareholderReturns,
     /// Checks a dividend proposal and, unless a dry run, makes its draft.
     PrepareDividend,
+    /// Saves a deal's terms as a new version.
+    SaveDeal,
+    /// The effect of each saved deal on the acquirer's earnings per share.
+    Mergers,
 }
 
 impl CommandName {
@@ -561,6 +565,8 @@ impl CommandName {
         CommandName::SaveShareholderReturn,
         CommandName::ShareholderReturns,
         CommandName::PrepareDividend,
+        CommandName::SaveDeal,
+        CommandName::Mergers,
     ];
 
     /// The name as it is written on the channel.
@@ -735,6 +741,8 @@ impl CommandName {
             CommandName::SaveShareholderReturn => "save_shareholder_return",
             CommandName::ShareholderReturns => "shareholder_returns",
             CommandName::PrepareDividend => "prepare_dividend",
+            CommandName::SaveDeal => "save_deal",
+            CommandName::Mergers => "mergers",
         }
     }
 
@@ -915,6 +923,8 @@ impl CommandName {
             | CommandName::SaveShareholderReturn
             | CommandName::ShareholderReturns
             | CommandName::PrepareDividend
+            | CommandName::SaveDeal
+            | CommandName::Mergers
             | CommandName::ReproduceDocument => None,
         }
     }

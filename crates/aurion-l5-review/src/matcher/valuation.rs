@@ -241,7 +241,7 @@ fn amount_text(text: &str, currency: CurrencyCode) -> Result<String, ProposalErr
 }
 
 /// A rate as typed, in hundredths of a percent, and written back with two decimals.
-fn rate_of(text: &str) -> Result<(i64, String), ProposalError> {
+pub(super) fn rate_of(text: &str) -> Result<(i64, String), ProposalError> {
     let written = rate_text(text)?;
     let q = signed_hundredths(&written).ok_or(LedgerError::ShapeInvalid)?;
     Ok((q, written))

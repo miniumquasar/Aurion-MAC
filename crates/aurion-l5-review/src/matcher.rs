@@ -35,6 +35,7 @@ mod forecast;
 mod journal_audit;
 mod match_commands;
 mod matches;
+mod mergers;
 mod recurring;
 mod register_of_models;
 mod returns;
@@ -111,6 +112,9 @@ pub use self::match_commands::{
 pub use self::matches::{
     MatchProposal, MatchProposalView, approve_match, approve_match_in, list_match_proposals,
     match_proposal, propose_from_matches, propose_from_matches_in,
+};
+pub use self::mergers::{
+    DealRecord, DealTerms, SaveDealArgs, register_mergers, save_deal, stored_deals,
 };
 pub use self::recurring::{
     ListRecurringJournalsArgs, MAX_DUE_PER_RUN, RecurringDefinition, RecurringDue,

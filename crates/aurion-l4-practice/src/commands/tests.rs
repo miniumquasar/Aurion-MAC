@@ -462,6 +462,8 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_shareholder_return",
             "shareholder_returns",
             "prepare_dividend",
+            "save_deal",
+            "mergers",
         ]
     );
     for name in CommandName::ALL {
@@ -587,6 +589,8 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveShareholderReturn
                 | CommandName::ShareholderReturns
                 | CommandName::PrepareDividend
+                | CommandName::SaveDeal
+                | CommandName::Mergers
                 | CommandName::SaveCapitalStructure
                 | CommandName::CapitalStructure
                 | CommandName::ReturnsAndEva

@@ -446,6 +446,10 @@ pub enum CommandArgs {
     ShareholderReturns(aurion_l5_review::matcher::ShareholderReturnsArgs),
     /// Checks a dividend proposal and, unless a dry run, makes its draft.
     PrepareDividend(aurion_l5_review::matcher::PrepareDividendArgs),
+    /// Saves a deal's terms as a new version.
+    SaveDeal(aurion_l5_review::matcher::SaveDealArgs),
+    /// The effect of each saved deal on the acquirer's earnings per share.
+    Mergers(aurion_l6_readmodels::mergers::MergersArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -760,6 +764,10 @@ pub enum CommandResult {
     ShareholderReturns(aurion_l5_review::matcher::ShareholderReturnsView),
     /// The answer of `prepare_dividend`.
     DividendRun(Box<aurion_l5_review::matcher::DividendRunView>),
+    /// The answer of `save_deal`.
+    DealSaved(Box<aurion_l5_review::matcher::DealRecord>),
+    /// The answer of `mergers`.
+    Mergers(Box<aurion_l6_readmodels::mergers::MergersView>),
 }
 
 /// The five account types.
@@ -2025,6 +2033,8 @@ impl CommandArgs {
             CommandArgs::SaveShareholderReturn(_) => CommandName::SaveShareholderReturn,
             CommandArgs::ShareholderReturns(_) => CommandName::ShareholderReturns,
             CommandArgs::PrepareDividend(_) => CommandName::PrepareDividend,
+            CommandArgs::SaveDeal(_) => CommandName::SaveDeal,
+            CommandArgs::Mergers(_) => CommandName::Mergers,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2236,6 +2246,8 @@ impl CommandArgs {
             CommandArgs::SaveShareholderReturn(request) => payload(&request)?,
             CommandArgs::ShareholderReturns(request) => payload(&request)?,
             CommandArgs::PrepareDividend(request) => payload(&request)?,
+            CommandArgs::SaveDeal(request) => payload(&request)?,
+            CommandArgs::Mergers(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2567,6 +2579,8 @@ impl CommandResult {
             }
             CommandName::ShareholderReturns => CommandResult::ShareholderReturns(read(outcome)?),
             CommandName::PrepareDividend => CommandResult::DividendRun(Box::new(read(outcome)?)),
+            CommandName::SaveDeal => CommandResult::DealSaved(Box::new(read(outcome)?)),
+            CommandName::Mergers => CommandResult::Mergers(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

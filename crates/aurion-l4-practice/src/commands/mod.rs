@@ -341,6 +341,8 @@ pub enum CommandName {
     PrepareTaxJournal,
     /// What needs a person today: cash, the results, the close checks and the work waiting.
     CommandCentre,
+    /// The money going out that needs a person: uncoded lines, missing receipts, unusual spends.
+    SpendReview,
 }
 
 impl CommandName {
@@ -492,6 +494,7 @@ impl CommandName {
         CommandName::TaxComputation,
         CommandName::PrepareTaxJournal,
         CommandName::CommandCentre,
+        CommandName::SpendReview,
     ];
 
     /// The name as it is written on the channel.
@@ -643,6 +646,7 @@ impl CommandName {
             CommandName::TaxComputation => "tax_computation",
             CommandName::PrepareTaxJournal => "prepare_tax_journal",
             CommandName::CommandCentre => "command_centre",
+            CommandName::SpendReview => "spend_review",
         }
     }
 
@@ -800,6 +804,7 @@ impl CommandName {
             | CommandName::TaxComputation
             | CommandName::PrepareTaxJournal
             | CommandName::CommandCentre
+            | CommandName::SpendReview
             | CommandName::ReproduceDocument => None,
         }
     }

@@ -115,7 +115,7 @@ pub struct TreasuryPosition {
 }
 
 /// The same day `years` later (or earlier); 29 February becomes 28 February.
-fn years_on(date: Date, years: i32) -> Option<Date> {
+pub(crate) fn years_on(date: Date, years: i32) -> Option<Date> {
     let year = date.year().checked_add(years)?;
     Date::from_ymd(year, date.month(), date.day())
         .or_else(|| Date::from_ymd(year, date.month(), date.day().checked_sub(1)?))

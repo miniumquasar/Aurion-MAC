@@ -400,6 +400,8 @@ pub enum CommandArgs {
     PrepareTaxJournal(aurion_l5_review::matcher::PrepareTaxJournalArgs),
     /// What needs a person today: cash, the results, the close checks and the work waiting.
     CommandCentre(aurion_l6_readmodels::command_centre::CommandCentreArgs),
+    /// The money going out that needs a person: uncoded lines, missing receipts, unusual spends.
+    SpendReview(aurion_l6_readmodels::spend::SpendReviewArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -678,6 +680,8 @@ pub enum CommandResult {
     TaxJournalRun(aurion_l5_review::matcher::TaxJournalRunView),
     /// The answer of `command_centre`.
     CommandCentre(aurion_l6_readmodels::command_centre::CommandCentreView),
+    /// The answer of `spend_review`.
+    SpendReview(aurion_l6_readmodels::spend::SpendView),
 }
 
 /// The five account types.
@@ -1920,6 +1924,7 @@ impl CommandArgs {
             CommandArgs::TaxComputation(_) => CommandName::TaxComputation,
             CommandArgs::PrepareTaxJournal(_) => CommandName::PrepareTaxJournal,
             CommandArgs::CommandCentre(_) => CommandName::CommandCentre,
+            CommandArgs::SpendReview(_) => CommandName::SpendReview,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2108,6 +2113,7 @@ impl CommandArgs {
             CommandArgs::TaxComputation(request) => payload(&request)?,
             CommandArgs::PrepareTaxJournal(request) => payload(&request)?,
             CommandArgs::CommandCentre(request) => payload(&request)?,
+            CommandArgs::SpendReview(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2408,6 +2414,7 @@ impl CommandResult {
             }
             CommandName::PrepareTaxJournal => CommandResult::TaxJournalRun(read(outcome)?),
             CommandName::CommandCentre => CommandResult::CommandCentre(read(outcome)?),
+            CommandName::SpendReview => CommandResult::SpendReview(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2657,6 +2664,13 @@ mod tests {
                     aurion_l6_readmodels::command_centre::CommandCentreArgs {},
                 ),
                 json!({"command": "command_centre", "args": {}}),
+            ),
+            (
+                CommandArgs::SpendReview(aurion_l6_readmodels::spend::SpendReviewArgs {
+                    from: None,
+                    to: None,
+                }),
+                json!({"command": "spend_review", "args": {"from": null, "to": null}}),
             ),
         ];
         for (value, text) in cases {

@@ -15,6 +15,7 @@ use crate::activity::{ActivityStats, activity_statistics};
 use crate::cache::{self, CacheError, CacheStats, Table};
 use crate::command_centre::{CommandCentreArgs, command_centre};
 use crate::ratios::{RatioReport, compute_ratios};
+use crate::spend::{SpendReviewArgs, spend_review};
 
 /// `compute_ratios` and `activity_statistics`: the period, both dates included, `YYYY-MM-DD`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -200,12 +201,20 @@ impl CommandHandler for ChartHandler {
             let _: CommandCentreArgs = payload.read()?;
             return CommandOutcome::of(&command_centre(session, clock)?);
         }
+        if self.name == CommandName::SpendReview {
+            let arguments: SpendReviewArgs = payload.read()?;
+            return CommandOutcome::of(&spend_review(
+                session.connection(),
+                &arguments,
+                clock.today().0,
+            )?);
+        }
         chart_and_compare(session, self.name, payload)
     }
 }
 
-/// Registers `compare_periods`, `chart_series` (S41), `cash_flow_statement`, `treasury_position`
-/// and `command_centre`: offline, for every role.
+/// Registers `compare_periods`, `chart_series` (S41), `cash_flow_statement`, `treasury_position`,
+/// `command_centre` and `spend_review`: offline, for every role.
 ///
 /// # Errors
 /// `DuplicateCommand` when one is already registered.
@@ -217,6 +226,7 @@ pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::CashFlowStatement,
         CommandName::TreasuryPosition,
         CommandName::CommandCentre,
+        CommandName::SpendReview,
     ] {
         let spec = CommandSpec {
             name,

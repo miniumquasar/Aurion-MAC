@@ -12,6 +12,7 @@ pub mod command_centre;
 pub mod commands;
 pub mod compare;
 pub mod ratios;
+pub mod spend;
 pub mod treasury;
 
 pub use self::commands::{register, register_charts};

@@ -439,6 +439,7 @@ fn command_names_are_the_closed_list_of_s09() {
             "tax_computation",
             "prepare_tax_journal",
             "command_centre",
+            "spend_review",
         ]
     );
     for name in CommandName::ALL {
@@ -533,6 +534,7 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveCovenant
                 | CommandName::TreasuryPosition
                 | CommandName::CommandCentre
+                | CommandName::SpendReview
                 | CommandName::SaveLossRates
                 | CommandName::ExpectedCreditLoss
                 | CommandName::PrepareCreditProvision

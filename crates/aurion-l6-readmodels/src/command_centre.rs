@@ -90,7 +90,7 @@ pub struct CommandCentreView {
     pub waiting: Vec<WaitingRow>,
 }
 
-fn count(n: usize) -> u32 {
+pub(crate) fn count(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 

@@ -74,7 +74,7 @@ function accountLabel(account: ForecastAccount): string {
   return `${account.code} ${account.name}`;
 }
 
-function driverLabel(driver: DriverView): string {
+export function driverLabel(driver: DriverView): string {
   return driver.kind === "percent" ? `${driver.name}, ${driver.value}%` : `${driver.name}, ${driver.value}`;
 }
 

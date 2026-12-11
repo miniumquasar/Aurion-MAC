@@ -948,6 +948,10 @@ fn only_the_vault_commands_are_routed_before_the_registry_and_each_has_its_pre_s
                     | CommandName::SaveDriver
                     | CommandName::SaveForecast
                     | CommandName::ListForecasts
+                    | CommandName::SaveScenario
+                    | CommandName::ListScenarios
+                    | CommandName::CompareScenarios
+                    | CommandName::ForecastAccuracy
                     | CommandName::SaveLossRates
                     | CommandName::ExpectedCreditLoss
                     | CommandName::PrepareCreditProvision

@@ -422,6 +422,10 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_driver",
             "save_forecast",
             "list_forecasts",
+            "save_scenario",
+            "list_scenarios",
+            "compare_scenarios",
+            "forecast_accuracy",
         ]
     );
     for name in CommandName::ALL {
@@ -508,6 +512,10 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveDriver
                 | CommandName::SaveForecast
                 | CommandName::ListForecasts
+                | CommandName::SaveScenario
+                | CommandName::ListScenarios
+                | CommandName::CompareScenarios
+                | CommandName::ForecastAccuracy
                 | CommandName::SaveLossRates
                 | CommandName::ExpectedCreditLoss
                 | CommandName::PrepareCreditProvision

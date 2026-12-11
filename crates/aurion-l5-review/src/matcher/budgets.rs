@@ -199,14 +199,20 @@ pub(super) fn presented(line: &StatementLine) -> Result<Money, MoneyError> {
     }
 }
 
-/// The variance as a percentage of the budget, in hundredths, the midpoint away from zero.
-pub(super) fn percent_text(variance_minor: i64, budget_minor: i64) -> Option<String> {
-    if budget_minor == 0 {
+/// The size of a part as a percentage of the size of a whole, in hundredths, the midpoint away
+/// from zero; `None` for a zero whole.
+pub(super) fn share_hundredths(part_minor: i64, whole_minor: i64) -> Option<u128> {
+    if whole_minor == 0 {
         return None;
     }
-    let variance = u128::from(variance_minor.unsigned_abs());
-    let budget = u128::from(budget_minor.unsigned_abs());
-    let q = (variance * 20_000 + budget) / (2 * budget);
+    let part = u128::from(part_minor.unsigned_abs());
+    let whole = u128::from(whole_minor.unsigned_abs());
+    Some((part * 20_000 + whole) / (2 * whole))
+}
+
+/// The variance as a percentage of the budget, in hundredths, the midpoint away from zero.
+pub(super) fn percent_text(variance_minor: i64, budget_minor: i64) -> Option<String> {
+    let q = share_hundredths(variance_minor, budget_minor)?;
     let sign = if variance_minor < 0 && q != 0 { "-" } else { "" };
     Some(format!("{sign}{}.{:02}", q / 100, q % 100))
 }

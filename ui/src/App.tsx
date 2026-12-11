@@ -36,6 +36,7 @@ import { ReconcileScreen } from "./ReconcileScreen";
 import { ReceiptScreen } from "./ReceiptScreen";
 import { ReceivablesScreen } from "./ReceivablesScreen";
 import { SalesInvoiceScreen } from "./SalesInvoiceScreen";
+import { ForecastAccuracyScreen, ScenariosScreen, StressTestsScreen } from "./ScenariosScreen";
 import { SelfcheckScreen } from "./SelfcheckScreen";
 import { SlicesScreen } from "./SlicesScreen";
 import { ReturnScreen } from "./ReturnScreen";
@@ -69,6 +70,9 @@ export type Screen =
   | "capital_projects"
   | "drivers"
   | "forecast"
+  | "forecast_accuracy"
+  | "scenarios"
+  | "stress"
   | "credit_risk"
   | "fixed_assets"
   | "flux"
@@ -122,9 +126,9 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "flux", "three_statement", "continuous_audit", "credit_risk", "capital_projects", "capital_allocation", "forecast", "drivers"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "flux", "three_statement", "continuous_audit", "credit_risk", "capital_projects", "capital_allocation", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress"];
 
-// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F6, Alt+F7, Alt+F8 and Alt+F9 by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F6, Alt+F7, Alt+F8, Alt+F9 and Alt+F10 by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -171,6 +175,7 @@ const BY_KEY_CODE: Record<string, Screen> = {
   F7: "capital_projects",
   F8: "capital_allocation",
   F9: "forecast",
+  F10: "scenarios",
   Comma: "flux",
   Slash: "continuous_audit",
   Period: "three_statement",
@@ -316,6 +321,9 @@ export function App() {
           <CapitalAllocationScreen active={on("capital_allocation")} titleId={titleId("capital_allocation")} />
           <ForecastScreen active={on("forecast")} titleId={titleId("forecast")} />
           <DriversScreen active={on("drivers")} titleId={titleId("drivers")} />
+          <ScenariosScreen active={on("scenarios")} titleId={titleId("scenarios")} />
+          <ForecastAccuracyScreen active={on("forecast_accuracy")} titleId={titleId("forecast_accuracy")} />
+          <StressTestsScreen active={on("stress")} titleId={titleId("stress")} />
           <FluxReviewScreen active={on("flux")} titleId={titleId("flux")} />
           <ContinuousAuditScreen active={on("continuous_audit")} titleId={titleId("continuous_audit")} />
           <ThreeStatementScreen active={on("three_statement")} titleId={titleId("three_statement")} />

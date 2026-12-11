@@ -167,10 +167,10 @@ const PLAN: Stage = {
     { id: "forecast", label: "Rolling forecast", views: [{ screen: "forecast", label: "Rolling forecast", key: "F9" }] },
     { id: "budgets", label: "Budgets", views: [{ screen: "budgets", label: "Budget against actual", key: ";" }] },
     { id: "drivers", label: "Drivers", views: [{ screen: "drivers", label: "Drivers" }] },
-    { id: "scenarios", label: "Scenarios", views: [], covers: "Scenario projections set side by side." },
+    { id: "scenarios", label: "Scenarios", views: [{ screen: "scenarios", label: "Scenarios", key: "F10" }] },
     { id: "treasury", label: "Treasury", views: [], covers: "Liquidity, facilities and covenant headroom." },
     { id: "three_statement", label: "Three-statement model", views: [{ screen: "three_statement", label: "Three statements", key: "." }] },
-    { id: "forecast_accuracy", label: "Forecast accuracy", views: [], covers: "How earlier forecasts compared with what happened." },
+    { id: "forecast_accuracy", label: "Forecast accuracy", views: [{ screen: "forecast_accuracy", label: "Forecast accuracy" }] },
   ],
 };
 
@@ -182,7 +182,7 @@ const MODEL: Stage = {
   summary: "Risk, valuation and fair value",
   modules: [
     { id: "risk_lab", label: "Risk lab", views: [], covers: "Simulation of the forecast under uncertainty." },
-    { id: "stress", label: "Stress tests", views: [], covers: "Named shocks applied to the forecast." },
+    { id: "stress", label: "Stress tests", views: [{ screen: "stress", label: "Stress tests" }] },
     { id: "credit_risk", label: "Credit risk", views: [{ screen: "credit_risk", label: "Expected credit loss", key: "F6" }] },
     { id: "market_risk", label: "Market risk", views: [], covers: "Currency and rate exposure." },
     { id: "valuation", label: "Valuation", views: [], covers: "A valuation range by method, with the assumptions each method stands on." },

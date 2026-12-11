@@ -366,6 +366,14 @@ pub enum CommandArgs {
     SaveForecast(aurion_l5_review::matcher::SaveForecastArgs),
     /// Lists the current drivers and the current forecasts, each projected.
     ListForecasts(aurion_l5_review::matcher::ListForecastsArgs),
+    /// Saves a scenario on a forecast version as a new version.
+    SaveScenario(aurion_l5_review::matcher::SaveScenarioArgs),
+    /// Lists the forecast versions, the current drivers and the current scenarios.
+    ListScenarios(aurion_l5_review::matcher::ListScenariosArgs),
+    /// Sets scenarios of one forecast version beside their base.
+    CompareScenarios(aurion_l5_review::matcher::CompareScenariosArgs),
+    /// Sets a forecast version against the actuals of its months that have ended.
+    ForecastAccuracy(aurion_l5_review::matcher::ForecastAccuracyArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -612,6 +620,14 @@ pub enum CommandResult {
     ForecastSaved(aurion_l5_review::matcher::ForecastView),
     /// The answer of `list_forecasts`.
     Forecasts(aurion_l5_review::matcher::ForecastsView),
+    /// The answer of `save_scenario`.
+    ScenarioSaved(aurion_l5_review::matcher::ScenarioView),
+    /// The answer of `list_scenarios`.
+    Scenarios(aurion_l5_review::matcher::ScenariosView),
+    /// The answer of `compare_scenarios`.
+    ScenarioComparison(aurion_l5_review::matcher::ScenarioComparison),
+    /// The answer of `forecast_accuracy`.
+    ForecastAccuracy(aurion_l5_review::matcher::AccuracyView),
 }
 
 /// The five account types.
@@ -1837,6 +1853,10 @@ impl CommandArgs {
             CommandArgs::SaveDriver(_) => CommandName::SaveDriver,
             CommandArgs::SaveForecast(_) => CommandName::SaveForecast,
             CommandArgs::ListForecasts(_) => CommandName::ListForecasts,
+            CommandArgs::SaveScenario(_) => CommandName::SaveScenario,
+            CommandArgs::ListScenarios(_) => CommandName::ListScenarios,
+            CommandArgs::CompareScenarios(_) => CommandName::CompareScenarios,
+            CommandArgs::ForecastAccuracy(_) => CommandName::ForecastAccuracy,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2008,6 +2028,10 @@ impl CommandArgs {
             CommandArgs::SaveDriver(request) => payload(&request)?,
             CommandArgs::SaveForecast(request) => payload(&request)?,
             CommandArgs::ListForecasts(request) => payload(&request)?,
+            CommandArgs::SaveScenario(request) => payload(&request)?,
+            CommandArgs::ListScenarios(request) => payload(&request)?,
+            CommandArgs::CompareScenarios(request) => payload(&request)?,
+            CommandArgs::ForecastAccuracy(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2286,6 +2310,10 @@ impl CommandResult {
             CommandName::SaveDriver => CommandResult::DriverSaved(read(outcome)?),
             CommandName::SaveForecast => CommandResult::ForecastSaved(read(outcome)?),
             CommandName::ListForecasts => CommandResult::Forecasts(read(outcome)?),
+            CommandName::SaveScenario => CommandResult::ScenarioSaved(read(outcome)?),
+            CommandName::ListScenarios => CommandResult::Scenarios(read(outcome)?),
+            CommandName::CompareScenarios => CommandResult::ScenarioComparison(read(outcome)?),
+            CommandName::ForecastAccuracy => CommandResult::ForecastAccuracy(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2517,6 +2545,10 @@ mod tests {
             (
                 CommandArgs::ListForecasts(aurion_l5_review::matcher::ListForecastsArgs {}),
                 json!({"command": "list_forecasts", "args": {}}),
+            ),
+            (
+                CommandArgs::ListScenarios(aurion_l5_review::matcher::ListScenariosArgs {}),
+                json!({"command": "list_scenarios", "args": {}}),
             ),
         ];
         for (value, text) in cases {

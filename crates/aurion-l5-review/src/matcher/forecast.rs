@@ -4,7 +4,7 @@
 //! out here with the money types. It is held beside the books: nothing here posts or drafts. A
 //! save adds a version; no version is edited. A forecast reads the current version of a driver.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use aurion_l1_ledger::audit::{AuditAction, AuditEventDraft, HumanActor};
 use aurion_l1_ledger::chart::{Account, AccountId, AccountType, ChartFilter, book, list_accounts};
@@ -251,36 +251,37 @@ pub struct ForecastsView {
 /// What one version of a driver says. A percent is text with two decimals; an amount is
 /// `money_text` in the book's base currency.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct DriverDefinition {
-    kind: DriverKind,
-    value: String,
-    source: String,
-    as_of: String,
+pub(super) struct DriverDefinition {
+    pub(super) kind: DriverKind,
+    pub(super) value: String,
+    pub(super) source: String,
+    pub(super) as_of: String,
 }
 
 /// What one version of a forecast says.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct ForecastDefinition {
-    start_month: String,
-    months: String,
-    lines: Vec<ForecastLine>,
+pub(super) struct ForecastDefinition {
+    pub(super) start_month: String,
+    pub(super) months: String,
+    pub(super) lines: Vec<ForecastLine>,
 }
 
 /// The current version of a driver or a forecast as stored.
-struct Stored<D> {
-    id: i64,
-    version: u32,
-    name: String,
-    saved_at: String,
-    definition: D,
+#[derive(Clone)]
+pub(super) struct Stored<D> {
+    pub(super) id: i64,
+    pub(super) version: u32,
+    pub(super) name: String,
+    pub(super) saved_at: String,
+    pub(super) definition: D,
 }
 
-/// The statements of one of the two version tables, and the kind its audit rows name.
-struct Table {
-    latest: &'static str,
-    next_id: &'static str,
-    insert: &'static str,
-    object: &'static str,
+/// The statements of one of the version tables, and the kind its audit rows name.
+pub(super) struct Table {
+    pub(super) latest: &'static str,
+    pub(super) next_id: &'static str,
+    pub(super) insert: &'static str,
+    pub(super) object: &'static str,
 }
 
 const DRIVERS: Table = Table {
@@ -317,14 +318,31 @@ enum Rule {
 }
 
 /// What every projection reads besides its own definition and the actuals of its base month.
-struct Inputs {
-    book_id: BookId,
-    currency: CurrencyCode,
-    drivers: Vec<Stored<DriverDefinition>>,
-    accounts: Vec<Account>,
+#[derive(Clone)]
+pub(super) struct Inputs {
+    pub(super) book_id: BookId,
+    pub(super) currency: CurrencyCode,
+    pub(super) drivers: Vec<Stored<DriverDefinition>>,
+    pub(super) accounts: Vec<Account>,
 }
 
-fn shape<T>(_: T) -> ProposalError {
+/// A forecast worked out, before it is put as text.
+pub(super) struct Projected<'a> {
+    /// The first day of each month.
+    pub(super) starts: Vec<Date>,
+    /// The account of each line.
+    pub(super) accounts: Vec<&'a Account>,
+    /// Whether each line is an income one.
+    pub(super) income: Vec<bool>,
+    /// The amount of each month of each line.
+    pub(super) rows: Vec<Vec<Money>>,
+    /// The income, the expenses and the result of each month.
+    pub(super) totals: [Vec<Money>; 3],
+    /// Zero in the book's base currency.
+    pub(super) zero: Money,
+}
+
+pub(super) fn shape<T>(_: T) -> ProposalError {
     ProposalError::Ledger(LedgerError::ShapeInvalid)
 }
 
@@ -411,7 +429,7 @@ fn project(rules: &[Rule], count: usize) -> Result<Vec<Vec<Money>>, MoneyError> 
 
 /// The income, the expenses and the result of each month: the income rows summed, the others
 /// summed, and the first less the second.
-fn totals(income: &[bool], rows: &[Vec<Money>], zero: Money) -> Result<[Vec<Money>; 3], MoneyError> {
+pub(super) fn totals(income: &[bool], rows: &[Vec<Money>], zero: Money) -> Result<[Vec<Money>; 3], MoneyError> {
     let count = rows.first().map_or(0, Vec::len);
     let (mut incomes, mut expenses, mut results) = (Vec::new(), Vec::new(), Vec::new());
     for month in 0..count {
@@ -432,7 +450,7 @@ fn totals(income: &[bool], rows: &[Vec<Money>], zero: Money) -> Result<[Vec<Mone
 }
 
 /// The months as text, with their sum.
-fn summed(months: &[Money], zero: Money) -> Result<ForecastTotals, MoneyError> {
+pub(super) fn summed(months: &[Money], zero: Money) -> Result<ForecastTotals, MoneyError> {
     let total = months.iter().try_fold(zero, |sum, month| add(sum, *month))?;
     Ok(ForecastTotals {
         months: months.iter().map(|month| money_text(*month).text).collect(),
@@ -450,13 +468,22 @@ fn capped(amount: Money) -> Result<Money, ProposalError> {
 }
 
 /// The current version of each row of a table, in id order.
-fn stored<D: DeserializeOwned>(
+pub(super) fn stored<D: DeserializeOwned>(
     ledger: &(impl LedgerRead + ?Sized),
     table: &Table,
 ) -> Result<Vec<Stored<D>>, ProposalError> {
-    let mut statement = ledger.read_sql().prepare(table.latest)?;
+    versions(ledger, table.latest, [])
+}
+
+/// The versions a statement selects: id, version, name, `saved_at` and definition, in order.
+pub(super) fn versions<D: DeserializeOwned>(
+    ledger: &(impl LedgerRead + ?Sized),
+    sql: &str,
+    params: impl rusqlite::Params,
+) -> Result<Vec<Stored<D>>, ProposalError> {
+    let mut statement = ledger.read_sql().prepare(sql)?;
     let rows = statement
-        .query_map([], |row| {
+        .query_map(params, |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, u32>(1)?,
@@ -480,7 +507,7 @@ fn stored<D: DeserializeOwned>(
 }
 
 /// The stored row an id names, when one is named.
-fn named<'a, D>(
+pub(super) fn named<'a, D>(
     all: &'a [Stored<D>],
     id: Option<&String>,
 ) -> Result<Option<&'a Stored<D>>, ProposalError> {
@@ -495,7 +522,7 @@ fn named<'a, D>(
 
 /// Writes a new version (version 1 of a new row) with its `MASTER_DATA_CHANGED` audit row, and
 /// returns the id. A save equal to the latest version writes nothing.
-fn save_version<D: Serialize + PartialEq>(
+pub(super) fn save_version<D: Serialize + PartialEq>(
     ledger: &mut LedgerConnection,
     actor: &HumanActor,
     utc: UtcTimestamp,
@@ -553,7 +580,7 @@ fn save_version<D: Serialize + PartialEq>(
     })
 }
 
-fn driver_view(driver: &Stored<DriverDefinition>) -> DriverView {
+pub(super) fn driver_view(driver: &Stored<DriverDefinition>) -> DriverView {
     DriverView {
         driver_id: driver.id.to_string(),
         version: driver.version,
@@ -582,7 +609,7 @@ fn forecast_view(
     }
 }
 
-fn inputs(ledger: &(impl LedgerRead + ?Sized)) -> Result<Inputs, ProposalError> {
+pub(super) fn inputs(ledger: &(impl LedgerRead + ?Sized)) -> Result<Inputs, ProposalError> {
     let book = book(ledger)?;
     Ok(Inputs {
         book_id: book.book_id,
@@ -673,14 +700,64 @@ fn rules<'a>(
         .collect()
 }
 
-/// A forecast worked out from the current drivers and the actuals of the month before it starts.
+/// The actuals of `range` as `profit_and_loss` presents them, from the documents approved by
+/// `as_at` only: each income and expense account's postings summed, year-end closing left out.
+fn posted_by<'a>(
+    ledger: &LedgerConnection,
+    inputs: &'a Inputs,
+    range: DateRange,
+    as_at: &str,
+) -> Result<BTreeMap<&'a str, Money>, ProposalError> {
+    let by_id: BTreeMap<String, &Account> = inputs
+        .accounts
+        .iter()
+        .map(|account| (account.account_id.to_string(), account))
+        .collect();
+    let zero = Money {
+        minor: 0,
+        currency: inputs.currency,
+    };
+    let mut statement = ledger.read_sql().prepare(
+        "SELECT posting.account_id, posting.amount_minor \
+         FROM l1_posting AS posting JOIN l1_document AS document USING (document_id) \
+         WHERE document.date >= ?1 AND document.date <= ?2 AND document.approved_at <= ?3 \
+           AND document.document_type <> 'year_end_close'",
+    )?;
+    let rows = statement.query_map(
+        params![range.start.to_string(), range.end.to_string(), as_at],
+        |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+    )?;
+    let mut actuals = BTreeMap::new();
+    for row in rows {
+        let (account_id, minor) = row?;
+        let Some(account) = by_id.get(&account_id.to_string()) else {
+            continue;
+        };
+        let posted = Money {
+            minor,
+            currency: inputs.currency,
+        };
+        let sum = actuals.entry(account.code.as_str()).or_insert(zero);
+        // An income posting is a credit: the statement shows it with its sign turned.
+        *sum = match account.account_type {
+            AccountType::Income => sub(*sum, posted),
+            _ => add(*sum, posted),
+        }
+        .map_err(money)?;
+    }
+    Ok(actuals)
+}
+
+/// A forecast worked out from the drivers of `inputs` and the actuals of the month before it
+/// starts: those of the documents approved by `as_at` when given, all of them otherwise.
 // shortcut: an account whose code is a statement total key (total.*, result) reads that total as
 // its actual; read the statement lines by position if one is ever coded so.
-fn projection(
+pub(super) fn projected<'a>(
     ledger: &LedgerConnection,
-    inputs: &Inputs,
+    inputs: &'a Inputs,
     definition: &ForecastDefinition,
-) -> Result<ForecastProjection, ProposalError> {
+    as_at: Option<&str>,
+) -> Result<Projected<'a>, ProposalError> {
     let start = format!("{}-01", definition.start_month).parse::<Date>()?;
     let count = month_count(&definition.months).ok_or(LedgerError::ShapeInvalid)?;
     let starts = month_starts(start, count);
@@ -688,15 +765,18 @@ fn projection(
     if starts.len() != count {
         return Err(LedgerError::ShapeInvalid.into());
     }
-    let statement = profit_and_loss(
-        ledger,
-        inputs.book_id,
-        &PeriodSelector::Range(DateRange {
-            start: base_end.month_start(),
-            end: base_end,
-        }),
-    )?;
-    let actuals = amounts(&statement)?;
+    let base = DateRange {
+        start: base_end.month_start(),
+        end: base_end,
+    };
+    let statement;
+    let actuals = match as_at {
+        Some(as_at) => posted_by(ledger, inputs, base, as_at)?,
+        None => {
+            statement = profit_and_loss(ledger, inputs.book_id, &PeriodSelector::Range(base))?;
+            amounts(&statement)?
+        }
+    };
     let zero = Money {
         minor: 0,
         currency: inputs.currency,
@@ -707,12 +787,40 @@ fn projection(
         })?
         .into_iter()
         .unzip();
-    let is_income: Vec<bool> = accounts
+    let income: Vec<bool> = accounts
         .iter()
         .map(|account| account.account_type == AccountType::Income)
         .collect();
-    let projected = project(&rules, count).map_err(money)?;
-    let [income, expenses, result] = totals(&is_income, &projected, zero).map_err(money)?;
+    let rows = project(&rules, count).map_err(money)?;
+    let totals = totals(&income, &rows, zero).map_err(money)?;
+    Ok(Projected {
+        starts,
+        accounts,
+        income,
+        rows,
+        totals,
+        zero,
+    })
+}
+
+/// A forecast worked out from the current drivers, as text.
+fn projection(
+    ledger: &LedgerConnection,
+    inputs: &Inputs,
+    definition: &ForecastDefinition,
+) -> Result<ForecastProjection, ProposalError> {
+    let Projected {
+        starts,
+        accounts,
+        income: is_income,
+        rows: projected,
+        totals: [income, expenses, result],
+        zero,
+    } = projected(ledger, inputs, definition, None)?;
+    let base_end = starts
+        .first()
+        .and_then(|start| start.add_days(-1))
+        .ok_or(LedgerError::ShapeInvalid)?;
     let rows = accounts
         .iter()
         .zip(&is_income)
@@ -785,6 +893,27 @@ pub fn list_forecasts(
     })
 }
 
+/// The stored text of a driver's value: a percent with two decimals, or `money_text` of an
+/// amount in the book's base currency.
+///
+/// # Errors
+/// `ShapeInvalid` for a percent that does not read or is outside -100.00 to 100.00, or an amount
+/// larger than the cap; the money error of an amount that does not parse.
+pub(super) fn driver_value(
+    kind: DriverKind,
+    text: &str,
+    currency: CurrencyCode,
+) -> Result<String, ProposalError> {
+    Ok(match kind {
+        DriverKind::Percent => two_places(i128::from(
+            signed_hundredths(text)
+                .filter(|q| (-MAX_PERCENT..=MAX_PERCENT).contains(q))
+                .ok_or(LedgerError::ShapeInvalid)?,
+        )),
+        DriverKind::Amount => money_text(capped(amount_of(text.trim(), currency)?)?).text,
+    })
+}
+
 /// `save_driver`: a new version of a driver (version 1 of a new one), `MASTER_DATA_CHANGED`. A
 /// save equal to the latest version writes nothing and returns it.
 ///
@@ -806,17 +935,9 @@ pub fn save_driver(
     if name.is_empty() || source.is_empty() {
         return Err(LedgerError::ShapeInvalid.into());
     }
-    let value = match input.kind {
-        DriverKind::Percent => two_places(i128::from(
-            signed_hundredths(&input.value)
-                .filter(|q| (-MAX_PERCENT..=MAX_PERCENT).contains(q))
-                .ok_or(LedgerError::ShapeInvalid)?,
-        )),
-        DriverKind::Amount => money_text(capped(amount_of(input.value.trim(), currency)?)?).text,
-    };
     let definition = DriverDefinition {
         kind: input.kind,
-        value,
+        value: driver_value(input.kind, &input.value, currency)?,
         source: source.to_owned(),
         as_of: as_of.to_string(),
     };

@@ -31,6 +31,7 @@ mod journal_audit;
 mod match_commands;
 mod matches;
 mod recurring;
+mod scenarios;
 mod skills;
 
 pub use self::assets::{
@@ -79,6 +80,12 @@ pub use self::recurring::{
     RecurringJournalView, RecurringRunView, RecurringSchedule, RunRecurringJournalsArgs,
     SaveRecurringJournalArgs, list_recurring_journals, register_recurring, run_recurring_journals,
     save_recurring_journal,
+};
+pub use self::scenarios::{
+    AccuracyFigures, AccuracyRow, AccuracyView, CompareScenariosArgs, ForecastAccuracyArgs,
+    ForecastVersionRef, ListScenariosArgs, SaveScenarioArgs, ScenarioColumn, ScenarioComparison,
+    ScenarioFigures, ScenarioOverride, ScenarioView, ScenariosView, compare_scenarios,
+    forecast_accuracy, list_scenarios, register_scenarios, save_scenario,
 };
 pub use self::skills::{
     ListSkillsArgs, ProposeFromSkillsArgs, SaveSkillArgs, SkillContradiction, SkillCoverage,

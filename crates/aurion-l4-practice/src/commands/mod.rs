@@ -307,6 +307,14 @@ pub enum CommandName {
     SaveForecast,
     /// Lists the current drivers and the current forecasts, each projected.
     ListForecasts,
+    /// Saves a scenario on a forecast version as a new version.
+    SaveScenario,
+    /// Lists the forecast versions, the current drivers and the current scenarios.
+    ListScenarios,
+    /// Sets scenarios of one forecast version beside their base.
+    CompareScenarios,
+    /// Sets a forecast version against the actuals of its months that have ended.
+    ForecastAccuracy,
 }
 
 impl CommandName {
@@ -441,6 +449,10 @@ impl CommandName {
         CommandName::SaveDriver,
         CommandName::SaveForecast,
         CommandName::ListForecasts,
+        CommandName::SaveScenario,
+        CommandName::ListScenarios,
+        CommandName::CompareScenarios,
+        CommandName::ForecastAccuracy,
     ];
 
     /// The name as it is written on the channel.
@@ -575,6 +587,10 @@ impl CommandName {
             CommandName::SaveDriver => "save_driver",
             CommandName::SaveForecast => "save_forecast",
             CommandName::ListForecasts => "list_forecasts",
+            CommandName::SaveScenario => "save_scenario",
+            CommandName::ListScenarios => "list_scenarios",
+            CommandName::CompareScenarios => "compare_scenarios",
+            CommandName::ForecastAccuracy => "forecast_accuracy",
         }
     }
 
@@ -715,6 +731,10 @@ impl CommandName {
             | CommandName::SaveDriver
             | CommandName::SaveForecast
             | CommandName::ListForecasts
+            | CommandName::SaveScenario
+            | CommandName::ListScenarios
+            | CommandName::CompareScenarios
+            | CommandName::ForecastAccuracy
             | CommandName::ReproduceDocument => None,
         }
     }

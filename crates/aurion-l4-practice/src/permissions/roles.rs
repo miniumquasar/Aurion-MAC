@@ -63,6 +63,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::TreasuryPosition
         | C::CapitalStructure
         | C::ReturnsAndEva
+        | C::TaxComputation
         | C::AirGapState
         | C::AllowList
         | C::RebuildRuleIndex
@@ -98,6 +99,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::SaveFacility
         | C::SaveCovenant
         | C::SaveCapitalStructure
+        | C::SaveTaxComputation
+        | C::PrepareTaxJournal
         | C::SaveDriver
         | C::SaveForecast
         | C::SaveScenario

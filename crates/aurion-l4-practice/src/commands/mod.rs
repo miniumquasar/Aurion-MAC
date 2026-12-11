@@ -333,6 +333,12 @@ pub enum CommandName {
     CapitalStructure,
     /// The return on invested capital and the economic profit of a period.
     ReturnsAndEva,
+    /// Saves a year's corporate tax computation as a new version.
+    SaveTaxComputation,
+    /// A year's corporate tax computation, worked out against the books.
+    TaxComputation,
+    /// Reports the tax journal that is due and, unless a dry run, makes its draft.
+    PrepareTaxJournal,
 }
 
 impl CommandName {
@@ -480,6 +486,9 @@ impl CommandName {
         CommandName::SaveCapitalStructure,
         CommandName::CapitalStructure,
         CommandName::ReturnsAndEva,
+        CommandName::SaveTaxComputation,
+        CommandName::TaxComputation,
+        CommandName::PrepareTaxJournal,
     ];
 
     /// The name as it is written on the channel.
@@ -627,6 +636,9 @@ impl CommandName {
             CommandName::SaveCapitalStructure => "save_capital_structure",
             CommandName::CapitalStructure => "capital_structure",
             CommandName::ReturnsAndEva => "returns_and_eva",
+            CommandName::SaveTaxComputation => "save_tax_computation",
+            CommandName::TaxComputation => "tax_computation",
+            CommandName::PrepareTaxJournal => "prepare_tax_journal",
         }
     }
 
@@ -780,6 +792,9 @@ impl CommandName {
             | CommandName::SaveCapitalStructure
             | CommandName::CapitalStructure
             | CommandName::ReturnsAndEva
+            | CommandName::SaveTaxComputation
+            | CommandName::TaxComputation
+            | CommandName::PrepareTaxJournal
             | CommandName::ReproduceDocument => None,
         }
     }

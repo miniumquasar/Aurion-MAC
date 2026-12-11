@@ -435,6 +435,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_capital_structure",
             "capital_structure",
             "returns_and_eva",
+            "save_tax_computation",
+            "tax_computation",
+            "prepare_tax_journal",
         ]
     );
     for name in CommandName::ALL {
@@ -539,6 +542,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveCapitalStructure
                 | CommandName::CapitalStructure
                 | CommandName::ReturnsAndEva
+                | CommandName::SaveTaxComputation
+                | CommandName::TaxComputation
+                | CommandName::PrepareTaxJournal
                 | CommandName::FluxReview
                 | CommandName::SaveFluxExplanation
                 | CommandName::JournalAudit

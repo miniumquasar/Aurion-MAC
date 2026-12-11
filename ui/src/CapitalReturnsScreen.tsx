@@ -26,7 +26,7 @@ function assumptionsOf(record: CapitalStructureRecord): Assumptions {
 }
 
 // Figure, value and basis, one row each; the last row is the total line.
-function FigureTable({ labelledBy, rows }: { labelledBy: string; rows: [string, CapitalResult][] }) {
+export function FigureTable({ labelledBy, rows }: { labelledBy: string; rows: [string, CapitalResult][] }) {
   return (
     <table aria-labelledby={labelledBy}>
       <thead>

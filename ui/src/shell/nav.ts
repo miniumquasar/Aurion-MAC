@@ -131,7 +131,7 @@ const COMPLY: Stage = {
         { screen: "packs", label: "Packs and rates", key: "N" },
       ],
     },
-    { id: "corporate_tax", label: "Corporate tax", views: [], covers: "The corporation tax computation and deferred tax, prepared for a person to file." },
+    { id: "corporate_tax", label: "Corporate tax", views: [{ screen: "corporate_tax", label: "Tax computation" }] },
     { id: "transfer_pricing", label: "Transfer pricing", views: [], covers: "Intercompany pricing policies and the evidence behind them." },
     { id: "continuous_audit", label: "Continuous audit", views: [{ screen: "continuous_audit", label: "Continuous audit", key: "/" }] },
     { id: "controls", label: "Controls", views: [], covers: "The control framework, its tests and the certification that rests on them." },

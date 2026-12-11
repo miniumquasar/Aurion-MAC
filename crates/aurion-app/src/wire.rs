@@ -392,6 +392,12 @@ pub enum CommandArgs {
     CapitalStructure(aurion_l5_review::matcher::CapitalStructureArgs),
     /// The return on invested capital and the economic profit of a period.
     ReturnsAndEva(aurion_l5_review::matcher::ReturnsArgs),
+    /// Saves a year's corporate tax computation as a new version.
+    SaveTaxComputation(aurion_l5_review::matcher::SaveTaxComputationArgs),
+    /// A year's corporate tax computation, worked out against the books.
+    TaxComputation(aurion_l5_review::matcher::TaxComputationArgs),
+    /// Reports the tax journal that is due and, unless a dry run, makes its draft.
+    PrepareTaxJournal(aurion_l5_review::matcher::PrepareTaxJournalArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -664,6 +670,10 @@ pub enum CommandResult {
     CapitalStructure(Box<aurion_l5_review::matcher::CapitalStructureView>),
     /// The answer of `returns_and_eva`.
     Returns(Box<aurion_l5_review::matcher::ReturnsView>),
+    /// The answer of `save_tax_computation` and `tax_computation`.
+    TaxComputation(Box<aurion_l5_review::matcher::TaxComputationView>),
+    /// The answer of `prepare_tax_journal`.
+    TaxJournalRun(aurion_l5_review::matcher::TaxJournalRunView),
 }
 
 /// The five account types.
@@ -1902,6 +1912,9 @@ impl CommandArgs {
             CommandArgs::SaveCapitalStructure(_) => CommandName::SaveCapitalStructure,
             CommandArgs::CapitalStructure(_) => CommandName::CapitalStructure,
             CommandArgs::ReturnsAndEva(_) => CommandName::ReturnsAndEva,
+            CommandArgs::SaveTaxComputation(_) => CommandName::SaveTaxComputation,
+            CommandArgs::TaxComputation(_) => CommandName::TaxComputation,
+            CommandArgs::PrepareTaxJournal(_) => CommandName::PrepareTaxJournal,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2086,6 +2099,9 @@ impl CommandArgs {
             CommandArgs::SaveCapitalStructure(request) => payload(&request)?,
             CommandArgs::CapitalStructure(request) => payload(&request)?,
             CommandArgs::ReturnsAndEva(request) => payload(&request)?,
+            CommandArgs::SaveTaxComputation(request) => payload(&request)?,
+            CommandArgs::TaxComputation(request) => payload(&request)?,
+            CommandArgs::PrepareTaxJournal(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2381,6 +2397,10 @@ impl CommandResult {
                 CommandResult::CapitalStructure(Box::new(read(outcome)?))
             }
             CommandName::ReturnsAndEva => CommandResult::Returns(Box::new(read(outcome)?)),
+            CommandName::SaveTaxComputation | CommandName::TaxComputation => {
+                CommandResult::TaxComputation(Box::new(read(outcome)?))
+            }
+            CommandName::PrepareTaxJournal => CommandResult::TaxJournalRun(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

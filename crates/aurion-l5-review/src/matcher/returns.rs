@@ -166,7 +166,7 @@ const STRUCTURE: Table = Table {
 };
 
 /// A rate as typed, written back with two decimals.
-fn rate_text(text: &str) -> Result<String, ProposalError> {
+pub(super) fn rate_text(text: &str) -> Result<String, ProposalError> {
     match hundredths(text) {
         // A blank rate parses as nil for flux; here it is a missing rate.
         Some(rate) if !text.trim().is_empty() && rate <= MAX_RATE => {
@@ -228,7 +228,7 @@ fn yearly_cost(debt: Money, equity: Money, [ke, kd, t]: [i128; 3]) -> i128 {
     i128::from(equity.minor) * ke * WHOLE + i128::from(debt.minor) * kd * (WHOLE - t)
 }
 
-fn figure(value: String, basis: impl Into<String>) -> CapitalResult {
+pub(super) fn figure(value: String, basis: impl Into<String>) -> CapitalResult {
     CapitalResult {
         value,
         basis: basis.into(),

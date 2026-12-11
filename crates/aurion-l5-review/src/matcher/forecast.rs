@@ -382,7 +382,7 @@ fn month_count(text: &str) -> Option<usize> {
 
 /// An amount at a factor in ten-thousandths, rounded to the minor unit, the midpoint away from
 /// zero.
-fn scaled(amount: Money, ten_thousandths: i64) -> Result<Money, MoneyError> {
+pub(super) fn scaled(amount: Money, ten_thousandths: i64) -> Result<Money, MoneyError> {
     round(
         mul(amount, Decimal::new(ten_thousandths, 4))?,
         RoundingMode::HalfUp,
@@ -459,7 +459,7 @@ pub(super) fn summed(months: &[Money], zero: Money) -> Result<ForecastTotals, Mo
 }
 
 /// An amount no larger than the cap either way.
-fn capped(amount: Money) -> Result<Money, ProposalError> {
+pub(super) fn capped(amount: Money) -> Result<Money, ProposalError> {
     if amount.minor.unsigned_abs() > MAX_MINOR {
         Err(LedgerError::ShapeInvalid.into())
     } else {

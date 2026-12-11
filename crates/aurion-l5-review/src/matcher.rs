@@ -24,6 +24,7 @@ mod assets;
 mod budgets;
 mod capital;
 mod classify;
+mod corporate_tax;
 mod credit_risk;
 mod flux;
 mod forecast;
@@ -50,6 +51,11 @@ pub use self::capital::{
     CapitalFlowRow, CapitalProjectView, CapitalProjectsView, CapitalRankRow, CapitalResult,
     ListCapitalProjectsArgs, SaveCapitalProjectArgs, list_capital_projects, register_capital,
     save_capital_project,
+};
+pub use self::corporate_tax::{
+    PrepareTaxJournalArgs, SaveTaxComputationArgs, TaxAdjustment, TaxComputationArgs,
+    TaxComputationView, TaxDirection, TaxJournalRunView, prepare_tax_journal,
+    register_corporate_tax, save_tax_computation, tax_computation,
 };
 pub use self::credit_risk::{
     CreditProvisionRunView, ExpectedCreditLossArgs, ExpectedCreditLossView, LossBucket,

@@ -235,7 +235,7 @@ fn figures(income_like: bool, budget: Money, actual: Money) -> Result<BudgetFigu
     })
 }
 
-fn year_of(
+pub(super) fn year_of(
     ledger: &(impl LedgerRead + ?Sized),
     book: BookId,
     text: &str,

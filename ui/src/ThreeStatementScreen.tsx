@@ -27,7 +27,7 @@ const SECTIONS: Record<CashFlowSection, { head: string; total: string }> = {
 // The three statements of one run: all for the same dates, or none.
 type Model = { profit: StatementReport; balance: StatementReport; cash: CashFlowReport };
 
-function StatementRows({ report }: { report: StatementReport }) {
+export function StatementRows({ report }: { report: StatementReport }) {
   return (
     <>
       {report.lines.map((line) => (
@@ -41,7 +41,7 @@ function StatementRows({ report }: { report: StatementReport }) {
   );
 }
 
-function CashFlowRows({ cash }: { cash: CashFlowReport }) {
+export function CashFlowRows({ cash }: { cash: CashFlowReport }) {
   return (
     <>
       {cash.sections.flatMap((group) => [

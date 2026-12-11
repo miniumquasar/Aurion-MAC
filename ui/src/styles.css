@@ -845,3 +845,41 @@ legend {
 .pane {
   overflow-x: auto;
 }
+
+/* Printing shows the page in ink on paper: the shell, the editors and the
+   notices are left out and the window's scrolling grid becomes one long page.
+   !important because shell.css loads after this file. */
+@media print {
+  :root {
+    --text: #0f1b2a !important;
+    --text-secondary: #465463 !important;
+    --text-muted: #667382 !important;
+    --border: #e1e6ec !important;
+  }
+  .topbar,
+  .rail,
+  .modules,
+  .contextbar,
+  .views,
+  .notices,
+  .summary,
+  .page-head-field,
+  .page-head button,
+  .pane-detail {
+    display: none !important;
+  }
+  .app,
+  .workbench {
+    display: block !important;
+    height: auto !important;
+  }
+  body,
+  .workspace,
+  .pane {
+    overflow: visible !important;
+  }
+  tr,
+  .stat {
+    break-inside: avoid;
+  }
+}

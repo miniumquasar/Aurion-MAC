@@ -64,6 +64,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::CommandCentre
         | C::SpendReview
         | C::EarningsQuality
+        | C::BoardPack
         | C::CapitalStructure
         | C::ReturnsAndEva
         | C::TaxComputation
@@ -103,6 +104,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::SaveCovenant
         | C::SaveCapitalStructure
         | C::SaveEarningsMap
+        | C::SaveBoardCommentary
         | C::SaveTaxComputation
         | C::PrepareTaxJournal
         | C::SaveDriver
@@ -151,6 +153,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListAuditEvents
         | C::JournalAudit
         | C::ReviewAuditEntry
+        | C::MarkBoardPackFinal
         | C::SaveSkill
         | C::SaveRecurringJournal
         | C::ReopenReconciliation => REVIEWER_OR_OWNER,

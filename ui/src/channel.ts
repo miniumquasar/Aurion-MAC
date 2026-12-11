@@ -143,6 +143,7 @@ const MESSAGES: Record<string, string> = {
   ReopenNotAllowed: "The ledger policy does not allow a closed year to be reopened.",
   YearNotClosed: "This fiscal year is not closed.",
   ReasonRequired: "Write a reason.",
+  SetChanged: "What you were shown has changed. Read it again, then retry.",
   LastOwner: "The vault must keep one active Owner with a passphrase slot. Make someone else an Owner first.",
   NotFinalised: "Only a finalised reconciliation can be reopened.",
   AlreadySuperseded: "This reconciliation was reopened already.",

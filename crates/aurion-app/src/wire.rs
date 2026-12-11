@@ -406,6 +406,12 @@ pub enum CommandArgs {
     SaveEarningsMap(aurion_l5_review::matcher::SaveEarningsMapArgs),
     /// The Altman Z'' score and the Beneish M-score of a fiscal year.
     EarningsQuality(aurion_l6_readmodels::earnings_quality::EarningsQualityArgs),
+    /// One month's board pack: its commentary versions, the figures being read by the screen.
+    BoardPack(aurion_l5_review::matcher::BoardPackArgs),
+    /// Saves a month's board pack commentary as a new draft version.
+    SaveBoardCommentary(aurion_l5_review::matcher::SaveBoardCommentaryArgs),
+    /// Marks the latest version of a month's board pack commentary final.
+    MarkBoardPackFinal(aurion_l5_review::matcher::MarkBoardPackFinalArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -690,6 +696,8 @@ pub enum CommandResult {
     EarningsMapSaved(aurion_l5_review::matcher::EarningsMapRecord),
     /// The answer of `earnings_quality`.
     EarningsQuality(Box<aurion_l6_readmodels::earnings_quality::EarningsQualityView>),
+    /// The answer of `board_pack`, `save_board_commentary` and `mark_board_pack_final`.
+    BoardPack(Box<aurion_l5_review::matcher::BoardPackView>),
 }
 
 /// The five account types.
@@ -1935,6 +1943,9 @@ impl CommandArgs {
             CommandArgs::SpendReview(_) => CommandName::SpendReview,
             CommandArgs::SaveEarningsMap(_) => CommandName::SaveEarningsMap,
             CommandArgs::EarningsQuality(_) => CommandName::EarningsQuality,
+            CommandArgs::BoardPack(_) => CommandName::BoardPack,
+            CommandArgs::SaveBoardCommentary(_) => CommandName::SaveBoardCommentary,
+            CommandArgs::MarkBoardPackFinal(_) => CommandName::MarkBoardPackFinal,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2126,6 +2137,9 @@ impl CommandArgs {
             CommandArgs::SpendReview(request) => payload(&request)?,
             CommandArgs::SaveEarningsMap(request) => payload(&request)?,
             CommandArgs::EarningsQuality(request) => payload(&request)?,
+            CommandArgs::BoardPack(request) => payload(&request)?,
+            CommandArgs::SaveBoardCommentary(request) => payload(&request)?,
+            CommandArgs::MarkBoardPackFinal(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2431,6 +2445,9 @@ impl CommandResult {
             CommandName::EarningsQuality => {
                 CommandResult::EarningsQuality(Box::new(read(outcome)?))
             }
+            CommandName::BoardPack
+            | CommandName::SaveBoardCommentary
+            | CommandName::MarkBoardPackFinal => CommandResult::BoardPack(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2695,6 +2712,13 @@ mod tests {
                     },
                 ),
                 json!({"command": "earnings_quality", "args": {"fiscal_year_id": "1"}}),
+            ),
+            (
+                CommandArgs::BoardPack(aurion_l5_review::matcher::BoardPackArgs {
+                    fiscal_year_id: "1".to_owned(),
+                    month: None,
+                }),
+                json!({"command": "board_pack", "args": {"fiscal_year_id": "1", "month": null}}),
             ),
         ];
         for (value, text) in cases {

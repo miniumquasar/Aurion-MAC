@@ -442,6 +442,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "spend_review",
             "save_earnings_map",
             "earnings_quality",
+            "board_pack",
+            "save_board_commentary",
+            "mark_board_pack_final",
         ]
     );
     for name in CommandName::ALL {
@@ -539,6 +542,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SpendReview
                 | CommandName::SaveEarningsMap
                 | CommandName::EarningsQuality
+                | CommandName::BoardPack
+                | CommandName::SaveBoardCommentary
+                | CommandName::MarkBoardPackFinal
                 | CommandName::SaveLossRates
                 | CommandName::ExpectedCreditLoss
                 | CommandName::PrepareCreditProvision

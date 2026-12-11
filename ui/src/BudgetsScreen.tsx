@@ -21,7 +21,7 @@ const VERDICTS: Record<BudgetVerdict, { label: string; className: string }> = {
 type Form = { accountId: string; months: string[] };
 
 // The figure cells of a row, each the text the kernel wrote.
-function FigureCells({ figures }: { figures: BudgetFigures }) {
+export function FigureCells({ figures }: { figures: BudgetFigures }) {
   const verdict = VERDICTS[figures.verdict];
   return (
     <>

@@ -8,7 +8,7 @@ import type { RatioReport } from "./generated/RatioReport";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
-const REFUSALS: Record<string, string> = {
+export const REFUSALS: Record<string, string> = {
   MissingClass: "No account carries",
   ZeroDenominator: "The denominator is zero, so there is no value.",
 };

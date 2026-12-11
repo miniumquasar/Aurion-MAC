@@ -9,6 +9,7 @@ import { BankDocumentScreen } from "./BankDocumentScreen";
 import { BankImportScreen } from "./BankImportScreen";
 import { BankTransferScreen } from "./BankTransferScreen";
 import { BatchCodingScreen } from "./BatchCodingScreen";
+import { BoardPackScreen } from "./BoardPackScreen";
 import { BudgetsScreen } from "./BudgetsScreen";
 import { CloseScreen } from "./CloseScreen";
 import { CommandCentreScreen } from "./CommandCentreScreen";
@@ -118,6 +119,7 @@ export type Screen =
   | "command_centre"
   | "spend"
   | "earnings_quality"
+  | "board_pack"
   | "ratios"
   | "charts"
   | "users"
@@ -141,9 +143,9 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "three_statement", "continuous_audit", "credit_risk", "capital_projects", "capital_allocation", "capital_structure", "returns_eva", "corporate_tax", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "treasury", "command_centre", "spend", "earnings_quality"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "three_statement", "continuous_audit", "credit_risk", "capital_projects", "capital_allocation", "capital_structure", "returns_eva", "corporate_tax", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "treasury", "command_centre", "spend", "earnings_quality", "board_pack"];
 
-// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F1, Alt+F2, Alt+F3, Alt+F6, Alt+F7, Alt+F8, Alt+F9, Alt+F10, Alt+F11 and Alt+F12 by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F1, Alt+F2, Alt+F3, Alt+F5, Alt+F6, Alt+F7, Alt+F8, Alt+F9, Alt+F10, Alt+F11 and Alt+F12 by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -189,6 +191,7 @@ const BY_KEY_CODE: Record<string, Screen> = {
   F1: "command_centre",
   F2: "spend",
   F3: "earnings_quality",
+  F5: "board_pack",
   F6: "credit_risk",
   F7: "capital_projects",
   F8: "capital_allocation",
@@ -402,6 +405,7 @@ export function App() {
           <CommandCentreScreen active={on("command_centre")} titleId={titleId("command_centre")} onNavigate={show} />
           <SpendScreen active={on("spend")} titleId={titleId("spend")} onNavigate={show} onDrill={openDrill} />
           <EarningsQualityScreen active={on("earnings_quality")} titleId={titleId("earnings_quality")} />
+          <BoardPackScreen active={on("board_pack")} titleId={titleId("board_pack")} />
           <ProposalsScreen active={on("proposals")} titleId={titleId("proposals")} />
           <RatiosScreen active={on("ratios")} titleId={titleId("ratios")} />
           <ChartsScreen active={on("charts")} titleId={titleId("charts")} />

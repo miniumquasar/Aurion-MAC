@@ -270,7 +270,7 @@ fn legs_of(postings: &[PostingLine], currency: CurrencyCode) -> Result<Legs, Pro
         .collect())
 }
 
-fn name_of(names: &BTreeMap<String, String>, user: &str) -> String {
+pub(super) fn name_of(names: &BTreeMap<String, String>, user: &str) -> String {
     names
         .get(user)
         .cloned()
@@ -581,22 +581,21 @@ pub fn review_audit_entry(
     })
 }
 
+/// The name of each user by id.
+pub(super) fn user_names(session: &Session) -> Result<BTreeMap<String, String>, CommandError> {
+    Ok(list_users(session)?
+        .into_iter()
+        .map(|user| (user.user_id.to_string(), user.name))
+        .collect())
+}
+
 fn audit_command(
     session: &mut Session,
     arguments: JournalAuditArgs,
     clock: &dyn Clock,
 ) -> Result<JournalAuditView, CommandError> {
-    let names = list_users(session)?
-        .into_iter()
-        .map(|user| (user.user_id.to_string(), user.name))
-        .collect();
-    journal_audit(
-        session.connection(),
-        &arguments,
-        clock.now().date(),
-        &names,
-    )
-    .map_err(refused)
+    let names = user_names(session)?;
+    journal_audit(session.connection(), &arguments, clock.now().date(), &names).map_err(refused)
 }
 
 fn review_command(

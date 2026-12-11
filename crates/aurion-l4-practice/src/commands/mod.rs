@@ -347,6 +347,12 @@ pub enum CommandName {
     SaveEarningsMap,
     /// The Altman Z'' score and the Beneish M-score of a fiscal year.
     EarningsQuality,
+    /// One month's board pack: its commentary versions, the figures being read by the screen.
+    BoardPack,
+    /// Saves a month's board pack commentary as a new draft version.
+    SaveBoardCommentary,
+    /// Marks the latest version of a month's board pack commentary final.
+    MarkBoardPackFinal,
 }
 
 impl CommandName {
@@ -501,6 +507,9 @@ impl CommandName {
         CommandName::SpendReview,
         CommandName::SaveEarningsMap,
         CommandName::EarningsQuality,
+        CommandName::BoardPack,
+        CommandName::SaveBoardCommentary,
+        CommandName::MarkBoardPackFinal,
     ];
 
     /// The name as it is written on the channel.
@@ -655,6 +664,9 @@ impl CommandName {
             CommandName::SpendReview => "spend_review",
             CommandName::SaveEarningsMap => "save_earnings_map",
             CommandName::EarningsQuality => "earnings_quality",
+            CommandName::BoardPack => "board_pack",
+            CommandName::SaveBoardCommentary => "save_board_commentary",
+            CommandName::MarkBoardPackFinal => "mark_board_pack_final",
         }
     }
 
@@ -815,6 +827,9 @@ impl CommandName {
             | CommandName::SpendReview
             | CommandName::SaveEarningsMap
             | CommandName::EarningsQuality
+            | CommandName::BoardPack
+            | CommandName::SaveBoardCommentary
+            | CommandName::MarkBoardPackFinal
             | CommandName::ReproduceDocument => None,
         }
     }

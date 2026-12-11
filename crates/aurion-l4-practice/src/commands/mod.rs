@@ -301,6 +301,12 @@ pub enum CommandName {
     SaveCapitalProject,
     /// Lists the latest version of each capital project, appraised, with the ranking.
     ListCapitalProjects,
+    /// Saves a driver as a new version.
+    SaveDriver,
+    /// Saves a rolling forecast as a new version.
+    SaveForecast,
+    /// Lists the current drivers and the current forecasts, each projected.
+    ListForecasts,
 }
 
 impl CommandName {
@@ -432,6 +438,9 @@ impl CommandName {
         CommandName::PrepareCreditProvision,
         CommandName::SaveCapitalProject,
         CommandName::ListCapitalProjects,
+        CommandName::SaveDriver,
+        CommandName::SaveForecast,
+        CommandName::ListForecasts,
     ];
 
     /// The name as it is written on the channel.
@@ -563,6 +572,9 @@ impl CommandName {
             CommandName::PrepareCreditProvision => "prepare_credit_provision",
             CommandName::SaveCapitalProject => "save_capital_project",
             CommandName::ListCapitalProjects => "list_capital_projects",
+            CommandName::SaveDriver => "save_driver",
+            CommandName::SaveForecast => "save_forecast",
+            CommandName::ListForecasts => "list_forecasts",
         }
     }
 
@@ -700,6 +712,9 @@ impl CommandName {
             | CommandName::PrepareCreditProvision
             | CommandName::SaveCapitalProject
             | CommandName::ListCapitalProjects
+            | CommandName::SaveDriver
+            | CommandName::SaveForecast
+            | CommandName::ListForecasts
             | CommandName::ReproduceDocument => None,
         }
     }

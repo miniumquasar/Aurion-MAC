@@ -164,9 +164,9 @@ const PLAN: Stage = {
   icon: "plan",
   summary: "Budgets, forecasts and treasury",
   modules: [
-    { id: "forecast", label: "Rolling forecast", views: [], covers: "A driver-based forecast with versions. A forecast is never posted." },
+    { id: "forecast", label: "Rolling forecast", views: [{ screen: "forecast", label: "Rolling forecast", key: "F9" }] },
     { id: "budgets", label: "Budgets", views: [{ screen: "budgets", label: "Budget against actual", key: ";" }] },
-    { id: "drivers", label: "Drivers", views: [], covers: "The named drivers a forecast is built from, each with a source and a date." },
+    { id: "drivers", label: "Drivers", views: [{ screen: "drivers", label: "Drivers" }] },
     { id: "scenarios", label: "Scenarios", views: [], covers: "Scenario projections set side by side." },
     { id: "treasury", label: "Treasury", views: [], covers: "Liquidity, facilities and covenant headroom." },
     { id: "three_statement", label: "Three-statement model", views: [{ screen: "three_statement", label: "Three statements", key: "." }] },

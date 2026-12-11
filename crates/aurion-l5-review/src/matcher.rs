@@ -26,6 +26,7 @@ mod capital;
 mod classify;
 mod credit_risk;
 mod flux;
+mod forecast;
 mod journal_audit;
 mod match_commands;
 mod matches;
@@ -54,6 +55,11 @@ pub use self::credit_risk::{
 pub use self::flux::{
     FluxExplanation, FluxExplanationSavedView, FluxPeriod, FluxReviewArgs, FluxReviewView, FluxRow,
     FluxStatus, SaveFluxExplanationArgs, flux_review, register_flux, save_flux_explanation,
+};
+pub use self::forecast::{
+    DriverKind, DriverView, ForecastAccount, ForecastLine, ForecastMethod, ForecastProjection,
+    ForecastRow, ForecastTotals, ForecastView, ForecastsView, ListForecastsArgs, SaveDriverArgs,
+    SaveForecastArgs, list_forecasts, register_forecast, save_driver, save_forecast,
 };
 pub use self::journal_audit::{
     AuditEntryReviewedView, AuditReview, AuditTestView, HeldEntry, JournalAuditArgs,

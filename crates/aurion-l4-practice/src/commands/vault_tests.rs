@@ -945,6 +945,9 @@ fn only_the_vault_commands_are_routed_before_the_registry_and_each_has_its_pre_s
                     | CommandName::SaveAsset
                     | CommandName::SaveCapitalProject
                     | CommandName::ListCapitalProjects
+                    | CommandName::SaveDriver
+                    | CommandName::SaveForecast
+                    | CommandName::ListForecasts
                     | CommandName::SaveLossRates
                     | CommandName::ExpectedCreditLoss
                     | CommandName::PrepareCreditProvision

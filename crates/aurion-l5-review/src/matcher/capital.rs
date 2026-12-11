@@ -183,7 +183,7 @@ fn shape<T>(_: T) -> ProposalError {
 }
 
 /// A count of hundredths as text with two decimals.
-fn two_places(q: i128) -> String {
+pub(super) fn two_places(q: i128) -> String {
     let sign = if q < 0 { "-" } else { "" };
     let size = q.unsigned_abs();
     format!("{sign}{}.{:02}", size / 100, size % 100)

@@ -17,6 +17,7 @@ import { CreateVaultScreen } from "./CreateVaultScreen";
 import { CapitalAllocationScreen, CapitalProjectsScreen } from "./CapitalProjectsScreen";
 import { CreditRiskScreen } from "./CreditRiskScreen";
 import { FixedAssetsScreen } from "./FixedAssetsScreen";
+import { DriversScreen, ForecastScreen } from "./ForecastScreen";
 import { FluxReviewScreen } from "./FluxReviewScreen";
 import type { DrillTargetRecord } from "./generated/DrillTargetRecord";
 import { HomeScreen } from "./HomeScreen";
@@ -66,6 +67,8 @@ export type Screen =
   | "continuous_audit"
   | "capital_allocation"
   | "capital_projects"
+  | "drivers"
+  | "forecast"
   | "credit_risk"
   | "fixed_assets"
   | "flux"
@@ -119,9 +122,9 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "flux", "three_statement", "continuous_audit", "credit_risk", "capital_projects", "capital_allocation"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "flux", "three_statement", "continuous_audit", "credit_risk", "capital_projects", "capital_allocation", "forecast", "drivers"];
 
-// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F6, Alt+F7 and Alt+F8 by physical key: on macOS, Option+1 types a symbol, so
+// Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F6, Alt+F7, Alt+F8 and Alt+F9 by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
 const BY_KEY_CODE: Record<string, Screen> = {
   Digit1: "accounts",
@@ -167,6 +170,7 @@ const BY_KEY_CODE: Record<string, Screen> = {
   F6: "credit_risk",
   F7: "capital_projects",
   F8: "capital_allocation",
+  F9: "forecast",
   Comma: "flux",
   Slash: "continuous_audit",
   Period: "three_statement",
@@ -310,6 +314,8 @@ export function App() {
           <CreditRiskScreen active={on("credit_risk")} titleId={titleId("credit_risk")} />
           <CapitalProjectsScreen active={on("capital_projects")} titleId={titleId("capital_projects")} />
           <CapitalAllocationScreen active={on("capital_allocation")} titleId={titleId("capital_allocation")} />
+          <ForecastScreen active={on("forecast")} titleId={titleId("forecast")} />
+          <DriversScreen active={on("drivers")} titleId={titleId("drivers")} />
           <FluxReviewScreen active={on("flux")} titleId={titleId("flux")} />
           <ContinuousAuditScreen active={on("continuous_audit")} titleId={titleId("continuous_audit")} />
           <ThreeStatementScreen active={on("three_statement")} titleId={titleId("three_statement")} />

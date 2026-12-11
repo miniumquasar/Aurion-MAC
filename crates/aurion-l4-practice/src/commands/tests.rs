@@ -419,6 +419,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "prepare_credit_provision",
             "save_capital_project",
             "list_capital_projects",
+            "save_driver",
+            "save_forecast",
+            "list_forecasts",
         ]
     );
     for name in CommandName::ALL {
@@ -502,6 +505,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveAsset
                 | CommandName::SaveCapitalProject
                 | CommandName::ListCapitalProjects
+                | CommandName::SaveDriver
+                | CommandName::SaveForecast
+                | CommandName::ListForecasts
                 | CommandName::SaveLossRates
                 | CommandName::ExpectedCreditLoss
                 | CommandName::PrepareCreditProvision

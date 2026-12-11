@@ -214,7 +214,7 @@ fn period_of((from, to): (Date, Date)) -> FluxPeriod {
 }
 
 /// The lines of a statement by row key, in presentation sign.
-fn amounts(statement: &Statement) -> Result<BTreeMap<&str, Money>, ProposalError> {
+pub(super) fn amounts(statement: &Statement) -> Result<BTreeMap<&str, Money>, ProposalError> {
     statement
         .lines
         .iter()

@@ -360,6 +360,12 @@ pub enum CommandArgs {
     SaveCapitalProject(aurion_l5_review::matcher::SaveCapitalProjectArgs),
     /// Lists the latest version of each capital project, appraised, with the ranking.
     ListCapitalProjects(aurion_l5_review::matcher::ListCapitalProjectsArgs),
+    /// Saves a driver as a new version.
+    SaveDriver(aurion_l5_review::matcher::SaveDriverArgs),
+    /// Saves a rolling forecast as a new version.
+    SaveForecast(aurion_l5_review::matcher::SaveForecastArgs),
+    /// Lists the current drivers and the current forecasts, each projected.
+    ListForecasts(aurion_l5_review::matcher::ListForecastsArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -600,6 +606,12 @@ pub enum CommandResult {
     CapitalProject(aurion_l5_review::matcher::CapitalProjectView),
     /// The answer of `list_capital_projects`.
     CapitalProjects(aurion_l5_review::matcher::CapitalProjectsView),
+    /// The answer of `save_driver`.
+    DriverSaved(aurion_l5_review::matcher::DriverView),
+    /// The answer of `save_forecast`.
+    ForecastSaved(aurion_l5_review::matcher::ForecastView),
+    /// The answer of `list_forecasts`.
+    Forecasts(aurion_l5_review::matcher::ForecastsView),
 }
 
 /// The five account types.
@@ -1822,6 +1834,9 @@ impl CommandArgs {
             CommandArgs::PrepareCreditProvision(_) => CommandName::PrepareCreditProvision,
             CommandArgs::SaveCapitalProject(_) => CommandName::SaveCapitalProject,
             CommandArgs::ListCapitalProjects(_) => CommandName::ListCapitalProjects,
+            CommandArgs::SaveDriver(_) => CommandName::SaveDriver,
+            CommandArgs::SaveForecast(_) => CommandName::SaveForecast,
+            CommandArgs::ListForecasts(_) => CommandName::ListForecasts,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -1990,6 +2005,9 @@ impl CommandArgs {
             CommandArgs::PrepareCreditProvision(request) => payload(&request)?,
             CommandArgs::SaveCapitalProject(request) => payload(&request)?,
             CommandArgs::ListCapitalProjects(request) => payload(&request)?,
+            CommandArgs::SaveDriver(request) => payload(&request)?,
+            CommandArgs::SaveForecast(request) => payload(&request)?,
+            CommandArgs::ListForecasts(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2265,6 +2283,9 @@ impl CommandResult {
             }
             CommandName::SaveCapitalProject => CommandResult::CapitalProject(read(outcome)?),
             CommandName::ListCapitalProjects => CommandResult::CapitalProjects(read(outcome)?),
+            CommandName::SaveDriver => CommandResult::DriverSaved(read(outcome)?),
+            CommandName::SaveForecast => CommandResult::ForecastSaved(read(outcome)?),
+            CommandName::ListForecasts => CommandResult::Forecasts(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2492,6 +2513,10 @@ mod tests {
                     aurion_l5_review::matcher::ListCapitalProjectsArgs {},
                 ),
                 json!({"command": "list_capital_projects", "args": {}}),
+            ),
+            (
+                CommandArgs::ListForecasts(aurion_l5_review::matcher::ListForecastsArgs {}),
+                json!({"command": "list_forecasts", "args": {}}),
             ),
         ];
         for (value, text) in cases {

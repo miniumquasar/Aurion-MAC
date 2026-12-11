@@ -67,6 +67,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::BoardPack
         | C::ListValuations
         | C::ValuationRange
+        | C::UnitEconomics
         | C::ModelRegister
         | C::Controls
         | C::CapitalStructure

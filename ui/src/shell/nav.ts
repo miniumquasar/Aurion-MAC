@@ -151,7 +151,7 @@ const ANALYSE: Stage = {
     { id: "flux", label: "Flux review", views: [{ screen: "flux", label: "Flux review", key: "," }] },
     { id: "bridges", label: "Bridges", views: [], covers: "Price, volume and mix bridges that add up to the movement they explain." },
     { id: "earnings_quality", label: "Earnings quality", views: [{ screen: "earnings_quality", label: "Earnings quality", key: "F3" }] },
-    { id: "unit_economics", label: "Unit economics", views: [], covers: "Margin by customer, product and channel." },
+    { id: "unit_economics", label: "Unit economics", views: [{ screen: "unit_economics", label: "Unit economics" }] },
     { id: "benchmarks", label: "Benchmarks", views: [], covers: "Comparison with a licensed peer data set." },
     { id: "board_pack", label: "Board pack", views: [{ screen: "board_pack", label: "Board pack", key: "F5" }] },
   ],

@@ -17,6 +17,7 @@ use crate::command_centre::{CommandCentreArgs, command_centre};
 use crate::earnings_quality::{EarningsQualityArgs, earnings_quality};
 use crate::ratios::{RatioReport, compute_ratios};
 use crate::spend::{SpendReviewArgs, spend_review};
+use crate::unit_economics::{UnitEconomicsArgs, unit_economics};
 use crate::valuation::{ValuationRangeArgs, valuation_range};
 
 /// `compute_ratios` and `activity_statistics`: the period, both dates included, `YYYY-MM-DD`.
@@ -219,13 +220,21 @@ impl CommandHandler for ChartHandler {
             let arguments: ValuationRangeArgs = payload.read()?;
             return CommandOutcome::of(&valuation_range(session.connection(), &arguments)?);
         }
+        if self.name == CommandName::UnitEconomics {
+            let arguments: UnitEconomicsArgs = payload.read()?;
+            return CommandOutcome::of(&unit_economics(
+                session.connection(),
+                &arguments,
+                clock.today().0,
+            )?);
+        }
         chart_and_compare(session, self.name, payload)
     }
 }
 
 /// Registers `compare_periods`, `chart_series` (S41), `cash_flow_statement`, `treasury_position`,
-/// `command_centre`, `spend_review`, `earnings_quality` and `valuation_range`: offline, for every
-/// role.
+/// `command_centre`, `spend_review`, `earnings_quality`, `valuation_range` and `unit_economics`:
+/// offline, for every role.
 ///
 /// # Errors
 /// `DuplicateCommand` when one is already registered.
@@ -240,6 +249,7 @@ pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::SpendReview,
         CommandName::EarningsQuality,
         CommandName::ValuationRange,
+        CommandName::UnitEconomics,
     ] {
         let spec = CommandSpec {
             name,

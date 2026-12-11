@@ -117,7 +117,7 @@ pub struct SpendView {
     pub unusual_count: u32,
 }
 
-fn money(error: MoneyError) -> CommandError {
+pub(crate) fn money(error: MoneyError) -> CommandError {
     CommandError::Other(error.code().to_owned())
 }
 

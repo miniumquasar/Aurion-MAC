@@ -371,6 +371,8 @@ pub enum CommandName {
     RecordControlTest,
     /// Records the Owner's certification of a month's controls.
     CertifyControls,
+    /// Revenue, gross margin and contribution by tracking value over a range of dates.
+    UnitEconomics,
 }
 
 impl CommandName {
@@ -537,6 +539,7 @@ impl CommandName {
         CommandName::SaveControl,
         CommandName::RecordControlTest,
         CommandName::CertifyControls,
+        CommandName::UnitEconomics,
     ];
 
     /// The name as it is written on the channel.
@@ -703,6 +706,7 @@ impl CommandName {
             CommandName::SaveControl => "save_control",
             CommandName::RecordControlTest => "record_control_test",
             CommandName::CertifyControls => "certify_controls",
+            CommandName::UnitEconomics => "unit_economics",
         }
     }
 
@@ -875,6 +879,7 @@ impl CommandName {
             | CommandName::SaveControl
             | CommandName::RecordControlTest
             | CommandName::CertifyControls
+            | CommandName::UnitEconomics
             | CommandName::ReproduceDocument => None,
         }
     }

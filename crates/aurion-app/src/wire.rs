@@ -430,6 +430,8 @@ pub enum CommandArgs {
     RecordControlTest(aurion_l5_review::matcher::RecordControlTestArgs),
     /// Records the Owner's certification of a month's controls.
     CertifyControls(aurion_l5_review::matcher::CertifyControlsArgs),
+    /// Revenue, gross margin and contribution by tracking value over a range of dates.
+    UnitEconomics(aurion_l6_readmodels::unit_economics::UnitEconomicsArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -728,6 +730,8 @@ pub enum CommandResult {
     ModelReviewed(aurion_l5_review::matcher::ModelReviewedView),
     /// The answer of `controls`, `save_control`, `record_control_test` and `certify_controls`.
     Controls(Box<aurion_l5_review::matcher::ControlsView>),
+    /// The answer of `unit_economics`.
+    UnitEconomics(Box<aurion_l6_readmodels::unit_economics::UnitEconomicsView>),
 }
 
 /// The five account types.
@@ -1985,6 +1989,7 @@ impl CommandArgs {
             CommandArgs::SaveControl(_) => CommandName::SaveControl,
             CommandArgs::RecordControlTest(_) => CommandName::RecordControlTest,
             CommandArgs::CertifyControls(_) => CommandName::CertifyControls,
+            CommandArgs::UnitEconomics(_) => CommandName::UnitEconomics,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2188,6 +2193,7 @@ impl CommandArgs {
             CommandArgs::SaveControl(request) => payload(&request)?,
             CommandArgs::RecordControlTest(request) => payload(&request)?,
             CommandArgs::CertifyControls(request) => payload(&request)?,
+            CommandArgs::UnitEconomics(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2505,6 +2511,7 @@ impl CommandResult {
             | CommandName::SaveControl
             | CommandName::RecordControlTest
             | CommandName::CertifyControls => CommandResult::Controls(Box::new(read(outcome)?)),
+            CommandName::UnitEconomics => CommandResult::UnitEconomics(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2782,6 +2789,16 @@ mod tests {
                     valuation_id: "1".to_owned(),
                 }),
                 json!({"command": "valuation_range", "args": {"valuation_id": "1"}}),
+            ),
+            (
+                CommandArgs::UnitEconomics(
+                    aurion_l6_readmodels::unit_economics::UnitEconomicsArgs {
+                        from: None,
+                        to: None,
+                        category_id: None,
+                    },
+                ),
+                json!({"command": "unit_economics", "args": {"from": null, "to": null, "category_id": null}}),
             ),
         ];
         for (value, text) in cases {

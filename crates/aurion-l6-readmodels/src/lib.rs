@@ -15,6 +15,7 @@ pub mod earnings_quality;
 pub mod ratios;
 pub mod spend;
 pub mod treasury;
+pub mod unit_economics;
 pub mod valuation;
 
 pub use self::commands::{register, register_charts};

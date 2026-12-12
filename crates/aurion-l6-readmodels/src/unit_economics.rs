@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 
 use aurion_l1_ledger::chart::{
-    AccountType, AnalysisClass, ChartFilter, TrackingCategoryId, TrackingValueId, book,
-    list_accounts, list_tracking,
+    AccountType, AnalysisClass, ChartFilter, TrackingCategory, TrackingCategoryId, TrackingValueId,
+    book, list_accounts, list_tracking,
 };
 use aurion_l1_ledger::period::{FiscalYearView, list_fiscal_years};
 use aurion_l1_ledger::posting::{DateRange, DocumentFilter, DocumentType, list_documents};
@@ -99,7 +99,7 @@ pub struct UnitEconomicsView {
 
 /// The dates read: both typed, inside one listed year; or none, the year of `today` to `today`,
 /// else the last listed year whole.
-fn period(
+pub(crate) fn period(
     args: &UnitEconomicsArgs,
     years: &[FiscalYearView],
     today: Date,
@@ -128,7 +128,7 @@ fn period(
 }
 
 /// The column an account's class counts in: revenue, cost of sales or other direct expenses.
-fn bucket(class: Option<AnalysisClass>) -> Option<usize> {
+pub(crate) fn bucket(class: Option<AnalysisClass>) -> Option<usize> {
     match class? {
         AnalysisClass::Revenue => Some(0),
         AnalysisClass::CostOfSales => Some(1),
@@ -147,7 +147,7 @@ fn each(
 }
 
 /// `part` as a percent of `whole`, two places, the midpoint away from zero; the true signed ratio.
-fn percent(part: Money, whole: Money) -> Option<String> {
+pub(crate) fn percent(part: Money, whole: Money) -> Option<String> {
     if whole.minor == 0 {
         return None;
     }
@@ -156,6 +156,26 @@ fn percent(part: Money, whole: Money) -> Option<String> {
         i128::from(part.minor) * 10_000 * whole.signum(),
         whole.abs(),
     )))
+}
+
+/// The category of `id`, or the first by name when `id` is absent; `None` only when none exists.
+pub(crate) fn chosen<'a>(
+    categories: &'a [TrackingCategory],
+    id: Option<&str>,
+) -> Result<Option<&'a TrackingCategory>, CommandError> {
+    match id {
+        None => Ok(categories.first()),
+        Some(text) => {
+            let wanted = text
+                .parse::<TrackingCategoryId>()
+                .map_err(|_| CommandError::ShapeInvalid)?;
+            categories
+                .iter()
+                .find(|category| category.category_id == wanted)
+                .map(Some)
+                .ok_or_else(|| CommandError::Other("NotFound".to_owned()))
+        }
+    }
 }
 
 /// A row from raw sums, debit positive, in the order revenue, cost of sales, other direct.
@@ -204,20 +224,7 @@ pub fn unit_economics(
     };
 
     let categories = list_tracking(ledger)?;
-    let category = match &args.category_id {
-        None => categories.first(),
-        Some(text) => {
-            let wanted = text
-                .parse::<TrackingCategoryId>()
-                .map_err(|_| CommandError::ShapeInvalid)?;
-            Some(
-                categories
-                    .iter()
-                    .find(|category| category.category_id == wanted)
-                    .ok_or_else(|| CommandError::Other("NotFound".to_owned()))?,
-            )
-        }
-    };
+    let category = chosen(&categories, args.category_id.as_deref())?;
 
     let accounts = list_accounts(ledger, &ChartFilter::default())?;
     // A balance-sheet account may carry one of these classes too; only profit and loss counts.

@@ -275,6 +275,7 @@ impl Bench {
                     description: "Services".to_owned(),
                     amount: gbp(net),
                     tax_code_id: Some(tax),
+                    quantity: None,
                 }],
             },
             &self.actor,

@@ -460,6 +460,8 @@ pub enum CommandArgs {
     ListSimulations(aurion_l5_review::matcher::ListSimulationsArgs),
     /// A simulation run: the spread of the forecast's result over its runs.
     RunSimulation(aurion_l5_review::matcher::RunSimulationArgs),
+    /// Revenue, quantity, average price and margin by tracking value, and its customers.
+    PricingMargins(aurion_l6_readmodels::pricing::PricingArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -788,6 +790,8 @@ pub enum CommandResult {
     Simulations(aurion_l5_review::matcher::SimulationsView),
     /// The answer of `run_simulation`.
     SimulationRun(Box<aurion_l5_review::matcher::SimulationRunView>),
+    /// The answer of `pricing_margins`.
+    PricingMargins(Box<aurion_l6_readmodels::pricing::PricingView>),
 }
 
 /// The five account types.
@@ -2060,6 +2064,7 @@ impl CommandArgs {
             CommandArgs::SaveSimulation(_) => CommandName::SaveSimulation,
             CommandArgs::ListSimulations(_) => CommandName::ListSimulations,
             CommandArgs::RunSimulation(_) => CommandName::RunSimulation,
+            CommandArgs::PricingMargins(_) => CommandName::PricingMargins,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2278,6 +2283,7 @@ impl CommandArgs {
             CommandArgs::SaveSimulation(request) => payload(&request)?,
             CommandArgs::ListSimulations(request) => payload(&request)?,
             CommandArgs::RunSimulation(request) => payload(&request)?,
+            CommandArgs::PricingMargins(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2616,6 +2622,7 @@ impl CommandResult {
             CommandName::SaveSimulation => CommandResult::SimulationSaved(Box::new(read(outcome)?)),
             CommandName::ListSimulations => CommandResult::Simulations(read(outcome)?),
             CommandName::RunSimulation => CommandResult::SimulationRun(Box::new(read(outcome)?)),
+            CommandName::PricingMargins => CommandResult::PricingMargins(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2907,6 +2914,16 @@ mod tests {
                     },
                 ),
                 json!({"command": "unit_economics", "args": {"from": null, "to": null, "category_id": null}}),
+            ),
+            (
+                CommandArgs::PricingMargins(aurion_l6_readmodels::pricing::PricingArgs {
+                    from: None,
+                    to: None,
+                    category_id: None,
+                    value_id: None,
+                }),
+                json!({"command": "pricing_margins", "args": {
+                    "from": null, "to": null, "category_id": null, "value_id": null}}),
             ),
         ];
         for (value, text) in cases {

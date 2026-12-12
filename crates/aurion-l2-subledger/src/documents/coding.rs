@@ -118,6 +118,7 @@ pub fn code_statement_line_in(
                 amount: money_text(gross),
                 tax_code_id: coding.tax_code_id,
                 tracking: coding.tracking.clone(),
+                quantity: None,
             }],
         },
     )?;

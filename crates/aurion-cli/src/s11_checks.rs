@@ -69,6 +69,7 @@ fn settlement(
                 description: "Settlement".to_owned(),
                 amount: money(amount),
                 tax_code_id: None,
+                quantity: None,
             }],
         },
     };

@@ -60,6 +60,7 @@ fn a_draft(b: &mut Bench) -> DraftId {
                 reference_date_override: None,
                 original_line: None,
                 tracking: Vec::new(),
+                quantity: None,
             }],
         },
         &b.actor,

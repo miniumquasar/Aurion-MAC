@@ -50,6 +50,7 @@ fn bank_spend(b: &mut Bench, tax: TaxCodeId, on: &str, amount: &str, key: &str) 
                 description: String::new(),
                 amount: gbp(amount),
                 tax_code_id: Some(tax),
+                quantity: None,
             }],
         },
         &b.actor,

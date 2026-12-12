@@ -176,6 +176,7 @@ impl Rig {
                         currency: "GBP".to_owned(),
                     },
                     tax_code_id: Some(tax),
+                    quantity: None,
                 }],
             },
             actor,

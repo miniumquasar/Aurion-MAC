@@ -16,6 +16,7 @@ use crate::cache::{self, CacheError, CacheStats, Table};
 use crate::command_centre::{CommandCentreArgs, command_centre};
 use crate::earnings_quality::{EarningsQualityArgs, earnings_quality};
 use crate::mergers::{MergersArgs, mergers};
+use crate::pricing::{PricingArgs, pricing_margins};
 use crate::ratios::{RatioReport, compute_ratios};
 use crate::spend::{SpendReviewArgs, spend_review};
 use crate::unit_economics::{UnitEconomicsArgs, unit_economics};
@@ -237,13 +238,21 @@ impl CommandHandler for ChartHandler {
                 clock.today().0,
             )?);
         }
+        if self.name == CommandName::PricingMargins {
+            let arguments: PricingArgs = payload.read()?;
+            return CommandOutcome::of(&pricing_margins(
+                session.connection(),
+                &arguments,
+                clock.today().0,
+            )?);
+        }
         chart_and_compare(session, self.name, payload)
     }
 }
 
 /// Registers `compare_periods`, `chart_series` (S41), `cash_flow_statement`, `treasury_position`,
-/// `command_centre`, `spend_review`, `earnings_quality`, `valuation_range`, `unit_economics` and
-/// `mergers`: offline, for every role.
+/// `command_centre`, `spend_review`, `earnings_quality`, `valuation_range`, `unit_economics`,
+/// `mergers` and `pricing_margins`: offline, for every role.
 ///
 /// # Errors
 /// `DuplicateCommand` when one is already registered.
@@ -260,6 +269,7 @@ pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::ValuationRange,
         CommandName::UnitEconomics,
         CommandName::Mergers,
+        CommandName::PricingMargins,
     ] {
         let spec = CommandSpec {
             name,

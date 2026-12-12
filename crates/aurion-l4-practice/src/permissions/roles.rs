@@ -70,6 +70,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ValuationRange
         | C::Mergers
         | C::UnitEconomics
+        | C::PricingMargins
         | C::ModelRegister
         | C::Controls
         | C::CapitalStructure

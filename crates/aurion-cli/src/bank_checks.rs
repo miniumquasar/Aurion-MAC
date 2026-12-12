@@ -132,6 +132,7 @@ impl Banking {
                 description: String::new(),
                 amount: gbp(amount),
                 tax_code_id: Some(code),
+                quantity: None,
             }],
         };
         let post_key = key(&self.next_key("bank"))?;

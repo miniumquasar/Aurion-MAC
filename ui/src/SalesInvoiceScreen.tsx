@@ -11,6 +11,7 @@ import type { OpenItemRecord } from "./generated/OpenItemRecord";
 import type { PreviewRecord } from "./generated/PreviewRecord";
 import type { PriceMode } from "./generated/PriceMode";
 import type { TaxCodeRecord } from "./generated/TaxCodeRecord";
+import type { TrackingCategoryRecord } from "./generated/TrackingCategoryRecord";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
@@ -26,6 +27,10 @@ type LineForm = {
   // For a credit note: the posted invoice and the line it reduces (S10).
   originalDocumentId: string;
   originalLineIndex: string;
+  // Optional; it changes no amount, tax or posting.
+  quantity: string;
+  // One tracking value, or "" for none.
+  trackingId: string;
 };
 
 type Entry = {
@@ -54,6 +59,8 @@ function emptyLine(): LineForm {
     overrideReason: "",
     originalDocumentId: "",
     originalLineIndex: "",
+    quantity: "",
+    trackingId: "",
   };
 }
 
@@ -88,6 +95,7 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
   const [codes, setCodes] = useState<TaxCodeRecord[]>([]);
   const [incomeAccounts, setIncomeAccounts] = useState<AccountRecord[]>([]);
   const [items, setItems] = useState<OpenItemRecord[]>([]);
+  const [tracking, setTracking] = useState<TrackingCategoryRecord[]>([]);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
   const [preview, setPreview] = useState<PreviewRecord | undefined>(undefined);
   // What the last posted document stored about its tax (S10).
@@ -108,6 +116,10 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
     const accountReply = await send({ command: "list_accounts", args: {} }, "account_list");
     if (accountReply.ok) {
       setIncomeAccounts(accountReply.value.filter((account) => account.type === "income" && account.active));
+    }
+    const trackingReply = await send({ command: "list_tracking", args: {} }, "tracking_list");
+    if (trackingReply.ok) {
+      setTracking(trackingReply.value.filter((category) => category.active));
     }
     const itemReply = await send({ command: "list_open_items", args: { side: "receivable" } }, "open_item_list");
     if (itemReply.ok) {
@@ -188,7 +200,8 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
               reference_date_reason: line.overrideDate === "" ? undefined : line.overrideReason,
               original_document_id: line.originalDocumentId === "" ? undefined : line.originalDocumentId,
               original_line_index: line.originalDocumentId === "" || line.originalLineIndex === "" ? undefined : line.originalLineIndex,
-              tracking: [],
+              tracking: line.trackingId === "" ? [] : [line.trackingId],
+              quantity: line.quantity === "" ? undefined : line.quantity,
             })),
           },
         },
@@ -315,7 +328,7 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
       <p className="summary">
         Ctrl+S saves the draft and shows its tax and totals; Ctrl+Enter posts the draft that is shown. Ctrl+N
         starts a new invoice. In an exclusive invoice the amounts are net of tax; in an inclusive one they
-        include it. Any change withdraws the preview.
+        include it. Any change withdraws the preview. Quantity is optional and changes no amount, tax or posting.
       </p>
       <Notices notice={notice} />
 
@@ -388,8 +401,10 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
             <tr>
               <th scope="col">Account</th>
               <th scope="col">Description</th>
+              <th scope="col">Quantity</th>
               <th scope="col">Amount</th>
               <th scope="col">Tax code</th>
+              <th scope="col">Tracking</th>
               <th scope="col">Tax date override</th>
               <th scope="col">Reason</th>
               {entry.kind === "sales_credit_note" && <th scope="col">Original invoice and line</th>}
@@ -428,6 +443,16 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
                 <td>
                   <input
                     className="amount"
+                    aria-label={`Line ${index + 1} quantity`}
+                    value={line.quantity}
+                    onChange={(event) => editLine(line.key, { quantity: event.target.value })}
+                    inputMode="decimal"
+                    autoComplete="off"
+                  />
+                </td>
+                <td>
+                  <input
+                    className="amount"
                     aria-label={`Line ${index + 1} amount`}
                     value={line.amount}
                     onChange={(event) => editLine(line.key, { amount: event.target.value })}
@@ -448,6 +473,26 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
                       <option key={code.tax_code_id} value={code.tax_code_id}>
                         {code.name} ({code.rate})
                       </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <select
+                    aria-label={`Line ${index + 1} tracking`}
+                    value={line.trackingId}
+                    onChange={(event) => editLine(line.key, { trackingId: event.target.value })}
+                  >
+                    <option value="">None</option>
+                    {tracking.map((category) => (
+                      <optgroup key={category.category_id} label={category.name}>
+                        {category.values
+                          .filter((value) => value.active)
+                          .map((value) => (
+                            <option key={value.value_id} value={value.value_id}>
+                              {value.name}
+                            </option>
+                          ))}
+                      </optgroup>
                     ))}
                   </select>
                 </td>

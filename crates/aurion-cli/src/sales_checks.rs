@@ -242,6 +242,7 @@ impl Sales {
                 description: String::new(),
                 amount: gbp(amount),
                 tax_code_id: Some(code),
+                quantity: None,
             })
             .collect();
         let input = DocumentDraftInput {
@@ -1378,6 +1379,7 @@ impl Sales {
                 description: String::new(),
                 amount: gbp(amount),
                 tax_code_id: Some(code),
+                quantity: None,
             })
             .collect();
         let mut dates = DocumentDates::on(date(on)?);
@@ -1821,6 +1823,7 @@ impl Sales {
                 description: String::new(),
                 amount: gbp(amount),
                 tax_code_id: None,
+                quantity: None,
             }],
         };
         let (ledger, actor) = self.bench.session()?.parts();

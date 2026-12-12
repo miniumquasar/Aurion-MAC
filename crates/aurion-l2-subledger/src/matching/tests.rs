@@ -127,6 +127,7 @@ impl Fixture {
                 description: String::new(),
                 amount: gbp(amount),
                 tax_code_id: Some(code),
+                quantity: None,
             }],
         })
     }
@@ -327,6 +328,7 @@ fn a_transfer_credits_the_source_debits_the_destination_and_is_numbered_in_the_s
                     description: String::new(),
                     amount: gbp("100.00"),
                     tax_code_id: None,
+                    quantity: None,
                 })
                 .collect(),
         })
@@ -589,6 +591,7 @@ fn candidates_follow_the_window_and_the_reference() {
                 description: description.to_owned(),
                 amount: gbp("100.00"),
                 tax_code_id: Some(t0),
+                quantity: None,
             }],
         })
         .expect("a spend")

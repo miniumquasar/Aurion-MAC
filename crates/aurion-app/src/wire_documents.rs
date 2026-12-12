@@ -425,6 +425,10 @@ pub struct DraftLineRequest {
     /// The tracking values on the line, at most one per category (S12).
     #[serde(default)]
     pub tracking: Vec<String>,
+    /// The quantity sold, as typed; absent or blank when the line has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub quantity: Option<String>,
 }
 
 /// The arguments of `save_document_draft`: a sales invoice.
@@ -523,6 +527,12 @@ impl SaveDocumentDraftRequest {
                         .iter()
                         .map(|id| parse::<TrackingValueId>(id))
                         .collect::<Result<Vec<_>, CommandFailure>>()?,
+                    quantity: line
+                        .quantity
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|text| !text.is_empty())
+                        .map(str::to_owned),
                 })
             })
             .collect::<Result<Vec<_>, CommandFailure>>()?;

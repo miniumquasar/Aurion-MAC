@@ -209,6 +209,7 @@ impl UkLab {
                     currency: test_data::CURRENCY.to_owned(),
                 },
                 tax_code_id: Some(self.code(code)?),
+                quantity: None,
             });
         }
         Ok(SaveDocumentDraftArgs {

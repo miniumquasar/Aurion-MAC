@@ -401,6 +401,8 @@ pub enum CommandName {
     ListSimulations,
     /// A simulation run: the spread of the forecast's result over its runs.
     RunSimulation,
+    /// Revenue, quantity, average price and margin by tracking value, and its customers.
+    PricingMargins,
 }
 
 impl CommandName {
@@ -582,6 +584,7 @@ impl CommandName {
         CommandName::SaveSimulation,
         CommandName::ListSimulations,
         CommandName::RunSimulation,
+        CommandName::PricingMargins,
     ];
 
     /// The name as it is written on the channel.
@@ -763,6 +766,7 @@ impl CommandName {
             CommandName::SaveSimulation => "save_simulation",
             CommandName::ListSimulations => "list_simulations",
             CommandName::RunSimulation => "run_simulation",
+            CommandName::PricingMargins => "pricing_margins",
         }
     }
 
@@ -950,6 +954,7 @@ impl CommandName {
             | CommandName::SaveSimulation
             | CommandName::ListSimulations
             | CommandName::RunSimulation
+            | CommandName::PricingMargins
             | CommandName::ReproduceDocument => None,
         }
     }

@@ -39,4 +39,8 @@ original_line_index?: string,
 /**
  * The tracking values on the line, at most one per category (S12).
  */
-tracking: Array<string>, };
+tracking: Array<string>, 
+/**
+ * The quantity sold, as typed; absent or blank when the line has none.
+ */
+quantity?: string, };

@@ -201,7 +201,7 @@ const ALLOCATE: Stage = {
     { id: "capital_allocation", label: "Capital allocation", views: [{ screen: "capital_allocation", label: "Ranked projects", key: "F8" }] },
     { id: "capital_projects", label: "Capital projects", views: [{ screen: "capital_projects", label: "Project appraisal", key: "F7" }] },
     { id: "returns", label: "Returns and EVA", views: [{ screen: "returns_eva", label: "Returns and EVA" }] },
-    { id: "pricing", label: "Pricing and margins", views: [], covers: "Price and margin by product and customer." },
+    { id: "pricing", label: "Pricing and margins", views: [{ screen: "pricing", label: "Pricing and margins" }] },
     { id: "mergers", label: "Mergers and acquisitions", views: [{ screen: "mergers", label: "Earnings effect" }] },
     { id: "capital_structure", label: "Capital structure", views: [{ screen: "capital_structure", label: "Cost of capital" }] },
     { id: "shareholder_returns", label: "Shareholder returns", views: [{ screen: "shareholder_returns", label: "Dividends and buy-backs" }] },

@@ -161,6 +161,7 @@ impl Fixture {
                 description: String::new(),
                 amount: gbp(net),
                 tax_code_id: Some(code),
+                quantity: None,
             }],
         };
         let draft = self.draft(input);
@@ -197,6 +198,7 @@ impl Fixture {
                 description: String::new(),
                 amount: gbp(amount),
                 tax_code_id: None,
+                quantity: None,
             }],
         };
         let draft = self.draft(input);
@@ -353,6 +355,7 @@ fn a_receipt_or_payment_of_the_wrong_shape_is_refused_and_writes_nothing() {
         description: String::new(),
         amount: gbp(amount),
         tax_code_id: tax,
+        quantity: None,
     };
     let bank = Some(f.b.account("1000"));
     let t20 = Some(f.t20);
@@ -693,6 +696,7 @@ fn inv_s06_aged_lists_sum_to_the_control_accounts_under_both_bucket_settings() {
             description: String::new(),
             amount: gbp("100.00"),
             tax_code_id: Some(t20),
+            quantity: None,
         }],
     };
     let draft = f.draft(input);

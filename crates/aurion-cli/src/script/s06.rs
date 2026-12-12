@@ -259,6 +259,7 @@ impl DraftDraft {
                 description: String::new(),
                 amount: money(amount),
                 tax_code_id: code,
+                quantity: None,
             }],
         }
     }

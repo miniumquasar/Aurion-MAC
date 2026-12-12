@@ -13,6 +13,7 @@ pub mod commands;
 pub mod compare;
 pub mod earnings_quality;
 pub mod mergers;
+pub mod pricing;
 pub mod ratios;
 pub mod spend;
 pub mod treasury;

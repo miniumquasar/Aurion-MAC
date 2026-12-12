@@ -96,6 +96,7 @@ impl Run {
                         currency: test_data::CURRENCY.to_owned(),
                     },
                     tax_code_id: Some(*code),
+                    quantity: None,
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;

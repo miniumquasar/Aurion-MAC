@@ -6,6 +6,8 @@
 //! active AR control account with the gross, credit the line's account with
 //! its net, credit each Output component's output tax account with its tax.
 
+use std::collections::BTreeMap;
+
 use aurion_l1_ledger::audit::HumanActor;
 use aurion_l1_ledger::chart::{self, AccountFlag, AccountId, ChartFilter, TrackingValueId};
 use aurion_l1_ledger::posting::{
@@ -53,6 +55,31 @@ pub struct DraftLine {
     /// Active value of an Active category when the document is posted.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tracking: Vec<TrackingValueId>,
+    /// The quantity sold, as typed (see [`quantity_of`]); a sales invoice or sales credit note
+    /// line only. Information only: it changes no amount, tax or posting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantity: Option<String>,
+}
+
+/// A quantity in ten-thousandths: `whole[.fraction]`, ASCII digits, at most four decimals,
+/// above zero and inside `i64`; `None` for anything else.
+#[must_use]
+pub fn quantity_of(text: &str) -> Option<i64> {
+    let (whole, fraction) = match text.split_once('.') {
+        Some((whole, fraction)) if !fraction.is_empty() => (whole, fraction),
+        Some(_) => return None,
+        None => (text, ""),
+    };
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    if fraction.len() > 4 || !digits(whole) || !digits(fraction) {
+        return None;
+    }
+    let whole: i64 = if whole.is_empty() { 0 } else { whole.parse().ok()? };
+    let fraction: i64 = format!("{fraction:0<4}").parse().ok()?;
+    whole
+        .checked_mul(10_000)?
+        .checked_add(fraction)
+        .filter(|quantity| *quantity > 0)
 }
 
 /// A human's override of a line's tax reference date.
@@ -149,6 +176,8 @@ pub struct BuiltIntent {
     pub contact_id: Option<ContactId>,
     /// The kernel's tax and totals.
     pub preview: DocumentPreview,
+    /// The quantity of each sales line that has one: (line index, ten-thousandths).
+    pub quantities: Vec<(i64, i64)>,
 }
 
 /// The document types the pipeline of D-54 builds so far.
@@ -341,6 +370,33 @@ pub fn document_contact(
         )
         .optional()?;
     Ok(row.map(ContactId::from_row))
+}
+
+/// The quantity of every posted sales line that has one, in ten-thousandths, by (document, line).
+pub fn line_quantities(
+    ledger: &(impl LedgerRead + ?Sized),
+) -> Result<BTreeMap<(DocumentId, i64), i64>, DocumentError> {
+    // shortcut: reads every row; filter by document if slow.
+    let mut statement = ledger.read_sql().prepare(
+        "SELECT document_id, line_index, quantity_ten_thousandths FROM l2_line_quantity",
+    )?;
+    let rows = statement.query_map([], |row| {
+        Ok((
+            row.get::<_, i64>(0)?,
+            row.get::<_, i64>(1)?,
+            row.get::<_, i64>(2)?,
+        ))
+    })?;
+    let mut out = BTreeMap::new();
+    for row in rows {
+        let (document, line_index, quantity) = row?;
+        let document: DocumentId = document
+            .to_string()
+            .parse()
+            .map_err(|_| corrupt("quantity"))?;
+        out.insert((document, line_index), quantity);
+    }
+    Ok(out)
 }
 
 /// A draft as stored, with its posted document when it has one.
@@ -639,6 +695,7 @@ fn build_payment_intent(
         intent,
         contact_id: Some(contact),
         preview,
+        quantities: Vec::new(),
     })
 }
 
@@ -731,6 +788,7 @@ fn build_transfer_intent(
         intent,
         contact_id: None,
         preview,
+        quantities: Vec::new(),
     })
 }
 
@@ -799,6 +857,21 @@ pub(crate) fn build_intent_with(
     }
     if input.lines.is_empty() {
         return Err(LedgerError::ShapeInvalid.into());
+    }
+    // A quantity belongs to a sales line only, and must read (preview included).
+    let sale = matches!(
+        document_type,
+        DocumentType::SalesInvoice | DocumentType::SalesCreditNote
+    );
+    let mut quantities = Vec::new();
+    for (index, line) in input.lines.iter().enumerate() {
+        if let Some(text) = &line.quantity {
+            let quantity = quantity_of(text)
+                .filter(|_| sale)
+                .ok_or(LedgerError::ShapeInvalid)?;
+            let index = i64::try_from(index).map_err(|_| LedgerError::ShapeInvalid)?;
+            quantities.push((index, quantity));
+        }
     }
     let book = chart::book(ledger)?;
     let base = book.base_currency;
@@ -1050,6 +1123,7 @@ pub(crate) fn build_intent_with(
         intent,
         contact_id: contact,
         preview,
+        quantities,
     })
 }
 
@@ -1095,6 +1169,13 @@ pub fn post_in(
         unit.sql().execute(
             "INSERT INTO l2_document_contact (document_id, contact_id) VALUES (?1, ?2)",
             params![document, contact.raw()],
+        )?;
+    }
+    for (line_index, quantity) in &built.quantities {
+        unit.sql().execute(
+            "INSERT INTO l2_line_quantity (document_id, line_index, quantity_ten_thousandths) \
+             VALUES (?1, ?2, ?3)",
+            params![document, line_index, quantity],
         )?;
     }
     unit.sql().execute(
@@ -1291,6 +1372,7 @@ mod tests {
                 description: (*text).to_owned(),
                 amount: gbp(amount),
                 tax_code_id: *tax,
+                quantity: None,
             })
             .collect();
         let input = DocumentDraftInput {

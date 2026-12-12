@@ -177,6 +177,7 @@ impl Run {
                 description: String::new(),
                 amount: gbp("100.00"),
                 tax_code_id: Some(self.t20),
+                quantity: None,
             }],
         })
         .expect("posts SI-9")
@@ -201,6 +202,7 @@ impl Run {
                 description: String::new(),
                 amount: gbp(amount),
                 tax_code_id: None,
+                quantity: None,
             }],
         })
         .expect("posts a receipt")
@@ -441,6 +443,7 @@ fn a_vault_with_nothing_deferred_posts_no_release() {
                 description: String::new(),
                 amount: gbp("100.00"),
                 tax_code_id: Some(run.t20),
+                quantity: None,
             }],
         },
         &run.b.actor,

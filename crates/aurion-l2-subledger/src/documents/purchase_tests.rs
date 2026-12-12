@@ -98,6 +98,7 @@ fn bill_draft(
             description: String::new(),
             amount: gbp(amount),
             tax_code_id: Some(code),
+            quantity: None,
         })
         .collect();
     let mut dates = DocumentDates::on(date("2030-02-03"));
@@ -482,6 +483,7 @@ fn a_retired_code_and_a_foreign_currency_refuse_a_bill() {
                 currency: "EUR".to_owned(),
             },
             tax_code_id: Some(t20),
+            quantity: None,
         }],
     };
     save_draft(&mut b.ledger, &stored, &b.actor).expect("saves");

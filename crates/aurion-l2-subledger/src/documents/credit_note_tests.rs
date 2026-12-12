@@ -160,6 +160,7 @@ fn draft(
             description: "Services".to_owned(),
             amount: gbp(amount),
             tax_code_id: Some(tax),
+            quantity: None,
         }],
     };
     save_draft(&mut b.ledger, &input, &b.actor).expect("saves")

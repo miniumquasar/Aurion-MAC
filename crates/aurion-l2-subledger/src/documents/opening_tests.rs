@@ -238,6 +238,7 @@ fn a_payment_allocates_to_one_opening_line_and_an_unallocation_restores_it() {
                 reference_date_override: None,
                 original_line: None,
                 tracking: Vec::new(),
+                quantity: None,
             }],
         },
         &b.actor,

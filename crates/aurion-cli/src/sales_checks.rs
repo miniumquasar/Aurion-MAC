@@ -242,7 +242,8 @@ impl Sales {
                 description: String::new(),
                 amount: gbp(amount),
                 tax_code_id: Some(code),
-                quantity: None,
+                // Every sales line here carries a quantity, so each post writes l2_line_quantity.
+                quantity: Some("2.5".to_owned()),
             })
             .collect();
         let input = DocumentDraftInput {
@@ -540,6 +541,12 @@ pub fn inv_s10(slice: Slice) -> Result<(), String> {
             .iter()
             .any(|(code, amount)| code == "1100" && *amount == 120_000),
         "SI-1 does not post to 1100: {postings:?}"
+    );
+    let quantities = documents::line_quantities(sales.bench.session()?.parts().0)
+        .map_err(|error| format!("reading quantities: {error}"))?;
+    ensure!(
+        quantities.get(&(receipt.document_id, 0)) == Some(&25_000),
+        "SI-1 line 0 does not keep its quantity 2.5: {quantities:?}"
     );
 
     let tax_journal = sales.bench.input(

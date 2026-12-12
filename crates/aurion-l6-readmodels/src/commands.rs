@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::activity::{ActivityStats, activity_statistics};
+use crate::bridges::{BridgeArgs, revenue_bridge};
 use crate::cache::{self, CacheError, CacheStats, Table};
 use crate::command_centre::{CommandCentreArgs, command_centre};
 use crate::earnings_quality::{EarningsQualityArgs, earnings_quality};
@@ -246,13 +247,21 @@ impl CommandHandler for ChartHandler {
                 clock.today().0,
             )?);
         }
+        if self.name == CommandName::RevenueBridge {
+            let arguments: BridgeArgs = payload.read()?;
+            return CommandOutcome::of(&revenue_bridge(
+                session.connection(),
+                &arguments,
+                clock.today().0,
+            )?);
+        }
         chart_and_compare(session, self.name, payload)
     }
 }
 
 /// Registers `compare_periods`, `chart_series` (S41), `cash_flow_statement`, `treasury_position`,
 /// `command_centre`, `spend_review`, `earnings_quality`, `valuation_range`, `unit_economics`,
-/// `mergers` and `pricing_margins`: offline, for every role.
+/// `mergers`, `pricing_margins` and `revenue_bridge`: offline, for every role.
 ///
 /// # Errors
 /// `DuplicateCommand` when one is already registered.
@@ -270,6 +279,7 @@ pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::UnitEconomics,
         CommandName::Mergers,
         CommandName::PricingMargins,
+        CommandName::RevenueBridge,
     ] {
         let spec = CommandSpec {
             name,

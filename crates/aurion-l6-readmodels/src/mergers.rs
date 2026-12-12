@@ -126,26 +126,27 @@ struct DealFigures {
 }
 
 /// `n` over `d`, the midpoint away from zero; refused for `d` not above nil or `n` too large.
-fn ratio(n: i128, d: i128) -> Result<i128, MoneyError> {
+pub(crate) fn ratio(n: i128, d: i128) -> Result<i128, MoneyError> {
     if d <= 0 {
         return Err(MoneyError::InvalidAmount);
     }
-    // `rounded` works on twice `n` plus `d`.
+    // `rounded` works on twice `n` plus `d`, over twice `d`.
     n.checked_abs()
         .and_then(|size| size.checked_mul(2))
         .and_then(|size| size.checked_add(d))
+        .and(d.checked_mul(2))
         .ok_or(MoneyError::Overflow)?;
     Ok(rounded(n, d))
 }
 
-fn product(factors: &[i128]) -> Result<i128, MoneyError> {
+pub(crate) fn product(factors: &[i128]) -> Result<i128, MoneyError> {
     factors
         .iter()
         .try_fold(1_i128, |all, factor| all.checked_mul(*factor))
         .ok_or(MoneyError::Overflow)
 }
 
-fn minor(amount: i128, currency: CurrencyCode) -> Result<Money, MoneyError> {
+pub(crate) fn minor(amount: i128, currency: CurrencyCode) -> Result<Money, MoneyError> {
     Ok(Money {
         minor: i64::try_from(amount).map_err(|_| MoneyError::Overflow)?,
         currency,

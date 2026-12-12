@@ -149,7 +149,7 @@ const ANALYSE: Stage = {
     { id: "ratios", label: "Ratios and diagnostics", views: [{ screen: "ratios", label: "Ratios", key: "-" }] },
     { id: "trends", label: "Trends and comparisons", views: [{ screen: "charts", label: "Charts", key: "=" }] },
     { id: "flux", label: "Flux review", views: [{ screen: "flux", label: "Flux review", key: "," }] },
-    { id: "bridges", label: "Bridges", views: [], covers: "Price, volume and mix bridges that add up to the movement they explain." },
+    { id: "bridges", label: "Bridges", views: [{ screen: "bridges", label: "Revenue bridge" }] },
     { id: "earnings_quality", label: "Earnings quality", views: [{ screen: "earnings_quality", label: "Earnings quality", key: "F3" }] },
     { id: "unit_economics", label: "Unit economics", views: [{ screen: "unit_economics", label: "Unit economics" }] },
     { id: "benchmarks", label: "Benchmarks", views: [], covers: "Comparison with a licensed peer data set." },

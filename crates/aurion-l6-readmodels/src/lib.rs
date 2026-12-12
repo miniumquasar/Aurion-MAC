@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod activity;
+pub mod bridges;
 pub mod cache;
 pub mod cash_flow;
 pub mod charts;

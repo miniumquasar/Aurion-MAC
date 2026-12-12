@@ -167,6 +167,7 @@ const MESSAGES: Record<string, string> = {
   ConfigurationInvalid: "The pinned pack does not accept this setting: the key is not one it declares, or the value is not of its kind.",
   LongYearExceptionNotAllowed: "The pinned pack's ledger policy does not list this kind of longer year.",
   FinancingMix: "The financing mix must add up to 100.00% (it adds up to the percent in brackets).",
+  BridgeUnbalanced: "The bridge does not add up to the movement, so it is not shown.",
 };
 
 export function messageFor(code: string): string {

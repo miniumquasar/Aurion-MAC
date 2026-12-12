@@ -9,7 +9,8 @@
 use std::collections::BTreeMap;
 
 use aurion_l1_ledger::chart::{
-    AccountType, ChartFilter, TrackingValueId, book, list_accounts, list_tracking,
+    AccountType, Book, ChartFilter, TrackingCategory, TrackingValueId, book, list_accounts,
+    list_tracking,
 };
 use aurion_l1_ledger::period::list_fiscal_years;
 use aurion_l1_ledger::posting::{DateRange, DocumentFilter, DocumentType, list_documents};
@@ -17,9 +18,10 @@ use aurion_l1_ledger::{Date, LedgerConnection};
 use aurion_l2_subledger::documents::{
     document_contact, line_quantities, list_contacts, money_text,
 };
+use aurion_l2_subledger::ids::ContactId;
 use aurion_l4_practice::commands::CommandError;
 use aurion_l5_review::matcher::rounded;
-use aurion_money::{Money, MoneyError, add, sub};
+use aurion_money::{CurrencyCode, Money, MoneyError, add, sub};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -103,11 +105,31 @@ pub struct PricingView {
 
 /// The sums of one row; `cost` is absent for a customer.
 #[derive(Clone, Copy)]
-struct Sums {
-    priced: Money,
-    no_quantity: Money,
-    quantity: i128,
-    cost: Option<Money>,
+pub(crate) struct Sums {
+    pub(crate) priced: Money,
+    pub(crate) no_quantity: Money,
+    pub(crate) quantity: i128,
+    pub(crate) cost: Option<Money>,
+}
+
+impl Sums {
+    /// Nothing summed yet, with a cost of nil.
+    pub(crate) fn zero(currency: CurrencyCode) -> Sums {
+        let zero = Money { minor: 0, currency };
+        Sums {
+            priced: zero,
+            no_quantity: zero,
+            quantity: 0,
+            cost: Some(zero),
+        }
+    }
+}
+
+/// The sums of a range of dates: by tracking value, in all, and by customer of one value.
+pub(crate) struct Sales {
+    pub(crate) values: BTreeMap<TrackingValueId, Sums>,
+    pub(crate) total: Sums,
+    pub(crate) customers: BTreeMap<Option<ContactId>, Sums>,
 }
 
 /// A line's quantity with the sign of a sale: a credit (a sale) adds, a debit (a credit note or a
@@ -119,7 +141,15 @@ fn signed(quantity: i64, amount_minor: i64) -> i128 {
 
 /// `amount` per unit of `quantity` (ten-thousandths), four places, the midpoint away from zero;
 /// `None` when the quantity is zero.
-fn per_unit(amount: Money, quantity: i128) -> Result<Option<String>, MoneyError> {
+pub(crate) fn per_unit(amount: Money, quantity: i128) -> Result<Option<String>, MoneyError> {
+    unit_price(amount, quantity)?
+        .map(|price| places(price, 4))
+        .transpose()
+}
+
+/// `amount` per unit of `quantity` (ten-thousandths) in ten-thousandths of the currency unit, the
+/// midpoint away from zero; `None` when the quantity is zero.
+pub(crate) fn unit_price(amount: Money, quantity: i128) -> Result<Option<i128>, MoneyError> {
     if quantity == 0 {
         return Ok(None);
     }
@@ -133,7 +163,7 @@ fn per_unit(amount: Money, quantity: i128) -> Result<Option<String>, MoneyError>
         .checked_abs()
         .and_then(|size| size.checked_mul(scale))
         .ok_or(MoneyError::Overflow)?;
-    places(rounded(n, d), 4).map(Some)
+    Ok(Some(rounded(n, d)))
 }
 
 /// `left` and `right` added; the cost stays absent when either has none.
@@ -172,48 +202,19 @@ fn row(key: Option<String>, name: &str, sums: Sums) -> Result<PricingRow, MoneyE
     })
 }
 
-/// `l6.pricing.pricing_margins` over the range of `args`, or the fiscal year to `today`, by the
-/// values of the category of `args`, or the first, with the customers of the value of `args`.
-/// Writes nothing.
+/// The revenue and cost of sales lines tagged with a value of `category`, from `from` to `to`,
+/// summed by value, in all and, for `value_id`, by customer; nothing without a category.
 ///
 /// # Errors
-/// `ShapeInvalid` for one date without the other, a date that does not read, dates out of order
-/// or outside one fiscal year, or a category or value id that is not one; `Other("NotFound")`
-/// when no fiscal year is listed for a range left out, for an unknown category, or for a value
-/// not in the category; `Other` with the code of a refused sum; kernel errors.
-pub fn pricing_margins(
+/// `Other` with the code of a refused sum; kernel errors.
+pub(crate) fn sales(
     ledger: &LedgerConnection,
-    args: &PricingArgs,
-    today: Date,
-) -> Result<PricingView, CommandError> {
-    let book = book(ledger)?;
+    book: &Book,
+    category: Option<&TrackingCategory>,
+    (from, to): (Date, Date),
+    value_id: Option<TrackingValueId>,
+) -> Result<Sales, CommandError> {
     let base = book.base_currency;
-    let years = list_fiscal_years(ledger, book.book_id)?.years;
-    let dates = UnitEconomicsArgs {
-        from: args.from.clone(),
-        to: args.to.clone(),
-        category_id: None,
-    };
-    let (from, to) = period(&dates, &years, today)?;
-
-    let categories = list_tracking(ledger)?;
-    let category = chosen(&categories, args.category_id.as_deref())?;
-    let value_id = args
-        .value_id
-        .as_deref()
-        .map(|text| {
-            text.parse::<TrackingValueId>()
-                .map_err(|_| CommandError::ShapeInvalid)
-        })
-        .transpose()?;
-    if let Some(wanted) = value_id {
-        let known = category
-            .is_some_and(|category| category.values.iter().any(|value| value.value_id == wanted));
-        if !known {
-            return Err(CommandError::Other("NotFound".to_owned()));
-        }
-    }
-
     let accounts = list_accounts(ledger, &ChartFilter::default())?;
     // Revenue (0) and cost of sales (1) of the profit and loss only.
     let columns: BTreeMap<_, _> = accounts
@@ -229,12 +230,7 @@ pub fn pricing_margins(
         minor: 0,
         currency: base,
     };
-    let product = Sums {
-        priced: zero,
-        no_quantity: zero,
-        quantity: 0,
-        cost: Some(zero),
-    };
+    let product = Sums::zero(base);
     let customer = Sums { cost: None, ..product };
     let mut total = product;
     let mut tagged: BTreeMap<TrackingValueId, Sums> = BTreeMap::new();
@@ -304,6 +300,65 @@ pub fn pricing_margins(
             }
         }
     }
+    Ok(Sales {
+        values: tagged,
+        total,
+        customers,
+    })
+}
+
+/// `l6.pricing.pricing_margins` over the range of `args`, or the fiscal year to `today`, by the
+/// values of the category of `args`, or the first, with the customers of the value of `args`.
+/// Writes nothing.
+///
+/// # Errors
+/// `ShapeInvalid` for one date without the other, a date that does not read, dates out of order
+/// or outside one fiscal year, or a category or value id that is not one; `Other("NotFound")`
+/// when no fiscal year is listed for a range left out, for an unknown category, or for a value
+/// not in the category; `Other` with the code of a refused sum; kernel errors.
+pub fn pricing_margins(
+    ledger: &LedgerConnection,
+    args: &PricingArgs,
+    today: Date,
+) -> Result<PricingView, CommandError> {
+    let book = book(ledger)?;
+    let base = book.base_currency;
+    let years = list_fiscal_years(ledger, book.book_id)?.years;
+    let dates = UnitEconomicsArgs {
+        from: args.from.clone(),
+        to: args.to.clone(),
+        category_id: None,
+    };
+    let (from, to) = period(&dates, &years, today)?;
+
+    let categories = list_tracking(ledger)?;
+    let category = chosen(&categories, args.category_id.as_deref())?;
+    let value_id = args
+        .value_id
+        .as_deref()
+        .map(|text| {
+            text.parse::<TrackingValueId>()
+                .map_err(|_| CommandError::ShapeInvalid)
+        })
+        .transpose()?;
+    if let Some(wanted) = value_id {
+        let known = category
+            .is_some_and(|category| category.values.iter().any(|value| value.value_id == wanted));
+        if !known {
+            return Err(CommandError::Other("NotFound".to_owned()));
+        }
+    }
+
+    let Sales {
+        values: tagged,
+        total,
+        customers,
+    } = sales(ledger, &book, category, (from, to), value_id)?;
+    let zero = Money {
+        minor: 0,
+        currency: base,
+    };
+    let product = Sums::zero(base);
 
     let mut rows = Vec::new();
     for value in category.iter().flat_map(|category| &category.values) {

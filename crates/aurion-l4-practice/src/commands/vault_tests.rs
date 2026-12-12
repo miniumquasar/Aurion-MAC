@@ -967,6 +967,7 @@ fn only_the_vault_commands_are_routed_before_the_registry_and_each_has_its_pre_s
                     | CommandName::ValuationRange
                     | CommandName::UnitEconomics
                     | CommandName::PricingMargins
+                    | CommandName::RevenueBridge
                     | CommandName::ModelRegister
                     | CommandName::ReviewModel
                     | CommandName::Controls

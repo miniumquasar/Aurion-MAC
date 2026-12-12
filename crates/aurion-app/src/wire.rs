@@ -462,6 +462,8 @@ pub enum CommandArgs {
     RunSimulation(aurion_l5_review::matcher::RunSimulationArgs),
     /// Revenue, quantity, average price and margin by tracking value, and its customers.
     PricingMargins(aurion_l6_readmodels::pricing::PricingArgs),
+    /// How tagged revenue moved from a base range to a current one, step by step.
+    RevenueBridge(aurion_l6_readmodels::bridges::BridgeArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -792,6 +794,8 @@ pub enum CommandResult {
     SimulationRun(Box<aurion_l5_review::matcher::SimulationRunView>),
     /// The answer of `pricing_margins`.
     PricingMargins(Box<aurion_l6_readmodels::pricing::PricingView>),
+    /// The answer of `revenue_bridge`.
+    RevenueBridge(Box<aurion_l6_readmodels::bridges::BridgeView>),
 }
 
 /// The five account types.
@@ -2065,6 +2069,7 @@ impl CommandArgs {
             CommandArgs::ListSimulations(_) => CommandName::ListSimulations,
             CommandArgs::RunSimulation(_) => CommandName::RunSimulation,
             CommandArgs::PricingMargins(_) => CommandName::PricingMargins,
+            CommandArgs::RevenueBridge(_) => CommandName::RevenueBridge,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2284,6 +2289,7 @@ impl CommandArgs {
             CommandArgs::ListSimulations(request) => payload(&request)?,
             CommandArgs::RunSimulation(request) => payload(&request)?,
             CommandArgs::PricingMargins(request) => payload(&request)?,
+            CommandArgs::RevenueBridge(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2623,6 +2629,7 @@ impl CommandResult {
             CommandName::ListSimulations => CommandResult::Simulations(read(outcome)?),
             CommandName::RunSimulation => CommandResult::SimulationRun(Box::new(read(outcome)?)),
             CommandName::PricingMargins => CommandResult::PricingMargins(Box::new(read(outcome)?)),
+            CommandName::RevenueBridge => CommandResult::RevenueBridge(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2924,6 +2931,17 @@ mod tests {
                 }),
                 json!({"command": "pricing_margins", "args": {
                     "from": null, "to": null, "category_id": null, "value_id": null}}),
+            ),
+            (
+                CommandArgs::RevenueBridge(aurion_l6_readmodels::bridges::BridgeArgs {
+                    base_from: None,
+                    base_to: None,
+                    current_from: None,
+                    current_to: None,
+                    category_id: None,
+                }),
+                json!({"command": "revenue_bridge", "args": {"base_from": null, "base_to": null,
+                    "current_from": null, "current_to": null, "category_id": null}}),
             ),
         ];
         for (value, text) in cases {

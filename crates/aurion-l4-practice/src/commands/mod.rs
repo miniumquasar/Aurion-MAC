@@ -403,6 +403,9 @@ pub enum CommandName {
     RunSimulation,
     /// Revenue, quantity, average price and margin by tracking value, and its customers.
     PricingMargins,
+    /// How tagged revenue moved from a base range to a current one: volume, mix, price, new,
+    /// lost, no quantity and rounding.
+    RevenueBridge,
 }
 
 impl CommandName {
@@ -585,6 +588,7 @@ impl CommandName {
         CommandName::ListSimulations,
         CommandName::RunSimulation,
         CommandName::PricingMargins,
+        CommandName::RevenueBridge,
     ];
 
     /// The name as it is written on the channel.
@@ -767,6 +771,7 @@ impl CommandName {
             CommandName::ListSimulations => "list_simulations",
             CommandName::RunSimulation => "run_simulation",
             CommandName::PricingMargins => "pricing_margins",
+            CommandName::RevenueBridge => "revenue_bridge",
         }
     }
 
@@ -955,6 +960,7 @@ impl CommandName {
             | CommandName::ListSimulations
             | CommandName::RunSimulation
             | CommandName::PricingMargins
+            | CommandName::RevenueBridge
             | CommandName::ReproduceDocument => None,
         }
     }

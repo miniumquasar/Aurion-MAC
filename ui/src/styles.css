@@ -318,6 +318,12 @@ tfoot td {
   padding: 2px 6px;
 }
 
+/* A long column title wraps rather than widening its column past its field. */
+.grid thead th {
+  padding: 0 6px;
+  white-space: normal;
+}
+
 .grid select,
 .grid input {
   width: 100%;

@@ -323,6 +323,15 @@ tfoot td {
   width: 100%;
 }
 
+/* In a line grid a choice stays readable and an amount gives up a little room. */
+.grid select {
+  min-width: 10em;
+}
+
+.grid input.amount {
+  min-width: 6em;
+}
+
 .row-action {
   cursor: default;
   transition: background-color var(--ease);
@@ -730,6 +739,21 @@ legend {
 
 @media (max-width: 1100px) {
   .workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* An editor holding a line grid takes the wider share, so its columns fit. */
+@media (min-width: 1101px) {
+  .workbench:has(> :last-child .grid) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+
+/* A document grid on the left takes the full width until the window is wide
+   enough for it and its preview side by side; the totals stay in the strip above. */
+@media (min-width: 1101px) and (max-width: 1600px) {
+  .workbench:has(> :first-child .grid) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

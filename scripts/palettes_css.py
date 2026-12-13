@@ -87,13 +87,15 @@ def block(selector, values, indent="  "):
     return f"{indent}{selector} {{\n{body}\n{indent}}}"
 
 
-report, css = [], [
+report, css = [], []
+header = [
     "/* H1: the eight suite palettes (plan section 35), from Aeterna CRM docs/design/palettes.json.",
     "   Translucent surfaces are blended over each palette's backdrop, so screens keep their structure",
     "   and change colour only. AURION's muted text and accent text take the first source colour that",
     "   reads at 4.5:1 on the surface. No palette chosen keeps AURION's own teal. Generated; edit the",
     "   source values, not these lines. */",
 ]
+css.append("\n".join(header))
 for palette in palettes:
     pid = palette["id"]
     day, night = tokens(palette["day"]), tokens(palette["night"])

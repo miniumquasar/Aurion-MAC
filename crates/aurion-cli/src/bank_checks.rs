@@ -198,6 +198,7 @@ impl Banking {
             mapping: Self::mapping(),
             bank_account: self.bench.account("1000")?,
             mode,
+            format: aurion_l4_practice::import::FileFormat::Csv,
             declared: None,
         };
         let utc = self.bench.tick()?;

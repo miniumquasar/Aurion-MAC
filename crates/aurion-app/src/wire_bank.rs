@@ -24,7 +24,7 @@ use aurion_l4_practice::commands::args::{
     UnmatchArgs,
 };
 use aurion_l4_practice::import::{
-    AmountColumns, BankCsvImport, CsvMapping, DateFormat, DecimalSeparator, DeclaredControls, ImportMode,
+    AmountColumns, BankCsvImport, CsvMapping, DateFormat, DecimalSeparator, DeclaredControls, FileFormat, ImportMode,
     SignConvention,
 };
 use aurion_money::MoneyText;
@@ -209,6 +209,10 @@ pub struct ImportBankCsvRequest {
     pub bank_account: String,
     /// Preview or Commit.
     pub mode: ImportModeKind,
+    /// `csv` (the default) or `ofx`, which is read by its own tags (C5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub format: Option<String>,
     /// Control totals from a source independent of the file; absent, completeness is
     /// reported as unverified (AC15).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -242,6 +246,7 @@ impl ImportBankCsvRequest {
                 mapping: self.mapping.into_mapping()?,
                 bank_account: parse::<AccountId>(&self.bank_account)?,
                 mode: by_name::<_, ImportMode>(&self.mode)?,
+                format: self.format.as_deref().map(|name| by_name::<_, FileFormat>(&name)).transpose()?.unwrap_or_default(),
                 declared: self
                     .declared
                     .map(|declared| {

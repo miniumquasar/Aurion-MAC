@@ -24,6 +24,10 @@ bank_account: string,
  */
 mode: ImportModeKind, 
 /**
+ * `csv` (the default) or `ofx`, which is read by its own tags (C5).
+ */
+format?: string, 
+/**
  * Control totals from a source independent of the file; absent, completeness is
  * reported as unverified (AC15).
  */

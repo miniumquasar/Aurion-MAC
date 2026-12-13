@@ -29,6 +29,7 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [bankId, setBankId] = useState("");
   const [path, setPath] = useState("");
+  const [format, setFormat] = useState<"csv" | "ofx">("csv");
   const [hasHeader, setHasHeader] = useState(true);
   const [dateColumn, setDateColumn] = useState("1");
   const [dateFormat, setDateFormat] = useState<DateFormatKind>("iso");
@@ -122,6 +123,7 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
             file_path: path.trim(),
             bank_account: bankId,
             mode,
+            format,
             declared: declaring ? { rows: declaredRows, money_in: declaredIn, money_out: declaredOut } : undefined,
             preview_digest: mode === "commit" ? previewDigest : undefined,
             mapping: {
@@ -310,6 +312,13 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
           <label className="wide">
             File path
             <input id="import-path" value={path} onChange={(event) => setPath(event.target.value)} autoComplete="off" required />
+          </label>
+          <label>
+            File format
+            <select value={format} onChange={(event) => setFormat(event.target.value === "ofx" ? "ofx" : "csv")}>
+              <option value="csv">CSV, read under the columns below</option>
+              <option value="ofx">OFX or QFX, read by its own tags</option>
+            </select>
           </label>
           <label className="inline">
             <input type="checkbox" checked={hasHeader} onChange={(event) => setHasHeader(event.target.checked)} />

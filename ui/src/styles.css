@@ -912,16 +912,22 @@ legend {
   .stat {
     break-inside: avoid;
   }
+  .print-holder {
+    display: block !important;
+  }
+}
+
+/* H2: the licence holder, on paper only; the title bar shows it on screen. */
+.print-holder {
+  display: none;
+  margin: 0 0 8px;
+  color: var(--text-secondary);
 }
 
 /* H1: the eight suite palettes (plan section 35), from Aeterna CRM docs/design/palettes.json.
-
    Translucent surfaces are blended over each palette's backdrop, so screens keep their structure
-
    and change colour only. AURION's muted text and accent text take the first source colour that
-
    reads at 4.5:1 on the surface. No palette chosen keeps AURION's own teal. Generated; edit the
-
    source values, not these lines. */
 
 :root[data-palette="burgundy"] {

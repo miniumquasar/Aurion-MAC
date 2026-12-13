@@ -223,6 +223,7 @@ impl Run {
                     mapping: Self::mapping(),
                     bank_account: bank,
                     mode,
+                    format: aurion_l4_practice::import::FileFormat::Csv,
                     declared: None,
                 },
             },

@@ -52,6 +52,7 @@ const MESSAGES: Record<string, string> = {
   LiveVaultNewer:
     "The vault at the destination holds entries this backup lacks. Nothing was replaced. Restore to a new name to look at the backup.",
   ControlTotalsDiffer: "The file does not match the row count or totals you gave from the statement. Preview to see each difference; nothing was stored.",
+  OfxUnreadable: "The file is not an OFX or QFX statement. Choose CSV for a file of columns.",
   PreviewStale: "The file, its columns or the stored lines changed since the preview. Preview again; nothing was stored.",
   ImportPreviewFirst: "Preview the file first: Import stores exactly what the preview showed.",
   DecisionInvalid: "A decision needs one of its choices, a reason, evidence and a valid effective date.",

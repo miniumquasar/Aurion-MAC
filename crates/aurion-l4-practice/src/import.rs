@@ -101,6 +101,17 @@ pub struct CsvMapping {
     pub balance_column: Option<u32>,
 }
 
+/// The kind of file a person names (C5). It is declared, never guessed from the file.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileFormat {
+    /// Columns read under the mapping.
+    #[default]
+    Csv,
+    /// An OFX or QFX statement, read by its own tags; the mapping is not used.
+    Ofx,
+}
+
 /// Whether an import reads or stores.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -123,6 +134,9 @@ pub struct BankCsvImport {
     pub bank_account: AccountId,
     /// Preview or Commit.
     pub mode: ImportMode,
+    /// CSV under the mapping, or OFX (C5).
+    #[serde(default)]
+    pub format: FileFormat,
     /// Control totals from a source independent of the file; absent, completeness is
     /// reported as unverified (AC15).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -514,6 +528,64 @@ fn read_rows(
     Ok((lines, errors))
 }
 
+/// Reads the transactions of an OFX or QFX statement (C5). Each `<STMTTRN>` gives its date
+/// (the first eight digits of `DTPOSTED`), its signed amount (`TRNAMT`, handed to the kernel's
+/// parser like a CSV cell), its description (`NAME`, else `MEMO`) and the bank's own id
+/// (`FITID`) as the reference. The SGML form, whose tags are not closed, and the XML form read
+/// the same way; nothing else in the file is used.
+/// shortcut: a file that is not UTF-8 (OFX 1 may declare CHARSET 1252) is refused as
+/// unreadable; decode 1252 when a bank's file needs it.
+fn read_ofx(text: &str, currency: &str) -> Result<(Vec<StatementLineInput>, Vec<RowError>), CommandError> {
+    if !text.contains("<OFX>") {
+        return Err(other("OfxUnreadable"));
+    }
+    let (mut lines, mut errors) = (Vec::new(), Vec::new());
+    for (index, block) in text.split("<STMTTRN>").skip(1).enumerate() {
+        let block = block.split("</STMTTRN>").next().unwrap_or(block);
+        let block = block.split("</BANKTRANLIST>").next().unwrap_or(block);
+        let row = u64::try_from(index + 1).unwrap_or(u64::MAX);
+        let mut fail = |code: &str| errors.push(RowError { row, error: code.to_owned() });
+        let date = ofx_field(block, "DTPOSTED")
+            .filter(|posted| posted.len() >= 8 && posted[..8].bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|posted| format!("{}-{}-{}", &posted[..4], &posted[4..6], &posted[6..8]).parse::<Date>().ok());
+        let Some(date) = date else {
+            fail("DateUnparseable");
+            continue;
+        };
+        let Some(amount) = ofx_field(block, "TRNAMT") else {
+            fail("ColumnMissing");
+            continue;
+        };
+        let separator = if amount.contains(',') && !amount.contains('.') { DecimalSeparator::Comma } else { DecimalSeparator::Point };
+        let amount = MoneyText {
+            text: clean_number(amount.trim_start_matches('+'), separator),
+            currency: currency.to_owned(),
+        };
+        if aurion_money::parse(&amount).is_err() {
+            fail("AmountUnparseable");
+            continue;
+        }
+        let Some(description) = ofx_field(block, "NAME").or_else(|| ofx_field(block, "MEMO")) else {
+            fail("ColumnMissing");
+            continue;
+        };
+        lines.push(StatementLineInput {
+            date,
+            amount,
+            description: description.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"),
+            reference: ofx_field(block, "FITID").map(str::to_owned),
+        });
+    }
+    Ok((lines, errors))
+}
+
+/// The text after `<tag>` up to the next tag, trimmed; none when it is empty.
+fn ofx_field<'a>(block: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{tag}>");
+    let rest = &block[block.find(&open)? + open.len()..];
+    Some(rest[..rest.find('<').unwrap_or(rest.len())].trim()).filter(|value| !value.is_empty())
+}
+
 /// `l4.import.import_bank_csv`: reads the file under the mapping. Preview counts
 /// what would be new and stores nothing; Commit stores the new lines through
 /// `l2.matching.store_statement_lines`, which writes `IMPORT_COMMITTED`. A file
@@ -529,7 +601,10 @@ pub fn import_bank_csv(
     let bytes = std::fs::read(&request.file_path).map_err(|_| other("CsvUnreadable"))?;
     let text = String::from_utf8(bytes).map_err(|_| other("CsvUnreadable"))?;
     let base = chart::book(session.connection())?.base_currency;
-    let (lines, errors) = read_rows(&text, &request.mapping, base.alpha3())?;
+    let (lines, errors) = match request.format {
+        FileFormat::Csv => read_rows(&text, &request.mapping, base.alpha3())?,
+        FileFormat::Ofx => read_ofx(&text, base.alpha3())?,
+    };
     if !errors.is_empty() {
         return Ok(ImportBatchResult {
             digest: None,
@@ -541,7 +616,9 @@ pub fn import_bank_csv(
         });
     }
     let (mut findings, differs) = controls(&lines, request.declared.as_ref(), base)?;
-    findings.extend(balance_breaks(&text, &request.mapping, base)?);
+    if request.format == FileFormat::Csv {
+        findings.extend(balance_breaks(&text, &request.mapping, base)?);
+    }
     if differs && request.mode == ImportMode::Commit {
         return Err(other("ControlTotalsDiffer"));
     }
@@ -676,6 +753,29 @@ mod tests {
         );
         let (unverified, differs) = controls(&lines, None, gbp).expect("checks");
         assert!(!differs && unverified[0].starts_with("Completeness unverified"));
+    }
+
+    #[test]
+    fn c5_an_ofx_statement_is_read_by_its_tags_and_a_bad_row_is_listed() {
+        let sgml = "OFXHEADER:100\nDATA:OFXSGML\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>\n\
+            <STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20300115120000[-5:EST]<TRNAMT>-12.34<FITID>A1<NAME>Coffee &amp; Co\n\
+            <STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20300116<TRNAMT>+1050,00<FITID>A2<MEMO>Invoice 77\n\
+            <STMTTRN><DTPOSTED>2030-01<TRNAMT>1.00<NAME>Bad date\n\
+            </BANKTRANLIST><LEDGERBAL><BALAMT>99.00</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>";
+        let (lines, errors) = read_ofx(sgml, "GBP").unwrap();
+        let read: Vec<(String, &str, &str, Option<&str>)> = lines
+            .iter()
+            .map(|l| (l.date.to_string(), l.amount.text.as_str(), l.description.as_str(), l.reference.as_deref()))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("2030-01-15".to_owned(), "-12.34", "Coffee & Co", Some("A1")),
+                ("2030-01-16".to_owned(), "1050.00", "Invoice 77", Some("A2")),
+            ]
+        );
+        assert_eq!(errors, [RowError { row: 3, error: "DateUnparseable".to_owned() }]);
+        assert_eq!(read_ofx("date,amount", "GBP").map(|_| ()).unwrap_err().code(), "OfxUnreadable");
     }
 
     #[test]

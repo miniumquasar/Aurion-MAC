@@ -274,6 +274,7 @@ export function Shell(props: ShellProps) {
       </div>
 
       <div className="workspace">
+        {context.licence?.holder ? <p className="print-holder">Licensed to {context.licence.holder}</p> : null}
         {onScreenPage && module !== undefined && module.views.length > 1 ? (
           <div className="views" role="navigation" aria-label={`${module.label} views`}>
             {module.views.map((view) => (

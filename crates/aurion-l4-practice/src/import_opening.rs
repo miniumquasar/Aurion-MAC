@@ -116,6 +116,10 @@ pub struct OpeningImportResult {
     pub credit_total: Option<MoneyText>,
     /// Whether the debits equal the credits; the file is posted only when they do.
     pub balanced: bool,
+    /// Whether the book holds a live opening balance already; Post is then refused with
+    /// `OpeningAlreadyPosted` until that one is reversed (AC13).
+    #[serde(default)]
+    pub opening_exists: bool,
     /// The rows that could not be read.
     pub errors: Vec<RowError>,
     /// The posted document, after a Commit.

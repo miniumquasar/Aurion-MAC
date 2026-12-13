@@ -59,6 +59,9 @@ pub enum DocumentError {
     Superseded,
     /// A TaxRelease changes only through un-allocation (S11).
     TaxReleaseNotReversible,
+    /// The book has a live opening balance already; reverse it before posting another
+    /// (owner decision of 13 December 2026, AC13).
+    OpeningAlreadyPosted,
 }
 
 impl DocumentError {
@@ -84,6 +87,7 @@ impl DocumentError {
             DocumentError::AlreadySuperseded => "AlreadySuperseded",
             DocumentError::Superseded => "Superseded",
             DocumentError::TaxReleaseNotReversible => "TaxReleaseNotReversible",
+            DocumentError::OpeningAlreadyPosted => "OpeningAlreadyPosted",
             DocumentError::AccountNotTaxControl => "AccountNotTaxControl",
             DocumentError::CurrencyMismatch => "CurrencyMismatch",
             DocumentError::Determiner(error) => error.code(),

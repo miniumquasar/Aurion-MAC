@@ -129,6 +129,8 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
           kind: "done",
           text: `${value.errors.length} row(s) could not be read. Nothing was stored. Fix the mapping or the file and try again.`,
         });
+      } else if (mode === "preview" && value.opening_exists) {
+        setNotice({ kind: "refused", code: "OpeningAlreadyPosted" });
       } else if (mode === "preview") {
         setNotice({
           kind: "done",
@@ -291,7 +293,7 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
             <button type="button" onClick={() => void run("preview")} disabled={busy}>
               Preview
             </button>
-            <button type="submit" className="primary" disabled={busy}>
+            <button type="submit" className="primary" disabled={busy || (result !== undefined && result.opening_exists && result.document === undefined)}>
               Post <kbd>Enter</kbd>
             </button>
           </div>

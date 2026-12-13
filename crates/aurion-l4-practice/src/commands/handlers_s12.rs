@@ -62,6 +62,8 @@ fn import_opening_balances(
         debit_total: None,
         credit_total: None,
         balanced: false,
+        opening_exists: documents::has_live_opening(session.connection())
+            .map_err(|error| CommandError::Other(error.code().to_owned()))?,
         errors: read.errors,
         document: None,
     };

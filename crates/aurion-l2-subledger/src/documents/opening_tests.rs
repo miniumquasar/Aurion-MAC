@@ -384,3 +384,22 @@ fn a_repeated_key_returns_the_first_receipt_and_stores_no_second_set_of_lines() 
     assert_eq!(b.count("l2_opening_line"), 4);
     assert_eq!(b.count("l1_document"), 1);
 }
+
+#[test]
+fn a_second_opening_under_a_new_key_is_refused_until_the_first_is_reversed() {
+    let mut b = bench();
+    let (opening, _) = standard(&mut b);
+    assert!(!has_live_opening(&b.ledger).expect("reads"));
+    let ob = post_it(&mut b, &opening, "ob-1").expect("posts").document_id;
+    assert!(has_live_opening(&b.ledger).expect("reads"));
+    assert!(matches!(
+        post_it(&mut b, &opening, "ob-2"),
+        Err(DocumentError::OpeningAlreadyPosted)
+    ));
+    assert_eq!(b.count("l1_document"), 1);
+    let at = b.tick();
+    reverse(&mut b.ledger, ob, None, &b.actor, &key("rev-1"), at, &ManualTaxDeterminer)
+        .expect("reverses");
+    assert!(!has_live_opening(&b.ledger).expect("reads"));
+    post_it(&mut b, &opening, "ob-3").expect("posts once the first is reversed");
+}

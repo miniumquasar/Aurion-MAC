@@ -36,8 +36,8 @@ pub use self::invoice::{
     save_draft_in,
 };
 pub use self::opening::{
-    BalanceSide, BuiltOpening, OpeningBalanceInput, OpeningLineInput, OpeningOpenLine, build_opening, opening_totals,
-    post_opening, post_opening_in,
+    BalanceSide, BuiltOpening, OpeningBalanceInput, OpeningLineInput, OpeningOpenLine, build_opening, has_live_opening,
+    opening_totals, post_opening, post_opening_in,
 };
 pub(crate) use self::master::digest_of;
 pub use self::master::{list_contacts, list_tax_codes, save_contact, save_tax_code};

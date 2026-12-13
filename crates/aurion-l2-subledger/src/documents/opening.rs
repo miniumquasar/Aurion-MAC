@@ -260,9 +260,26 @@ pub fn build_opening(
     })
 }
 
+/// Whether the book holds an opening balance that no reversal has cancelled. A book has
+/// one live opening at most (AC13): a second one, under any key, is refused.
+pub fn has_live_opening(ledger: &(impl LedgerRead + ?Sized)) -> Result<bool, DocumentError> {
+    let book = chart::book(ledger)?;
+    let live: i64 = ledger.read_sql().query_row(
+        "SELECT COUNT(*) FROM l1_document AS opening \
+         WHERE opening.book_id = ?1 AND opening.document_type = 'opening_balance' \
+           AND opening.reversal = 0 \
+           AND NOT EXISTS (SELECT 1 FROM l1_document AS reversal \
+                           WHERE reversal.reverses_document_id = opening.document_id)",
+        [raw_id(book.book_id)?],
+        |row| row.get(0),
+    )?;
+    Ok(live > 0)
+}
+
 /// Posts an opening trial balance inside the caller's unit: builds, validates and commits
 /// the document in journal OB, then stores the open-item facts of its AR and AP lines. A
-/// repeated key returns the first receipt.
+/// repeated key returns the first receipt; a new key while a live opening exists is
+/// refused with `OpeningAlreadyPosted`.
 pub fn post_opening_in(
     unit: &mut UnitHandle<'_, '_>,
     input: &OpeningBalanceInput,
@@ -273,6 +290,9 @@ pub fn post_opening_in(
 ) -> Result<CommitReceipt, DocumentError> {
     if let Some(receipt) = receipt_for_key(unit, key)? {
         return Ok(receipt);
+    }
+    if has_live_opening(unit)? {
+        return Err(DocumentError::OpeningAlreadyPosted);
     }
     let built = build_opening(unit, input)?;
     let validated = validate(unit, built.intent, current_date)?;

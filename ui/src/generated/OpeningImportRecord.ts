@@ -27,6 +27,10 @@ credit_total?: string,
  */
 balanced: boolean, 
 /**
+ * Whether the book holds a live opening balance already; Post is then refused.
+ */
+opening_exists: boolean, 
+/**
  * The rows that could not be read.
  */
 errors: Array<RowErrorRecord>, 

@@ -291,6 +291,8 @@ pub struct OpeningImportRecord {
     pub credit_total: Option<String>,
     /// Whether the debits equal the credits.
     pub balanced: bool,
+    /// Whether the book holds a live opening balance already; Post is then refused.
+    pub opening_exists: bool,
     /// The rows that could not be read.
     pub errors: Vec<RowErrorRecord>,
     /// The posted document, after a Commit.
@@ -309,6 +311,7 @@ impl TryFrom<OpeningImportResult> for OpeningImportRecord {
             debit_total: result.debit_total.map(|amount| amount.text),
             credit_total: result.credit_total.map(|amount| amount.text),
             balanced: result.balanced,
+            opening_exists: result.opening_exists,
             errors: result
                 .errors
                 .into_iter()

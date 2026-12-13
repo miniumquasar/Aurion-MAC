@@ -1851,6 +1851,18 @@ pub(crate) fn load_document(
         .transpose()
 }
 
+/// One posted document of the book by its id, or none. It reads one document, so a reversal
+/// costs the same in a book of a hundred thousand documents as in a new one (F3).
+pub fn posted_document(
+    ledger: &(impl LedgerRead + ?Sized),
+    book_id: BookId,
+    document_id: DocumentId,
+) -> Result<Option<DocumentView>, LedgerError> {
+    Ok(load_document(ledger.read_sql(), document_id)?
+        .map(|stored| stored.view)
+        .filter(|view| view.intent.header.book_id == book_id))
+}
+
 /// `l1.posting.list_documents`: the posted documents that match `filter`,
 /// with their numbers and reversal links, in journal and number order.
 /// Writes nothing.

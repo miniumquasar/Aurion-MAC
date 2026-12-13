@@ -282,6 +282,31 @@ pub fn list_manual_journal_drafts(
     Ok(drafts)
 }
 
+/// One unposted draft of the book by its id, or none. It reads one row by its key, so a post
+/// costs the same in a book of a hundred thousand journals as in a new one (F3).
+pub fn unposted_manual_journal_draft(
+    ledger: &LedgerConnection,
+    book_id: BookId,
+    draft_id: ManualJournalDraftId,
+) -> Result<Option<ManualJournalDraftView>, LedgerError> {
+    let text = ledger
+        .connection
+        .query_row(
+            "SELECT input FROM l1_manual_journal_draft \
+             WHERE draft_id = ?1 AND book_id = ?2 AND posted_document_id IS NULL",
+            [draft_id.0, book_id.0],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?;
+    text.map(|text| {
+        Ok(ManualJournalDraftView {
+            draft_id,
+            input: serde_json::from_str(&text).map_err(|_| corrupt_draft())?,
+        })
+    })
+    .transpose()
+}
+
 /// `build_manual_journal` on a connection inside or outside a transaction.
 fn build_in(
     connection: &Connection,

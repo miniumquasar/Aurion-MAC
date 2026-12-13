@@ -153,16 +153,7 @@ fn reversal_facts(
     command: CommandName,
 ) -> Result<ActFacts, CommandError> {
     let mut facts = ActFacts::of(command);
-    let filter = DocumentFilter {
-        book_id: session.book_id(),
-        document_type: None,
-        journal_code: None,
-        range: None,
-    };
-    if let Some(original) = posting::list_documents(session.connection(), &filter)?
-        .into_iter()
-        .find(|view| view.document_id == document)
-    {
+    if let Some(original) = posting::posted_document(session.connection(), session.book_id(), document)? {
         facts.adjustment = original.intent.header.adjustment;
         let accounts: Vec<_> = original.intent.postings.iter().map(|line| line.account_id).collect();
         facts.restricted_equity = touches_restricted(session, &accounts)?;
@@ -176,8 +167,8 @@ fn post_manual_journal(
     clock: &dyn Clock,
 ) -> Result<CommitReceipt, CommandError> {
     let (today, utc) = (clock.today(), clock.now());
-    let drafts = journal::list_manual_journal_drafts(session.connection(), session.book_id())?;
-    if let Some(draft) = drafts.iter().find(|draft| draft.draft_id == arguments.draft_id) {
+    let draft = journal::unposted_manual_journal_draft(session.connection(), session.book_id(), arguments.draft_id)?;
+    if let Some(draft) = draft {
         let accounts: Vec<_> = draft.input.lines.iter().map(|line| line.account_id).collect();
         let mut facts = ActFacts::of(CommandName::PostManualJournal);
         facts.adjustment = draft.input.adjustment;

@@ -906,6 +906,136 @@ fn prepare_return(
     Ok(return_view(draft, currency))
 }
 
+/// The vault setting that holds the VAT registration number a handoff file names (AC24).
+pub const VAT_REGISTRATION_KEY: &str = "vat_registration";
+
+/// The arguments of `write_vat_handoff` (AC24).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(deny_unknown_fields)]
+pub struct WriteVatHandoffArgs {
+    /// The statutory period, as id text.
+    pub statutory_period_id: String,
+    /// A path that does not exist yet.
+    pub save_to: String,
+}
+
+/// The arguments of `check_vat_handoff` (AC24).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(deny_unknown_fields)]
+pub struct CheckVatHandoffArgs {
+    /// The statutory period, as id text.
+    pub statutory_period_id: String,
+    /// The file the filing product gave back.
+    pub read_from: String,
+}
+
+/// One row of a handoff's history (AC24).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct VatHandoffEventView {
+    /// generated, received, reconciled or refused.
+    pub state: String,
+    #[ts(type = "number")]
+    pub attempt: i64,
+    #[ts(type = "number")]
+    pub source_version: i64,
+    pub file_digest: String,
+    pub differences: Vec<String>,
+    pub utc: String,
+}
+
+/// What a handoff command did, and the handoff's whole history (AC24). `state` is never
+/// "filed": AURION files nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct VatHandoffView {
+    /// generated, received, reconciled or refused.
+    pub state: String,
+    /// The differences a check found; empty after a write.
+    pub differences: Vec<String>,
+    /// The file written or read.
+    pub path: String,
+    pub history: Vec<VatHandoffEventView>,
+}
+
+fn handoff_view(
+    session: &Session,
+    period_id: aurion_l1_ledger::period::StatutoryPeriodId,
+    (state, differences, path): (String, Vec<String>, String),
+) -> Result<VatHandoffView, CommandError> {
+    let history = aurion_l3_jurisdiction::handoff::history(session.connection(), period_id)
+        .map_err(return_error)?
+        .into_iter()
+        .map(|event| VatHandoffEventView {
+            state: event.state,
+            attempt: event.attempt,
+            source_version: event.source_version,
+            file_digest: event.file_digest,
+            differences: event.detail.lines().map(str::to_owned).filter(|line| !line.is_empty()).collect(),
+            utc: event.utc,
+        })
+        .collect();
+    Ok(VatHandoffView { state, differences, path, history })
+}
+
+fn registration(session: &Session) -> Result<String, CommandError> {
+    crate::permissions::vault_setting(session, VAT_REGISTRATION_KEY)?
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| CommandError::Other("RegistrationMissing".to_owned()))
+}
+
+/// `l3.handoff` through a command: writes the handoff file of the period's newest prepared
+/// return to a path that does not exist yet, then records it as generated. A second file of
+/// the same return is the next attempt of the same handoff.
+fn write_vat_handoff(
+    session: Option<&mut Session>,
+    arguments: WriteVatHandoffArgs,
+    clock: &dyn Clock,
+    _config: &PackConfig,
+) -> Result<VatHandoffView, CommandError> {
+    let session = session.ok_or(CommandError::NoSession)?;
+    let period_id = arguments.statutory_period_id.parse().map_err(|_| CommandError::ShapeInvalid)?;
+    let registration = registration(session)?;
+    let file = aurion_l3_jurisdiction::handoff::handoff_file(session.connection(), period_id, &registration)
+        .map_err(return_error)?;
+    let text = serde_json::to_string_pretty(&file).map_err(|_| CommandError::ShapeInvalid)?;
+    let written = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&arguments.save_to)
+        .and_then(|mut target| std::io::Write::write_all(&mut target, text.as_bytes()));
+    if written.is_err() {
+        return Err(CommandError::Other("HandoffFileUnwritable".to_owned()));
+    }
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    aurion_l3_jurisdiction::handoff::record_generated(ledger, &file, &text, period_id, actor, utc)
+        .map_err(return_error)?;
+    handoff_view(session, period_id, ("generated".to_owned(), Vec::new(), arguments.save_to))
+}
+
+/// `l3.handoff.check_returned` through a command: reads the file a filing product gave back
+/// and records whether it is refused, received or reconciled.
+fn check_vat_handoff(
+    session: Option<&mut Session>,
+    arguments: CheckVatHandoffArgs,
+    clock: &dyn Clock,
+    _config: &PackConfig,
+) -> Result<VatHandoffView, CommandError> {
+    let session = session.ok_or(CommandError::NoSession)?;
+    let period_id = arguments.statutory_period_id.parse().map_err(|_| CommandError::ShapeInvalid)?;
+    let registration = registration(session)?;
+    let text = std::fs::read_to_string(&arguments.read_from)
+        .map_err(|_| CommandError::Other("FileUnreadable".to_owned()))?;
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    let check = aurion_l3_jurisdiction::handoff::check_returned(ledger, period_id, &registration, &text, actor, utc)
+        .map_err(return_error)?;
+    handoff_view(session, period_id, (check.state, check.differences, arguments.read_from))
+}
+
 /// Registers the S09 handlers. Every role set here is also the table of
 /// `l4.permissions.roles_of`, which `authorize` applies.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
@@ -916,6 +1046,8 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add_pack(commands, CommandName::ReproduceDocument, READERS, false, reproduce_document)?;
     add_pack(commands, CommandName::GetReturnDraft, READERS, false, get_return_draft)?;
     add_pack(commands, CommandName::PrepareReturn, OWNER, false, prepare_return)?;
+    add_pack(commands, CommandName::WriteVatHandoff, OWNER, false, write_vat_handoff)?;
+    add_pack(commands, CommandName::CheckVatHandoff, OWNER, false, check_vat_handoff)?;
     add_pack(commands, CommandName::ListPacks, READERS, true, list_packs)?;
     add_pack(commands, CommandName::RuleInForce, READERS, false, rule_in_force)?;
     add_pack(commands, CommandName::ListRuleVersions, READERS, false, list_rule_versions)?;

@@ -191,6 +191,10 @@ pub enum CommandName {
     GetReturnDraft,
     /// Builds the return draft of a statutory period and marks the period Prepared (S11).
     PrepareReturn,
+    /// AC24: writes the handoff file of a prepared return.
+    WriteVatHandoff,
+    /// AC24: checks the file a filing product gave back.
+    CheckVatHandoff,
     /// Creates or edits a tracking category or value as a new version (S12).
     SaveTracking,
     /// Lists the tracking categories with their values, newest version each (S12).
@@ -513,6 +517,8 @@ impl CommandName {
         CommandName::ReproduceDocument,
         CommandName::GetReturnDraft,
         CommandName::PrepareReturn,
+        CommandName::WriteVatHandoff,
+        CommandName::CheckVatHandoff,
         CommandName::SaveTracking,
         CommandName::ListTracking,
         CommandName::ImportOpeningBalances,
@@ -711,6 +717,8 @@ impl CommandName {
             CommandName::ReproduceDocument => "reproduce_document",
             CommandName::GetReturnDraft => "get_return_draft",
             CommandName::PrepareReturn => "prepare_return",
+            CommandName::WriteVatHandoff => "write_vat_handoff",
+            CommandName::CheckVatHandoff => "check_vat_handoff",
             CommandName::SaveTracking => "save_tracking",
             CommandName::ListTracking => "list_tracking",
             CommandName::ImportOpeningBalances => "import_opening_balances",
@@ -918,6 +926,8 @@ impl CommandName {
             | CommandName::DocumentTax
             | CommandName::GetReturnDraft
             | CommandName::PrepareReturn
+            | CommandName::WriteVatHandoff
+            | CommandName::CheckVatHandoff
             | CommandName::SaveTracking
             | CommandName::ListTracking
             | CommandName::ImportOpeningBalances
@@ -1569,7 +1579,8 @@ pub use self::handlers_s09::{
     DriftReportArgs, DriftReportView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,
     PackInfoArgs, PackInfoView, PackRef, PackView, PinPackSetArgs, PinReceiptView,
     DocumentTaxArgs, DocumentTaxView, DriftDocumentView, DrillRefView, ReferenceDateView,
-    ReproduceView, ReturnArgs, ReturnBoxView, ReturnDraftView,
+    ReproduceView, ReturnArgs, ReturnBoxView, ReturnDraftView, VAT_REGISTRATION_KEY,
+    WriteVatHandoffArgs, CheckVatHandoffArgs, VatHandoffView, VatHandoffEventView,
     RuleInForceArgs, RuleVersionListView, RuleVersionSetView, RuleVersionView, TaxComponentView,
     WatchEntryView,
 };

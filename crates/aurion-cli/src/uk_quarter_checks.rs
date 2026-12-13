@@ -104,7 +104,8 @@ fn spend(uk: &mut UkLab, on_date: &str, line: (&str, &str, &str)) -> Result<Docu
     Ok(uk.post(draft)?.document_id)
 }
 
-fn run(quarter: &Quarter) -> Result<Value, String> {
+/// A vault with the quarter posted, and the refusal of the unclassified cost (AC21), if any.
+fn posted(quarter: &Quarter) -> Result<(UkLab, Option<String>), String> {
     let mut uk = UkLab::with_builder(uk_pack_builder().field("module_version", json!(3)))?;
     uk.lab.at("2030-10-05T09:00:00Z")?;
     // O1: the opening capital, imported as the book's opening balance on the first day.
@@ -163,7 +164,11 @@ fn run(quarter: &Quarter) -> Result<Value, String> {
         args.draft.lines[0].tax_code_id = None;
         unclassified = uk.preview(&args).err();
     }
+    Ok((uk, unclassified))
+}
 
+fn run(quarter: &Quarter) -> Result<Value, String> {
+    let (mut uk, unclassified) = posted(quarter)?;
     let balance: TrialBalance = uk.lab.send(
         CommandName::TrialBalance,
         &TrialBalanceArgs {
@@ -221,6 +226,94 @@ fn run(quarter: &Quarter) -> Result<Value, String> {
     }))
 }
 
+/// AC24: the VAT handoff of UK-01. Two books post the same quarter, so their prepared returns
+/// carry the same nine figures; only the registration tells them apart. The first handoff file's
+/// receipt is uncertain, so a second is written; a file for the other book, another period or
+/// another box 1, and a file AURION never wrote, are checked before the retry comes back.
+pub fn handoff() -> Result<Value, String> {
+    use aurion_l4_practice::commands::vault::SaveVaultSettingArgs;
+    use aurion_l4_practice::commands::{ReturnArgs, ReturnDraftView, CheckVatHandoffArgs, VatHandoffView, WriteVatHandoffArgs};
+    use aurion_l4_practice::permissions::VaultSettingChange;
+
+    let (mut book, _) = posted(&BASE)?;
+    let (mut other, _) = posted(&BASE)?;
+    let folder = tempfile::tempdir().map_err(|error| format!("no folder: {error}"))?;
+    let path = |name: &str| folder.path().join(name).to_string_lossy().into_owned();
+    let id = period_of(&mut book, "2030-09-30")?.statutory_period_id.to_string();
+    let other_id = period_of(&mut other, "2030-09-30")?.statutory_period_id.to_string();
+    let write = |id: &str, name: &str| WriteVatHandoffArgs { statutory_period_id: id.to_owned(), save_to: path(name) };
+    let check = |name: &str| CheckVatHandoffArgs { statutory_period_id: id.clone(), read_from: path(name) };
+    let register = |value: &str| SaveVaultSettingArgs {
+        change: VaultSettingChange::Setting { key: "vat_registration".to_owned(), value: value.to_owned() },
+    };
+
+    let without_registration = book.lab.outcome(CommandName::WriteVatHandoff, &write(&id, "none.json"));
+    for (uk, value) in [(&mut book, "GB111111111"), (&mut other, "GB222222222")] {
+        let saved = uk.lab.outcome(CommandName::SaveVaultSetting, &register(value));
+        if saved != "ok" {
+            return Err(format!("the registration was not saved: {saved}"));
+        }
+    }
+    let before_prepare = book.lab.outcome(CommandName::WriteVatHandoff, &write(&id, "early.json"));
+    for (uk, id) in [(&mut book, &id), (&mut other, &other_id)] {
+        let _: ReturnDraftView = uk.lab.send(CommandName::PrepareReturn, &ReturnArgs { statutory_period_id: id.clone() })?;
+    }
+    let first: VatHandoffView = book.lab.send(CommandName::WriteVatHandoff, &write(&id, "first.json"))?;
+    let retry: VatHandoffView = book.lab.send(CommandName::WriteVatHandoff, &write(&id, "retry.json"))?;
+    let _: VatHandoffView = other.lab.send(CommandName::WriteVatHandoff, &write(&other_id, "other.json"))?;
+
+    let read = |name: &str| -> Result<Value, String> {
+        serde_json::from_str(&std::fs::read_to_string(path(name)).map_err(|error| error.to_string())?)
+            .map_err(|error| error.to_string())
+    };
+    let save = |name: &str, value: &Value| std::fs::write(path(name), value.to_string()).map_err(|error| error.to_string());
+    let file = read("retry.json")?;
+    let mut period = file.clone();
+    period["start"] = json!("2030-10-01");
+    period["end"] = json!("2030-12-31");
+    save("period.json", &period)?;
+    let mut changed = file.clone();
+    changed["boxes"][0]["value_minor"] = json!(28100);
+    save("box.json", &changed)?;
+    std::fs::write(path("junk.json"), "VAT 280.00").map_err(|error| error.to_string())?;
+
+    let mut checks = serde_json::Map::new();
+    let mut last = None;
+    for (name, file) in [
+        ("other_client", "other.json"),
+        ("wrong_period", "period.json"),
+        ("not_a_handoff_file", "junk.json"),
+        ("changed_box", "box.json"),
+        ("retry", "retry.json"),
+    ] {
+        let view: VatHandoffView = book.lab.send(CommandName::CheckVatHandoff, &check(file))?;
+        checks.insert(name.to_owned(), json!({"state": view.state, "differences": view.differences}));
+        last = Some(view);
+    }
+    let history: Vec<Value> = last
+        .ok_or("no check ran")?
+        .history
+        .iter()
+        .map(|event| json!([event.state, event.attempt]))
+        .collect();
+    let first_file = read("first.json")?;
+    Ok(json!({
+        "script": "uk-handoff",
+        "note": "Acceptance case AC24 on UK-01: two books with the same nine figures, a retried handoff, and files for another client, another period, another box 1 and none at all.",
+        "without_registration": without_registration,
+        "before_prepare": before_prepare,
+        "file": {
+            "format": first_file["format"],
+            "registration": first_file["registration"],
+            "boxes": first_file["boxes"].as_array().map_or(0, Vec::len),
+            "notice": first_file["notice"],
+        },
+        "attempts_written": [first.history.len(), retry.history.len()],
+        "checks": checks,
+        "history": history,
+    }))
+}
+
 /// The script of the quarter `name` (`uk-01` … `uk-05`, `uk-01b`).
 pub fn quarter(name: &str) -> Result<Value, String> {
     let found = QUARTERS
@@ -239,5 +332,12 @@ mod tests {
             let differences = crate::script::run(name).expect("a script");
             assert!(differences.is_empty(), "{name}: {differences:?}");
         }
+    }
+
+    /// AC24: the handoff record matches its golden file.
+    #[test]
+    fn ac24_the_handoff_record_matches_its_golden_file() {
+        let differences = crate::script::run("uk-handoff").expect("a script");
+        assert!(differences.is_empty(), "{differences:?}");
     }
 }

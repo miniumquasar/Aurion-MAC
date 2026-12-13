@@ -214,6 +214,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::PinPackSet
         | C::DriftReport
         | C::PrepareReturn
+        | C::WriteVatHandoff
+        | C::CheckVatHandoff
         | C::CleanUnreferencedBlobs
         | C::CertifyControls
         | C::AcceptRestore => OWNER,

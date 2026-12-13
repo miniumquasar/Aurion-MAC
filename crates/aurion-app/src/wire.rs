@@ -57,7 +57,7 @@ use aurion_l4_practice::commands::{
     CommandName, CommandOutcome, CommandPayload, CommandRequest, DriftReportArgs, DriftReportView,
     DocumentTaxArgs, DocumentTaxView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,
     PackInfoArgs, PackInfoView, PackView, PinPackSetArgs, PinReceiptView, ReproduceView,
-    ReturnArgs, ReturnDraftView,
+    ReturnArgs, ReturnDraftView, WriteVatHandoffArgs, CheckVatHandoffArgs, VatHandoffView,
     RuleInForceArgs, RuleVersionListView, RuleVersionSetView, SelfcheckReport, SelfcheckRequest,
 };
 use aurion_l4_practice::permissions::SessionView;
@@ -250,6 +250,10 @@ pub enum CommandArgs {
     GetReturnDraft(ReturnArgs),
     /// Builds the return draft of a statutory period and marks it Prepared.
     PrepareReturn(ReturnArgs),
+    /// AC24: writes the handoff file of a prepared return; it files nothing.
+    WriteVatHandoff(WriteVatHandoffArgs),
+    /// AC24: checks the file a filing product gave back.
+    CheckVatHandoff(CheckVatHandoffArgs),
     /// Creates or changes a tracking category or value.
     SaveTracking(SaveTrackingRequest),
     /// Lists the tracking categories with their values.
@@ -629,6 +633,8 @@ pub enum CommandResult {
     ReproduceDocument(ReproduceView),
     /// The answer of `get_return_draft` and `prepare_return`.
     ReturnDraft(ReturnDraftView),
+    /// The answer of `write_vat_handoff` and `check_vat_handoff`.
+    VatHandoff(VatHandoffView),
     /// The answer of `list_tracking`.
     TrackingList(Vec<TrackingCategoryRecord>),
     /// The answer of `import_opening_balances`.
@@ -2008,6 +2014,8 @@ impl CommandArgs {
             CommandArgs::ReproduceDocument(_) => CommandName::ReproduceDocument,
             CommandArgs::GetReturnDraft(_) => CommandName::GetReturnDraft,
             CommandArgs::PrepareReturn(_) => CommandName::PrepareReturn,
+            CommandArgs::WriteVatHandoff(_) => CommandName::WriteVatHandoff,
+            CommandArgs::CheckVatHandoff(_) => CommandName::CheckVatHandoff,
             CommandArgs::SaveTracking(_) => CommandName::SaveTracking,
             CommandArgs::ListTracking(_) => CommandName::ListTracking,
             CommandArgs::ImportOpeningBalances(_) => CommandName::ImportOpeningBalances,
@@ -2239,6 +2247,8 @@ impl CommandArgs {
             CommandArgs::ReproduceDocument(request) => payload(&request)?,
             CommandArgs::GetReturnDraft(request) => payload(&request)?,
             CommandArgs::PrepareReturn(request) => payload(&request)?,
+            CommandArgs::WriteVatHandoff(request) => payload(&request)?,
+            CommandArgs::CheckVatHandoff(request) => payload(&request)?,
             CommandArgs::SaveTracking(request) => payload(&request.into_args()?)?,
             CommandArgs::ListTracking(request) => payload(&request.into_args())?,
             CommandArgs::ImportOpeningBalances(request) => payload(&request.into_args()?)?,
@@ -2559,6 +2569,9 @@ impl CommandResult {
             CommandName::DocumentTax => CommandResult::DocumentTax(read::<DocumentTaxView>(outcome)?),
             CommandName::GetReturnDraft | CommandName::PrepareReturn => {
                 CommandResult::ReturnDraft(read::<ReturnDraftView>(outcome)?)
+            }
+            CommandName::WriteVatHandoff | CommandName::CheckVatHandoff => {
+                CommandResult::VatHandoff(read::<VatHandoffView>(outcome)?)
             }
             CommandName::ReproduceDocument => {
                 CommandResult::ReproduceDocument(read::<ReproduceView>(outcome)?)

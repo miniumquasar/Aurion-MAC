@@ -1,0 +1,44 @@
+{
+  "script": "uk-handoff",
+  "note": "Acceptance case AC24 on UK-01: two books with the same nine figures, a retried handoff, and files for another client, another period, another box 1 and none at all.",
+  "without_registration": "RegistrationMissing",
+  "before_prepare": "ReturnNotPrepared",
+  "file": {
+    "format": "aurion.vat_handoff.v1",
+    "registration": "GB111111111",
+    "boxes": 9,
+    "notice": "A handoff file for the person's filing product. It is not a filing: AURION files nothing."
+  },
+  "attempts_written": [1, 2],
+  "checks": {
+    "other_client": {
+      "state": "refused",
+      "differences": ["The registration is GB222222222; this book's is GB111111111."]
+    },
+    "wrong_period": {
+      "state": "refused",
+      "differences": ["The period is 2030-10-01 to 2030-12-31; this return's is 2030-07-01 to 2030-09-30."]
+    },
+    "not_a_handoff_file": {
+      "state": "refused",
+      "differences": ["The file is not an aurion.vat_handoff.v1 file."]
+    },
+    "changed_box": {
+      "state": "received",
+      "differences": ["Box 1 is 281.00; the return has 280.00."]
+    },
+    "retry": {
+      "state": "reconciled",
+      "differences": []
+    }
+  },
+  "history": [
+    ["generated", 1],
+    ["generated", 2],
+    ["refused", 1],
+    ["refused", 2],
+    ["refused", 0],
+    ["received", 2],
+    ["reconciled", 2]
+  ]
+}

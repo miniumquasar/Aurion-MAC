@@ -9,6 +9,7 @@ pub mod book_data;
 pub mod config;
 pub mod content;
 pub mod error;
+pub mod handoff;
 pub mod pin;
 pub mod rate_tables;
 pub mod registry;
@@ -55,6 +56,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         26,
         "0026_l3_s14",
         include_str!("../migrations/0026_l3_s14.sql"),
+    ),
+    (
+        61,
+        "0061_l3_vat_handoff",
+        include_str!("../migrations/0061_l3_vat_handoff.sql"),
     ),
 ];
 

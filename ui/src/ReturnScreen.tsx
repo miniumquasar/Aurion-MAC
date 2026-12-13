@@ -4,13 +4,16 @@ import type { FormEvent } from "react";
 import type { ScreenProps } from "./App";
 import { send } from "./channel";
 import type { ReturnDraftView } from "./generated/ReturnDraftView";
+import type { VatHandoffView } from "./generated/VatHandoffView";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
 // The VAT return draft of a statutory period (S11): the boxes the cartridge's layout shows,
 // each with the stored tax components that sum to it, so a box can be drilled to documents.
 // "Show" builds the draft and writes nothing; "Prepare" stores it and marks the statutory
-// period Prepared (the Owner only). The draft is never submitted from here.
+// period Prepared (the Owner only). The draft is never submitted from here. A prepared return
+// can be written as a handoff file for the person's filing product, and the file that product
+// gives back checked against it (AC24): refused, received or reconciled, never "filed".
 export function ReturnScreen({ active, titleId }: ScreenProps) {
   const [periodId, setPeriodId] = useState("");
   const [draft, setDraft] = useState<ReturnDraftView | undefined>(undefined);
@@ -18,6 +21,56 @@ export function ReturnScreen({ active, titleId }: ScreenProps) {
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const [registration, setRegistration] = useState("");
+  const [saveTo, setSaveTo] = useState("");
+  const [readFrom, setReadFrom] = useState("");
+  const [handoff, setHandoff] = useState<VatHandoffView | undefined>(undefined);
+
+  const once = (work: () => Promise<void>) => {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    setBusy(true);
+    void work().finally(() => {
+      inFlight.current = false;
+      setBusy(false);
+    });
+  };
+
+  const saveRegistration = () => {
+    once(async () => {
+      const reply = await send(
+        { command: "save_vault_setting", args: { change: { kind: "setting", key: "vat_registration", value: registration.trim() } } },
+        "master_data_receipt",
+      );
+      setNotice(reply.ok ? { kind: "done", text: "The VAT registration number was saved." } : { kind: "refused", code: reply.code, detail: reply.detail });
+    });
+  };
+
+  const handOff = (command: "write_vat_handoff" | "check_vat_handoff") => {
+    once(async () => {
+      const statutory_period_id = periodId.trim();
+      const reply = await send(
+        command === "write_vat_handoff"
+          ? { command, args: { statutory_period_id, save_to: saveTo.trim() } }
+          : { command, args: { statutory_period_id, read_from: readFrom.trim() } },
+        "vat_handoff",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      setHandoff(reply.value);
+      setNotice({
+        kind: "done",
+        text:
+          reply.value.state === "generated"
+            ? `The handoff file was written to ${reply.value.path}. It is not a filing; AURION files nothing.`
+            : `The returned file was checked: ${reply.value.state}.`,
+      });
+    });
+  };
 
   const run = (command: "get_return_draft" | "prepare_return") => {
     if (inFlight.current) {
@@ -164,6 +217,68 @@ export function ReturnScreen({ active, titleId }: ScreenProps) {
               </p>
             ))}
           </form>
+
+          <div className="pane-foot">
+            <h2>Handoff file</h2>
+            <p className="summary">
+              Write the prepared return as a file for your filing product, then check the file it gives back. A file for
+              another registration, period or return version is refused; matching boxes are reconciled.
+            </p>
+            <label>
+              VAT registration number
+              <input value={registration} onChange={(event) => setRegistration(event.target.value)} autoComplete="off" />
+            </label>
+            <div className="actions">
+              <button type="button" disabled={busy || registration.trim() === ""} onClick={saveRegistration}>
+                Save registration
+              </button>
+            </div>
+            <label>
+              Write to (a new file path)
+              <input value={saveTo} onChange={(event) => setSaveTo(event.target.value)} autoComplete="off" />
+            </label>
+            <div className="actions">
+              <button type="button" disabled={busy || periodId.trim() === "" || saveTo.trim() === ""} onClick={() => handOff("write_vat_handoff")}>
+                Write handoff file
+              </button>
+            </div>
+            <label>
+              Returned file path
+              <input value={readFrom} onChange={(event) => setReadFrom(event.target.value)} autoComplete="off" />
+            </label>
+            <div className="actions">
+              <button type="button" disabled={busy || periodId.trim() === "" || readFrom.trim() === ""} onClick={() => handOff("check_vat_handoff")}>
+                Check returned file
+              </button>
+            </div>
+            {handoff?.differences.map((difference) => (
+              <p key={difference} className="warning" role="status">
+                {difference}
+              </p>
+            ))}
+            {handoff !== undefined && handoff.history.length > 0 && (
+              <table aria-label="Handoff history">
+                <thead>
+                  <tr>
+                    <th scope="col">State</th>
+                    <th scope="col">Attempt</th>
+                    <th scope="col">Return version</th>
+                    <th scope="col">When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {handoff.history.map((event, index) => (
+                    <tr key={`${index}-${event.state}`}>
+                      <th scope="row">{event.state}</th>
+                      <td>{event.attempt}</td>
+                      <td>{event.source_version}</td>
+                      <td>{event.utc}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
 
           {draft !== undefined && open !== undefined && (
             <div className="pane-foot">

@@ -47,6 +47,12 @@ macro_rules! quarters {
     )*};
 }
 
+/// AC24: the VAT handoff record on UK-01 (D1).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn uk_handoff(actual: &mut Map<String, Value>) -> Result<(), String> {
+    fill(actual, crate::uk_quarter_checks::handoff())
+}
+
 quarters!(uk_01 => "uk-01", uk_02 => "uk-02", uk_03 => "uk-03", uk_04 => "uk-04", uk_05 => "uk-05", uk_01b => "uk-01b");
 
 #[cfg(not(feature = "test-fixtures"))]
@@ -61,5 +67,5 @@ macro_rules! needs_fixtures {
 #[cfg(not(feature = "test-fixtures"))]
 needs_fixtures!(
     tax_release, return_standard, return_cash, late_document, prepare_return, uk_01, uk_02, uk_03, uk_04,
-    uk_05, uk_01b
+    uk_05, uk_01b, uk_handoff
 );

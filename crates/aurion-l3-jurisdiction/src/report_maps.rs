@@ -50,6 +50,10 @@ pub enum ReturnError {
     NotFound,
     /// The layout text is not a layout.
     LayoutInvalid(String),
+    /// The period has no prepared return to hand off (AC24).
+    ReturnNotPrepared,
+    /// No VAT registration number is set, so no handoff file can name the entity (AC24).
+    RegistrationMissing,
     /// An error of L1.
     Ledger(LedgerError),
 }
@@ -63,6 +67,8 @@ impl ReturnError {
             ReturnError::NoLayoutInForce => "NoLayoutInForce",
             ReturnError::NotFound => "NotFound",
             ReturnError::LayoutInvalid(_) => "ContentInvalid",
+            ReturnError::ReturnNotPrepared => "ReturnNotPrepared",
+            ReturnError::RegistrationMissing => "RegistrationMissing",
             ReturnError::Ledger(error) => error.code(),
         }
     }
@@ -314,7 +320,7 @@ fn tax_code_names(ledger: &(impl LedgerRead + ?Sized)) -> Result<BTreeMap<i64, S
     Ok(out)
 }
 
-fn raw(id: impl std::fmt::Display) -> Result<i64, ReturnError> {
+pub(crate) fn raw(id: impl std::fmt::Display) -> Result<i64, ReturnError> {
     id.to_string().parse().map_err(|_| ReturnError::Ledger(LedgerError::ShapeInvalid))
 }
 
@@ -446,7 +452,7 @@ fn derived(definition: &Definition, values: &BTreeMap<String, i64>) -> (i64, Opt
     }
 }
 
-fn period_view(
+pub(crate) fn period_view(
     ledger: &(impl LedgerRead + ?Sized),
     id: StatutoryPeriodId,
     obligation: &str,

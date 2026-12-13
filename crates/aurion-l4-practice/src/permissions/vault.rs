@@ -261,6 +261,16 @@ fn setting_value_is_valid(key: &str, value: &str) -> Result<(), CommandError> {
                 Err(invalid())
             }
         }
+        // AC24: letters, digits and spaces only; the country's own format is checked by the
+        // person's filing product, not here.
+        "vat_registration" => {
+            let text = value.trim();
+            if text.is_empty() || text.len() > 32 || !text.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ') {
+                Err(invalid())
+            } else {
+                Ok(())
+            }
+        }
         "coder_narrative_key" | "coder_amount_band" => {
             if value.trim().is_empty() {
                 Err(invalid())

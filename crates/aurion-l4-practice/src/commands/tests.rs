@@ -364,6 +364,8 @@ fn command_names_are_the_closed_list_of_s09() {
             "reproduce_document",
             "get_return_draft",
             "prepare_return",
+            "write_vat_handoff",
+            "check_vat_handoff",
             "save_tracking",
             "list_tracking",
             "import_opening_balances",

@@ -1,0 +1,50 @@
+# Builds the Windows app on a GitHub Windows runner, since it cannot be built
+# on the Mac. It uploads aurion-app.exe as a run artifact; it publishes no
+# release and pushes nothing. Run it by hand from the Actions tab or on a push
+# to main.
+name: windows-build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      # The same toolchain rust-toolchain.toml pins for the Mac build.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.99.1
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install the UI dependencies
+        working-directory: ui
+        run: npm ci
+
+      # The same command windows/README.md gives; tauri.conf.json runs the UI
+      # build (tsc and vite) first.
+      - name: Build the app
+        working-directory: ui
+        run: node scripts/tauri.mjs build --no-bundle
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: aurion-windows-x64
+          path: target/release/aurion-app.exe
+          if-no-files-found: error

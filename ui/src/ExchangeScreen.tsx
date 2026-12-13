@@ -120,7 +120,8 @@ export function ExchangeScreen({ active, titleId }: ScreenProps) {
       </header>
       <p className="summary">
         Reads OmniFinance batch files one way. Every bank transaction waits here as a draft; nothing posts until a person
-        takes it into its bank statement and codes it there.
+        takes it into its bank statement and codes it there. A line voided in OmniFinance after it was taken is marked
+        Reverse if posted: reverse its posting yourself if it was coded.
       </p>
       <Notices notice={notice} />
 
@@ -177,8 +178,8 @@ export function ExchangeScreen({ active, titleId }: ScreenProps) {
       </form>
 
       {receipt !== undefined && !receipt.already_imported && (
-        <section className="pane" aria-labelledby="receipt-title">
-          <h2 id="receipt-title">Batch {receipt.sequence}</h2>
+        <section className="panel" aria-labelledby="exchange-receipt-title">
+          <h2 id="exchange-receipt-title">Batch {receipt.sequence}</h2>
           <p>
             {receipt.new} new, {receipt.updated} updated, {receipt.voided} voided, {receipt.duplicates} duplicates,{" "}
             {receipt.stale} older versions ignored.
@@ -206,13 +207,15 @@ export function ExchangeScreen({ active, titleId }: ScreenProps) {
         </section>
       )}
 
-      <section className="pane" aria-labelledby="drafts-title">
-        <h2 id="drafts-title">Drafts</h2>
+      <section className="pane" aria-labelledby="exchange-drafts-title">
+        <div className="pane-body">
+          <h2 id="exchange-drafts-title">Drafts</h2>
+        </div>
         {view === undefined || view.drafts.length === 0 ? (
           <p className="pane-empty">No draft is waiting.</p>
         ) : (
           <>
-            <table aria-labelledby="drafts-title">
+            <table aria-labelledby="exchange-drafts-title">
               <thead>
                 <tr>
                   <th scope="col">Take</th>
@@ -239,19 +242,17 @@ export function ExchangeScreen({ active, titleId }: ScreenProps) {
                         />
                       )}
                     </td>
-                    <td>{draft.date}</td>
-                    <td>{bankName(draft.bank_account)}</td>
+                    <th scope="row">{draft.date}</th>
+                    <td>{banks.find((account) => account.account_id === draft.bank_account)?.code ?? draft.bank_account}</td>
                     <td className="narrative">{draft.description}</td>
                     <td>{draft.reference}</td>
-                    <td className="amount">
-                      {draft.amount} {draft.currency}
-                    </td>
-                    <td>{draft.review ? NOTES.ReverseIfPosted : `Version ${draft.version}`}</td>
+                    <td className="amount">{draft.amount}</td>
+                    <td>{draft.review ? "Reverse if posted" : "Open"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <div className="actions">
+            <div className="pane-foot actions">
               <button type="button" className="primary" disabled={chosen.length === 0} onClick={take}>
                 Take into bank statement
               </button>

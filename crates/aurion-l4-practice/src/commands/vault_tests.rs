@@ -1581,7 +1581,7 @@ fn the_backup_age_setting_takes_whole_days_and_the_facts_read_it() {
 // ---- H2: the licence ----------------------------------------------------------------------
 
 #[test]
-fn an_ended_licence_leaves_the_books_read_only_and_a_renewal_reopens_them() {
+fn an_ended_trial_or_licence_leaves_the_books_read_only_and_a_licence_reopens_them() {
     use crate::licensing::LicenceView;
     use aurion_l0_platform::licence::{self, Licence, TEST_LICENCE_KEY};
     // RFC 8032 section 7.1, TEST 1: the public secret of the development licence key.
@@ -1596,6 +1596,24 @@ fn an_ended_licence_leaves_the_books_read_only_and_a_renewal_reopens_them() {
         licence::write_key(&held.payload(TEST_LICENCE_KEY), &SECRET)
     };
     licence::trust_for_tests(TEST_LICENCE_KEY, aurion_l0_platform::crypto::TEST_PUBLIC_KEY);
+    let lock_at = |env: &mut Env, view: &SessionView, date: &str| {
+        env.call::<Value>(Some(&view.session_id), CommandName::SetLockDate, json!({"date": date}))
+    };
+
+    // Unlicensed: a vault is writable for 30 days from its creation, then read-only; a new vault
+    // starts its own trial (owner decision, 2026-12-13).
+    let mut trial = env();
+    with_app_data(&mut trial);
+    let books = trial.create("Trial.aurion").session;
+    lock_at(&mut trial, &books, "2029-06-30").expect("day 1 of the trial");
+    trial.clock.advance(29 * 86_400);
+    lock_at(&mut trial, &books, "2029-09-30").expect("day 30 of the trial");
+    trial.clock.advance(86_400);
+    assert_eq!(error_code(lock_at(&mut trial, &books, "2029-12-31")), "LicenceTrialEnded");
+    let _ = trial.trial_balance(&books);
+    let fresh = trial.create("Fresh.aurion").session;
+    lock_at(&mut trial, &fresh, "2029-12-31").expect("a new vault has its own trial");
+
     let mut env = env();
     let dir = with_app_data(&mut env);
     let view = env.create("Test.aurion").session;

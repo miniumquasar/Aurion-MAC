@@ -8,7 +8,7 @@ import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
 const STATES: Record<string, string> = {
-  unlicensed: "Unlicensed",
+  unlicensed: "Unlicensed; each vault has a 30-day trial",
   not_started: "Licensed from a later date",
   active: "Licensed",
   grace: "Term ended; the books stay writable until the grace ends",
@@ -91,7 +91,7 @@ export function LicenceScreen({ active, titleId }: ScreenProps) {
           <dt>Term</dt>
           <dd>{view.term_start && view.term_end ? `${view.term_start} to ${view.term_end}` : "None"}</dd>
           <dt>Writable until</dt>
-          <dd>{view.grace_until ?? "No limit while unlicensed"}</dd>
+          <dd>{view.grace_until ?? "30 days from each vault's creation, while no licence is in its term"}</dd>
           <dt>Serial</dt>
           <dd>{view.serial ?? "None"}</dd>
           <dt>Installation code</dt>

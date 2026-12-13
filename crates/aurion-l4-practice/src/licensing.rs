@@ -5,9 +5,10 @@
 //! and the sealed latest day seen. No client figure is written to it, and a licence grants no
 //! accounting role. A file that cannot be read is moved aside and a fresh one started.
 //!
-//! Without a licence the application runs in full (an owner decision is pending on whether an
-//! unlicensed copy should start read-only). When a term and its grace have passed, the books
-//! are read-only: reading, export, backup, restore and licence entry stay open.
+//! Without a licence in its term or grace, a vault is writable for `TRIAL_DAYS` from the day of
+//! its first audit row, `VAULT_CREATED` (owner decision, 2026-12-13); that row is in the hash
+//! chain, so its date is not edited quietly. When the trial, or a term and its grace, have
+//! passed, the books are read-only: reading, export, backup, restore and licence entry stay open.
 
 use std::fs;
 use std::path::Path;
@@ -64,6 +65,9 @@ pub struct EnterLicenceArgs {
 #[ts(export)]
 pub struct LicenceStatusArgs {}
 
+/// Days a vault is writable with no licence in its term or grace, counting its creation day.
+pub const TRIAL_DAYS: u16 = 30;
+
 fn refused(code: &str, detail: &str) -> CommandError {
     CommandError::Vault { code: code.to_owned(), detail: detail.to_owned() }
 }
@@ -111,9 +115,10 @@ fn licences(data: &LicenceFile) -> Vec<Licence> {
         .collect()
 }
 
-/// The standing today, after moving the sealed latest-day-seen mark forward. A mark whose seal
-/// does not match is ignored (a deterrent only).
-fn standing(file: &Path, today: &str) -> Result<(licence::Standing, String), CommandError> {
+/// The standing today, after moving the sealed latest-day-seen mark forward, and the day that
+/// counts as today (the later of the clock and the mark). A mark whose seal does not match is
+/// ignored (a deterrent only).
+fn standing(file: &Path, today: &str) -> Result<(licence::Standing, String, u16), CommandError> {
     let (mut data, code) = load(file)?;
     let today = licence::day_of(today).ok_or_else(|| refused("LicenceStoreFailed", "Today is outside the licence calendar."))?;
     let seen = data
@@ -125,12 +130,12 @@ fn standing(file: &Path, today: &str) -> Result<(licence::Standing, String), Com
         save(file, &data)?;
     }
     let standing = licence::standing(&licences(&data), &data.revoked, &code, today, seen);
-    Ok((standing, data.installation))
+    Ok((standing, data.installation, seen.map_or(today, |seen| seen.max(today))))
 }
 
 /// `licence_status`: the licence of this installation today.
 pub fn status(file: &Path, today: &str) -> Result<LicenceView, CommandError> {
-    let (standing, installation_code) = standing(file, today)?;
+    let (standing, installation_code, _) = standing(file, today)?;
     let state = match standing.state {
         LicenceState::Unlicensed => "unlicensed",
         LicenceState::NotStarted => "not_started",
@@ -151,13 +156,39 @@ pub fn status(file: &Path, today: &str) -> Result<LicenceView, CommandError> {
     })
 }
 
-/// Whether the books are read-only today: term and grace have passed. An installation that
-/// never had a licence file is unlicensed, and none is made for it here.
-pub fn read_only(file: &Path, today: &str) -> Result<bool, CommandError> {
+/// Where the licence leaves writing today.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Writing {
+    /// A licence is in its term or grace.
+    Open,
+    /// The term and grace of the latest licence have passed.
+    ReadOnly,
+    /// No licence is in its term or grace: each vault has its trial. Holds the day that counts.
+    Trial(u16),
+}
+
+/// Where the licence leaves writing today. An installation that never had a licence file is
+/// unlicensed, and none is made for it here.
+pub fn writing(file: &Path, today: &str) -> Result<Writing, CommandError> {
     if !file.exists() {
-        return Ok(false);
+        return licence::day_of(today)
+            .map(Writing::Trial)
+            .ok_or_else(|| refused("LicenceStoreFailed", "Today is outside the licence calendar."));
     }
-    Ok(standing(file, today)?.0.state == LicenceState::ReadOnly)
+    let (standing, _, day) = standing(file, today)?;
+    Ok(match standing.state {
+        LicenceState::Active | LicenceState::Grace => Writing::Open,
+        LicenceState::ReadOnly => Writing::ReadOnly,
+        LicenceState::Unlicensed | LicenceState::NotStarted => Writing::Trial(day),
+    })
+}
+
+/// Whether the trial of a vault whose first audit row is dated `created_utc` is over on `day`.
+pub fn trial_over(created_utc: &str, day: u16) -> bool {
+    created_utc
+        .get(..10)
+        .and_then(licence::day_of)
+        .is_some_and(|created| day >= created.saturating_add(TRIAL_DAYS))
 }
 
 /// `enter_licence`: keeps a licence key, or the serials of a revocation, after checking it.

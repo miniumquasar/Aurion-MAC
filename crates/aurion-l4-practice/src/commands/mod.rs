@@ -1374,28 +1374,44 @@ pub struct Commands {
     sweeper: Option<Box<dyn ProposalSweeper + Send>>,
     /// The act whose refresh failed after it committed; retried, alone, before the next command.
     sweep_pending: Option<CommandName>,
-    /// Whether the licence left the books read-only, and the day that was worked out for (H2).
-    licence_cache: Option<(String, bool)>,
+    /// Where the licence leaves writing, and the day that was worked out for (H2).
+    licence_cache: Option<(String, crate::licensing::Writing)>,
 }
 
-/// Whether the licence has left the books read-only today (H2). A host with no application
-/// data folder holds no licence. Worked out once a day, and again after a licence is entered.
-pub(crate) fn licence_read_only(
+/// Why the licence closes writing today, if it does (H2): `LicenceReadOnly` once the latest
+/// licence's term and grace have passed; `LicenceTrialEnded` once no licence is in its term or
+/// grace and `vault` is past its trial. With no vault (creating one) only the first applies. A
+/// host with no application data folder holds no licence. The licence is worked out once a day,
+/// and again after a licence is entered.
+pub(crate) fn licence_refusal(
     app_data: Option<&std::path::Path>,
-    cache: &mut Option<(String, bool)>,
+    cache: &mut Option<(String, crate::licensing::Writing)>,
     today: &str,
-) -> Result<bool, CommandError> {
+    vault: Option<&aurion_l1_ledger::LedgerConnection>,
+) -> Result<Option<&'static str>, CommandError> {
+    use crate::licensing::Writing;
     let Some(dir) = app_data else {
-        return Ok(false);
+        return Ok(None);
     };
-    if let Some((day, read_only)) = cache.as_ref()
-        && day == today
-    {
-        return Ok(*read_only);
+    let writing = match cache.as_ref() {
+        Some((day, writing)) if day == today => *writing,
+        _ => {
+            let writing = crate::licensing::writing(&dir.join("licence.json"), today)?;
+            *cache = Some((today.to_owned(), writing));
+            writing
+        }
+    };
+    match (writing, vault) {
+        (Writing::ReadOnly, _) => Ok(Some("LicenceReadOnly")),
+        (Writing::Trial(day), Some(vault)) => {
+            let created: String = vault
+                .sqlite()
+                .query_row("SELECT utc FROM l1_audit_event WHERE seq = 1", [], |row| row.get(0))
+                .map_err(|e| CommandError::from(aurion_l1_ledger::LedgerError::from(e)))?;
+            Ok(crate::licensing::trial_over(&created, day).then_some("LicenceTrialEnded"))
+        }
+        _ => Ok(None),
     }
-    let read_only = crate::licensing::read_only(&dir.join("licence.json"), today)?;
-    *cache = Some((today.to_owned(), read_only));
-    Ok(read_only)
 }
 
 impl fmt::Debug for Commands {
@@ -1556,14 +1572,19 @@ impl Commands {
             return Err(CommandError::Other("RestoreCopyReadOnly".to_owned()));
         }
         let clock = self.clock.as_deref().ok_or(CommandError::ClockNotSet)?;
-        // Once a licence's term and grace have passed, only reading and export run (H2); a
-        // licence never grants a role.
-        if session.is_some()
+        // Once a licence's term and grace, or the vault's trial, have passed, only reading and
+        // export run (H2); a licence never grants a role.
+        if let Some(session) = &session
             && !registered.spec.roles.contains(&Role::Viewer)
             && !request.command.as_str().starts_with("export_")
-            && licence_read_only(self.app_data.as_deref(), &mut self.licence_cache, &clock.today().0.to_string())?
+            && let Some(code) = licence_refusal(
+                self.app_data.as_deref(),
+                &mut self.licence_cache,
+                &clock.today().0.to_string(),
+                Some(session.connection()),
+            )?
         {
-            return Err(CommandError::Other("LicenceReadOnly".to_owned()));
+            return Err(CommandError::Other(code.to_owned()));
         }
         // A refresh that failed after an earlier act is retried first, alone; the act itself is
         // never repeated (AC14).

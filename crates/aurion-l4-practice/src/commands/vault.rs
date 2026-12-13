@@ -545,12 +545,12 @@ impl Commands {
                 | CommandName::LicenceStatus
                 | CommandName::EnterLicence
         );
-        // Read-only books (H2) take no new vault and no setting; backup, restore and licence
-        // entry stay open.
-        if matches!(command, CommandName::CreateVault | CommandName::SaveVaultSetting)
-            && super::licence_read_only(self.app_data.as_deref(), &mut self.licence_cache, &today)?
+        // An ended licence (H2) takes no new vault; a new vault starts its own trial. Backup,
+        // restore and licence entry stay open.
+        if command == CommandName::CreateVault
+            && let Some(code) = super::licence_refusal(self.app_data.as_deref(), &mut self.licence_cache, &today, None)?
         {
-            return Err(other("LicenceReadOnly"));
+            return Err(other(code));
         }
         let session_id = if pre_session {
             None
@@ -561,6 +561,17 @@ impl Commands {
                 .ok_or(CommandError::NoSession)?;
             let session = self.sessions.get(id).ok_or(CommandError::NoSession)?;
             permissions::authorize(session, command)?;
+            // Read-only books (H2) take no setting.
+            if command == CommandName::SaveVaultSetting
+                && let Some(code) = super::licence_refusal(
+                    self.app_data.as_deref(),
+                    &mut self.licence_cache,
+                    &today,
+                    Some(session.connection()),
+                )?
+            {
+                return Err(other(code));
+            }
             Some(id.to_owned())
         };
         match command {

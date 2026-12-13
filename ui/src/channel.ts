@@ -73,6 +73,8 @@ const MESSAGES: Record<string, string> = {
   RiskCloseIncomplete: "A risk closes only with a control, test evidence, a named decision and the date its scope ends. Naming an owner does not close it.",
   LicenceReadOnly:
     "The licence term and its grace have ended, so the books are read-only. Reading, export, backup, restore and licence entry stay open. Enter a renewal under Control, Licence.",
+  LicenceTrialEnded:
+    "This vault's 30-day trial has ended, so its books are read-only. Reading, export, backup, restore and licence entry stay open. Enter a licence key under Control, Licence.",
   LicenceNotAKey: "This is not an AURION licence key, or not one this version reads.",
   LicenceMistyped: "A group of the key is mistyped. Check it against the key you were sent.",
   LicenceSignature: "The key is not signed by a licence key this version trusts. Nothing was kept.",

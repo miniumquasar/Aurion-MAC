@@ -324,6 +324,27 @@ impl FreshLedger {
         commands.set_app_data_dir(app_data.path().to_path_buf());
         #[cfg(feature = "test-fixtures")]
         commands.trust_keys_for_tests(aurion_l0_platform::updates::testing::trusted_for_tests());
+        // The lab runs licensed: its clocks run past the 30-day trial of an unlicensed copy.
+        #[cfg(feature = "test-fixtures")]
+        {
+            use aurion_l0_platform::licence::{self, Licence, TEST_LICENCE_KEY};
+            licence::trust_for_tests(TEST_LICENCE_KEY, aurion_l0_platform::crypto::TEST_PUBLIC_KEY);
+            let start = licence::day_of("2020-01-01").unwrap_or(0);
+            let held = Licence { serial: 1, term_months: u8::MAX, issued: start, start, machine: [0; 5], holder: "AURION lab".to_owned() };
+            let text = licence::write_key(
+                &held.payload(TEST_LICENCE_KEY),
+                &aurion_l0_platform::updates::testing::TEST_SECRET,
+            );
+            commands
+                .dispatch(CommandRequest {
+                    session_id: None,
+                    command: CommandName::EnterLicence,
+                    payload: CommandPayload::of(&aurion_l4_practice::licensing::EnterLicenceArgs { text })
+                        .map_err(|error| error.to_string())?,
+                })
+                .result
+                .map_err(|error| format!("the lab licence is refused: {error}"))?;
+        }
         for pack in packs {
             let response = commands.dispatch(CommandRequest {
                 session_id: None,

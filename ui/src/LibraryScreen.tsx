@@ -9,13 +9,14 @@ import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 import { setOpenPath, setPendingRestore, setSession, useAppState } from "./session";
 
-type LibraryProps = ScreenProps & { onNavigate: (screen: Screen) => void };
+// `choice`: a folder another screen asks to open; a new object each time, so the same folder chosen twice still fills in.
+type LibraryProps = ScreenProps & { onNavigate: (screen: Screen) => void; choice: { path: string } | undefined };
 
 // The Library screen: the client vaults this computer knows, most recently opened first. The list
 // holds only each vault's folder, name and the time it was last opened; no client figure is kept
 // outside its vault. One vault is open at a time: opening another closes the open one first, which
 // writes its automatic local snapshot, and the result of that snapshot is shown.
-export function LibraryScreen({ active, titleId, onNavigate }: LibraryProps) {
+export function LibraryScreen({ active, titleId, onNavigate, choice }: LibraryProps) {
   const { session } = useAppState();
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [path, setPath] = useState("");
@@ -38,6 +39,14 @@ export function LibraryScreen({ active, titleId, onNavigate }: LibraryProps) {
       void reload();
     }
   }, [active, reload]);
+
+  useEffect(() => {
+    if (choice !== undefined) {
+      setPath(choice.path);
+      setSecret("");
+      setNotice(NO_NOTICE);
+    }
+  }, [choice]);
 
   const guarded = async (work: () => Promise<void>) => {
     if (inFlight.current) {

@@ -63,6 +63,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::TreasuryPosition
         | C::MarketRisk
         | C::CommandCentre
+        | C::ClientStatus
         | C::SpendReview
         | C::EarningsQuality
         | C::BoardPack

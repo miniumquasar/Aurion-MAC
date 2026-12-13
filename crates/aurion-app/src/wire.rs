@@ -474,6 +474,8 @@ pub enum CommandArgs {
     SaveTransferPricingPolicy(aurion_l5_review::matcher::SaveTransferPricingPolicyArgs),
     /// Runs a transfer pricing policy's test for a period and records it.
     TransferPricingTest(aurion_l5_review::matcher::TransferPricingTestArgs),
+    /// The open client's figures for the practice console, read live.
+    ClientStatus(aurion_l6_readmodels::command_centre::ClientStatusArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -813,6 +815,8 @@ pub enum CommandResult {
     /// The answer of `transfer_pricing`, `save_transfer_pricing_policy` and
     /// `transfer_pricing_test`.
     TransferPricing(Box<aurion_l5_review::matcher::TransferPricingView>),
+    /// The answer of `client_status`.
+    ClientStatus(aurion_l6_readmodels::command_centre::ClientStatusView),
 }
 
 /// The five account types.
@@ -2092,6 +2096,7 @@ impl CommandArgs {
             CommandArgs::TransferPricing(_) => CommandName::TransferPricing,
             CommandArgs::SaveTransferPricingPolicy(_) => CommandName::SaveTransferPricingPolicy,
             CommandArgs::TransferPricingTest(_) => CommandName::TransferPricingTest,
+            CommandArgs::ClientStatus(_) => CommandName::ClientStatus,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2317,6 +2322,7 @@ impl CommandArgs {
             CommandArgs::TransferPricing(request) => payload(&request)?,
             CommandArgs::SaveTransferPricingPolicy(request) => payload(&request)?,
             CommandArgs::TransferPricingTest(request) => payload(&request)?,
+            CommandArgs::ClientStatus(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2664,6 +2670,7 @@ impl CommandResult {
             | CommandName::TransferPricingTest => {
                 CommandResult::TransferPricing(Box::new(read(outcome)?))
             }
+            CommandName::ClientStatus => CommandResult::ClientStatus(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2917,6 +2924,12 @@ mod tests {
                     aurion_l6_readmodels::command_centre::CommandCentreArgs {},
                 ),
                 json!({"command": "command_centre", "args": {}}),
+            ),
+            (
+                CommandArgs::ClientStatus(
+                    aurion_l6_readmodels::command_centre::ClientStatusArgs {},
+                ),
+                json!({"command": "client_status", "args": {}}),
             ),
             (
                 CommandArgs::SpendReview(aurion_l6_readmodels::spend::SpendReviewArgs {

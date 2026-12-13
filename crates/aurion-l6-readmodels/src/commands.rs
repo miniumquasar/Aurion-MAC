@@ -15,7 +15,7 @@ use crate::activity::{ActivityStats, activity_statistics};
 use crate::benchmarks::{BenchmarksArgs, benchmarks};
 use crate::bridges::{BridgeArgs, revenue_bridge};
 use crate::cache::{self, CacheError, CacheStats, Table};
-use crate::command_centre::{CommandCentreArgs, command_centre};
+use crate::command_centre::{ClientStatusArgs, CommandCentreArgs, client_status, command_centre};
 use crate::earnings_quality::{EarningsQualityArgs, earnings_quality};
 use crate::mergers::{MergersArgs, mergers};
 use crate::pricing::{PricingArgs, pricing_margins};
@@ -260,13 +260,18 @@ impl CommandHandler for ChartHandler {
             let arguments: BenchmarksArgs = payload.read()?;
             return CommandOutcome::of(&benchmarks(session.connection(), &arguments)?);
         }
+        if self.name == CommandName::ClientStatus {
+            let _: ClientStatusArgs = payload.read()?;
+            return CommandOutcome::of(&client_status(session, clock)?);
+        }
         chart_and_compare(session, self.name, payload)
     }
 }
 
 /// Registers `compare_periods`, `chart_series` (S41), `cash_flow_statement`, `treasury_position`,
 /// `command_centre`, `spend_review`, `earnings_quality`, `valuation_range`, `unit_economics`,
-/// `mergers`, `pricing_margins`, `revenue_bridge` and `benchmarks`: offline, for every role.
+/// `mergers`, `pricing_margins`, `revenue_bridge`, `benchmarks` and `client_status`: offline, for
+/// every role.
 ///
 /// # Errors
 /// `DuplicateCommand` when one is already registered.
@@ -286,6 +291,7 @@ pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::PricingMargins,
         CommandName::RevenueBridge,
         CommandName::Benchmarks,
+        CommandName::ClientStatus,
     ] {
         let spec = CommandSpec {
             name,

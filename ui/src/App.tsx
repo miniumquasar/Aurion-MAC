@@ -39,6 +39,7 @@ import { PacksScreen } from "./PacksScreen";
 import { PayablesScreen } from "./PayablesScreen";
 import { PeriodsScreen } from "./PeriodsScreen";
 import { PostingListScreen } from "./PostingListScreen";
+import { PracticeConsoleScreen } from "./PracticeConsoleScreen";
 import { PricingScreen } from "./PricingScreen";
 import { ProposalsScreen } from "./ProposalsScreen";
 import { ChartsScreen } from "./ChartsScreen";
@@ -155,6 +156,7 @@ export type Screen =
   | "open_vault"
   | "packs"
   | "library"
+  | "practice_console"
   | "vault";
 
 // What a report cell asks the Posting list to open, and where Esc returns:
@@ -313,6 +315,16 @@ export function App() {
     [show],
   );
 
+  // A folder the Practice console hands to the Library, which asks its passphrase.
+  const [libraryChoice, setLibraryChoice] = useState<{ path: string } | undefined>(undefined);
+  const chooseClient = useCallback(
+    (path: string) => {
+      setLibraryChoice({ path });
+      show("library");
+    },
+    [show],
+  );
+
   const closeDrill = useCallback(() => {
     if (drill !== undefined) {
       setRefocus(drill.backFocusId);
@@ -453,7 +465,8 @@ export function App() {
         </Fragment>
       )}
       <PacksScreen key={`packs-${sessionId ?? "no-vault"}`} active={on("packs")} titleId={titleId("packs")} />
-      <LibraryScreen active={on("library")} titleId={titleId("library")} onNavigate={show} />
+      <LibraryScreen active={on("library")} titleId={titleId("library")} onNavigate={show} choice={libraryChoice} />
+      <PracticeConsoleScreen active={on("practice_console")} titleId={titleId("practice_console")} onChoose={chooseClient} />
       <VaultScreen active={on("vault")} titleId={titleId("vault")} onNavigate={show} />
       <SelfcheckScreen active={on("selfcheck")} titleId={titleId("selfcheck")} />
     </Shell>

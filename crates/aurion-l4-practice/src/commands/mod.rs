@@ -416,6 +416,9 @@ pub enum CommandName {
     SaveTransferPricingPolicy,
     /// Runs a transfer pricing policy's test for a period and records it.
     TransferPricingTest,
+    /// The open client's close checks, open proposals, unposted drafts, lock date and last
+    /// backup, read live for the practice console.
+    ClientStatus,
 }
 
 impl CommandName {
@@ -604,6 +607,7 @@ impl CommandName {
         CommandName::TransferPricing,
         CommandName::SaveTransferPricingPolicy,
         CommandName::TransferPricingTest,
+        CommandName::ClientStatus,
     ];
 
     /// The name as it is written on the channel.
@@ -792,6 +796,7 @@ impl CommandName {
             CommandName::TransferPricing => "transfer_pricing",
             CommandName::SaveTransferPricingPolicy => "save_transfer_pricing_policy",
             CommandName::TransferPricingTest => "transfer_pricing_test",
+            CommandName::ClientStatus => "client_status",
         }
     }
 
@@ -986,6 +991,7 @@ impl CommandName {
             | CommandName::TransferPricing
             | CommandName::SaveTransferPricingPolicy
             | CommandName::TransferPricingTest
+            | CommandName::ClientStatus
             | CommandName::ReproduceDocument => None,
         }
     }

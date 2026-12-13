@@ -3,16 +3,20 @@
 //! work waiting for a person, all read from the books as they stand. Money is the ledger's own sums
 //! in whole minor units, written by the kernel and never divided; counts are printed, never
 //! computed with. Nothing is written, posted or drafted.
+//!
+//! `client_status` is a cut of the same figures for the practice console: the open vault only,
+//! read live and never kept outside it.
 
+use aurion_l1_ledger::audit::{self, AuditAction, AuditFilter};
 use aurion_l1_ledger::chart::{AccountFlag, ChartFilter, book, list_accounts};
 use aurion_l1_ledger::journal::list_manual_journal_drafts;
 use aurion_l1_ledger::period::{
     FiscalYearView, StatutoryPeriodFilter, StatutoryPeriodState, StatutoryPeriodView,
-    list_fiscal_years, list_statutory_periods,
+    list_fiscal_years, list_statutory_periods, lock_date,
 };
 use aurion_l1_ledger::posting::{BookId, DateRange, PeriodSelector, profit_and_loss};
 use aurion_l1_ledger::{Date, LedgerConnection};
-use aurion_l2_subledger::documents::money_text;
+use aurion_l2_subledger::documents::{list_document_drafts, money_text};
 use aurion_l2_subledger::matching::{MatchState, StatementLineFilter, list_statement_lines};
 use aurion_l4_practice::commands::{Clock, CommandError};
 use aurion_l4_practice::permissions::Session;
@@ -90,6 +94,37 @@ pub struct CommandCentreView {
     pub waiting: Vec<WaitingRow>,
 }
 
+/// `client_status`: no arguments.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ClientStatusArgs {}
+
+/// The answer of `client_status`: the open client's figures, read when asked. No amount, name or
+/// ledger text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ClientStatusView {
+    /// When they were read, `YYYY-MM-DDTHH:MM:SSZ`.
+    pub read_at: String,
+    /// The lock date, `YYYY-MM-DD`; null when none is set.
+    pub lock_date: Option<String>,
+    /// The month of the close checks, the one holding today, `YYYY-MM`.
+    pub close_month: String,
+    /// How many checks pass.
+    pub checks_passed: u32,
+    /// How many checks there are.
+    pub checks_total: u32,
+    /// Codings in the proposal queue and pending match proposals.
+    pub open_proposals: u32,
+    /// Manual journal drafts and document drafts not posted.
+    pub unposted_drafts: u32,
+    /// The day of the newest backup, `YYYY-MM-DD`; null when none was made.
+    pub last_backup: Option<String>,
+    /// Every check that does not pass, every open proposal and every unposted draft.
+    pub attention: u32,
+}
+
 pub(crate) fn count(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
@@ -131,6 +166,16 @@ fn progress(checklist: &Checklist) -> Progress {
         total: count(items.len()),
         failing: checklist.failing().into_iter().map(str::to_owned).collect(),
     }
+}
+
+/// Every check that does not pass (failing or for review), every open proposal, every unposted
+/// draft.
+fn attention(progress: &Progress, proposals: u32, drafts: u32) -> u32 {
+    progress
+        .total
+        .saturating_sub(progress.passed)
+        .saturating_add(proposals)
+        .saturating_add(drafts)
 }
 
 /// The profit and loss result from `from` to `to`, as the kernel writes it.
@@ -271,6 +316,53 @@ pub fn command_centre(
     })
 }
 
+/// `l6.command_centre.client_status`: the open vault's figures for the practice console, on the
+/// clock's date. Writes nothing.
+///
+/// # Errors
+/// A kernel error, or `Other` with the code of the checklist, proposal or document error.
+pub fn client_status(
+    session: &Session,
+    clock: &dyn Clock,
+) -> Result<ClientStatusView, CommandError> {
+    let today = clock.today().0;
+    let ledger = session.connection();
+    let book_id = session.book_id();
+    let month = CloseMonth::containing(today);
+    let checklist = build_checklist(ledger, month, &inputs_of(session, clock)?)
+        .map_err(|error| CommandError::Other(error.code()))?;
+    let progress = progress(&checklist);
+    let proposal = |error: ProposalError| CommandError::Other(error.code());
+    let open_proposals = count(
+        list_queue(ledger).map_err(proposal)?.len()
+            + list_match_proposals(ledger, Some("pending"))
+                .map_err(proposal)?
+                .len(),
+    );
+    let unposted_drafts = count(
+        list_manual_journal_drafts(ledger, book_id)?.len() + list_document_drafts(ledger)?.len(),
+    );
+    let backups = AuditFilter {
+        actions: Some(vec![AuditAction::new("BACKUP_MADE")?]),
+        object_ref: None,
+    };
+    let last_backup = audit::list_events(ledger, &backups)?
+        .into_iter()
+        .map(|event| event.utc)
+        .max();
+    Ok(ClientStatusView {
+        read_at: clock.now().to_string(),
+        lock_date: lock_date(ledger, book_id)?.map(|date| date.to_string()),
+        close_month: month.to_string(),
+        checks_passed: progress.passed,
+        checks_total: progress.total,
+        open_proposals,
+        unposted_drafts,
+        last_backup: last_backup.map(|utc| utc.date().to_string()),
+        attention: attention(&progress, open_proposals, unposted_drafts),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -341,5 +433,7 @@ mod tests {
         let progress = progress(&checklist);
         assert_eq!((progress.passed, progress.review, progress.total), (1, 1, 4));
         assert_eq!(progress.failing, ["suspense_zero", "backup_age"]);
+        assert_eq!(attention(&progress, 2, 3), 8);
+        assert_eq!(attention(&progress, u32::MAX, 1), u32::MAX);
     }
 }

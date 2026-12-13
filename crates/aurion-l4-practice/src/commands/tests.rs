@@ -476,6 +476,7 @@ fn command_names_are_the_closed_list_of_s09() {
             "transfer_pricing",
             "save_transfer_pricing_policy",
             "transfer_pricing_test",
+            "client_status",
         ]
     );
     for name in CommandName::ALL {
@@ -587,6 +588,7 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::TransferPricing
                 | CommandName::SaveTransferPricingPolicy
                 | CommandName::TransferPricingTest
+                | CommandName::ClientStatus
                 | CommandName::ModelRegister
                 | CommandName::ReviewModel
                 | CommandName::Controls

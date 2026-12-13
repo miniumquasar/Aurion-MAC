@@ -223,7 +223,7 @@ const CLIENTS: Stage = {
   summary: "The client vaults on this computer",
   modules: [
     { id: "library", label: "Client library", views: [{ screen: "library", label: "Library", key: "J" }] },
-    { id: "practice_console", label: "Practice console", views: [], covers: "Close status, review queue and requests across every client." },
+    { id: "practice_console", label: "Practice console", views: [{ screen: "practice_console", label: "Practice console" }] },
   ],
 };
 

@@ -521,6 +521,8 @@ impl Commands {
                 | CommandName::AcceptRestore
                 | CommandName::SaveVaultSetting
                 | CommandName::ListVaults
+                | CommandName::LicenceStatus
+                | CommandName::EnterLicence
         )
     }
 
@@ -530,11 +532,8 @@ impl Commands {
         &mut self,
         request: &CommandRequest,
     ) -> Result<CommandOutcome, CommandError> {
-        let utc = self
-            .clock
-            .as_deref()
-            .ok_or(CommandError::ClockNotSet)?
-            .now();
+        let clock = self.clock.as_deref().ok_or(CommandError::ClockNotSet)?;
+        let (utc, today) = (clock.now(), clock.today().0.to_string());
         let command = request.command;
         let payload = &request.payload;
         let pre_session = matches!(
@@ -543,7 +542,16 @@ impl Commands {
                 | CommandName::OpenVault
                 | CommandName::RestoreVault
                 | CommandName::ListVaults
+                | CommandName::LicenceStatus
+                | CommandName::EnterLicence
         );
+        // Read-only books (H2) take no new vault and no setting; backup, restore and licence
+        // entry stay open.
+        if matches!(command, CommandName::CreateVault | CommandName::SaveVaultSetting)
+            && super::licence_read_only(self.app_data.as_deref(), &mut self.licence_cache, &today)?
+        {
+            return Err(other("LicenceReadOnly"));
+        }
         let session_id = if pre_session {
             None
         } else {
@@ -566,6 +574,20 @@ impl Commands {
             CommandName::ListVaults => {
                 let _: ListVaultsArgs = payload.read()?;
                 CommandOutcome::of(&self.list_vaults())
+            }
+            CommandName::LicenceStatus | CommandName::EnterLicence => {
+                let file = self
+                    .app_data
+                    .as_ref()
+                    .map(|dir| dir.join("licence.json"))
+                    .ok_or_else(|| other("LicenceStoreFailed"))?;
+                if command == CommandName::LicenceStatus {
+                    let _: crate::licensing::LicenceStatusArgs = payload.read()?;
+                    return CommandOutcome::of(&crate::licensing::status(&file, &today)?);
+                }
+                let args: crate::licensing::EnterLicenceArgs = payload.read()?;
+                self.licence_cache = None;
+                CommandOutcome::of(&crate::licensing::enter(&file, &args.text, &today)?)
             }
             CommandName::CloseVault => {
                 let _: CloseVaultArgs = payload.read()?;

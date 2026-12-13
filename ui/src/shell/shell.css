@@ -83,6 +83,16 @@
   font-weight: 600;
 }
 
+/* H2: the licence holder, or the read-only notice. */
+.topbar-licence {
+  overflow: hidden;
+  flex: none;
+  max-width: 240px;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .switcher-name {
   overflow: hidden;
   font-weight: 600;
@@ -124,6 +134,13 @@
 
 .icon-button[aria-pressed="true"] {
   color: var(--accent);
+}
+
+/* H1: the palette of this window. */
+.palette-select {
+  flex: none;
+  max-width: 160px;
+  height: 28px;
 }
 
 .avatar {

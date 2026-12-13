@@ -1577,3 +1577,45 @@ fn the_backup_age_setting_takes_whole_days_and_the_facts_read_it() {
         14
     );
 }
+
+// ---- H2: the licence ----------------------------------------------------------------------
+
+#[test]
+fn an_ended_licence_leaves_the_books_read_only_and_a_renewal_reopens_them() {
+    use crate::licensing::LicenceView;
+    use aurion_l0_platform::licence::{self, Licence, TEST_LICENCE_KEY};
+    // RFC 8032 section 7.1, TEST 1: the public secret of the development licence key.
+    const SECRET: [u8; 32] = [
+        0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c,
+        0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae,
+        0x7f, 0x60,
+    ];
+    let key = |serial: u32, start: &str| {
+        let start = licence::day_of(start).unwrap();
+        let held = Licence { serial, term_months: 12, issued: start, start, machine: [0; 5], holder: "Ledger & Co".to_owned() };
+        licence::write_key(&held.payload(TEST_LICENCE_KEY), &SECRET)
+    };
+    licence::trust_for_tests(TEST_LICENCE_KEY, aurion_l0_platform::crypto::TEST_PUBLIC_KEY);
+    let mut env = env();
+    let dir = with_app_data(&mut env);
+    let view = env.create("Test.aurion").session;
+    env.seed(&view);
+    let lock = |env: &mut Env| env.call::<Value>(Some(&view.session_id), CommandName::SetLockDate, json!({"date": "2029-12-31"}));
+    let enter = |env: &mut Env, text: String| -> LicenceView { env.call(None, CommandName::EnterLicence, json!({"text": text})).expect("enters") };
+
+    // The 2028 term and its grace have passed by 2030-01-01: no write, but reading and backup run.
+    let entered = enter(&mut env, key(1, "2028-01-01"));
+    assert_eq!((entered.state.as_str(), entered.holder.as_deref()), ("read_only", Some("Ledger & Co")));
+    assert_eq!(error_code(lock(&mut env)), "LicenceReadOnly");
+    let _ = env.trial_balance(&view);
+    let _ = backup(&mut env, &view);
+
+    // The renewal starts the day after; its own grace keeps the books open today.
+    assert_eq!(enter(&mut env, key(2, "2029-01-01")).state, "grace");
+    lock(&mut env).expect("writes again");
+    // A revocation file of the renewal's serial closes them again.
+    let revocation = licence::write_key(&licence::revocation_payload(TEST_LICENCE_KEY, &[2]), &SECRET);
+    assert_eq!(enter(&mut env, revocation).state, "read_only");
+    assert_eq!(error_code(lock(&mut env)), "LicenceReadOnly");
+    assert!(dir.join("licence.json").is_file());
+}

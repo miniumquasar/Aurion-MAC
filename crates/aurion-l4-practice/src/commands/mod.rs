@@ -199,6 +199,10 @@ pub enum CommandName {
     CheckVatHandoff,
     /// E2 to E4: the risk, incident and retention registers.
     ListRegisters,
+    /// G: the accountant's checklist page.
+    AccountantChecklist,
+    /// G: records a decision the books depend on.
+    RecordDecision,
     /// Creates or edits a tracking category or value as a new version (S12).
     SaveTracking,
     /// Lists the tracking categories with their values, newest version each (S12).
@@ -207,6 +211,10 @@ pub enum CommandName {
     ImportOpeningBalances,
     /// Lists the client vaults of the library; needs no session (S13).
     ListVaults,
+    /// The licence of this installation; needs no session (H2).
+    LicenceStatus,
+    /// Enters a licence key or a revocation file's text; needs no session (H2).
+    EnterLicence,
     /// Encrypts a file into the vault and links it to a draft or a document (S13).
     AttachFile,
     /// Verifies one attachment and writes its bytes to a file the person names (S13).
@@ -524,10 +532,14 @@ impl CommandName {
         CommandName::WriteVatHandoff,
         CommandName::CheckVatHandoff,
         CommandName::ListRegisters,
+        CommandName::AccountantChecklist,
+        CommandName::RecordDecision,
         CommandName::SaveTracking,
         CommandName::ListTracking,
         CommandName::ImportOpeningBalances,
         CommandName::ListVaults,
+        CommandName::LicenceStatus,
+        CommandName::EnterLicence,
         CommandName::AttachFile,
         CommandName::OpenAttachment,
         CommandName::ListAttachments,
@@ -725,10 +737,14 @@ impl CommandName {
             CommandName::WriteVatHandoff => "write_vat_handoff",
             CommandName::CheckVatHandoff => "check_vat_handoff",
             CommandName::ListRegisters => "list_registers",
+            CommandName::AccountantChecklist => "accountant_checklist",
+            CommandName::RecordDecision => "record_decision",
             CommandName::SaveTracking => "save_tracking",
             CommandName::ListTracking => "list_tracking",
             CommandName::ImportOpeningBalances => "import_opening_balances",
             CommandName::ListVaults => "list_vaults",
+            CommandName::LicenceStatus => "licence_status",
+            CommandName::EnterLicence => "enter_licence",
             CommandName::AttachFile => "attach_file",
             CommandName::OpenAttachment => "open_attachment",
             CommandName::ListAttachments => "list_attachments",
@@ -935,10 +951,14 @@ impl CommandName {
             | CommandName::WriteVatHandoff
             | CommandName::CheckVatHandoff
             | CommandName::ListRegisters
+            | CommandName::AccountantChecklist
+            | CommandName::RecordDecision
             | CommandName::SaveTracking
             | CommandName::ListTracking
             | CommandName::ImportOpeningBalances
             | CommandName::ListVaults
+            | CommandName::LicenceStatus
+            | CommandName::EnterLicence
             | CommandName::OpenAttachment
             | CommandName::CheckAttachments
             | CommandName::CleanUnreferencedBlobs
@@ -1339,6 +1359,28 @@ pub struct Commands {
     sweeper: Option<Box<dyn ProposalSweeper + Send>>,
     /// The act whose refresh failed after it committed; retried, alone, before the next command.
     sweep_pending: Option<CommandName>,
+    /// Whether the licence left the books read-only, and the day that was worked out for (H2).
+    licence_cache: Option<(String, bool)>,
+}
+
+/// Whether the licence has left the books read-only today (H2). A host with no application
+/// data folder holds no licence. Worked out once a day, and again after a licence is entered.
+pub(crate) fn licence_read_only(
+    app_data: Option<&std::path::Path>,
+    cache: &mut Option<(String, bool)>,
+    today: &str,
+) -> Result<bool, CommandError> {
+    let Some(dir) = app_data else {
+        return Ok(false);
+    };
+    if let Some((day, read_only)) = cache.as_ref()
+        && day == today
+    {
+        return Ok(*read_only);
+    }
+    let read_only = crate::licensing::read_only(&dir.join("licence.json"), today)?;
+    *cache = Some((today.to_owned(), read_only));
+    Ok(read_only)
 }
 
 impl fmt::Debug for Commands {
@@ -1499,6 +1541,15 @@ impl Commands {
             return Err(CommandError::Other("RestoreCopyReadOnly".to_owned()));
         }
         let clock = self.clock.as_deref().ok_or(CommandError::ClockNotSet)?;
+        // Once a licence's term and grace have passed, only reading and export run (H2); a
+        // licence never grants a role.
+        if session.is_some()
+            && !registered.spec.roles.contains(&Role::Viewer)
+            && !request.command.as_str().starts_with("export_")
+            && licence_read_only(self.app_data.as_deref(), &mut self.licence_cache, &clock.today().0.to_string())?
+        {
+            return Err(CommandError::Other("LicenceReadOnly".to_owned()));
+        }
         // A refresh that failed after an earlier act is retried first, alone; the act itself is
         // never repeated (AC14).
         if let (Some(pending), Some(sweeper), Some(session)) =
@@ -1579,7 +1630,7 @@ pub use self::handlers_s13::{
 };
 pub use self::handlers_s14::{
     AuditActorOption, AuditChainView, AuditLogView, AuditRowView, AuditTrailExportView,
-    BACKUP_MAX_AGE_DEFAULT_DAYS, BACKUP_MAX_AGE_KEY, CloseFacts, ExportAuditTrailArgs, ListRegistersArgs,
+    BACKUP_MAX_AGE_DEFAULT_DAYS, BACKUP_MAX_AGE_KEY, CloseFacts, ExportAuditTrailArgs, ListRegistersArgs, AccountantChecklistArgs,
     ListAuditEventsArgs, PAGE_ROWS, close_facts,
 };
 pub use self::vault::ListVaultsArgs;

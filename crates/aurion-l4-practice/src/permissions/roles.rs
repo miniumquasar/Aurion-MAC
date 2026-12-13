@@ -48,6 +48,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ReproduceDocument
         | C::ListTracking
         | C::ListVaults
+        | C::LicenceStatus
+        | C::EnterLicence
         | C::OpenAttachment
         | C::ListAttachments
         | C::CheckAttachments
@@ -196,7 +198,9 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::MarkBoardPackFinal
         | C::SaveSkill
         | C::SaveRecurringJournal
-        | C::ReopenReconciliation => REVIEWER_OR_OWNER,
+        | C::ReopenReconciliation
+        | C::AccountantChecklist
+        | C::RecordDecision => REVIEWER_OR_OWNER,
         // The Owner's acts.
         C::CreateFiscalYear
         | C::ExitCashScheme

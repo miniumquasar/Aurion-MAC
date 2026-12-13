@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 
 import type { Screen } from "../App";
 import { send } from "../channel";
+import type { LicenceView } from "../generated/LicenceView";
 import type { SessionView } from "../generated/SessionView";
 import { CommandBar } from "./CommandBar";
 import { Icon } from "./Icon";
 import type { Glyph } from "./Icon";
 import { entryOf, isBuilt } from "./nav";
 import type { Module, Place, Stage } from "./nav";
-import { COMMAND_KEY, OPTION_KEY, nextDensity, nextTheme, toggleModules, usePreferences } from "./platform";
+import { COMMAND_KEY, OPTION_KEY, PALETTES, choosePalette, nextDensity, nextTheme, toggleModules, usePreferences } from "./platform";
 
 // The chrome of the window: the stage rail, the module panel, the top bar
 // with the command bar, and the context bar that states the scope of every
@@ -30,7 +31,7 @@ type ShellProps = {
   children: ReactNode;
 };
 
-type Context = { lockDate: string | undefined; airGap: boolean | undefined };
+type Context = { lockDate: string | undefined; airGap: boolean | undefined; licence: LicenceView | undefined };
 
 const ROLE_WORDS: Record<SessionView["role"], string> = {
   owner: "Owner",
@@ -42,6 +43,20 @@ const ROLE_WORDS: Record<SessionView["role"], string> = {
 const THEME_ICON: Record<"system" | "light" | "dark", Glyph> = { system: "auto", light: "sun", dark: "moon" };
 const THEME_WORDS = { system: "Theme follows the system", light: "Light theme", dark: "Dark theme" };
 const DENSITY_WORDS = { comfortable: "Comfortable rows", compact: "Compact rows", dense: "Dense rows" };
+
+// The licence line of the title bar (H2): the holder, or why the books are read-only.
+function licenceWords(view: LicenceView | undefined): string | undefined {
+  if (view === undefined) {
+    return undefined;
+  }
+  if (view.state === "read_only") {
+    return "Licence ended: read-only";
+  }
+  if (view.state === "unlicensed") {
+    return "Unlicensed";
+  }
+  return view.holder === null ? undefined : `Licensed to ${view.holder}`;
+}
 
 // The last part of the vault's path, without its extension: the name a
 // person gave the client's file.
@@ -55,7 +70,7 @@ export function Shell(props: ShellProps) {
   const { stages, place, screen, onScreenPage, session, vaultPath, moves, onScreen, onModule, children } = props;
   const preferences = usePreferences();
   const [palette, setPalette] = useState(false);
-  const [context, setContext] = useState<Context>({ lockDate: undefined, airGap: undefined });
+  const [context, setContext] = useState<Context>({ lockDate: undefined, airGap: undefined, licence: undefined });
   const sessionId = session?.session_id;
 
   // Cmd or Ctrl with K opens the command bar from anywhere.
@@ -75,12 +90,14 @@ export function Shell(props: ShellProps) {
     let current = true;
     const load = async () => {
       const airGap = await send({ command: "air_gap_state", args: {} }, "air_gap");
+      const licence = await send({ command: "licence_status", args: {} }, "licence");
       const years =
         sessionId === undefined ? undefined : await send({ command: "list_fiscal_years", args: {} }, "fiscal_year_list");
       if (current) {
         setContext({
           airGap: airGap.ok ? airGap.value.on : undefined,
           lockDate: years !== undefined && years.ok ? years.value.lock_date : undefined,
+          licence: licence.ok ? licence.value : undefined,
         });
       }
     };
@@ -88,7 +105,7 @@ export function Shell(props: ShellProps) {
     return () => {
       current = false;
     };
-  }, [sessionId, moves]);
+  }, [sessionId, moves, screen]);
 
   const openStage = (stage: Stage) => {
     const module = entryOf(stage);
@@ -121,6 +138,7 @@ export function Shell(props: ShellProps) {
           <span className="switcher-name">{session === undefined ? "No client open" : name}</span>
           <Icon name="chevron" size="14" />
         </button>
+        {licenceWords(context.licence) !== undefined && <span className="topbar-licence">{licenceWords(context.licence)}</span>}
         <span className="topbar-space" data-tauri-drag-region />
         <button type="button" className="search" onClick={() => setPalette(true)} aria-keyshortcuts="Meta+K Control+K">
           <Icon name="search" />
@@ -142,6 +160,19 @@ export function Shell(props: ShellProps) {
           <Icon name="rows" />
           <span className="visually-hidden">{DENSITY_WORDS[preferences.density]}</span>
         </button>
+        <select
+          className="palette-select"
+          aria-label="Palette"
+          title="Palette"
+          value={preferences.palette}
+          onChange={(event) => choosePalette(event.target.value)}
+        >
+          {PALETTES.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
         <button type="button" className="icon-button" onClick={nextTheme} title={`${THEME_WORDS[preferences.theme]}. Press to change`}>
           <Icon name={THEME_ICON[preferences.theme]} />
           <span className="visually-hidden">{THEME_WORDS[preferences.theme]}</span>

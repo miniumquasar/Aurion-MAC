@@ -47,6 +47,12 @@ macro_rules! quarters {
     )*};
 }
 
+/// G: the accountant's checklist page.
+#[cfg(feature = "test-fixtures")]
+pub(super) fn accountant_checklist(actual: &mut Map<String, Value>) -> Result<(), String> {
+    fill(actual, crate::checklist_checks::accountant_checklist())
+}
+
 /// AC32: independent numbers (F2).
 #[cfg(feature = "test-fixtures")]
 pub(super) fn independent_numbers(actual: &mut Map<String, Value>) -> Result<(), String> {
@@ -85,5 +91,5 @@ macro_rules! needs_fixtures {
 #[cfg(not(feature = "test-fixtures"))]
 needs_fixtures!(
     tax_release, return_standard, return_cash, late_document, prepare_return, uk_01, uk_02, uk_03, uk_04,
-    uk_05, uk_01b, uk_handoff, practice_acceptance, practice_registers, independent_numbers
+    uk_05, uk_01b, uk_handoff, practice_acceptance, practice_registers, independent_numbers, accountant_checklist
 );

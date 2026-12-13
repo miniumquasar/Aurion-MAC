@@ -104,7 +104,7 @@ fn key(text: &str) -> Result<aurion_l1_ledger::posting::IdempotencyKey, String> 
 }
 
 /// The passphrase of each user a check adds.
-const REVIEWER_PASS: &str = "reviewer-pass-1";
+pub(crate) const REVIEWER_PASS: &str = "reviewer-pass-1";
 const PREPARER_PASS: &str = "preparer-pass-1";
 const VIEWER_PASS: &str = "viewer-pass-1";
 

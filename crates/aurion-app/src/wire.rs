@@ -26,6 +26,7 @@ use aurion_l5_review::close::{BuildChecklistArgs, Checklist, CloseMonthArgs, Mon
 use aurion_l5_review::proposal::Colour;
 use aurion_l4_practice::import_opening::OpeningImportResult;
 use aurion_l4_practice::library::VaultEntry;
+use aurion_l4_practice::licensing::{EnterLicenceArgs, LicenceView};
 use aurion_l1_ledger::chart::{self, Account, AccountId, AccountInput};
 use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId, ManualJournalDraftView};
 use aurion_l1_ledger::posting::{
@@ -57,7 +58,7 @@ use aurion_l4_practice::commands::{
     CommandName, CommandOutcome, CommandPayload, CommandRequest, DriftReportArgs, DriftReportView,
     DocumentTaxArgs, DocumentTaxView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,
     PackInfoArgs, PackInfoView, PackView, PinPackSetArgs, PinReceiptView, ReproduceView,
-    ReturnArgs, ReturnDraftView, WriteVatHandoffArgs, CheckVatHandoffArgs, VatHandoffView, ListRegistersArgs,
+    ReturnArgs, ReturnDraftView, WriteVatHandoffArgs, CheckVatHandoffArgs, VatHandoffView, ListRegistersArgs, AccountantChecklistArgs,
     RuleInForceArgs, RuleVersionListView, RuleVersionSetView, SelfcheckReport, SelfcheckRequest,
 };
 use aurion_l4_practice::permissions::SessionView;
@@ -256,6 +257,10 @@ pub enum CommandArgs {
     CheckVatHandoff(CheckVatHandoffArgs),
     /// E2 to E4: the practice registers.
     ListRegisters(ListRegistersArgs),
+    /// G: the accountant's checklist page.
+    AccountantChecklist(AccountantChecklistArgs),
+    /// G: records a decision.
+    RecordDecision(aurion_l4_practice::checklist::RecordDecisionArgs),
     /// Creates or changes a tracking category or value.
     SaveTracking(SaveTrackingRequest),
     /// Lists the tracking categories with their values.
@@ -264,6 +269,10 @@ pub enum CommandArgs {
     ImportOpeningBalances(ImportOpeningBalancesRequest),
     /// Lists the client vaults of the library; needs no session.
     ListVaults(NoArgsRequest),
+    /// The licence of this installation; needs no session.
+    LicenceStatus(NoArgsRequest),
+    /// Enters a licence key or a revocation file's text; needs no session.
+    EnterLicence(EnterLicenceArgs),
     /// Encrypts a file into the vault and links it to a draft or a document.
     AttachFile(AttachFileRequest),
     /// Verifies one attachment and writes its bytes to a new file.
@@ -639,6 +648,10 @@ pub enum CommandResult {
     VatHandoff(VatHandoffView),
     /// The answer of `list_registers`.
     Registers(aurion_l4_practice::registers::RegistersView),
+    /// The answer of `accountant_checklist`.
+    AccountantChecklist(aurion_l4_practice::checklist::AccountantChecklistView),
+    /// The answer of `record_decision`.
+    DecisionReceipt(aurion_l4_practice::checklist::DecisionReceipt),
     /// The answer of `list_tracking`.
     TrackingList(Vec<TrackingCategoryRecord>),
     /// The answer of `import_opening_balances`.
@@ -646,6 +659,7 @@ pub enum CommandResult {
     CashExit(aurion_l4_practice::commands::args::CashExitReceipt),
     /// The answer of `list_vaults`.
     VaultList(Vec<VaultEntry>),
+    Licence(LicenceView),
     /// The answer of `attach_file`.
     Attachment(AttachmentRecord),
     /// The answer of `list_attachments`.
@@ -2021,10 +2035,14 @@ impl CommandArgs {
             CommandArgs::WriteVatHandoff(_) => CommandName::WriteVatHandoff,
             CommandArgs::CheckVatHandoff(_) => CommandName::CheckVatHandoff,
             CommandArgs::ListRegisters(_) => CommandName::ListRegisters,
+            CommandArgs::AccountantChecklist(_) => CommandName::AccountantChecklist,
+            CommandArgs::RecordDecision(_) => CommandName::RecordDecision,
             CommandArgs::SaveTracking(_) => CommandName::SaveTracking,
             CommandArgs::ListTracking(_) => CommandName::ListTracking,
             CommandArgs::ImportOpeningBalances(_) => CommandName::ImportOpeningBalances,
             CommandArgs::ListVaults(_) => CommandName::ListVaults,
+            CommandArgs::LicenceStatus(_) => CommandName::LicenceStatus,
+            CommandArgs::EnterLicence(_) => CommandName::EnterLicence,
             CommandArgs::AttachFile(_) => CommandName::AttachFile,
             CommandArgs::OpenAttachment(_) => CommandName::OpenAttachment,
             CommandArgs::ListAttachments(_) => CommandName::ListAttachments,
@@ -2255,10 +2273,14 @@ impl CommandArgs {
             CommandArgs::WriteVatHandoff(request) => payload(&request)?,
             CommandArgs::CheckVatHandoff(request) => payload(&request)?,
             CommandArgs::ListRegisters(request) => payload(&request)?,
+            CommandArgs::AccountantChecklist(request) => payload(&request)?,
+            CommandArgs::RecordDecision(request) => payload(&request)?,
             CommandArgs::SaveTracking(request) => payload(&request.into_args()?)?,
             CommandArgs::ListTracking(request) => payload(&request.into_args())?,
             CommandArgs::ImportOpeningBalances(request) => payload(&request.into_args()?)?,
             CommandArgs::ListVaults(_) => payload(&aurion_l4_practice::commands::ListVaultsArgs {})?,
+            CommandArgs::LicenceStatus(_) => payload(&aurion_l4_practice::licensing::LicenceStatusArgs {})?,
+            CommandArgs::EnterLicence(args) => payload(&args)?,
             CommandArgs::AttachFile(request) => payload(&request.into_args()?)?,
             CommandArgs::OpenAttachment(request) => payload(&request.into_args()?)?,
             CommandArgs::ListAttachments(request) => payload(&request.into_args()?)?,
@@ -2580,6 +2602,8 @@ impl CommandResult {
                 CommandResult::VatHandoff(read::<VatHandoffView>(outcome)?)
             }
             CommandName::ListRegisters => CommandResult::Registers(read(outcome)?),
+            CommandName::AccountantChecklist => CommandResult::AccountantChecklist(read(outcome)?),
+            CommandName::RecordDecision => CommandResult::DecisionReceipt(read(outcome)?),
             CommandName::ReproduceDocument => {
                 CommandResult::ReproduceDocument(read::<ReproduceView>(outcome)?)
             }
@@ -2593,6 +2617,7 @@ impl CommandResult {
                 CommandResult::OpeningImport(read::<OpeningImportResult>(outcome)?.try_into()?)
             }
             CommandName::ListVaults => CommandResult::VaultList(read(outcome)?),
+            CommandName::LicenceStatus | CommandName::EnterLicence => CommandResult::Licence(read(outcome)?),
             CommandName::AttachFile => CommandResult::Attachment(
                 read::<aurion_l2_subledger::documents::AttachmentLink>(outcome)?.try_into()?,
             ),

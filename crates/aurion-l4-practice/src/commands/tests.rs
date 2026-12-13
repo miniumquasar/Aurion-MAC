@@ -367,10 +367,14 @@ fn command_names_are_the_closed_list_of_s09() {
             "write_vat_handoff",
             "check_vat_handoff",
             "list_registers",
+            "accountant_checklist",
+            "record_decision",
             "save_tracking",
             "list_tracking",
             "import_opening_balances",
             "list_vaults",
+            "licence_status",
+            "enter_licence",
             "attach_file",
             "open_attachment",
             "list_attachments",
@@ -659,6 +663,8 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
             CommandName::CreateVault | CommandName::OpenVault | CommandName::RestoreVault => {
                 "ShapeInvalid"
             }
+            // The licence lives in the application data folder, which this host has none of.
+            CommandName::LicenceStatus | CommandName::EnterLicence => "LicenceStoreFailed",
             _ => "NoSession",
         };
         assert_eq!(code(&response), expected, "{name}");

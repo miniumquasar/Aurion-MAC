@@ -8,11 +8,13 @@
 #![forbid(unsafe_code)]
 
 pub mod commands;
+pub mod checklist;
 pub mod engagement;
 pub mod registers;
 pub mod import;
 pub mod import_opening;
 pub mod library;
+pub mod licensing;
 pub mod permissions;
 
 #[cfg(test)]

@@ -41,6 +41,8 @@ import { PeriodsScreen } from "./PeriodsScreen";
 import { PostingListScreen } from "./PostingListScreen";
 import { PracticeConsoleScreen } from "./PracticeConsoleScreen";
 import { RegistersScreen } from "./RegistersScreen";
+import { AccountantChecklistScreen } from "./AccountantChecklistScreen";
+import { LicenceScreen } from "./LicenceScreen";
 import { IntegrationsScreen } from "./IntegrationsScreen";
 import { PricingScreen } from "./PricingScreen";
 import { ProposalsScreen } from "./ProposalsScreen";
@@ -164,6 +166,8 @@ export type Screen =
   | "library"
   | "practice_console"
   | "registers"
+  | "accountant_checklist"
+  | "licence"
   | "integrations"
   | "vault";
 
@@ -371,6 +375,7 @@ export function App() {
         <>
           <CreateVaultScreen active={on("create_vault")} titleId={titleId("create_vault")} />
           <OpenVaultScreen active={on("open_vault")} titleId={titleId("open_vault")} />
+          <LicenceScreen active={on("licence")} titleId={titleId("licence")} />
         </>
       ) : (
         // A new session remounts every ledger screen: none keeps what it
@@ -458,6 +463,7 @@ export function App() {
           <PeriodsScreen active={on("periods")} titleId={titleId("periods")} />
           <StatutoryScreen active={on("statutory")} titleId={titleId("statutory")} />
           <ReturnScreen active={on("return")} titleId={titleId("return")} />
+          <AccountantChecklistScreen active={on("accountant_checklist")} titleId={titleId("accountant_checklist")} onNavigate={show} />
           <SlicesScreen active={on("slices")} titleId={titleId("slices")} />
           <YearEndScreen active={on("year_end")} titleId={titleId("year_end")} />
           <CloseScreen active={on("close")} titleId={titleId("close")} />

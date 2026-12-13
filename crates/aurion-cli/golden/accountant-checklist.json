@@ -1,0 +1,56 @@
+{
+  "script": "accountant-checklist",
+  "note": "The accountant's checklist page (plan section 35, tranche G) on a UK vault, with synthetic data only.",
+  "before": {
+    "opening": "decide",
+    "lock_date": "decide",
+    "periods_finalised": "failed",
+    "vat_registration": "decide",
+    "handoff_reconciled": "passed",
+    "backup_age": "failed",
+    "engagement": "failed",
+    "critical_risks": "passed",
+    "incidents_contained": "passed",
+    "vat_rounding": "decide",
+    "box_conversion": "decide",
+    "cash_exit": "decide",
+    "locked_period_allocations": "decide"
+  },
+  "preparer_reads": "RedLine",
+  "preparer_decides": "RedLine",
+  "decision_through_plain_settings": "SettingUnknown",
+  "lock_set": "ok",
+  "unknown_choice": "DecisionInvalid",
+  "without_reason": "DecisionInvalid",
+  "rounding": {
+    "version": 1,
+    "engine_setting_written": true,
+    "affected_posted_documents": 1
+  },
+  "locked_without_password": "PassphraseRequired",
+  "locked_wrong_password": "PassphraseWrong",
+  "locked_with_password": 1,
+  "lock_date": "2030-01-31",
+  "after": {
+    "opening": "decide",
+    "lock_date": "passed",
+    "periods_finalised": "failed",
+    "vat_registration": "decide",
+    "handoff_reconciled": "passed",
+    "backup_age": "failed",
+    "engagement": "failed",
+    "critical_risks": "passed",
+    "incidents_contained": "passed",
+    "vat_rounding": "passed",
+    "box_conversion": "passed",
+    "cash_exit": "passed",
+    "locked_period_allocations": "passed"
+  },
+  "periods_detail": "Ended and not finalised: 2029-03, 2029-06, 2029-09, 2029-12.",
+  "decisions": [
+    ["vat_rounding", 1, "document_down", "Rita Reviewer", "document_down"],
+    ["box_conversion", 1, "whole_pounds_toward_zero", "Rita Reviewer", null],
+    ["cash_exit", 1, "guided_release_at_period_end", "Rita Reviewer", null],
+    ["locked_period_allocations", 1, "refuse", "Rita Reviewer", null]
+  ]
+}

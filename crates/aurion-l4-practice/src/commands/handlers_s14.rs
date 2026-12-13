@@ -377,8 +377,32 @@ fn list_registers(
     crate::registers::registers(session)
 }
 
+/// `accountant_checklist` (G): no arguments.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct AccountantChecklistArgs {}
+
+fn accountant_checklist(
+    session: &mut Session,
+    _arguments: AccountantChecklistArgs,
+    clock: &dyn Clock,
+) -> Result<crate::checklist::AccountantChecklistView, CommandError> {
+    crate::checklist::checklist(session, clock.today().0)
+}
+
+fn record_decision(
+    session: &mut Session,
+    arguments: crate::checklist::RecordDecisionArgs,
+    clock: &dyn Clock,
+) -> Result<crate::checklist::DecisionReceipt, CommandError> {
+    crate::checklist::record_decision(session, &arguments, clock.now())
+}
+
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add(commands, CommandName::ListRegisters, super::handlers::READERS, list_registers)?;
+    add(commands, CommandName::AccountantChecklist, &[Role::Reviewer, Role::Owner], accountant_checklist)?;
+    add(commands, CommandName::RecordDecision, &[Role::Reviewer, Role::Owner], record_decision)?;
     add(
         commands,
         CommandName::ExportAuditTrail,

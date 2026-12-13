@@ -90,6 +90,7 @@ pub const SCRIPTS: &[&str] = &[
     "practice-acceptance",
     "practice-registers",
     "independent-numbers",
+    "accountant-checklist",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -150,6 +151,7 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "practice-acceptance" => Some(compare(GOLDEN_PRACTICE_ACCEPTANCE, s11::practice_acceptance)),
         "practice-registers" => Some(compare(GOLDEN_PRACTICE_REGISTERS, s11::practice_registers)),
         "independent-numbers" => Some(compare(GOLDEN_INDEPENDENT_NUMBERS, s11::independent_numbers)),
+        "accountant-checklist" => Some(compare(GOLDEN_ACCOUNTANT_CHECKLIST, s11::accountant_checklist)),
         _ => None,
     }
 }
@@ -231,6 +233,7 @@ const GOLDEN_UK_HANDOFF: &str = include_str!("../golden/uk-handoff.json");
 const GOLDEN_PRACTICE_ACCEPTANCE: &str = include_str!("../golden/practice-acceptance.json");
 const GOLDEN_PRACTICE_REGISTERS: &str = include_str!("../golden/practice-registers.json");
 const GOLDEN_INDEPENDENT_NUMBERS: &str = include_str!("../golden/independent-numbers.json");
+const GOLDEN_ACCOUNTANT_CHECKLIST: &str = include_str!("../golden/accountant-checklist.json");
 const GOLDEN_S14_TRAIL: &str = include_str!("../golden/s14-trail-verify.json");
 const GOLDEN_CONFORMANCE_UK: &str = include_str!("../golden/conformance-uk.json");
 
@@ -1528,6 +1531,7 @@ mod tests {
                 "practice-acceptance",
                 "practice-registers",
                 "independent-numbers",
+                "accountant-checklist",
             ]
         );
     }

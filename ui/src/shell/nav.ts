@@ -131,6 +131,11 @@ const COMPLY: Stage = {
         { screen: "packs", label: "Packs and rates", key: "N" },
       ],
     },
+    {
+      id: "accountant_checklist",
+      label: "Accountant's checklist",
+      views: [{ screen: "accountant_checklist", label: "Checks and decisions" }],
+    },
     { id: "corporate_tax", label: "Corporate tax", views: [{ screen: "corporate_tax", label: "Tax computation" }] },
     { id: "transfer_pricing", label: "Transfer pricing", views: [{ screen: "transfer_pricing", label: "Policies and tests" }] },
     { id: "continuous_audit", label: "Continuous audit", views: [{ screen: "continuous_audit", label: "Continuous audit", key: "/" }] },
@@ -236,6 +241,7 @@ const CONTROL_OPEN: Module[] = [
   { id: "treatment_skills", label: "Treatment skills", views: [{ screen: "treatment_skills", label: "Treatment skills", key: "[" }] },
   { id: "audit_log", label: "Audit log", views: [{ screen: "audit_log", label: "Audit log", key: "\\" }] },
   { id: "integrations", label: "Integrations", views: [{ screen: "integrations", label: "File exchanges" }] },
+  { id: "licence", label: "Licence", views: [{ screen: "licence", label: "Licence" }] },
 ];
 
 const CONTROL: Stage = {
@@ -263,6 +269,7 @@ const CONTROL_CLOSED: Stage = {
     { id: "continuity", label: "Backup and restore", views: [{ screen: "vault", label: "Backup and restore", key: "9" }] },
     { id: "packs_closed", label: "Packs and rates", views: [{ screen: "packs", label: "Packs and rates", key: "N" }] },
     { id: "selfcheck", label: "Self-check", views: [{ screen: "selfcheck", label: "Self-check", key: "4" }] },
+    { id: "licence", label: "Licence", views: [{ screen: "licence", label: "Licence" }] },
   ],
 };
 

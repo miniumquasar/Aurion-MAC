@@ -80,11 +80,15 @@ fn pounds(pence: i64) -> String {
 
 /// Posts `rows` in a new vault and reads each account's January balance from the trial balance.
 pub(crate) fn post(rows: &[Row]) -> Result<BTreeMap<&'static str, i64>, String> {
-    post_timed(rows).map(|(balances, _)| balances)
+    post_timed(rows).map(|(balances, _, _)| balances)
 }
 
 /// [`post`], with the microseconds each journal took to save and post (F3).
-pub(crate) fn post_timed(rows: &[Row]) -> Result<(BTreeMap<&'static str, i64>, Vec<u128>), String> {
+/// The ledger balance per account, each post's microseconds, and the trial balance's milliseconds.
+type Timed = (BTreeMap<&'static str, i64>, Vec<u128>, u128);
+
+/// Also returns the milliseconds the month's trial balance took over the posted book.
+pub(crate) fn post_timed(rows: &[Row]) -> Result<Timed, String> {
     let mut lab = Lab::new(None)?;
     let mut micros = Vec::with_capacity(rows.len());
     for (index, row) in rows.iter().enumerate() {
@@ -94,6 +98,7 @@ pub(crate) fn post_timed(rows: &[Row]) -> Result<(BTreeMap<&'static str, i64>, V
             .map_err(|code| format!("row {index}: {code}"))?;
         micros.push(started.elapsed().as_micros());
     }
+    let report = std::time::Instant::now();
     let balance: TrialBalance = lab.send(
         CommandName::TrialBalance,
         &TrialBalanceArgs {
@@ -103,12 +108,13 @@ pub(crate) fn post_timed(rows: &[Row]) -> Result<(BTreeMap<&'static str, i64>, V
             }),
         },
     )?;
+    let report_ms = report.elapsed().as_millis();
     let mut actual = BTreeMap::new();
     for code in ACCOUNTS {
         let id = lab.account(code)?;
         actual.insert(code, balance.rows.iter().filter(|row| row.account_id == id).map(|row| row.balance.minor).sum());
     }
-    Ok((actual, micros))
+    Ok((actual, micros, report_ms))
 }
 
 /// Each account whose ledger balance differs from the expected one; withheld without expected values.

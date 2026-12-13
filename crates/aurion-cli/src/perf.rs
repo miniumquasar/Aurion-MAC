@@ -32,7 +32,7 @@ fn percentiles(micros: &mut [u128]) -> (u128, u128) {
 fn measure(rows: usize) -> Result<Value, String> {
     let data = generate(SEED, rows);
     let started = Instant::now();
-    let (actual, mut micros) = post_timed(&data)?;
+    let (actual, mut micros, report_ms) = post_timed(&data)?;
     let total_ms = started.elapsed().as_millis();
     let (p50, p95) = percentiles(&mut micros);
     let differences = compare(&expected(&data), &actual)?;
@@ -43,6 +43,8 @@ fn measure(rows: usize) -> Result<Value, String> {
         "p50_us": p50,
         "p95_us": p95,
         "total_ms": total_ms,
+        // One timed trial balance over the whole posted month; not a percentile.
+        "trial_balance_ms": report_ms,
     }))
 }
 

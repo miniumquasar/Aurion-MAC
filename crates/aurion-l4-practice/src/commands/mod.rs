@@ -406,6 +406,10 @@ pub enum CommandName {
     /// How tagged revenue moved from a base range to a current one: volume, mix, price, new,
     /// lost, no quantity and rounding.
     RevenueBridge,
+    /// Saves a peer benchmark data set as a new version.
+    SaveBenchmark,
+    /// A saved benchmark data set set against this book's ratios for a fiscal year.
+    Benchmarks,
 }
 
 impl CommandName {
@@ -589,6 +593,8 @@ impl CommandName {
         CommandName::RunSimulation,
         CommandName::PricingMargins,
         CommandName::RevenueBridge,
+        CommandName::SaveBenchmark,
+        CommandName::Benchmarks,
     ];
 
     /// The name as it is written on the channel.
@@ -772,6 +778,8 @@ impl CommandName {
             CommandName::RunSimulation => "run_simulation",
             CommandName::PricingMargins => "pricing_margins",
             CommandName::RevenueBridge => "revenue_bridge",
+            CommandName::SaveBenchmark => "save_benchmark",
+            CommandName::Benchmarks => "benchmarks",
         }
     }
 
@@ -961,6 +969,8 @@ impl CommandName {
             | CommandName::RunSimulation
             | CommandName::PricingMargins
             | CommandName::RevenueBridge
+            | CommandName::SaveBenchmark
+            | CommandName::Benchmarks
             | CommandName::ReproduceDocument => None,
         }
     }

@@ -25,7 +25,7 @@ const MAX_LIMIT_MINOR: i64 = 100_000_000_000_000;
 const MAX_RATE: u64 = 10_000;
 
 /// The ratios a covenant may test: the ids of L6 `ratios::DEFS`. Keep in step with L6.
-const COVENANT_RATIOS: [&str; 8] = [
+pub(super) const COVENANT_RATIOS: [&str; 8] = [
     "current_ratio",
     "quick_ratio",
     "cash_ratio",

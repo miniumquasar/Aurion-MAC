@@ -464,6 +464,10 @@ pub enum CommandArgs {
     PricingMargins(aurion_l6_readmodels::pricing::PricingArgs),
     /// How tagged revenue moved from a base range to a current one, step by step.
     RevenueBridge(aurion_l6_readmodels::bridges::BridgeArgs),
+    /// Saves a peer benchmark data set as a new version.
+    SaveBenchmark(aurion_l5_review::matcher::SaveBenchmarkArgs),
+    /// A saved benchmark data set set against this book's ratios for a fiscal year.
+    Benchmarks(aurion_l6_readmodels::benchmarks::BenchmarksArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -796,6 +800,10 @@ pub enum CommandResult {
     PricingMargins(Box<aurion_l6_readmodels::pricing::PricingView>),
     /// The answer of `revenue_bridge`.
     RevenueBridge(Box<aurion_l6_readmodels::bridges::BridgeView>),
+    /// The answer of `save_benchmark`.
+    BenchmarkSaved(Box<aurion_l5_review::matcher::BenchmarkRecord>),
+    /// The answer of `benchmarks`.
+    Benchmarks(Box<aurion_l6_readmodels::benchmarks::BenchmarksView>),
 }
 
 /// The five account types.
@@ -2070,6 +2078,8 @@ impl CommandArgs {
             CommandArgs::RunSimulation(_) => CommandName::RunSimulation,
             CommandArgs::PricingMargins(_) => CommandName::PricingMargins,
             CommandArgs::RevenueBridge(_) => CommandName::RevenueBridge,
+            CommandArgs::SaveBenchmark(_) => CommandName::SaveBenchmark,
+            CommandArgs::Benchmarks(_) => CommandName::Benchmarks,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2290,6 +2300,8 @@ impl CommandArgs {
             CommandArgs::RunSimulation(request) => payload(&request)?,
             CommandArgs::PricingMargins(request) => payload(&request)?,
             CommandArgs::RevenueBridge(request) => payload(&request)?,
+            CommandArgs::SaveBenchmark(request) => payload(&request)?,
+            CommandArgs::Benchmarks(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2630,6 +2642,8 @@ impl CommandResult {
             CommandName::RunSimulation => CommandResult::SimulationRun(Box::new(read(outcome)?)),
             CommandName::PricingMargins => CommandResult::PricingMargins(Box::new(read(outcome)?)),
             CommandName::RevenueBridge => CommandResult::RevenueBridge(Box::new(read(outcome)?)),
+            CommandName::SaveBenchmark => CommandResult::BenchmarkSaved(Box::new(read(outcome)?)),
+            CommandName::Benchmarks => CommandResult::Benchmarks(Box::new(read(outcome)?)),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

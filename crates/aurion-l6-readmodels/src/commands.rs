@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::activity::{ActivityStats, activity_statistics};
+use crate::benchmarks::{BenchmarksArgs, benchmarks};
 use crate::bridges::{BridgeArgs, revenue_bridge};
 use crate::cache::{self, CacheError, CacheStats, Table};
 use crate::command_centre::{CommandCentreArgs, command_centre};
@@ -255,13 +256,17 @@ impl CommandHandler for ChartHandler {
                 clock.today().0,
             )?);
         }
+        if self.name == CommandName::Benchmarks {
+            let arguments: BenchmarksArgs = payload.read()?;
+            return CommandOutcome::of(&benchmarks(session.connection(), &arguments)?);
+        }
         chart_and_compare(session, self.name, payload)
     }
 }
 
 /// Registers `compare_periods`, `chart_series` (S41), `cash_flow_statement`, `treasury_position`,
 /// `command_centre`, `spend_review`, `earnings_quality`, `valuation_range`, `unit_economics`,
-/// `mergers`, `pricing_margins` and `revenue_bridge`: offline, for every role.
+/// `mergers`, `pricing_margins`, `revenue_bridge` and `benchmarks`: offline, for every role.
 ///
 /// # Errors
 /// `DuplicateCommand` when one is already registered.
@@ -280,6 +285,7 @@ pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::Mergers,
         CommandName::PricingMargins,
         CommandName::RevenueBridge,
+        CommandName::Benchmarks,
     ] {
         let spec = CommandSpec {
             name,

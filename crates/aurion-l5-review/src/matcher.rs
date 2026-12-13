@@ -21,6 +21,7 @@ use ts_rs::TS;
 use crate::proposal::{Proposal, ProposalError, ProposalPayload};
 
 mod assets;
+mod benchmarks;
 mod board_pack;
 mod budgets;
 mod capital;
@@ -52,6 +53,10 @@ pub use self::assets::{
     AssetRegisterView, AssetScheduleRow, AssetView, DepreciationDue, DepreciationRunView,
     ListAssetsArgs, PrepareDepreciationArgs, SaveAssetArgs, list_assets, prepare_depreciation,
     register_assets, save_asset,
+};
+pub use self::benchmarks::{
+    BenchmarkRecord, BenchmarkRow, BenchmarkSet, SaveBenchmarkArgs, benchmark_version,
+    register_benchmarks, save_benchmark, stored_benchmarks,
 };
 pub use self::board_pack::{
     BoardCommentary, BoardPackArgs, BoardPackMonth, BoardPackStatus, BoardPackView, BoardSections,

@@ -471,6 +471,8 @@ fn command_names_are_the_closed_list_of_s09() {
             "run_simulation",
             "pricing_margins",
             "revenue_bridge",
+            "save_benchmark",
+            "benchmarks",
         ]
     );
     for name in CommandName::ALL {
@@ -577,6 +579,8 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::UnitEconomics
                 | CommandName::PricingMargins
                 | CommandName::RevenueBridge
+                | CommandName::SaveBenchmark
+                | CommandName::Benchmarks
                 | CommandName::ModelRegister
                 | CommandName::ReviewModel
                 | CommandName::Controls

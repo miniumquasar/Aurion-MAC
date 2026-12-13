@@ -152,7 +152,7 @@ const ANALYSE: Stage = {
     { id: "bridges", label: "Bridges", views: [{ screen: "bridges", label: "Revenue bridge" }] },
     { id: "earnings_quality", label: "Earnings quality", views: [{ screen: "earnings_quality", label: "Earnings quality", key: "F3" }] },
     { id: "unit_economics", label: "Unit economics", views: [{ screen: "unit_economics", label: "Unit economics" }] },
-    { id: "benchmarks", label: "Benchmarks", views: [], covers: "Comparison with a licensed peer data set." },
+    { id: "benchmarks", label: "Benchmarks", views: [{ screen: "benchmarks", label: "Peer comparison" }] },
     { id: "board_pack", label: "Board pack", views: [{ screen: "board_pack", label: "Board pack", key: "F5" }] },
   ],
 };

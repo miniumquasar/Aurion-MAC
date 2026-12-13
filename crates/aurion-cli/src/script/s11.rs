@@ -47,6 +47,12 @@ macro_rules! quarters {
     )*};
 }
 
+/// AC34, AC29 and E4: the practice registers (E2 to E4).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn practice_registers(actual: &mut Map<String, Value>) -> Result<(), String> {
+    fill(actual, crate::registers_checks::practice_registers())
+}
+
 /// AC27: practice acceptance (E1).
 #[cfg(feature = "test-fixtures")]
 pub(super) fn practice_acceptance(actual: &mut Map<String, Value>) -> Result<(), String> {
@@ -73,5 +79,5 @@ macro_rules! needs_fixtures {
 #[cfg(not(feature = "test-fixtures"))]
 needs_fixtures!(
     tax_release, return_standard, return_cash, late_document, prepare_return, uk_01, uk_02, uk_03, uk_04,
-    uk_05, uk_01b, uk_handoff, practice_acceptance
+    uk_05, uk_01b, uk_handoff, practice_acceptance, practice_registers
 );

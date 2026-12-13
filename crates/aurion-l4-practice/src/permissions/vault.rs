@@ -226,6 +226,9 @@ pub(crate) fn authenticate_vault(
 
 /// Whether `value` is in the stored form of `key` (D-179).
 fn setting_value_is_valid(key: &str, value: &str) -> Result<(), CommandError> {
+    if let Some(checked) = crate::registers::check(key, value) {
+        return checked;
+    }
     let invalid = || CommandError::Other("SettingInvalid".to_owned());
     match key {
         "aged_buckets" => {

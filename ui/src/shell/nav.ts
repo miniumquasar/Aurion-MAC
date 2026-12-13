@@ -224,6 +224,7 @@ const CLIENTS: Stage = {
   modules: [
     { id: "library", label: "Client library", views: [{ screen: "library", label: "Library", key: "J" }] },
     { id: "practice_console", label: "Practice console", views: [{ screen: "practice_console", label: "Practice console" }] },
+    { id: "registers", label: "Practice registers", views: [{ screen: "registers", label: "Registers" }] },
   ],
 };
 

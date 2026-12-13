@@ -1,0 +1,29 @@
+{
+  "script": "practice-registers",
+  "note": "Acceptance cases AC34 and AC29 and the E4 retention rule on a UK vault, with synthetic data only.",
+  "risk": {
+    "opened": "ok",
+    "open_critical_holds_return": "RiskUnresolved",
+    "closed_by_assignment_alone": "RiskCloseIncomplete",
+    "owner_named": "ok",
+    "owner_named_still_holds_return": "RiskUnresolved",
+    "closed_with_control_evidence_decision_scope": "ok",
+    "return_after_close": "ok"
+  },
+  "incident": {
+    "without_responsible": "SettingInvalid",
+    "recorded": "ok"
+  },
+  "retention": {
+    "hold_without_reason": "SettingInvalid",
+    "hold_recorded": "ok",
+    "removal_under_hold": "LegalHold",
+    "hold_released": "ok",
+    "removal_after_release": "ok"
+  },
+  "registers": {
+    "risks": [["r1", 3, "closed"]],
+    "incidents": [["i-2030-001", 1, true, true]],
+    "retention": [["attachments", 2, false]]
+  }
+}

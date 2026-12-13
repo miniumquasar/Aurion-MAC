@@ -51,6 +51,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::OpenAttachment
         | C::ListAttachments
         | C::CheckAttachments
+        | C::ListRegisters
         | C::BuildChecklist
         | C::ListQueue
         | C::ViewProposal

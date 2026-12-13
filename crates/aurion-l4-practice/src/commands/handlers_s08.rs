@@ -237,6 +237,7 @@ fn transition_statutory_period(
     }
     if arguments.to == StatutoryPeriodState::Finalised {
         crate::engagement::hold_finalise(session, arguments.statutory_period_id)?;
+        crate::registers::hold_risks(session, "tax_returns", clock.today().0)?;
     }
     let (ledger, actor) = session.parts();
     Ok(period::transition_statutory_period(

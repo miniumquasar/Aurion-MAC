@@ -26,6 +26,8 @@ pub mod uk_quarter_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod engagement_checks;
 #[cfg(feature = "test-fixtures")]
+pub mod registers_checks;
+#[cfg(feature = "test-fixtures")]
 pub mod s12_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod s14_checks;

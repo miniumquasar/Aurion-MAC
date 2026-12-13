@@ -9,6 +9,7 @@
 
 pub mod commands;
 pub mod engagement;
+pub mod registers;
 pub mod import;
 pub mod import_opening;
 pub mod library;

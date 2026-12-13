@@ -248,6 +248,7 @@ fn clean_unreferenced_blobs(
     _arguments: CleanBlobsArgs,
     clock: &dyn Clock,
 ) -> Result<BlobRemovalView, CommandError> {
+    crate::registers::hold_removal(session, "attachments")?;
     let (_, referenced, unreferenced) = check(session)?;
     let keep = session.vault().ok_or_else(|| other("NotAVault"))?;
     let done = vault_container::remove_blobs(keep, &referenced, &unreferenced).map_err(l0)?;

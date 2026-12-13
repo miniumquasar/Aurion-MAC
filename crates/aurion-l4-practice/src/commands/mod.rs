@@ -195,6 +195,8 @@ pub enum CommandName {
     WriteVatHandoff,
     /// AC24: checks the file a filing product gave back.
     CheckVatHandoff,
+    /// E2 to E4: the risk, incident and retention registers.
+    ListRegisters,
     /// Creates or edits a tracking category or value as a new version (S12).
     SaveTracking,
     /// Lists the tracking categories with their values, newest version each (S12).
@@ -519,6 +521,7 @@ impl CommandName {
         CommandName::PrepareReturn,
         CommandName::WriteVatHandoff,
         CommandName::CheckVatHandoff,
+        CommandName::ListRegisters,
         CommandName::SaveTracking,
         CommandName::ListTracking,
         CommandName::ImportOpeningBalances,
@@ -719,6 +722,7 @@ impl CommandName {
             CommandName::PrepareReturn => "prepare_return",
             CommandName::WriteVatHandoff => "write_vat_handoff",
             CommandName::CheckVatHandoff => "check_vat_handoff",
+            CommandName::ListRegisters => "list_registers",
             CommandName::SaveTracking => "save_tracking",
             CommandName::ListTracking => "list_tracking",
             CommandName::ImportOpeningBalances => "import_opening_balances",
@@ -928,6 +932,7 @@ impl CommandName {
             | CommandName::PrepareReturn
             | CommandName::WriteVatHandoff
             | CommandName::CheckVatHandoff
+            | CommandName::ListRegisters
             | CommandName::SaveTracking
             | CommandName::ListTracking
             | CommandName::ImportOpeningBalances
@@ -1566,7 +1571,7 @@ pub use self::handlers_s13::{
 };
 pub use self::handlers_s14::{
     AuditActorOption, AuditChainView, AuditLogView, AuditRowView, AuditTrailExportView,
-    BACKUP_MAX_AGE_DEFAULT_DAYS, BACKUP_MAX_AGE_KEY, CloseFacts, ExportAuditTrailArgs,
+    BACKUP_MAX_AGE_DEFAULT_DAYS, BACKUP_MAX_AGE_KEY, CloseFacts, ExportAuditTrailArgs, ListRegistersArgs,
     ListAuditEventsArgs, PAGE_ROWS, close_facts,
 };
 pub use self::vault::ListVaultsArgs;

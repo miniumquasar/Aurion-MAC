@@ -363,7 +363,22 @@ fn list_audit_events(
 }
 
 /// Registers the handlers of S14 that L4 owns.
+/// `list_registers` (E2 to E4): no arguments.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ListRegistersArgs {}
+
+fn list_registers(
+    session: &mut Session,
+    _arguments: ListRegistersArgs,
+    _clock: &dyn Clock,
+) -> Result<crate::registers::RegistersView, CommandError> {
+    crate::registers::registers(session)
+}
+
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
+    add(commands, CommandName::ListRegisters, super::handlers::READERS, list_registers)?;
     add(
         commands,
         CommandName::ExportAuditTrail,

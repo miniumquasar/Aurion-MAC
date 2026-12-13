@@ -40,6 +40,7 @@ import { PayablesScreen } from "./PayablesScreen";
 import { PeriodsScreen } from "./PeriodsScreen";
 import { PostingListScreen } from "./PostingListScreen";
 import { PracticeConsoleScreen } from "./PracticeConsoleScreen";
+import { RegistersScreen } from "./RegistersScreen";
 import { IntegrationsScreen } from "./IntegrationsScreen";
 import { PricingScreen } from "./PricingScreen";
 import { ProposalsScreen } from "./ProposalsScreen";
@@ -162,6 +163,7 @@ export type Screen =
   | "packs"
   | "library"
   | "practice_console"
+  | "registers"
   | "integrations"
   | "vault";
 
@@ -475,6 +477,7 @@ export function App() {
       <PacksScreen key={`packs-${sessionId ?? "no-vault"}`} active={on("packs")} titleId={titleId("packs")} />
       <LibraryScreen active={on("library")} titleId={titleId("library")} onNavigate={show} choice={libraryChoice} />
       <PracticeConsoleScreen active={on("practice_console")} titleId={titleId("practice_console")} onChoose={chooseClient} />
+      <RegistersScreen active={on("registers")} titleId={titleId("registers")} />
       <IntegrationsScreen active={on("integrations")} titleId={titleId("integrations")} onNavigate={show} />
       <VaultScreen active={on("vault")} titleId={titleId("vault")} onNavigate={show} />
       <SelfcheckScreen active={on("selfcheck")} titleId={titleId("selfcheck")} />

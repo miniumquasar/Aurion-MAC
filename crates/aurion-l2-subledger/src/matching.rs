@@ -84,6 +84,10 @@ pub struct ImportBatchResult {
     /// The rows that could not be read (filled by L4).
     #[serde(default)]
     pub errors: Vec<RowError>,
+    /// What the file was checked against: each difference from the declared row count and
+    /// totals, or a note that completeness is unverified (AC15; filled by L4).
+    #[serde(default)]
+    pub controls: Vec<String>,
 }
 
 /// Which statement lines a listing returns.
@@ -398,6 +402,7 @@ pub fn preview_statement_lines(
         new: u64::try_from(fresh.len()).map_err(|_| LedgerError::ShapeInvalid)?,
         duplicates,
         errors: Vec::new(),
+        controls: Vec::new(),
     })
 }
 
@@ -421,6 +426,7 @@ pub fn store_statement_lines_in(
             new: 0,
             duplicates,
             errors: Vec::new(),
+            controls: Vec::new(),
         });
     }
     let new = u64::try_from(fresh.len()).map_err(|_| LedgerError::ShapeInvalid)?;
@@ -454,6 +460,7 @@ pub fn store_statement_lines_in(
         new,
         duplicates,
         errors: Vec::new(),
+        controls: Vec::new(),
     })
 }
 

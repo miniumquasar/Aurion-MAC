@@ -594,6 +594,7 @@ pub(super) fn s12_batch_coding_200(actual: &mut Map<String, Value>) -> Result<()
                 mapping: bank_mapping(),
                 bank_account: bank,
                 mode: ImportMode::Commit,
+                declared: None,
             },
         },
     )?;

@@ -571,14 +571,14 @@ pub fn build_return_draft(
             *routed.entry(origin.end.to_string()).or_default() += sign * fact.tax;
         }
     }
-    let scale = 10_i64.pow(u32::from(book.base_currency.exponent()));
     for (origin_end, net) in routed {
-        let digits = usize::from(book.base_currency.exponent());
-        let sign = if net < 0 { "-" } else { "" };
-        let (whole, part) = ((net / scale).abs(), (net % scale).abs());
-        let amount = if digits == 0 { whole.to_string() } else { format!("{whole}.{part:0digits$}") };
+        let amount = aurion_l2_subledger::documents::money_text(aurion_money::Money {
+            minor: net,
+            currency: book.base_currency,
+        })
+        .text;
         notes.push(format!(
-            "Unresolved: net VAT of {sign}{amount} from the period ending {origin_end} is in this \
+            "Unresolved: net VAT of {amount} from the period ending {origin_end} is in this \
              return. A person decides how it is corrected and records that decision; AURION \
              gives no correction advice (AC25)."
         ));

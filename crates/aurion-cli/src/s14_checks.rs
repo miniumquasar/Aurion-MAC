@@ -130,6 +130,7 @@ pub(crate) fn toy_month_close_with(
                 mapping: bank_mapping(),
                 bank_account: bank,
                 mode: ImportMode::Commit,
+                declared: None,
             },
         },
     )?;

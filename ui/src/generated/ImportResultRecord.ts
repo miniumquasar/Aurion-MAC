@@ -20,4 +20,8 @@ duplicates: number,
 /**
  * The rows that could not be read.
  */
-errors: Array<RowErrorRecord>, };
+errors: Array<RowErrorRecord>, 
+/**
+ * What the file was checked against, or that completeness is unverified (AC15).
+ */
+controls: Array<string>, };

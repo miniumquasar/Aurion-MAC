@@ -40,6 +40,9 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
   const [sign, setSign] = useState<SignKind>("positive_is_money_in");
   const [moneyIn, setMoneyIn] = useState("3");
   const [moneyOut, setMoneyOut] = useState("4");
+  const [declaredRows, setDeclaredRows] = useState("");
+  const [declaredIn, setDeclaredIn] = useState("");
+  const [declaredOut, setDeclaredOut] = useState("");
   const [result, setResult] = useState<ImportResultRecord | undefined>(undefined);
   const [resultMode, setResultMode] = useState<ImportModeKind>("preview");
   const [lines, setLines] = useState<BankLineRecord[]>([]);
@@ -96,7 +99,9 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
       dateColumn.trim() === "" ||
       descriptionColumn.trim() === "" ||
       (amountKind === "signed" ? amountColumn.trim() === "" : moneyIn.trim() === "" || moneyOut.trim() === "");
-    if (missing || bankId === "" || path.trim() === "") {
+    const declaring = [declaredRows, declaredIn, declaredOut].some((value) => value.trim() !== "");
+    const declaredMissing = declaring && [declaredRows, declaredIn, declaredOut].some((value) => value.trim() === "");
+    if (missing || declaredMissing || bankId === "" || path.trim() === "") {
       setNotice({ kind: "refused", code: "FieldsMissing" });
       return;
     }
@@ -110,6 +115,7 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
             file_path: path.trim(),
             bank_account: bankId,
             mode,
+            declared: declaring ? { rows: declaredRows, money_in: declaredIn, money_out: declaredOut } : undefined,
             mapping: {
               has_header: hasHeader,
               date_column: dateColumn.trim(),
@@ -185,7 +191,8 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
       </header>
       <p className="summary">
         Reads a bank CSV file under the columns you name. Columns count from 1. Preview shows what would be stored and
-        every row it cannot read; Import stores the new lines. A line already stored is skipped, so importing the same file
+        every row it cannot read; Import stores the new lines. Give the statement's row count and totals to check the file
+        is complete; Import is refused while they differ, and without them completeness is reported as unverified. A line already stored is skipped, so importing the same file
         again changes nothing. A stored line is never edited.
       </p>
       <Notices notice={notice} />
@@ -210,6 +217,11 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
           </dd>
         </div>
       </dl>
+      {result?.controls.map((line) => (
+        <p key={line} className="summary">
+          {line}
+        </p>
+      ))}
 
       <div className="workbench">
         <section className="pane" aria-labelledby="stored-lines-title">
@@ -344,6 +356,18 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
               </label>
             </>
           )}
+          <label>
+            Rows on the statement (optional)
+            <input value={declaredRows} onChange={(event) => setDeclaredRows(event.target.value)} inputMode="numeric" autoComplete="off" />
+          </label>
+          <label>
+            Statement money in (optional)
+            <input value={declaredIn} onChange={(event) => setDeclaredIn(event.target.value)} inputMode="decimal" autoComplete="off" />
+          </label>
+          <label>
+            Statement money out (optional)
+            <input value={declaredOut} onChange={(event) => setDeclaredOut(event.target.value)} inputMode="decimal" autoComplete="off" />
+          </label>
           <label>
             Decimal mark
             <select value={decimal} onChange={(event) => setDecimal(event.target.value as DecimalSeparatorKind)}>

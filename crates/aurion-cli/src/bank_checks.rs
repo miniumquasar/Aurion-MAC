@@ -195,6 +195,7 @@ impl Banking {
             mapping: Self::mapping(),
             bank_account: self.bench.account("1000")?,
             mode,
+            declared: None,
         };
         let utc = self.bench.tick()?;
         import_bank_csv(self.bench.session()?, &request, utc)

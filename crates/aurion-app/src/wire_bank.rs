@@ -24,7 +24,7 @@ use aurion_l4_practice::commands::args::{
     UnmatchArgs,
 };
 use aurion_l4_practice::import::{
-    AmountColumns, BankCsvImport, CsvMapping, DateFormat, DecimalSeparator, ImportMode,
+    AmountColumns, BankCsvImport, CsvMapping, DateFormat, DecimalSeparator, DeclaredControls, ImportMode,
     SignConvention,
 };
 use aurion_money::MoneyText;
@@ -204,6 +204,24 @@ pub struct ImportBankCsvRequest {
     pub bank_account: String,
     /// Preview or Commit.
     pub mode: ImportModeKind,
+    /// Control totals from a source independent of the file; absent, completeness is
+    /// reported as unverified (AC15).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub declared: Option<DeclaredControlsRequest>,
+}
+
+/// Control totals from a source independent of the file (AC15).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct DeclaredControlsRequest {
+    /// How many rows the source lists, as text.
+    pub rows: String,
+    /// The total of money in, a positive decimal text.
+    pub money_in: String,
+    /// The total of money out, a positive decimal text.
+    pub money_out: String,
 }
 
 impl ImportBankCsvRequest {
@@ -215,6 +233,16 @@ impl ImportBankCsvRequest {
                 mapping: self.mapping.into_mapping()?,
                 bank_account: parse::<AccountId>(&self.bank_account)?,
                 mode: by_name::<_, ImportMode>(&self.mode)?,
+                declared: self
+                    .declared
+                    .map(|declared| {
+                        Ok::<_, CommandFailure>(DeclaredControls {
+                            rows: declared.rows.trim().parse().map_err(|_| failure())?,
+                            money_in: declared.money_in.trim().to_owned(),
+                            money_out: declared.money_out.trim().to_owned(),
+                        })
+                    })
+                    .transpose()?,
             },
         })
     }
@@ -244,6 +272,8 @@ pub struct ImportResultRecord {
     pub duplicates: u32,
     /// The rows that could not be read.
     pub errors: Vec<RowErrorRecord>,
+    /// What the file was checked against, or that completeness is unverified (AC15).
+    pub controls: Vec<String>,
 }
 
 impl TryFrom<ImportBatchResult> for ImportResultRecord {
@@ -264,6 +294,7 @@ impl TryFrom<ImportBatchResult> for ImportResultRecord {
                     })
                 })
                 .collect::<Result<Vec<_>, CommandFailure>>()?,
+            controls: result.controls,
         })
     }
 }

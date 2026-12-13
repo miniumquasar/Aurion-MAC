@@ -16,7 +16,7 @@ use aurion_l1_ledger::{Date, UtcTimestamp};
 use aurion_l2_subledger::matching::{
     self, ImportBatchResult, RowError, StatementLineBatch, StatementLineInput,
 };
-use aurion_money::MoneyText;
+use aurion_money::{CurrencyCode, Money, MoneyText};
 use serde::{Deserialize, Serialize};
 
 use crate::commands::CommandError;
@@ -118,6 +118,77 @@ pub struct BankCsvImport {
     pub bank_account: AccountId,
     /// Preview or Commit.
     pub mode: ImportMode,
+    /// Control totals from a source independent of the file; absent, completeness is
+    /// reported as unverified (AC15).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declared: Option<DeclaredControls>,
+}
+
+/// Control totals from a source independent of the file, such as the statement page (AC15):
+/// the row count, and the money in and the money out as positive decimal texts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeclaredControls {
+    /// How many rows the source lists.
+    pub rows: u64,
+    /// The total of money in.
+    pub money_in: String,
+    /// The total of money out.
+    pub money_out: String,
+}
+
+/// What the read lines are checked against (AC15): each difference from the declared
+/// controls, or a note that completeness is unverified when none were declared. The flag says
+/// whether a declared control differs.
+fn controls(
+    lines: &[StatementLineInput],
+    declared: Option<&DeclaredControls>,
+    currency: CurrencyCode,
+) -> Result<(Vec<String>, bool), CommandError> {
+    let Some(declared) = declared else {
+        return Ok((
+            vec!["Completeness unverified: no row count or totals from an independent source were declared.".to_owned()],
+            false,
+        ));
+    };
+    let minor = |text: &str| {
+        aurion_money::parse(&MoneyText {
+            text: text.to_owned(),
+            currency: currency.alpha3().to_owned(),
+        })
+        .map(|money| money.minor)
+        .map_err(|_| other("AmountUnparseable"))
+    };
+    let text = |minor: i64| aurion_l2_subledger::documents::money_text(Money { minor, currency }).text;
+    let (mut money_in, mut money_out) = (0_i64, 0_i64);
+    for line in lines {
+        let amount = minor(&line.amount.text)?;
+        if amount > 0 {
+            money_in += amount;
+        } else {
+            money_out -= amount;
+        }
+    }
+    let rows = u64::try_from(lines.len()).unwrap_or(u64::MAX);
+    let mut findings = Vec::new();
+    if rows != declared.rows {
+        findings.push(format!("Declared {} rows; the file has {rows}.", declared.rows));
+    }
+    for (way, declared_text, found) in [("in", &declared.money_in, money_in), ("out", &declared.money_out, money_out)] {
+        let expected = minor(declared_text)?;
+        if expected != found {
+            findings.push(format!("Declared {} money {way}; the file has {}.", text(expected), text(found)));
+        }
+    }
+    let differs = !findings.is_empty();
+    if !differs {
+        findings.push(format!(
+            "Complete against the declared controls: {rows} rows, {} in, {} out.",
+            text(money_in),
+            text(money_out)
+        ));
+    }
+    Ok((findings, differs))
 }
 
 pub(crate) fn other(code: &str) -> CommandError {
@@ -368,18 +439,20 @@ pub fn import_bank_csv(
 ) -> Result<ImportBatchResult, CommandError> {
     let bytes = std::fs::read(&request.file_path).map_err(|_| other("CsvUnreadable"))?;
     let text = String::from_utf8(bytes).map_err(|_| other("CsvUnreadable"))?;
-    let currency = chart::book(session.connection())?
-        .base_currency
-        .alpha3()
-        .to_owned();
-    let (lines, errors) = read_rows(&text, &request.mapping, &currency)?;
+    let base = chart::book(session.connection())?.base_currency;
+    let (lines, errors) = read_rows(&text, &request.mapping, base.alpha3())?;
     if !errors.is_empty() {
         return Ok(ImportBatchResult {
             batch_id: None,
             new: 0,
             duplicates: 0,
             errors,
+            controls: Vec::new(),
         });
+    }
+    let (findings, differs) = controls(&lines, request.declared.as_ref(), base)?;
+    if differs && request.mode == ImportMode::Commit {
+        return Err(other("ControlTotalsDiffer"));
     }
     let source = Path::new(&request.file_path)
         .file_name()
@@ -389,16 +462,15 @@ pub fn import_bank_csv(
         source,
         lines,
     };
-    match request.mode {
-        ImportMode::Preview => Ok(matching::preview_statement_lines(
-            session.connection(),
-            &batch,
-        )?),
+    let mut result = match request.mode {
+        ImportMode::Preview => matching::preview_statement_lines(session.connection(), &batch)?,
         ImportMode::Commit => {
             let (ledger, actor) = session.parts();
-            Ok(matching::store_statement_lines(ledger, &batch, actor, utc)?)
+            matching::store_statement_lines(ledger, &batch, actor, utc)?
         }
-    }
+    };
+    result.controls = findings;
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -465,6 +537,32 @@ mod tests {
             read_rows(text, &same, "GBP").expect_err("clash").code(),
             "MappingInvalid"
         );
+    }
+
+    /// AC15: five rows that keep the closing balance cannot prove a seven-row statement complete.
+    #[test]
+    fn ac15_declared_controls_are_compared_or_completeness_is_unverified() {
+        let five = "Date,Description,Amount,Ref\n2030-07-05,B1,1080.00,\n2030-07-10,B2,300.00,\n\
+                    2030-07-11,B3,300.00,\n2030-07-20,B4,-480.00,\n2030-07-25,B5,-24.00,\n";
+        let (lines, _) = read_rows(five, &mapping(), "GBP").expect("reads");
+        let gbp = aurion_money::currency("GBP").expect("GBP");
+        let declared = DeclaredControls {
+            rows: 7,
+            money_in: "1770.00".to_owned(),
+            money_out: "594.00".to_owned(),
+        };
+        let (findings, differs) = controls(&lines, Some(&declared), gbp).expect("checks");
+        assert!(differs);
+        assert_eq!(
+            findings,
+            vec![
+                "Declared 7 rows; the file has 5.",
+                "Declared 1770.00 money in; the file has 1680.00.",
+                "Declared 594.00 money out; the file has 504.00.",
+            ]
+        );
+        let (unverified, differs) = controls(&lines, None, gbp).expect("checks");
+        assert!(!differs && unverified[0].starts_with("Completeness unverified"));
     }
 
     #[test]

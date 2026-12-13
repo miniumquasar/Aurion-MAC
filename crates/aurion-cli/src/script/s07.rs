@@ -220,6 +220,7 @@ impl Run {
                     mapping: Self::mapping(),
                     bank_account: bank,
                     mode,
+                    declared: None,
                 },
             },
         )?;

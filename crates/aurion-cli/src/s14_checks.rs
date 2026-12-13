@@ -109,6 +109,7 @@ pub(crate) fn toy_month_close_with(
     after_import: &mut AfterImport<'_>,
 ) -> Result<Value, String> {
     let mut uk = module_two_lab()?;
+    uk.lab.engage()?;
     uk.lab.at("2030-04-02T09:00:00Z")?;
 
     // March 2030: a sale on credit (net 1,000.00), and two bank lines imported and coded.

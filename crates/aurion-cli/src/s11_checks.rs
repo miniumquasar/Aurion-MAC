@@ -330,6 +330,7 @@ pub fn return_cash() -> Result<Value, String> {
 /// `s11-late-document`.
 pub fn late_document() -> Result<Value, String> {
     let mut uk = cash_lab()?;
+    uk.lab.engage()?;
     let invoice = sale(&mut uk, "2030-02-01", "1000.00")?;
     let received = receipt(&mut uk, "2030-02-10", "780.00")?;
     let first = period_of(&mut uk, "2030-02-15")?;
@@ -380,6 +381,7 @@ fn state_of(uk: &mut UkLab, day: &str) -> Result<String, String> {
 /// `s11-prepare-return`.
 pub fn prepare_return() -> Result<Value, String> {
     let mut uk = module_two_lab()?;
+    uk.lab.engage()?;
     sale(&mut uk, "2030-02-01", "1000.00")?;
     let period = period_of(&mut uk, "2030-02-15")?;
     let args = ReturnArgs {

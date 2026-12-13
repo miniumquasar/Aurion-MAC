@@ -87,6 +87,7 @@ pub const SCRIPTS: &[&str] = &[
     "uk-05",
     "uk-01b",
     "uk-handoff",
+    "practice-acceptance",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -144,6 +145,7 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "uk-05" => Some(compare(GOLDEN_UK_05, s11::uk_05)),
         "uk-01b" => Some(compare(GOLDEN_UK_01B, s11::uk_01b)),
         "uk-handoff" => Some(compare(GOLDEN_UK_HANDOFF, s11::uk_handoff)),
+        "practice-acceptance" => Some(compare(GOLDEN_PRACTICE_ACCEPTANCE, s11::practice_acceptance)),
         _ => None,
     }
 }
@@ -222,6 +224,7 @@ const GOLDEN_UK_04: &str = include_str!("../golden/uk-04.json");
 const GOLDEN_UK_05: &str = include_str!("../golden/uk-05.json");
 const GOLDEN_UK_01B: &str = include_str!("../golden/uk-01b.json");
 const GOLDEN_UK_HANDOFF: &str = include_str!("../golden/uk-handoff.json");
+const GOLDEN_PRACTICE_ACCEPTANCE: &str = include_str!("../golden/practice-acceptance.json");
 const GOLDEN_S14_TRAIL: &str = include_str!("../golden/s14-trail-verify.json");
 const GOLDEN_CONFORMANCE_UK: &str = include_str!("../golden/conformance-uk.json");
 
@@ -1516,6 +1519,7 @@ mod tests {
                 "uk-05",
                 "uk-01b",
                 "uk-handoff",
+                "practice-acceptance",
             ]
         );
     }

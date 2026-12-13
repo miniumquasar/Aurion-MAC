@@ -890,6 +890,7 @@ fn prepare_return(
     _config: &PackConfig,
 ) -> Result<ReturnDraftView, CommandError> {
     let session = session.ok_or(CommandError::NoSession)?;
+    crate::engagement::hold(session, "tax_returns")?;
     let selector = period_selector(&arguments.statutory_period_id)?;
     let determiner = super::cartridge_tax::pinned_for(session)?;
     let currency = aurion_l1_ledger::chart::book(session.connection())?.base_currency;

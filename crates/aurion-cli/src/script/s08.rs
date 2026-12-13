@@ -351,6 +351,10 @@ pub(super) fn s08_toy_year(actual: &mut Map<String, Value>) -> Result<(), String
             end: date("2030-03-31")?,
         },
     )?;
+    let _: MasterDataReceipt = run.send(
+        CommandName::SaveVaultSetting,
+        &crate::period_checks::engagement_setting(crate::period_checks::TEST_ENGAGEMENT),
+    )?;
     let state: StatutoryPeriodState = run.send(
         CommandName::TransitionStatutoryPeriod,
         &TransitionStatutoryPeriodArgs {

@@ -27,6 +27,13 @@ export function UsersScreen({ active, titleId }: ScreenProps) {
   const [ownerPassphrase, setOwnerPassphrase] = useState("");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [authority, setAuthority] = useState("");
+  const [work, setWork] = useState<string[]>(["bookkeeping", "tax_returns"]);
+  const [conflict, setConflict] = useState("none");
+  const [disposition, setDisposition] = useState("");
+  const [twoPerson, setTwoPerson] = useState(false);
+  const [reviewer, setReviewer] = useState("");
+  const [alternative, setAlternative] = useState("");
   const inFlight = useRef(false);
 
   const reload = useCallback(async () => {
@@ -54,6 +61,25 @@ export function UsersScreen({ active, titleId }: ScreenProps) {
     } finally {
       inFlight.current = false;
     }
+  };
+
+  // E1 (AC27): the engagement, saved as a new version of the vault setting `engagement`.
+  const engage = (event: FormEvent) => {
+    event.preventDefault();
+    void once(async () => {
+      const optional = (text: string) => (text.trim() === "" ? undefined : text.trim());
+      const value = JSON.stringify({
+        client_authority: authority.trim(),
+        permitted_work: work,
+        conflict,
+        conflict_disposition: conflict === "resolved" ? optional(disposition) : undefined,
+        two_person: twoPerson,
+        reviewer: twoPerson ? optional(reviewer) : undefined,
+        alternative: twoPerson ? optional(alternative) : undefined,
+      });
+      const reply = await send({ command: "save_vault_setting", args: { change: { kind: "setting", key: "engagement", value } } }, "master_data_receipt");
+      setNotice(reply.ok ? { kind: "done", text: "The engagement was saved as a new version." } : { kind: "refused", code: reply.code, detail: reply.detail });
+    });
   };
 
   const add = (event: FormEvent) => {
@@ -239,6 +265,81 @@ export function UsersScreen({ active, titleId }: ScreenProps) {
             <div className="actions">
               <button type="submit" className="primary">
                 Change passphrase
+              </button>
+            </div>
+          </form>
+
+          <form className="pane-foot" onSubmit={engage} aria-labelledby="engagement-title">
+            <h2 id="engagement-title">Engagement</h2>
+            <p className="summary">
+              Tax-return work is held until the client's authority, the permitted work and a conflict check are recorded. Under two
+              people, the named reviewer finalises a period someone else prepared.
+            </p>
+            <div className="fields">
+              <label>
+                Client authority (who, and how)
+                <input value={authority} onChange={(event) => setAuthority(event.target.value)} autoComplete="off" required />
+              </label>
+              <fieldset>
+                <legend>Permitted work</legend>
+                {[
+                  ["bookkeeping", "Bookkeeping"],
+                  ["tax_returns", "Tax returns"],
+                  ["year_end", "Year end"],
+                ].map(([key, label]) => (
+                  <label key={key}>
+                    <input
+                      type="checkbox"
+                      checked={work.includes(key)}
+                      onChange={(event) => setWork(event.target.checked ? [...work, key] : work.filter((item) => item !== key))}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+              <label>
+                Conflict check
+                <select value={conflict} onChange={(event) => setConflict(event.target.value)}>
+                  <option value="none">No conflict</option>
+                  <option value="unresolved">Unresolved conflict</option>
+                  <option value="resolved">Resolved conflict</option>
+                </select>
+              </label>
+              {conflict === "resolved" && (
+                <label>
+                  How it was resolved, and by whom
+                  <input value={disposition} onChange={(event) => setDisposition(event.target.value)} autoComplete="off" required />
+                </label>
+              )}
+              <label>
+                <input type="checkbox" checked={twoPerson} onChange={(event) => setTwoPerson(event.target.checked)} />
+                Two people: a named reviewer finalises
+              </label>
+              {twoPerson && (
+                <>
+                  <label>
+                    Named reviewer
+                    <select value={reviewer} onChange={(event) => setReviewer(event.target.value)} required>
+                      <option value="">Choose a user</option>
+                      {users
+                        .filter((user) => user.state === "active" && (user.role === "reviewer" || user.role === "owner"))
+                        .map((user) => (
+                          <option key={user.user_id} value={user.name}>
+                            {user.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <label>
+                    Approved alternative for a small team (optional)
+                    <input value={alternative} onChange={(event) => setAlternative(event.target.value)} autoComplete="off" />
+                  </label>
+                </>
+              )}
+            </div>
+            <div className="actions">
+              <button type="submit" className="primary">
+                Save engagement
               </button>
             </div>
           </form>

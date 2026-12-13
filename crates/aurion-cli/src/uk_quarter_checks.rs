@@ -256,6 +256,7 @@ pub fn handoff() -> Result<Value, String> {
     }
     let before_prepare = book.lab.outcome(CommandName::WriteVatHandoff, &write(&id, "early.json"));
     for (uk, id) in [(&mut book, &id), (&mut other, &other_id)] {
+        uk.lab.engage()?;
         let _: ReturnDraftView = uk.lab.send(CommandName::PrepareReturn, &ReturnArgs { statutory_period_id: id.clone() })?;
     }
     let first: VatHandoffView = book.lab.send(CommandName::WriteVatHandoff, &write(&id, "first.json"))?;

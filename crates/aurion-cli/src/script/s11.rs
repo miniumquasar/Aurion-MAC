@@ -47,6 +47,12 @@ macro_rules! quarters {
     )*};
 }
 
+/// AC27: practice acceptance (E1).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn practice_acceptance(actual: &mut Map<String, Value>) -> Result<(), String> {
+    fill(actual, crate::engagement_checks::practice_acceptance())
+}
+
 /// AC24: the VAT handoff record on UK-01 (D1).
 #[cfg(feature = "test-fixtures")]
 pub(super) fn uk_handoff(actual: &mut Map<String, Value>) -> Result<(), String> {
@@ -67,5 +73,5 @@ macro_rules! needs_fixtures {
 #[cfg(not(feature = "test-fixtures"))]
 needs_fixtures!(
     tax_release, return_standard, return_cash, late_document, prepare_return, uk_01, uk_02, uk_03, uk_04,
-    uk_05, uk_01b, uk_handoff
+    uk_05, uk_01b, uk_handoff, practice_acceptance
 );

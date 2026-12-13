@@ -35,6 +35,20 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::compose::{FreshLedger, TEST_PASSPHRASE};
+
+/// E1 (AC27): the engagement the test vaults record before return work: tax returns permitted,
+/// no conflict, one person.
+pub(crate) const TEST_ENGAGEMENT: &str = r#"{"client_authority":"The test client, by engagement letter of 2030-01-01","permitted_work":["bookkeeping","tax_returns","year_end"],"conflict":"none","two_person":false}"#;
+
+/// The setting change that records `value` as the engagement.
+pub(crate) fn engagement_setting(value: &str) -> aurion_l4_practice::commands::vault::SaveVaultSettingArgs {
+    aurion_l4_practice::commands::vault::SaveVaultSettingArgs {
+        change: aurion_l4_practice::permissions::VaultSettingChange::Setting {
+            key: "engagement".to_owned(),
+            value: value.to_owned(),
+        },
+    }
+}
 use crate::harness::{Binding, Slice};
 use crate::test_data::{self, CH};
 
@@ -236,6 +250,12 @@ impl Lab {
             Ok(value) => Err(format!("{command} succeeded with {value}")),
             Err(error) => Ok(error.code().to_owned()),
         }
+    }
+
+    /// E1 (AC27): records the test engagement, so return work is not held.
+    pub(crate) fn engage(&mut self) -> Result<(), String> {
+        let _: MasterDataReceipt = self.send(CommandName::SaveVaultSetting, &engagement_setting(TEST_ENGAGEMENT))?;
+        Ok(())
     }
 
     /// The code a command is refused with, or "ok" when it succeeds.

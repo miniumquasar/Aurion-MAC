@@ -235,6 +235,9 @@ fn transition_statutory_period(
         facts.statutory_transition = Some((from, arguments.to));
         permissions::authorize_act(session, &facts)?;
     }
+    if arguments.to == StatutoryPeriodState::Finalised {
+        crate::engagement::hold_finalise(session, arguments.statutory_period_id)?;
+    }
     let (ledger, actor) = session.parts();
     Ok(period::transition_statutory_period(
         ledger,

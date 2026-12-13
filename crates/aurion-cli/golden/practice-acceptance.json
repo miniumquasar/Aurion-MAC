@@ -1,0 +1,16 @@
+{
+  "script": "practice-acceptance",
+  "note": "Acceptance case AC27 on a UK vault: return work is held without an engagement that permits it and clears its conflicts; under two people the named reviewer, not the preparer, finalises; a small team needs an approved alternative.",
+  "without_engagement": "EngagementMissing",
+  "two_person_without_reviewer": "SettingInvalid",
+  "outside_permitted_work": "OutsideEngagement",
+  "unresolved_conflict": "ConflictUnresolved",
+  "resolved_conflict": "ok",
+  "finalise_by_preparer": "IndependentReviewerRequired",
+  "finalise_by_named_reviewer": "ok",
+  "small_team": {
+    "prepare": "ok",
+    "finalise_without_alternative": "IndependentReviewerRequired",
+    "finalise_with_alternative": "ok"
+  }
+}

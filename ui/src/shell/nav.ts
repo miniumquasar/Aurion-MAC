@@ -111,7 +111,7 @@ const RECORD: Stage = {
     { id: "spend", label: "Spend", views: [{ screen: "spend", label: "Spend review", key: "F2" }] },
     { id: "assets", label: "Assets and schedules", views: [{ screen: "fixed_assets", label: "Fixed assets", key: "'" }] },
     { id: "revenue", label: "Revenue recognition", views: [{ screen: "revenue_recognition", label: "Contracts", key: "F12" }] },
-    { id: "consolidation", label: "Consolidation", views: [], covers: "Several entities in one group: eliminations, intercompany matching and translation." },
+    { id: "consolidation", label: "Consolidation", views: [{ screen: "consolidation", label: "Group worksheet" }] },
   ],
 };
 

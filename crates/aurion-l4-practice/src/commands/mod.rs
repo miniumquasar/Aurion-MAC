@@ -427,6 +427,14 @@ pub enum CommandName {
     ReceiveSealed,
     /// Reads a buyer's acknowledgement of a seal.
     AcknowledgeSealed,
+    /// The entity returns imported and the consolidations, and the worksheet of one.
+    Consolidation,
+    /// Writes this book's sealed entity return at a period end.
+    ExportEntityReturn,
+    /// Reads a sealed entity return in.
+    ImportEntityReturn,
+    /// Saves a consolidation as a new version.
+    SaveConsolidation,
 }
 
 impl CommandName {
@@ -620,6 +628,10 @@ impl CommandName {
         CommandName::ExportSealed,
         CommandName::ReceiveSealed,
         CommandName::AcknowledgeSealed,
+        CommandName::Consolidation,
+        CommandName::ExportEntityReturn,
+        CommandName::ImportEntityReturn,
+        CommandName::SaveConsolidation,
     ];
 
     /// The name as it is written on the channel.
@@ -813,6 +825,10 @@ impl CommandName {
             CommandName::ExportSealed => "export_sealed",
             CommandName::ReceiveSealed => "receive_sealed",
             CommandName::AcknowledgeSealed => "acknowledge_sealed",
+            CommandName::Consolidation => "consolidation",
+            CommandName::ExportEntityReturn => "export_entity_return",
+            CommandName::ImportEntityReturn => "import_entity_return",
+            CommandName::SaveConsolidation => "save_consolidation",
         }
     }
 
@@ -1012,6 +1028,10 @@ impl CommandName {
             | CommandName::SealedLedger
             | CommandName::ReceiveSealed
             | CommandName::AcknowledgeSealed
+            | CommandName::Consolidation
+            | CommandName::ExportEntityReturn
+            | CommandName::ImportEntityReturn
+            | CommandName::SaveConsolidation
             | CommandName::ReproduceDocument => None,
         }
     }

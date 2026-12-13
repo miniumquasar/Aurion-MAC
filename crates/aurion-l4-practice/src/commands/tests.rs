@@ -481,6 +481,10 @@ fn command_names_are_the_closed_list_of_s09() {
             "export_sealed",
             "receive_sealed",
             "acknowledge_sealed",
+            "consolidation",
+            "export_entity_return",
+            "import_entity_return",
+            "save_consolidation",
         ]
     );
     for name in CommandName::ALL {
@@ -598,6 +602,10 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::ExportSealed
                 | CommandName::ReceiveSealed
                 | CommandName::AcknowledgeSealed
+                | CommandName::Consolidation
+                | CommandName::ExportEntityReturn
+                | CommandName::ImportEntityReturn
+                | CommandName::SaveConsolidation
                 | CommandName::ModelRegister
                 | CommandName::ReviewModel
                 | CommandName::Controls

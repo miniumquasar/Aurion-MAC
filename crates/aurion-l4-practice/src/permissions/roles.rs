@@ -65,6 +65,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::CommandCentre
         | C::ClientStatus
         | C::SealedLedger
+        | C::Consolidation
         | C::SpendReview
         | C::EarningsQuality
         | C::BoardPack
@@ -134,6 +135,9 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ExportSealed
         | C::ReceiveSealed
         | C::AcknowledgeSealed
+        | C::ExportEntityReturn
+        | C::ImportEntityReturn
+        | C::SaveConsolidation
         | C::SaveTaxComputation
         | C::PrepareTaxJournal
         | C::SaveDriver

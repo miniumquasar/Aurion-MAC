@@ -26,6 +26,7 @@ mod board_pack;
 mod budgets;
 mod capital;
 mod classify;
+mod consolidation;
 mod controls;
 mod corporate_tax;
 mod credit_risk;
@@ -73,6 +74,12 @@ pub use self::capital::{
     CapitalFlowRow, CapitalProjectView, CapitalProjectsView, CapitalRankRow, CapitalResult,
     ListCapitalProjectsArgs, SaveCapitalProjectArgs, factors, list_capital_projects,
     register_capital, save_capital_project, two_places,
+};
+pub use self::consolidation::{
+    AccountMapping, ConsolidationArgs, ConsolidationDefinition, ConsolidationMember,
+    ConsolidationRecord, ConsolidationView, EliminationFigures, EliminationPair, EntityReturn,
+    ExportEntityReturnArgs, ImportEntityReturnArgs, MemberFigures, ReturnAccount, ReturnRecord,
+    SaveConsolidationArgs, UnmappedAccount, Worksheet, WorksheetRow, register_consolidation,
 };
 pub use self::controls::{
     CertifyControlsArgs, ControlCertification, ControlDefinition, ControlEntry, ControlFrequency,

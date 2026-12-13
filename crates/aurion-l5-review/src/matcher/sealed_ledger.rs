@@ -24,6 +24,7 @@ use aurion_l4_practice::commands::{Clock, CommandError, CommandName, Commands};
 use aurion_l4_practice::permissions::{Role, Session};
 use aurion_money::{Money, MoneyError, MoneyText};
 use rusqlite::{OptionalExtension, params};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use ts_rs::TS;
@@ -258,11 +259,11 @@ struct AcknowledgementFile {
     received_at: String,
 }
 
-fn code(text: &str) -> CommandError {
+pub(super) fn code(text: &str) -> CommandError {
     CommandError::Other(text.to_owned())
 }
 
-fn kernel(error: impl Into<ProposalError>) -> CommandError {
+pub(super) fn kernel(error: impl Into<ProposalError>) -> CommandError {
     refused(error.into())
 }
 
@@ -357,7 +358,7 @@ fn document_of(
 }
 
 /// The canonical JSON of a document (keys in byte order, no whitespace) and its SHA-256.
-fn canonical_of(document: &SealedDocument) -> Result<(String, String), ProposalError> {
+pub(super) fn canonical_of<T: Serialize>(document: &T) -> Result<(String, String), ProposalError> {
     let value = serde_json::to_value(document).map_err(shape)?;
     let canonical = serde_json::to_string(&value).map_err(shape)?;
     let sha256 = sha256_of(&canonical);
@@ -365,25 +366,36 @@ fn canonical_of(document: &SealedDocument) -> Result<(String, String), ProposalE
 }
 
 /// The text of a sealed file.
-fn sealed_text(canonical: &str, sha256: &str) -> String {
+pub(super) fn sealed_text(canonical: &str, sha256: &str) -> String {
     format!("{{\"document\":{canonical},\"sha256\":\"{sha256}\"}}\n")
 }
 
-/// A sealed file opened: its document, its canonical JSON and its SHA-256. The document read is
-/// written again canonically, so layout and a null optional date do not matter and any other
-/// change does.
+/// A sealed file of any document opened: the document, its canonical JSON and its SHA-256. The
+/// document read is written again canonically, so layout and a null optional field do not matter
+/// and any other change does.
 ///
 /// # Errors
-/// `ShapeInvalid` for a file that is not a sealed document; `SealMismatch` when the document is
-/// not the one sealed.
-fn opened(text: &str) -> Result<(SealedDocument, String, String), CommandError> {
+/// `ShapeInvalid` for a file that is not a sealed `T`; `SealMismatch` when the document is not the
+/// one sealed.
+pub(super) fn unsealed<T: Serialize + DeserializeOwned>(
+    text: &str,
+) -> Result<(T, String, String), CommandError> {
     let envelope: Envelope = serde_json::from_str(text).map_err(|_| code("ShapeInvalid"))?;
-    let document: SealedDocument =
+    let document: T =
         serde_json::from_value(envelope.document).map_err(|_| code("ShapeInvalid"))?;
     let (canonical, sha256) = canonical_of(&document).map_err(refused)?;
     if sha256 != envelope.sha256 {
         return Err(code("SealMismatch"));
     }
+    Ok((document, canonical, sha256))
+}
+
+/// A sealed sales document opened: its document, its canonical JSON and its SHA-256.
+///
+/// # Errors
+/// As `unsealed`, and `ShapeInvalid` for a file that is not a sealed sales document.
+fn opened(text: &str) -> Result<(SealedDocument, String, String), CommandError> {
+    let (document, canonical, sha256) = unsealed::<SealedDocument>(text)?;
     if document.format != DOCUMENT_FORMAT {
         return Err(code("ShapeInvalid"));
     }
@@ -611,7 +623,7 @@ pub fn sealed_ledger(
 }
 
 /// Whether `sql` finds a row for `key`.
-fn found(ledger: &LedgerConnection, sql: &str, key: &str) -> Result<bool, CommandError> {
+pub(super) fn found(ledger: &LedgerConnection, sql: &str, key: &str) -> Result<bool, CommandError> {
     let row: Option<i64> = ledger
         .read_sql()
         .query_row(sql, [key], |row| row.get(0))
@@ -645,7 +657,7 @@ fn received_before(
 }
 
 /// Reads a file of at most 1 MiB as text; `FileUnreadable` otherwise.
-fn read_file(path: &str) -> Result<String, CommandError> {
+pub(super) fn read_file(path: &str) -> Result<String, CommandError> {
     let mut text = String::new();
     let read = fs::File::open(path)
         .and_then(|file| file.take(MAX_FILE + 1).read_to_string(&mut text));
@@ -657,7 +669,7 @@ fn read_file(path: &str) -> Result<String, CommandError> {
 
 /// Writes `text` to a path that does not exist yet: `FileExists` when it does, `FileUnwritable`
 /// when the write fails, and then the partial file is removed.
-fn write_new(path: &str, text: &str) -> Result<(), CommandError> {
+pub(super) fn write_new(path: &str, text: &str) -> Result<(), CommandError> {
     let mut file = match fs::OpenOptions::new().write(true).create_new(true).open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::AlreadyExists => return Err(code("FileExists")),
@@ -672,7 +684,7 @@ fn write_new(path: &str, text: &str) -> Result<(), CommandError> {
 }
 
 /// Inserts a row and its `MASTER_DATA_CHANGED`, the digest naming the seal.
-fn record(
+pub(super) fn record(
     unit: &mut UnitHandle<'_, '_>,
     insert: &str,
     values: &[&dyn rusqlite::ToSql],

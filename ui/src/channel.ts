@@ -177,6 +177,7 @@ const MESSAGES: Record<string, string> = {
   OwnSeal: "This book sealed this file itself. A book does not receive its own sealed file.",
   SealUnknown: "The acknowledgement is for a seal this book did not send.",
   AlreadyAcknowledged: "This seal is acknowledged already.",
+  PeriodMismatch: "A return's period end is not the consolidation's period end.",
 };
 
 export function messageFor(code: string): string {

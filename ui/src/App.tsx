@@ -72,6 +72,7 @@ import { TreatmentSkillsScreen } from "./TreatmentSkillsScreen";
 import { TrackingScreen } from "./TrackingScreen";
 import { TransferPricingScreen } from "./TransferPricingScreen";
 import { SealedLedgerScreen } from "./SealedLedgerScreen";
+import { ConsolidationScreen } from "./ConsolidationScreen";
 import { TrialBalanceScreen } from "./TrialBalanceScreen";
 import { UnitEconomicsScreen } from "./UnitEconomicsScreen";
 import { UsersScreen } from "./UsersScreen";
@@ -100,6 +101,7 @@ export type Screen =
   | "corporate_tax"
   | "transfer_pricing"
   | "sealed_ledger"
+  | "consolidation"
   | "drivers"
   | "forecast"
   | "forecast_accuracy"
@@ -173,7 +175,7 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "bridges", "benchmarks", "three_statement", "continuous_audit", "controls", "credit_risk", "market_risk", "valuation", "fair_value", "model_register", "capital_projects", "capital_allocation", "capital_structure", "returns_eva", "pricing", "shareholder_returns", "mergers", "corporate_tax", "transfer_pricing", "sealed_ledger", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "risk_lab", "treasury", "command_centre", "spend", "earnings_quality", "unit_economics", "board_pack"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "bridges", "benchmarks", "three_statement", "continuous_audit", "controls", "credit_risk", "market_risk", "valuation", "fair_value", "model_register", "capital_projects", "capital_allocation", "capital_structure", "returns_eva", "pricing", "shareholder_returns", "mergers", "corporate_tax", "transfer_pricing", "sealed_ledger", "consolidation", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "risk_lab", "treasury", "command_centre", "spend", "earnings_quality", "unit_economics", "board_pack"];
 
 // Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F1, Alt+F2, Alt+F3, Alt+F5, Alt+F6, Alt+F7, Alt+F8, Alt+F9, Alt+F10, Alt+F11 and Alt+F12 by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
@@ -395,6 +397,7 @@ export function App() {
           <CorporateTaxScreen active={on("corporate_tax")} titleId={titleId("corporate_tax")} />
           <TransferPricingScreen active={on("transfer_pricing")} titleId={titleId("transfer_pricing")} />
           <SealedLedgerScreen active={on("sealed_ledger")} titleId={titleId("sealed_ledger")} />
+          <ConsolidationScreen active={on("consolidation")} titleId={titleId("consolidation")} />
           <ForecastScreen active={on("forecast")} titleId={titleId("forecast")} />
           <DriversScreen active={on("drivers")} titleId={titleId("drivers")} />
           <ScenariosScreen active={on("scenarios")} titleId={titleId("scenarios")} />

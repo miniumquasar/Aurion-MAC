@@ -484,6 +484,14 @@ pub enum CommandArgs {
     ReceiveSealed(aurion_l5_review::matcher::ReceiveSealedArgs),
     /// Reads a buyer's acknowledgement of a seal.
     AcknowledgeSealed(aurion_l5_review::matcher::AcknowledgeSealedArgs),
+    /// The entity returns imported and the consolidations, and the worksheet of one.
+    Consolidation(aurion_l5_review::matcher::ConsolidationArgs),
+    /// Writes this book's sealed entity return at a period end.
+    ExportEntityReturn(aurion_l5_review::matcher::ExportEntityReturnArgs),
+    /// Reads a sealed entity return in.
+    ImportEntityReturn(aurion_l5_review::matcher::ImportEntityReturnArgs),
+    /// Saves a consolidation as a new version.
+    SaveConsolidation(aurion_l5_review::matcher::SaveConsolidationArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -828,6 +836,9 @@ pub enum CommandResult {
     /// The answer of `sealed_ledger`, `export_sealed`, `receive_sealed` and
     /// `acknowledge_sealed`.
     SealedLedger(Box<aurion_l5_review::matcher::SealedLedgerView>),
+    /// The answer of `consolidation`, `export_entity_return`, `import_entity_return` and
+    /// `save_consolidation`.
+    Consolidation(Box<aurion_l5_review::matcher::ConsolidationView>),
 }
 
 /// The five account types.
@@ -2112,6 +2123,10 @@ impl CommandArgs {
             CommandArgs::ExportSealed(_) => CommandName::ExportSealed,
             CommandArgs::ReceiveSealed(_) => CommandName::ReceiveSealed,
             CommandArgs::AcknowledgeSealed(_) => CommandName::AcknowledgeSealed,
+            CommandArgs::Consolidation(_) => CommandName::Consolidation,
+            CommandArgs::ExportEntityReturn(_) => CommandName::ExportEntityReturn,
+            CommandArgs::ImportEntityReturn(_) => CommandName::ImportEntityReturn,
+            CommandArgs::SaveConsolidation(_) => CommandName::SaveConsolidation,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2342,6 +2357,10 @@ impl CommandArgs {
             CommandArgs::ExportSealed(request) => payload(&request)?,
             CommandArgs::ReceiveSealed(request) => payload(&request)?,
             CommandArgs::AcknowledgeSealed(request) => payload(&request)?,
+            CommandArgs::Consolidation(request) => payload(&request)?,
+            CommandArgs::ExportEntityReturn(request) => payload(&request)?,
+            CommandArgs::ImportEntityReturn(request) => payload(&request)?,
+            CommandArgs::SaveConsolidation(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2696,6 +2715,12 @@ impl CommandResult {
             | CommandName::AcknowledgeSealed => {
                 CommandResult::SealedLedger(Box::new(read(outcome)?))
             }
+            CommandName::Consolidation
+            | CommandName::ExportEntityReturn
+            | CommandName::ImportEntityReturn
+            | CommandName::SaveConsolidation => {
+                CommandResult::Consolidation(Box::new(read(outcome)?))
+            }
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2959,6 +2984,12 @@ mod tests {
             (
                 CommandArgs::SealedLedger(aurion_l5_review::matcher::SealedLedgerArgs {}),
                 json!({"command": "sealed_ledger", "args": {}}),
+            ),
+            (
+                CommandArgs::Consolidation(aurion_l5_review::matcher::ConsolidationArgs {
+                    consolidation_id: None,
+                }),
+                json!({"command": "consolidation", "args": {}}),
             ),
             (
                 CommandArgs::SpendReview(aurion_l6_readmodels::spend::SpendReviewArgs {

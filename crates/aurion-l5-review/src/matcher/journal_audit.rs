@@ -9,8 +9,8 @@ use aurion_l1_ledger::audit::{AuditAction, AuditEventDraft, HumanActor};
 use aurion_l1_ledger::chart::{AccountFlag, AccountId, ChartFilter, book, list_accounts};
 use aurion_l1_ledger::journal::CLOSING_JOURNAL;
 use aurion_l1_ledger::posting::{
-    DateRange, DocumentFilter, DocumentId, DocumentType, LayerTag, PostingLine, list_documents,
-    with_unit,
+    DateRange, DocumentFilter, DocumentId, DocumentType, DocumentView, LayerTag, PostingLine,
+    list_documents, with_unit,
 };
 use aurion_l1_ledger::{Date, LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 use aurion_l2_subledger::documents::money_text;
@@ -270,6 +270,17 @@ fn legs_of(postings: &[PostingLine], currency: CurrencyCode) -> Result<Legs, Pro
         .collect())
 }
 
+/// A posted document's reference: its journal code, its fiscal-year prefix when it has one and
+/// its number, as `SJ-12` or `SJ-FY30-12`.
+pub(super) fn reference(document: &DocumentView) -> String {
+    let prefix = document
+        .number_prefix
+        .as_ref()
+        .map(|prefix| format!("{prefix}-"))
+        .unwrap_or_default();
+    format!("{}-{prefix}{}", document.journal_code, document.number)
+}
+
 pub(super) fn name_of(names: &BTreeMap<String, String>, user: &str) -> String {
     names
         .get(user)
@@ -465,13 +476,8 @@ pub fn journal_audit(
         if tests.is_empty() {
             continue;
         }
-        let prefix = document
-            .number_prefix
-            .as_ref()
-            .map(|prefix| format!("{prefix}-"))
-            .unwrap_or_default();
         entries.push(HeldEntry {
-            reference: format!("{}-{prefix}{}", document.journal_code, document.number),
+            reference: reference(document),
             date: date.to_string(),
             amount: money_text(amount).text,
             posted_by: name_of(names, &document.provenance.approved_by.to_string()),

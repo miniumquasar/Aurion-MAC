@@ -250,7 +250,7 @@ fn corrupt(what: &str) -> LedgerError {
 
 /// `l2.documents.save_draft` inside the caller's unit: stores the working copy
 /// of a document. It writes no audit row; the audit row comes with the commit.
-pub(crate) fn save_draft_in(
+pub fn save_draft_in(
     unit: &mut UnitHandle<'_, '_>,
     input: &DocumentDraftInput,
 ) -> Result<DraftId, DocumentError> {

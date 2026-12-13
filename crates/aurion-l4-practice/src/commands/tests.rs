@@ -477,6 +477,10 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_transfer_pricing_policy",
             "transfer_pricing_test",
             "client_status",
+            "sealed_ledger",
+            "export_sealed",
+            "receive_sealed",
+            "acknowledge_sealed",
         ]
     );
     for name in CommandName::ALL {
@@ -510,6 +514,7 @@ fn no_command_edits_or_deletes_a_posted_document() {
             (CommandName::ConfirmMatch, PostedDocumentUse::Read),
             (CommandName::AttachFile, PostedDocumentUse::Read),
             (CommandName::ListAttachments, PostedDocumentUse::Read),
+            (CommandName::ExportSealed, PostedDocumentUse::Read),
         ]
     );
 }
@@ -589,6 +594,10 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveTransferPricingPolicy
                 | CommandName::TransferPricingTest
                 | CommandName::ClientStatus
+                | CommandName::SealedLedger
+                | CommandName::ExportSealed
+                | CommandName::ReceiveSealed
+                | CommandName::AcknowledgeSealed
                 | CommandName::ModelRegister
                 | CommandName::ReviewModel
                 | CommandName::Controls

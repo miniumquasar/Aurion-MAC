@@ -170,6 +170,13 @@ const MESSAGES: Record<string, string> = {
   BridgeUnbalanced: "The bridge does not add up to the movement, so it is not shown.",
   RangeOutOfOrder: "The lower end of the range must not be above the upper end.",
   QuartilesOutOfOrder: "The lower quartile must not be above the median, nor the median above the upper quartile (the ratio in brackets).",
+  FileExists: "A file already exists at this path. Choose a path that is free; nothing was written.",
+  FileUnwritable: "The file could not be written there. Nothing was recorded and no part of the file was left behind.",
+  SealMismatch: "The file does not match its seal: it was changed after it was sealed. Nothing was received.",
+  AlreadyReceived: "This sealed file was received already. Its draft is in the Received list.",
+  OwnSeal: "This book sealed this file itself. A book does not receive its own sealed file.",
+  SealUnknown: "The acknowledgement is for a seal this book did not send.",
+  AlreadyAcknowledged: "This seal is acknowledged already.",
 };
 
 export function messageFor(code: string): string {

@@ -419,6 +419,14 @@ pub enum CommandName {
     /// The open client's close checks, open proposals, unposted drafts, lock date and last
     /// backup, read live for the practice console.
     ClientStatus,
+    /// The sealable sales documents, the seals sent and the sealed files received.
+    SealedLedger,
+    /// Writes a sealed sales document, or the acknowledgement of a sealed file received.
+    ExportSealed,
+    /// Receives a seller's sealed file as a purchase draft.
+    ReceiveSealed,
+    /// Reads a buyer's acknowledgement of a seal.
+    AcknowledgeSealed,
 }
 
 impl CommandName {
@@ -608,6 +616,10 @@ impl CommandName {
         CommandName::SaveTransferPricingPolicy,
         CommandName::TransferPricingTest,
         CommandName::ClientStatus,
+        CommandName::SealedLedger,
+        CommandName::ExportSealed,
+        CommandName::ReceiveSealed,
+        CommandName::AcknowledgeSealed,
     ];
 
     /// The name as it is written on the channel.
@@ -797,6 +809,10 @@ impl CommandName {
             CommandName::SaveTransferPricingPolicy => "save_transfer_pricing_policy",
             CommandName::TransferPricingTest => "transfer_pricing_test",
             CommandName::ClientStatus => "client_status",
+            CommandName::SealedLedger => "sealed_ledger",
+            CommandName::ExportSealed => "export_sealed",
+            CommandName::ReceiveSealed => "receive_sealed",
+            CommandName::AcknowledgeSealed => "acknowledge_sealed",
         }
     }
 
@@ -813,7 +829,8 @@ impl CommandName {
             | CommandName::Allocate
             | CommandName::ConfirmMatch
             | CommandName::AttachFile
-            | CommandName::ListAttachments => {
+            | CommandName::ListAttachments
+            | CommandName::ExportSealed => {
                 Some(PostedDocumentUse::Read)
             }
             CommandName::Selfcheck
@@ -992,6 +1009,9 @@ impl CommandName {
             | CommandName::SaveTransferPricingPolicy
             | CommandName::TransferPricingTest
             | CommandName::ClientStatus
+            | CommandName::SealedLedger
+            | CommandName::ReceiveSealed
+            | CommandName::AcknowledgeSealed
             | CommandName::ReproduceDocument => None,
         }
     }

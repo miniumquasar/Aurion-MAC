@@ -476,6 +476,14 @@ pub enum CommandArgs {
     TransferPricingTest(aurion_l5_review::matcher::TransferPricingTestArgs),
     /// The open client's figures for the practice console, read live.
     ClientStatus(aurion_l6_readmodels::command_centre::ClientStatusArgs),
+    /// The sealable sales documents, the seals sent and the sealed files received.
+    SealedLedger(aurion_l5_review::matcher::SealedLedgerArgs),
+    /// Writes a sealed sales document, or the acknowledgement of a sealed file received.
+    ExportSealed(aurion_l5_review::matcher::ExportSealedArgs),
+    /// Receives a seller's sealed file as a purchase draft.
+    ReceiveSealed(aurion_l5_review::matcher::ReceiveSealedArgs),
+    /// Reads a buyer's acknowledgement of a seal.
+    AcknowledgeSealed(aurion_l5_review::matcher::AcknowledgeSealedArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -817,6 +825,9 @@ pub enum CommandResult {
     TransferPricing(Box<aurion_l5_review::matcher::TransferPricingView>),
     /// The answer of `client_status`.
     ClientStatus(aurion_l6_readmodels::command_centre::ClientStatusView),
+    /// The answer of `sealed_ledger`, `export_sealed`, `receive_sealed` and
+    /// `acknowledge_sealed`.
+    SealedLedger(Box<aurion_l5_review::matcher::SealedLedgerView>),
 }
 
 /// The five account types.
@@ -2097,6 +2108,10 @@ impl CommandArgs {
             CommandArgs::SaveTransferPricingPolicy(_) => CommandName::SaveTransferPricingPolicy,
             CommandArgs::TransferPricingTest(_) => CommandName::TransferPricingTest,
             CommandArgs::ClientStatus(_) => CommandName::ClientStatus,
+            CommandArgs::SealedLedger(_) => CommandName::SealedLedger,
+            CommandArgs::ExportSealed(_) => CommandName::ExportSealed,
+            CommandArgs::ReceiveSealed(_) => CommandName::ReceiveSealed,
+            CommandArgs::AcknowledgeSealed(_) => CommandName::AcknowledgeSealed,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2323,6 +2338,10 @@ impl CommandArgs {
             CommandArgs::SaveTransferPricingPolicy(request) => payload(&request)?,
             CommandArgs::TransferPricingTest(request) => payload(&request)?,
             CommandArgs::ClientStatus(request) => payload(&request)?,
+            CommandArgs::SealedLedger(request) => payload(&request)?,
+            CommandArgs::ExportSealed(request) => payload(&request)?,
+            CommandArgs::ReceiveSealed(request) => payload(&request)?,
+            CommandArgs::AcknowledgeSealed(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2671,6 +2690,12 @@ impl CommandResult {
                 CommandResult::TransferPricing(Box::new(read(outcome)?))
             }
             CommandName::ClientStatus => CommandResult::ClientStatus(read(outcome)?),
+            CommandName::SealedLedger
+            | CommandName::ExportSealed
+            | CommandName::ReceiveSealed
+            | CommandName::AcknowledgeSealed => {
+                CommandResult::SealedLedger(Box::new(read(outcome)?))
+            }
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser
@@ -2930,6 +2955,10 @@ mod tests {
                     aurion_l6_readmodels::command_centre::ClientStatusArgs {},
                 ),
                 json!({"command": "client_status", "args": {}}),
+            ),
+            (
+                CommandArgs::SealedLedger(aurion_l5_review::matcher::SealedLedgerArgs {}),
+                json!({"command": "sealed_ledger", "args": {}}),
             ),
             (
                 CommandArgs::SpendReview(aurion_l6_readmodels::spend::SpendReviewArgs {

@@ -44,6 +44,7 @@ mod returns;
 mod revenue;
 mod risk_lab;
 mod scenarios;
+mod sealed_ledger;
 mod shareholder_returns;
 mod skills;
 mod treasury;
@@ -160,6 +161,11 @@ pub use self::scenarios::{
     ForecastVersionRef, ListScenariosArgs, SaveScenarioArgs, ScenarioColumn, ScenarioComparison,
     ScenarioFigures, ScenarioOverride, ScenarioView, ScenariosView, compare_scenarios,
     forecast_accuracy, list_scenarios, register_scenarios, save_scenario,
+};
+pub use self::sealed_ledger::{
+    AcknowledgeSealedArgs, ExportSealedArgs, ReceiveSealedArgs, ReceiptRecord,
+    SealAcknowledgement, SealRecord, SealableDocument, SealedDocument, SealedFile, SealedKind,
+    SealedLedgerArgs, SealedLedgerView, SealedLine, register_sealed_ledger,
 };
 pub use self::shareholder_returns::{
     DistributableMapRecord, DividendRunView, PrepareDividendArgs, SaveDistributableMapArgs,

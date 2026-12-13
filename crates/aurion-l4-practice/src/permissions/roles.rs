@@ -64,6 +64,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::MarketRisk
         | C::CommandCentre
         | C::ClientStatus
+        | C::SealedLedger
         | C::SpendReview
         | C::EarningsQuality
         | C::BoardPack
@@ -130,6 +131,9 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::SaveBenchmark
         | C::SaveTransferPricingPolicy
         | C::TransferPricingTest
+        | C::ExportSealed
+        | C::ReceiveSealed
+        | C::AcknowledgeSealed
         | C::SaveTaxComputation
         | C::PrepareTaxJournal
         | C::SaveDriver

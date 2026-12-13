@@ -243,6 +243,7 @@ impl DraftDraft {
         code: Option<TaxCodeId>,
     ) -> DocumentDraftInput {
         DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: kind,
             contact_id: who,

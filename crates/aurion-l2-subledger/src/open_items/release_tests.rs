@@ -161,6 +161,7 @@ impl Run {
     fn si9(&mut self) -> DocumentId {
         let account = self.b.account("4000");
         self.post_draft(DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: DocumentType::SalesInvoice,
             contact_id: Some(self.c1),
@@ -186,6 +187,7 @@ impl Run {
     fn receipt(&mut self, on: &str, amount: &str) -> DocumentId {
         let (counter, bank) = (self.b.account("1100"), self.b.account("1000"));
         self.post_draft(DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: DocumentType::CustomerReceipt,
             contact_id: Some(self.c1),
@@ -434,6 +436,7 @@ fn a_vault_with_nothing_deferred_posts_no_release() {
     let draft = save_draft(
         &mut run.b.ledger,
         &DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: DocumentType::SalesInvoice,
             contact_id: Some(run.c1),

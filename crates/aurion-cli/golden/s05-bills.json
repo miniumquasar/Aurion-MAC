@@ -13,6 +13,10 @@
     {"step": "bill 4, after the refused bill", "journal_code": "PJ", "number": 4, "replayed": false},
     {"step": "reversal of bill 2", "journal_code": "PJ", "number": 5, "replayed": false}
   ],
+  "duplicate_bill_warnings": {
+    "same_reference": ["Possible duplicate: bill 1 of 2030-02-03 from this supplier has the same supplier reference, p1-0042. Post this one only if it is a different bill."],
+    "different_reference": []
+  },
   "refusals": {
     "bill_without_supplier": "ShapeInvalid",
     "manual_journal_to_ap_control": "ControlAccountRule"

@@ -44,6 +44,7 @@ fn a_draft(b: &mut Bench) -> DraftId {
     save_draft(
         &mut b.ledger,
         &DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: DocumentType::CustomerReceipt,
             contact_id: Some(who),

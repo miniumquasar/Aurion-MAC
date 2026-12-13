@@ -24,4 +24,8 @@ tax_total: string,
 /**
  * The gross total.
  */
-gross_total: string, };
+gross_total: string, 
+/**
+ * Warnings that never block, such as a possible duplicate bill (AC17).
+ */
+warnings: Array<string>, };

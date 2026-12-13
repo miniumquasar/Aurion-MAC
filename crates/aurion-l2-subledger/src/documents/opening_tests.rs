@@ -222,6 +222,7 @@ fn a_payment_allocates_to_one_opening_line_and_an_unallocation_restores_it() {
     let draft = save_draft(
         &mut b.ledger,
         &DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: DocumentType::CustomerReceipt,
             contact_id: Some(a),

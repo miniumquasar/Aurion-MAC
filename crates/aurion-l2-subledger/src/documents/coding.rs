@@ -105,6 +105,7 @@ pub fn code_statement_line_in(
     let draft = save_draft_in(
         unit,
         &DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type,
             contact_id: coding.contact_id,

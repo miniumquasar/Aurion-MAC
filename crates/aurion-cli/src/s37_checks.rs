@@ -157,6 +157,7 @@ impl Rig {
         let draft = save_draft(
             ledger,
             &DocumentDraftInput {
+                supplier_reference: None,
                 draft_id: None,
                 document_type: DocumentType::BankSpend,
                 contact_id: None,

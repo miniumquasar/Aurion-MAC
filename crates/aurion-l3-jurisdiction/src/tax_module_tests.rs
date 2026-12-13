@@ -259,6 +259,7 @@ impl Bench {
         let draft = save_draft(
             &mut self.ledger,
             &DocumentDraftInput {
+                supplier_reference: None,
                 draft_id: None,
                 document_type: DocumentType::SalesInvoice,
                 contact_id: Some(self.contact),

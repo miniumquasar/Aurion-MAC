@@ -162,6 +162,7 @@ impl Run {
     ) -> Result<SaveDocumentDraftArgs, String> {
         Ok(SaveDocumentDraftArgs {
             draft: DocumentDraftInput {
+                supplier_reference: None,
                 draft_id: None,
                 document_type: kind,
                 contact_id: None,

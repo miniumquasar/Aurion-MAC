@@ -477,6 +477,10 @@ pub struct SaveDocumentDraftRequest {
     pub price_mode: PriceMode,
     /// The narrative.
     pub narrative: String,
+    /// The supplier's own reference for a bill (AC17).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub supplier_reference: Option<String>,
     /// The lines.
     pub lines: Vec<DraftLineRequest>,
 }
@@ -538,6 +542,12 @@ impl SaveDocumentDraftRequest {
             .collect::<Result<Vec<_>, CommandFailure>>()?;
         Ok(SaveDocumentDraftArgs {
             draft: DocumentDraftInput {
+                supplier_reference: self
+                    .supplier_reference
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|text| !text.is_empty())
+                    .map(str::to_owned),
                 bank_account: self
                     .bank_account
                     .as_deref()
@@ -633,6 +643,8 @@ pub struct PreviewRecord {
     pub tax_total: String,
     /// The gross total.
     pub gross_total: String,
+    /// Warnings that never block, such as a possible duplicate bill (AC17).
+    pub warnings: Vec<String>,
 }
 
 impl TryFrom<DocumentPreview> for PreviewRecord {
@@ -658,6 +670,7 @@ impl TryFrom<DocumentPreview> for PreviewRecord {
             net_total: preview.net_total.text,
             tax_total: preview.tax_total.text,
             gross_total: preview.gross_total.text,
+            warnings: preview.warnings,
         })
     }
 }

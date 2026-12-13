@@ -469,6 +469,7 @@ fn bill_draft(
         return Err(LedgerError::ShapeInvalid.into());
     }
     Ok(DocumentDraftInput {
+        supplier_reference: None,
         draft_id: None,
         document_type: match document.kind {
             SealedKind::Invoice => DocumentType::PurchaseBill,

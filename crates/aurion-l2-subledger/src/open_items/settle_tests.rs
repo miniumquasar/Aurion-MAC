@@ -145,6 +145,7 @@ impl Fixture {
             "5000"
         });
         let input = DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: kind,
             contact_id: Some(who),
@@ -182,6 +183,7 @@ impl Fixture {
         });
         let bank = self.b.account("1000");
         let input = DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: kind,
             contact_id: Some(who),
@@ -337,6 +339,7 @@ fn a_receipt_or_payment_of_the_wrong_shape_is_refused_and_writes_nothing() {
     let (c1, ar, cash) = (f.c1, f.b.account("1100"), f.b.account("1010"));
     let before = f.b.count("l1_document");
     let shape = |lines: Vec<DraftLine>, bank, who, kind| DocumentDraftInput {
+        supplier_reference: None,
         draft_id: None,
         document_type: kind,
         contact_id: who,
@@ -680,6 +683,7 @@ fn inv_s06_aged_lists_sum_to_the_control_accounts_under_both_bucket_settings() {
     let mut dates = DocumentDates::on(date("2030-04-01"));
     dates.due_date = Some(date("2030-04-30"));
     let input = DocumentDraftInput {
+        supplier_reference: None,
         draft_id: None,
         document_type: DocumentType::SalesInvoice,
         contact_id: Some(c2),

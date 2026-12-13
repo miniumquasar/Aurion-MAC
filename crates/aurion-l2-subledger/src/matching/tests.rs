@@ -111,6 +111,7 @@ impl Fixture {
     ) -> Result<CommitReceipt, DocumentError> {
         let counter = self.b.account(account);
         self.post_draft(DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: kind,
             contact_id: None,
@@ -311,6 +312,7 @@ fn a_transfer_credits_the_source_debits_the_destination_and_is_numbered_in_the_s
     let savings = f.b.account("1001");
     let transfer = |f: &mut Fixture, from: AccountId, to: AccountId, lines: usize| {
         f.post_draft(DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: DocumentType::BankTransfer,
             contact_id: None,
@@ -575,6 +577,7 @@ fn candidates_follow_the_window_and_the_reference() {
     let account = f.b.account("6000");
     let spend = |f: &mut Fixture, on: &str, description: &str| {
         f.post_draft(DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: DocumentType::BankSpend,
             contact_id: None,

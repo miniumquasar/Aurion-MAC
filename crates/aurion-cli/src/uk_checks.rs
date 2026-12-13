@@ -214,6 +214,7 @@ impl UkLab {
         }
         Ok(SaveDocumentDraftArgs {
             draft: DocumentDraftInput {
+                supplier_reference: None,
                 bank_account: None,
                 to_bank_account: None,
                 draft_id: None,

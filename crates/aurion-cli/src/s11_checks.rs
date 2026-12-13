@@ -53,6 +53,7 @@ pub(crate) fn settlement(
     };
     let draft = SaveDocumentDraftArgs {
         draft: DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: kind,
             contact_id: Some(who),

@@ -34,6 +34,7 @@ fn bank_spend(b: &mut Bench, tax: TaxCodeId, on: &str, amount: &str, key: &str) 
     let draft = save_draft(
         &mut b.ledger,
         &DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: DocumentType::BankSpend,
             contact_id: None,

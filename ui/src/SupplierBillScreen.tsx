@@ -37,6 +37,7 @@ type Entry = {
   dueDate: string;
   priceMode: PriceMode;
   narrative: string;
+  supplierReference: string;
   lines: LineForm[];
   // The key of this entry form: made once, reused when the same form is
   // posted again, replaced when the next bill starts.
@@ -68,6 +69,7 @@ function emptyEntry(): Entry {
     dueDate: "",
     priceMode: "exclusive",
     narrative: "",
+    supplierReference: "",
     lines: [emptyLine()],
     idempotencyKey: crypto.randomUUID(),
   };
@@ -179,6 +181,7 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
             due_date: entry.dueDate === "" ? undefined : entry.dueDate,
             price_mode: entry.priceMode,
             narrative: entry.narrative,
+            supplier_reference: entry.supplierReference.trim() === "" ? undefined : entry.supplierReference,
             lines: entry.lines.map((line) => ({
               account_id: line.accountId,
               description: line.description,
@@ -379,6 +382,10 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
               <option value="inclusive">Tax inclusive (gross)</option>
             </select>
           </label>
+          <label>
+            Supplier's reference
+            <input value={entry.supplierReference} onChange={(event) => edit({ supplierReference: event.target.value })} autoComplete="off" />
+          </label>
           <label className="wide">
             Narrative
             <input value={entry.narrative} onChange={(event) => edit({ narrative: event.target.value })} autoComplete="off" />
@@ -534,6 +541,11 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
       ) : (
         <section className="pane-body" aria-labelledby="preview-title">
           <h2 id="preview-title">Preview of the tax</h2>
+          {preview.warnings.map((warning) => (
+            <p key={warning} className="warning" role="status">
+              {warning}
+            </p>
+          ))}
           <table aria-labelledby="preview-title">
             <thead>
               <tr>

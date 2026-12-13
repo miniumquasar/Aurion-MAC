@@ -116,6 +116,7 @@ impl Banking {
     ) -> Result<CommitReceipt, String> {
         let (counter, bank) = (self.bench.account(account)?, self.bench.account("1000")?);
         let input = DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: kind,
             contact_id: None,

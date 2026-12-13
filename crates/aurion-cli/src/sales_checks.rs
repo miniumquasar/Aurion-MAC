@@ -247,6 +247,7 @@ impl Sales {
             })
             .collect();
         let input = DocumentDraftInput {
+            supplier_reference: None,
             bank_account: None,
             to_bank_account: None,
             draft_id: None,
@@ -1392,6 +1393,7 @@ impl Sales {
         let mut dates = DocumentDates::on(date(on)?);
         dates.received_date = Some(date(on)?);
         let input = DocumentDraftInput {
+            supplier_reference: None,
             bank_account: None,
             to_bank_account: None,
             draft_id: None,
@@ -1814,6 +1816,7 @@ impl Sales {
             })?;
         let bank = self.bench.account("1000")?;
         let input = DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: kind,
             contact_id: who,

@@ -57,6 +57,10 @@ price_mode: PriceMode,
  */
 narrative: string, 
 /**
+ * The supplier's own reference for a bill (AC17).
+ */
+supplier_reference?: string, 
+/**
  * The lines.
  */
 lines: Array<DraftLineRequest>, };

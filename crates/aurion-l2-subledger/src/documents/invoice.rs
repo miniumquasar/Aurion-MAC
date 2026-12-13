@@ -129,6 +129,10 @@ pub struct DocumentDraftInput {
     /// The narrative.
     #[serde(default)]
     pub narrative: String,
+    /// The supplier's own reference for a bill, such as its invoice number. A repeat from the
+    /// same supplier is warned of at preview, never refused (AC17).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supplier_reference: Option<String>,
     /// The lines.
     pub lines: Vec<DraftLine>,
 }
@@ -165,6 +169,9 @@ pub struct DocumentPreview {
     pub tax_total: MoneyText,
     /// The gross total.
     pub gross_total: MoneyText,
+    /// Warnings that never block, such as a possible duplicate bill (AC17).
+    #[serde(default)]
+    pub warnings: Vec<String>,
 }
 
 /// A built intent with its contact and its preview.
@@ -678,6 +685,7 @@ fn build_payment_intent(
         currency: base,
     });
     let preview = DocumentPreview {
+        warnings: Vec::new(),
         draft_id: draft,
         lines: vec![PreviewLine {
             line_index: 0,
@@ -771,6 +779,7 @@ fn build_transfer_intent(
         currency: base,
     });
     let preview = DocumentPreview {
+        warnings: Vec::new(),
         draft_id: draft,
         lines: vec![PreviewLine {
             line_index: 0,
@@ -1113,6 +1122,7 @@ pub(crate) fn build_intent_with(
         tax_components: components,
     };
     let preview = DocumentPreview {
+        warnings: Vec::new(),
         draft_id: draft,
         lines: preview_lines,
         net_total: money_text(net_total),
@@ -1135,7 +1145,51 @@ pub fn preview_document(
     draft: DraftId,
     determiner: &dyn TaxDeterminer,
 ) -> Result<DocumentPreview, DocumentError> {
-    Ok(build_intent(ledger, draft, determiner)?.preview)
+    let mut preview = build_intent(ledger, draft, determiner)?.preview;
+    preview.warnings = duplicate_bills(ledger, draft)?;
+    Ok(preview)
+}
+
+/// AC17: the posted bills from the same supplier with the same supplier reference as this
+/// draft, case and spacing aside. A warning only: the person decides whether it is a second,
+/// distinct bill.
+fn duplicate_bills(
+    ledger: &(impl LedgerRead + ?Sized),
+    draft: DraftId,
+) -> Result<Vec<String>, DocumentError> {
+    let (input, _) = load_draft(ledger, draft)?;
+    let (DocumentType::PurchaseBill, Some(contact), Some(reference)) =
+        (input.document_type, input.contact_id, input.supplier_reference.as_deref())
+    else {
+        return Ok(Vec::new());
+    };
+    let key = |text: &str| text.trim().to_lowercase();
+    let mut statement = ledger.read_sql().prepare(
+        "SELECT d.input, l.number, l.date FROM l2_document_draft AS d \
+         JOIN l1_document AS l ON l.document_id = d.posted_document_id \
+         WHERE d.draft_id <> ?1 AND json_extract(d.input, '$.supplier_reference') IS NOT NULL \
+         ORDER BY l.document_id",
+    )?;
+    let rows = statement.query_map([draft.raw()], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?))
+    })?;
+    let mut warnings = Vec::new();
+    for row in rows {
+        let (text, number, date) = row?;
+        let earlier: DocumentDraftInput =
+            serde_json::from_str(&text).map_err(|_| corrupt("draft"))?;
+        if earlier.document_type == DocumentType::PurchaseBill
+            && earlier.contact_id == Some(contact)
+            && earlier.supplier_reference.as_deref().map(key) == Some(key(reference))
+        {
+            warnings.push(format!(
+                "Possible duplicate: bill {number} of {date} from this supplier has the same \
+                 supplier reference, {}. Post this one only if it is a different bill.",
+                reference.trim()
+            ));
+        }
+    }
+    Ok(warnings)
 }
 
 /// `l2.documents.post` inside the caller's unit: builds the intent, validates
@@ -1376,6 +1430,7 @@ mod tests {
             })
             .collect();
         let input = DocumentDraftInput {
+            supplier_reference: None,
             bank_account: None,
             to_bank_account: None,
             draft_id: None,
@@ -1772,6 +1827,7 @@ mod tests {
     fn a_draft_of_a_later_document_type_is_refused() {
         let mut b = bench();
         let input = DocumentDraftInput {
+            supplier_reference: None,
             bank_account: None,
             to_bank_account: None,
             draft_id: None,

@@ -72,6 +72,7 @@ fn receipt(b: &mut Bench) {
     let draft = save_draft(
         &mut b.ledger,
         &DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: DocumentType::CustomerReceipt,
             contact_id: Some(who),
@@ -439,6 +440,7 @@ fn posted_line(
     let draft = save_draft(
         &mut b.ledger,
         &DocumentDraftInput {
+            supplier_reference: None,
             draft_id: None,
             document_type: kind,
             contact_id: Some(who),

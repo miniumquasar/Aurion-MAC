@@ -91,6 +91,7 @@ impl Run {
         dates.due_date = due.map(date).transpose()?;
         Ok(SaveDocumentDraftArgs {
             draft: DocumentDraftInput {
+                supplier_reference: None,
                 bank_account: None,
                 to_bank_account: None,
                 draft_id: None,
@@ -241,7 +242,7 @@ pub(super) fn s05_bills(actual: &mut Map<String, Value>) -> Result<(), String> {
     let mut posts = Vec::new();
     let mut refusals = Map::new();
 
-    let args = run.bill(
+    let mut args = run.bill(
         Some(one),
         PriceMode::Exclusive,
         Some("2030-03-01"),
@@ -249,10 +250,23 @@ pub(super) fn s05_bills(actual: &mut Map<String, Value>) -> Result<(), String> {
         "100.00",
         t20,
     )?;
+    args.draft.supplier_reference = Some("P1-0042".to_owned());
     let (d1, shown) = run.preview("bill 1: exclusive, recoverable 20%", &args)?;
     previews.push(shown);
     let (shown, first) = run.post("bill 1", d1, "bill-1")?;
     posts.push(shown);
+
+    // AC17: bill 1 entered again under the same supplier reference is warned of at preview,
+    // never refused; the same amount under another reference is not. Neither is posted.
+    let mut duplicate = Map::new();
+    for (case, reference) in [("same_reference", " p1-0042 "), ("different_reference", "P1-0043")] {
+        args.draft.supplier_reference = Some(reference.to_owned());
+        let draft: DraftId = run.send(CommandName::SaveDocumentDraft, &args)?;
+        let preview: DocumentPreview =
+            run.send(CommandName::PreviewDocument, &PreviewDocumentArgs { draft_id: draft })?;
+        duplicate.insert(case.to_owned(), json!(preview.warnings));
+    }
+    actual.insert("duplicate_bill_warnings".to_owned(), Value::Object(duplicate));
 
     let args = run.bill(Some(one), PriceMode::Inclusive, None, "6000", "59.99", t20)?;
     let (d2, shown) = run.preview("bill 2: inclusive, recoverable 20%", &args)?;

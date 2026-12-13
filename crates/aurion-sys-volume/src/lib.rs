@@ -16,7 +16,8 @@
 #[cfg(windows)]
 #[must_use]
 pub fn is_remote_drive(root: &str) -> bool {
-    use windows_sys::Win32::Storage::FileSystem::{DRIVE_REMOTE, GetDriveTypeW};
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    use windows_sys::Win32::System::WindowsProgramming::DRIVE_REMOTE;
     let wide: Vec<u16> = root.encode_utf16().chain(std::iter::once(0)).collect();
     #[allow(unsafe_code)]
     // SAFETY: `wide` is a NUL-terminated UTF-16 buffer that lives across the call.

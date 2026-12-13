@@ -531,7 +531,7 @@ export function ConsolidationScreen({ active, titleId }: ScreenProps) {
               </label>
               <label className="wide">
                 Period end
-                <input type="date" value={form.periodEnd} onChange={(event) => setForm({ ...form, periodEnd: event.target.value })} required />
+                <input placeholder="YYYY-MM-DD" autoComplete="off" value={form.periodEnd} onChange={(event) => setForm({ ...form, periodEnd: event.target.value })} required />
               </label>
             </div>
 
@@ -793,7 +793,7 @@ export function ConsolidationScreen({ active, titleId }: ScreenProps) {
             <div className="fields">
               <label className="wide">
                 Period end
-                <input type="date" value={exportEnd} onChange={(event) => setExportEnd(event.target.value)} required />
+                <input placeholder="YYYY-MM-DD" autoComplete="off" value={exportEnd} onChange={(event) => setExportEnd(event.target.value)} required />
               </label>
               <label className="wide">
                 Save to

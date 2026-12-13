@@ -566,7 +566,7 @@ export function ControlsScreen({ active, titleId }: ScreenProps) {
               <div className="fields">
                 <label>
                   Date
-                  <input type="date" value={test.testedOn} onChange={(event) => setTest({ ...test, testedOn: event.target.value })} required />
+                  <input placeholder="YYYY-MM-DD" autoComplete="off" value={test.testedOn} onChange={(event) => setTest({ ...test, testedOn: event.target.value })} required />
                 </label>
                 <label>
                   Outcome

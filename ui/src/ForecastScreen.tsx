@@ -794,7 +794,7 @@ export function DriversScreen({ active, titleId }: ScreenProps) {
               </label>
               <label>
                 As of
-                <input type="date" value={form.asOf} onChange={(event) => edit({ asOf: event.target.value })} required />
+                <input placeholder="YYYY-MM-DD" autoComplete="off" value={form.asOf} onChange={(event) => edit({ asOf: event.target.value })} required />
               </label>
             </div>
             <div className="actions">

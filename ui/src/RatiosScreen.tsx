@@ -76,10 +76,10 @@ export function RatiosScreen({ active, titleId }: ScreenProps) {
         </h1>
         <form className="fields" onSubmit={compute} aria-label="Period">
           <label>
-            From <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} required />
+            From <input placeholder="YYYY-MM-DD" autoComplete="off" value={from} onChange={(event) => setFrom(event.target.value)} required />
           </label>
           <label>
-            To <input type="date" value={to} onChange={(event) => setTo(event.target.value)} required />
+            To <input placeholder="YYYY-MM-DD" autoComplete="off" value={to} onChange={(event) => setTo(event.target.value)} required />
           </label>
           <button type="submit" className="primary">
             Show ratios

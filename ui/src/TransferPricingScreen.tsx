@@ -440,11 +440,11 @@ export function TransferPricingScreen({ active, titleId }: ScreenProps) {
               </label>
               <label>
                 Effective from
-                <input type="date" value={form.effectiveFrom} onChange={(event) => edit({ effectiveFrom: event.target.value })} required />
+                <input placeholder="YYYY-MM-DD" autoComplete="off" value={form.effectiveFrom} onChange={(event) => edit({ effectiveFrom: event.target.value })} required />
               </label>
               <label>
                 Effective to
-                <input type="date" value={form.effectiveTo} onChange={(event) => edit({ effectiveTo: event.target.value })} required />
+                <input placeholder="YYYY-MM-DD" autoComplete="off" value={form.effectiveTo} onChange={(event) => edit({ effectiveTo: event.target.value })} required />
               </label>
               <label className="wide">
                 Evidence
@@ -477,10 +477,8 @@ export function TransferPricingScreen({ active, titleId }: ScreenProps) {
                 <label>
                   From
                   <input
-                    type="date"
+                    placeholder="YYYY-MM-DD" autoComplete="off"
                     value={test.from}
-                    min={chosen.policy.effective_from}
-                    max={chosen.policy.effective_to}
                     onChange={(event) => setTest({ ...test, from: event.target.value })}
                     required
                   />
@@ -488,10 +486,8 @@ export function TransferPricingScreen({ active, titleId }: ScreenProps) {
                 <label>
                   To
                   <input
-                    type="date"
+                    placeholder="YYYY-MM-DD" autoComplete="off"
                     value={test.to}
-                    min={chosen.policy.effective_from}
-                    max={chosen.policy.effective_to}
                     onChange={(event) => setTest({ ...test, to: event.target.value })}
                     required
                   />
@@ -510,7 +506,7 @@ export function TransferPricingScreen({ active, titleId }: ScreenProps) {
                 </label>
               </div>
               <p id="transfer-pricing-test-hint" className="hint">
-                Net sales are posted sales invoices less credit notes to this contact in the period, without tax.
+                Net sales are posted sales invoices less credit notes to this contact in the period, without tax. The period falls within the policy's effective dates and inside one fiscal year.
               </p>
               <div className="actions">
                 <button type="submit" className="primary" disabled={busy || testIncomplete}>
@@ -533,18 +529,18 @@ export function TransferPricingScreen({ active, titleId }: ScreenProps) {
                 <tr>
                   <th scope="col">Test</th>
                   <th scope="col">Period</th>
-                  <th scope="col">Version</th>
+                  <th scope="col">Outcome</th>
+                  <th scope="col" className="amount">
+                    Measure
+                  </th>
+                  <th scope="col">Range</th>
                   <th scope="col" className="amount">
                     Net sales ({view?.currency})
                   </th>
                   <th scope="col" className="amount">
                     Cost base ({view?.currency})
                   </th>
-                  <th scope="col" className="amount">
-                    Measure
-                  </th>
-                  <th scope="col">Range</th>
-                  <th scope="col">Outcome</th>
+                  <th scope="col">Version</th>
                   <th scope="col">By</th>
                   <th scope="col">Recorded</th>
                 </tr>
@@ -556,16 +552,16 @@ export function TransferPricingScreen({ active, titleId }: ScreenProps) {
                     <td>
                       {item.from} to {item.to}
                     </td>
-                    <td>{item.policy_version}</td>
-                    <td className="amount">{item.net_sales}</td>
-                    <td className="amount">{item.cost_base}</td>
+                    <td>
+                      <span className={OUTCOME_CLASS[item.outcome]}>{OUTCOME_LABEL[item.outcome]}</span>
+                    </td>
                     <td className="amount">{item.result === null ? "Not computable" : `${item.result}%`}</td>
                     <td>
                       {item.lower}% to {item.upper}%
                     </td>
-                    <td>
-                      <span className={OUTCOME_CLASS[item.outcome]}>{OUTCOME_LABEL[item.outcome]}</span>
-                    </td>
+                    <td className="amount">{item.net_sales}</td>
+                    <td className="amount">{item.cost_base}</td>
+                    <td>{item.policy_version}</td>
                     <td>{item.tested_by}</td>
                     <td>{item.tested_at}</td>
                   </tr>

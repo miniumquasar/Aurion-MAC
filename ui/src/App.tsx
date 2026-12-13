@@ -373,11 +373,12 @@ export function App() {
       onModule={showModule}
     >
       {unbuiltPlace === undefined ? null : <NotBuilt place={unbuiltPlace} titleId={UNBUILT_TITLE} />}
+      {/* The licence belongs to the installation, so its screen stays open with or without a vault. */}
+      <LicenceScreen active={on("licence")} titleId={titleId("licence")} />
       {sessionId === undefined ? (
         <>
           <CreateVaultScreen active={on("create_vault")} titleId={titleId("create_vault")} />
           <OpenVaultScreen active={on("open_vault")} titleId={titleId("open_vault")} />
-          <LicenceScreen active={on("licence")} titleId={titleId("licence")} />
         </>
       ) : (
         // A new session remounts every ledger screen: none keeps what it

@@ -24,4 +24,8 @@ errors: Array<RowErrorRecord>,
 /**
  * What the file was checked against, or that completeness is unverified (AC15).
  */
-controls: Array<string>, };
+controls: Array<string>, 
+/**
+ * The digest of exactly what the import would store, for the Commit to name (C3).
+ */
+digest?: string, };

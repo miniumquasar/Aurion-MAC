@@ -45,6 +45,8 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
   const [creditColumn, setCreditColumn] = useState("4");
   const [result, setResult] = useState<OpeningImportRecord | undefined>(undefined);
   const [resultMode, setResultMode] = useState<ImportModeKind>("preview");
+  // The digest of the last preview: Post carries exactly its lines, or is refused.
+  const [previewDigest, setPreviewDigest] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [busy, setBusy] = useState(false);
   // Post waits for the person to confirm whose books a previewed file opens (AC13).
@@ -102,6 +104,7 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
             narrative: optional(narrative),
             mode,
             idempotency_key: commitKey.current,
+            preview_digest: mode === "commit" ? previewDigest : undefined,
             mapping: {
               has_header: hasHeader,
               account_column: accountColumn.trim(),
@@ -129,6 +132,7 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
       setResultMode(mode);
       if (mode === "preview") {
         setConfirmed(false);
+        setPreviewDigest(reply.value.digest);
       }
       const value = reply.value;
       if (value.errors.length > 0) {

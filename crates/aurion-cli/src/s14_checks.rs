@@ -126,6 +126,7 @@ pub(crate) fn toy_month_close_with(
         CommandName::ImportBankCsv,
         &ImportBankCsvArgs {
             import: BankCsvImport {
+                preview_digest: None,
                 file_path: csv.display().to_string(),
                 mapping: bank_mapping(),
                 bank_account: bank,

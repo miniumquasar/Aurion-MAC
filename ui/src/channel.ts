@@ -52,6 +52,8 @@ const MESSAGES: Record<string, string> = {
   LiveVaultNewer:
     "The vault at the destination holds entries this backup lacks. Nothing was replaced. Restore to a new name to look at the backup.",
   ControlTotalsDiffer: "The file does not match the row count or totals you gave from the statement. Preview to see each difference; nothing was stored.",
+  PreviewStale: "The file, its columns or the stored lines changed since the preview. Preview again; nothing was stored.",
+  ImportPreviewFirst: "Preview the file first: Import stores exactly what the preview showed.",
   TaxCodeRequired: "A line has no tax code. Choose how it is treated for VAT (for wages or other costs outside VAT, an out-of-scope code); AURION never guesses.",
   GuidedChangeRequired: "This change goes through its guided step instead of a plain setting.",
   NotOnCashScheme: "The UK VAT scheme is not the cash accounting scheme, so there is nothing to leave.",

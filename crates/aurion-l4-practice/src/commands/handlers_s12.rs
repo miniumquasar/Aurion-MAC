@@ -57,6 +57,7 @@ fn import_opening_balances(
     let read = import_opening::read_opening(session, request)?;
     let lines = u64::try_from(read.input.lines.len()).unwrap_or(u64::MAX);
     let mut result = OpeningImportResult {
+        digest: None,
         lines,
         skipped_zero: read.skipped_zero,
         debit_total: None,
@@ -73,6 +74,8 @@ fn import_opening_balances(
     if !result.errors.is_empty() {
         return Ok(result);
     }
+    let digest = crate::import::digest_of(&read.input)?;
+    result.digest = Some(digest.clone());
     let (debit, credit) = documents::opening_totals(session.connection(), &read.input)
         .map_err(|error| CommandError::Other(error.code().to_owned()))?;
     result.balanced = debit == credit;
@@ -87,6 +90,7 @@ fn import_opening_balances(
     match request.mode {
         ImportMode::Preview => Ok(result),
         ImportMode::Commit => {
+            crate::import::check_preview(request.preview_digest.as_deref(), &digest)?;
             if !result.balanced {
                 return Err(CommandError::Other("Unbalanced".to_owned()));
             }

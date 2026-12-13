@@ -217,6 +217,7 @@ impl Run {
             CommandName::ImportBankCsv,
             &ImportBankCsvArgs {
                 import: BankCsvImport {
+                    preview_digest: None,
                     file_path: FILE.to_owned(),
                     mapping: Self::mapping(),
                     bank_account: bank,

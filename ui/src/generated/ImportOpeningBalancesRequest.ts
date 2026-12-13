@@ -29,4 +29,8 @@ mode: ImportModeKind,
 /**
  * The key of a Commit; a repeated key returns the first receipt.
  */
-idempotency_key: string, };
+idempotency_key: string, 
+/**
+ * On a Commit, the digest its preview returned (C3).
+ */
+preview_digest?: string, };

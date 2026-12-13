@@ -122,6 +122,26 @@ pub struct BankCsvImport {
     /// reported as unverified (AC15).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub declared: Option<DeclaredControls>,
+    /// On a Commit, the digest its preview returned; the commit is refused with `PreviewStale`
+    /// when the file, the mapping or the stored lines now give another (C3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview_digest: Option<String>,
+}
+
+/// The SHA-256 of a value's JSON, as lowercase hex: the digest a preview returns (C3).
+pub(crate) fn digest_of(value: &impl Serialize) -> Result<String, CommandError> {
+    use sha2::Digest;
+    let text = serde_json::to_vec(value).map_err(|_| other("ShapeInvalid"))?;
+    Ok(sha2::Sha256::digest(&text).iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+/// Refuses a Commit whose preview's digest differs from the one worked out now (C3).
+/// shortcut: a Commit that names no digest is not refused; the screens always send it.
+pub(crate) fn check_preview(previewed: Option<&str>, now: &str) -> Result<(), CommandError> {
+    match previewed {
+        Some(seen) if seen != now => Err(other("PreviewStale")),
+        _ => Ok(()),
+    }
 }
 
 /// Control totals from a source independent of the file, such as the statement page (AC15):
@@ -443,6 +463,7 @@ pub fn import_bank_csv(
     let (lines, errors) = read_rows(&text, &request.mapping, base.alpha3())?;
     if !errors.is_empty() {
         return Ok(ImportBatchResult {
+            digest: None,
             batch_id: None,
             new: 0,
             duplicates: 0,
@@ -462,14 +483,19 @@ pub fn import_bank_csv(
         source,
         lines,
     };
+    // C3: the digest covers the lines, their account and source, and how many are new.
+    let previewed = matching::preview_statement_lines(session.connection(), &batch)?;
+    let digest = digest_of(&(&batch, previewed.new))?;
     let mut result = match request.mode {
-        ImportMode::Preview => matching::preview_statement_lines(session.connection(), &batch)?,
+        ImportMode::Preview => previewed,
         ImportMode::Commit => {
+            check_preview(request.preview_digest.as_deref(), &digest)?;
             let (ledger, actor) = session.parts();
             matching::store_statement_lines(ledger, &batch, actor, utc)?
         }
     };
     result.controls = findings;
+    result.digest = Some(digest);
     Ok(result)
 }
 

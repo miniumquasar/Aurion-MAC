@@ -27,4 +27,8 @@ mode: ImportModeKind,
  * Control totals from a source independent of the file; absent, completeness is
  * reported as unverified (AC15).
  */
-declared?: DeclaredControlsRequest, };
+declared?: DeclaredControlsRequest, 
+/**
+ * On a Commit, the digest its preview returned (C3).
+ */
+preview_digest?: string, };

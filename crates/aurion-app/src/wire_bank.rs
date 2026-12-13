@@ -209,6 +209,10 @@ pub struct ImportBankCsvRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub declared: Option<DeclaredControlsRequest>,
+    /// On a Commit, the digest its preview returned (C3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub preview_digest: Option<String>,
 }
 
 /// Control totals from a source independent of the file (AC15).
@@ -243,6 +247,7 @@ impl ImportBankCsvRequest {
                         })
                     })
                     .transpose()?,
+                preview_digest: self.preview_digest,
             },
         })
     }
@@ -274,6 +279,10 @@ pub struct ImportResultRecord {
     pub errors: Vec<RowErrorRecord>,
     /// What the file was checked against, or that completeness is unverified (AC15).
     pub controls: Vec<String>,
+    /// The digest of exactly what the import would store, for the Commit to name (C3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub digest: Option<String>,
 }
 
 impl TryFrom<ImportBatchResult> for ImportResultRecord {
@@ -295,6 +304,7 @@ impl TryFrom<ImportBatchResult> for ImportResultRecord {
                 })
                 .collect::<Result<Vec<_>, CommandFailure>>()?,
             controls: result.controls,
+            digest: result.digest,
         })
     }
 }

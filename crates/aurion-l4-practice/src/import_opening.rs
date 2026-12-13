@@ -89,6 +89,10 @@ pub struct TrialBalanceCsvImport {
     pub narrative: Option<String>,
     /// Preview or Commit.
     pub mode: ImportMode,
+    /// On a Commit, the digest its preview returned; refused with `PreviewStale` when the
+    /// file or the mapping now give other lines (C3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview_digest: Option<String>,
 }
 
 /// The arguments of the command: the request and the key of a Commit.
@@ -131,6 +135,9 @@ pub struct OpeningImportResult {
     /// The posted document, after a Commit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub document: Option<aurion_l1_ledger::posting::CommitReceipt>,
+    /// The digest of exactly the lines the document would carry (C3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
 }
 
 /// The columns a mapping names, which must be distinct.

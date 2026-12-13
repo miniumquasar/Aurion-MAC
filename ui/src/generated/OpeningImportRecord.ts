@@ -45,4 +45,8 @@ errors: Array<RowErrorRecord>,
 /**
  * The posted document, after a Commit.
  */
-document?: CommitReceiptRecord, };
+document?: CommitReceiptRecord, 
+/**
+ * The digest of exactly the lines the document would carry, for the Commit to name (C3).
+ */
+digest?: string, };

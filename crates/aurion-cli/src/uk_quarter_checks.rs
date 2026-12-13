@@ -116,6 +116,7 @@ fn run(quarter: &Quarter) -> Result<Value, String> {
         CommandName::ImportOpeningBalances,
         &ImportOpeningBalancesArgs {
             import: TrialBalanceCsvImport {
+                preview_digest: None,
                 file_path: file.to_string_lossy().into_owned(),
                 mapping: TrialBalanceMapping {
                     has_header: true,

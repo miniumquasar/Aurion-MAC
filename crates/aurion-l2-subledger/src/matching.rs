@@ -88,6 +88,10 @@ pub struct ImportBatchResult {
     /// totals, or a note that completeness is unverified (AC15; filled by L4).
     #[serde(default)]
     pub controls: Vec<String>,
+    /// The digest of exactly what the import would store; a Commit may name it to be sure it
+    /// stores what its preview showed (C3; filled by L4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
 }
 
 /// Which statement lines a listing returns.
@@ -398,6 +402,7 @@ pub fn preview_statement_lines(
     let base = chart::book(ledger)?.base_currency;
     let (fresh, duplicates) = classify(ledger.read_sql(), base, batch)?;
     Ok(ImportBatchResult {
+        digest: None,
         batch_id: None,
         new: u64::try_from(fresh.len()).map_err(|_| LedgerError::ShapeInvalid)?,
         duplicates,
@@ -422,6 +427,7 @@ pub fn store_statement_lines_in(
     let (fresh, duplicates) = classify(unit.sql(), base, batch)?;
     if fresh.is_empty() {
         return Ok(ImportBatchResult {
+            digest: None,
             batch_id: None,
             new: 0,
             duplicates,
@@ -456,6 +462,7 @@ pub fn store_statement_lines_in(
         utc,
     })?;
     Ok(ImportBatchResult {
+        digest: None,
         batch_id: Some(ImportBatchId::from_row(batch_id)),
         new,
         duplicates,

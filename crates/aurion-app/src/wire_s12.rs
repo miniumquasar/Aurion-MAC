@@ -255,6 +255,10 @@ pub struct ImportOpeningBalancesRequest {
     pub mode: ImportModeKind,
     /// The key of a Commit; a repeated key returns the first receipt.
     pub idempotency_key: String,
+    /// On a Commit, the digest its preview returned (C3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub preview_digest: Option<String>,
 }
 
 impl ImportOpeningBalancesRequest {
@@ -267,6 +271,7 @@ impl ImportOpeningBalancesRequest {
                 date: parse::<Date>(&self.date)?,
                 narrative: self.narrative,
                 mode: by_name::<_, ImportMode>(&self.mode)?,
+                preview_digest: self.preview_digest,
             },
             idempotency_key: IdempotencyKey::new(self.idempotency_key).map_err(|_| failure())?,
         })
@@ -303,6 +308,10 @@ pub struct OpeningImportRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub document: Option<CommitReceiptRecord>,
+    /// The digest of exactly the lines the document would carry, for the Commit to name (C3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub digest: Option<String>,
 }
 
 impl TryFrom<OpeningImportResult> for OpeningImportRecord {
@@ -329,6 +338,7 @@ impl TryFrom<OpeningImportResult> for OpeningImportRecord {
                 })
                 .collect::<Result<Vec<_>, CommandFailure>>()?,
             document: result.document.map(TryInto::try_into).transpose()?,
+            digest: result.digest,
         })
     }
 }
@@ -420,6 +430,7 @@ mod tests {
     #[test]
     fn an_import_request_counts_columns_from_one_and_needs_the_columns_of_its_kind() {
         let request = ImportOpeningBalancesRequest {
+            preview_digest: None,
             file_path: "tb.csv".to_owned(),
             mapping: mapping(),
             date: "2030-01-01".to_owned(),

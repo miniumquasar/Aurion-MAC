@@ -43,6 +43,8 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
   const [declaredRows, setDeclaredRows] = useState("");
   const [declaredIn, setDeclaredIn] = useState("");
   const [declaredOut, setDeclaredOut] = useState("");
+  // The digest of the last preview: Import stores exactly what it showed, or is refused.
+  const [previewDigest, setPreviewDigest] = useState<string | undefined>(undefined);
   const [result, setResult] = useState<ImportResultRecord | undefined>(undefined);
   const [resultMode, setResultMode] = useState<ImportModeKind>("preview");
   const [lines, setLines] = useState<BankLineRecord[]>([]);
@@ -105,6 +107,10 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
       setNotice({ kind: "refused", code: "FieldsMissing" });
       return;
     }
+    if (mode === "commit" && previewDigest === undefined) {
+      setNotice({ kind: "refused", code: "ImportPreviewFirst" });
+      return;
+    }
     inFlight.current = true;
     setBusy(true);
     try {
@@ -116,6 +122,7 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
             bank_account: bankId,
             mode,
             declared: declaring ? { rows: declaredRows, money_in: declaredIn, money_out: declaredOut } : undefined,
+            preview_digest: mode === "commit" ? previewDigest : undefined,
             mapping: {
               has_header: hasHeader,
               date_column: dateColumn.trim(),
@@ -135,11 +142,13 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
       );
       if (!reply.ok) {
         setResult(undefined);
+        setPreviewDigest(undefined);
         setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
         return;
       }
       setResult(reply.value);
       setResultMode(mode);
+      setPreviewDigest(mode === "preview" && reply.value.errors.length === 0 ? reply.value.digest : undefined);
       if (reply.value.errors.length > 0) {
         setNotice({
           kind: "done",
@@ -191,7 +200,8 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
       </header>
       <p className="summary">
         Reads a bank CSV file under the columns you name. Columns count from 1. Preview shows what would be stored and
-        every row it cannot read; Import stores the new lines. Give the statement's row count and totals to check the file
+        every row it cannot read; Import stores exactly the new lines of that preview, and is refused if the file or its
+        columns changed since. Give the statement's row count and totals to check the file
         is complete; Import is refused while they differ, and without them completeness is reported as unverified. A line already stored is skipped, so importing the same file
         again changes nothing. A stored line is never edited.
       </p>
@@ -382,7 +392,7 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
             <button type="button" onClick={() => void run("preview")} disabled={busy}>
               Preview
             </button>
-            <button type="submit" className="primary" disabled={busy}>
+            <button type="submit" className="primary" disabled={busy || previewDigest === undefined}>
               Import <kbd>Enter</kbd>
             </button>
           </div>

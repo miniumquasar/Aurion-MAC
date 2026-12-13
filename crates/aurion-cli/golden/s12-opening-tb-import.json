@@ -36,6 +36,8 @@
     "number": 1,
     "replayed": false,
     "replayed_again": true,
+    "stale_preview": "PreviewStale",
+    "documents_after_stale": 0,
     "documents_after": 1
   },
   "balances_minor": {

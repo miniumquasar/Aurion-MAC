@@ -192,6 +192,7 @@ impl Banking {
     /// `l4.import.import_bank_csv` on a fixture file of account 1000.
     fn import(&mut self, file: &str, mode: ImportMode) -> Result<ImportBatchResult, String> {
         let request = BankCsvImport {
+            preview_digest: None,
             file_path: format!("{FIXTURES}{file}"),
             mapping: Self::mapping(),
             bank_account: self.bench.account("1000")?,

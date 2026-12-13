@@ -190,6 +190,7 @@ fn balances_json(balances: &BTreeMap<String, i64>) -> Value {
 fn opening_args(path: &str, mode: ImportMode, key_text: &str) -> Result<ImportOpeningBalancesArgs, String> {
     Ok(ImportOpeningBalancesArgs {
         import: TrialBalanceCsvImport {
+            preview_digest: None,
             file_path: path.to_owned(),
             mapping: TrialBalanceMapping {
                 has_header: true,
@@ -337,11 +338,17 @@ pub(super) fn s12_opening_tb_import(actual: &mut Map<String, Value>) -> Result<(
         );
     }
 
+    // C3: a Commit naming another preview's digest, as if the file changed after its
+    // preview, is refused and posts nothing; one naming its own preview's digest posts.
+    let mut stale = opening_args(OPENING_FILE, ImportMode::Commit, "ob-stale")?;
+    stale.import.preview_digest = shown.digest.clone();
+    let stale_preview = world.refused(CommandName::ImportOpeningBalances, &stale)?;
+    let documents_after_stale = world.documents()?;
+
     // The balanced fixture committed, then the same key again.
-    let committed: OpeningImportResult = world.send(
-        CommandName::ImportOpeningBalances,
-        &opening_args(OPENING_FILE, ImportMode::Commit, "ob-1")?,
-    )?;
+    let mut first = opening_args(OPENING_FILE, ImportMode::Commit, "ob-1")?;
+    first.import.preview_digest = preview.digest.clone();
+    let committed: OpeningImportResult = world.send(CommandName::ImportOpeningBalances, &first)?;
     let receipt: CommitReceipt = committed
         .document
         .ok_or_else(|| "the balanced file was not posted".to_owned())?;
@@ -356,6 +363,8 @@ pub(super) fn s12_opening_tb_import(actual: &mut Map<String, Value>) -> Result<(
             "number": receipt.number,
             "replayed": receipt.replayed,
             "replayed_again": again.document.is_some_and(|document| document.replayed),
+            "stale_preview": stale_preview,
+            "documents_after_stale": documents_after_stale,
             "documents_after": world.documents()?,
         }),
     );
@@ -590,6 +599,7 @@ pub(super) fn s12_batch_coding_200(actual: &mut Map<String, Value>) -> Result<()
         CommandName::ImportBankCsv,
         &ImportBankCsvArgs {
             import: BankCsvImport {
+                preview_digest: None,
                 file_path: BANK_FILE.to_owned(),
                 mapping: bank_mapping(),
                 bank_account: bank,

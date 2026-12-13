@@ -10,6 +10,7 @@
 
 mod aged;
 mod allocation;
+pub use self::release::{exit_cash_scheme, exit_cash_scheme_in};
 mod release;
 #[cfg(test)]
 mod release_tests;

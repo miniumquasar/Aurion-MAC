@@ -62,6 +62,9 @@ pub enum DocumentError {
     /// The book has a live opening balance already; reverse it before posting another
     /// (owner decision of 13 December 2026, AC13).
     OpeningAlreadyPosted,
+    /// The guided exit from the cash scheme is dated on the last day of a VAT period only
+    /// (AC23, HMRC VAT Notice 731 section 6).
+    ExitNotAtPeriodEnd,
 }
 
 impl DocumentError {
@@ -88,6 +91,7 @@ impl DocumentError {
             DocumentError::Superseded => "Superseded",
             DocumentError::TaxReleaseNotReversible => "TaxReleaseNotReversible",
             DocumentError::OpeningAlreadyPosted => "OpeningAlreadyPosted",
+            DocumentError::ExitNotAtPeriodEnd => "ExitNotAtPeriodEnd",
             DocumentError::AccountNotTaxControl => "AccountNotTaxControl",
             DocumentError::CurrencyMismatch => "CurrencyMismatch",
             DocumentError::Determiner(error) => error.code(),

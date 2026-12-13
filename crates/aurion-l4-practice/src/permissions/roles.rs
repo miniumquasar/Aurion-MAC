@@ -198,6 +198,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ReopenReconciliation => REVIEWER_OR_OWNER,
         // The Owner's acts.
         C::CreateFiscalYear
+        | C::ExitCashScheme
         | C::DefineStatutoryPeriod
         | C::DefineManagementSlice
         | C::ApplyLedgerPolicy

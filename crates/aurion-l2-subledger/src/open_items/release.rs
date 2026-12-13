@@ -12,9 +12,9 @@
 use aurion_l1_ledger::Date;
 use aurion_l1_ledger::chart::{self, AccountId, ChartFilter};
 use aurion_l1_ledger::posting::{
-    CommitReceipt, CommitRequest, CurrentDate, DocumentDates, DocumentIntent, DocumentType,
-    DocumentView, IdempotencyKey, IntentHeader, IntentLine, LineTaxComponent, PostingLine,
-    ProvenanceFacts, TaxComponent, TaxRole, UnitHandle, validate,
+    CommitReceipt, CommitRequest, CurrentDate, DocumentDates, DocumentFilter, DocumentIntent,
+    DocumentType, DocumentView, IdempotencyKey, IntentHeader, IntentLine, LineTaxComponent,
+    PostingLine, ProvenanceFacts, TaxComponent, TaxRole, UnitHandle, list_documents, validate,
 };
 use aurion_l1_ledger::{LedgerError, UtcTimestamp, period};
 use rusqlite::params;
@@ -124,8 +124,12 @@ pub(crate) fn release_for(
         if deferred.is_empty() {
             continue;
         }
-        let accounts = determiner.release_accounts()?;
         let source_id = raw(source.document_id)?;
+        // The guided exit from the cash scheme released this one in full already (AC23).
+        if exited(unit, source_id)? {
+            continue;
+        }
+        let accounts = determiner.release_accounts()?;
         let gross = control_gross(unit, source, change.side)?;
         // The row of the change is already written: leave it out, so that a live allocation
         // that an un-allocation cancels counts as live and the new row counts for nothing.
@@ -264,6 +268,182 @@ pub(crate) fn release_for(
         }
     }
     Ok(first)
+}
+
+/// Whether the guided exit from the cash scheme released `source` already (AC23).
+fn exited(unit: &UnitHandle<'_, '_>, source: i64) -> Result<bool, DocumentError> {
+    let rows: i64 = unit.sql().query_row(
+        "SELECT COUNT(*) FROM l2_cash_exit WHERE source_document_id = ?1",
+        [source],
+        |row| row.get(0),
+    )?;
+    Ok(rows > 0)
+}
+
+/// `l2.open_items.exit_cash_scheme_in` (AC23): leaving the cash accounting scheme at the end
+/// of a VAT period brings all outstanding VAT into that period's return (HMRC VAT Notice 731,
+/// section 6). Per document with deferred components it posts one TaxRelease dated
+/// `exit_date` for what allocations have not released yet, and records it in
+/// `l2_cash_exit`, so no later allocation releases it again. Returns how many TaxReleases it
+/// posted; a second exit finds nothing outstanding.
+///
+/// Errors: `ExitNotAtPeriodEnd` when no statutory period ends on `exit_date`; the errors of the
+/// determiner and of the L1 commit, which roll the whole unit back.
+pub fn exit_cash_scheme_in(
+    unit: &mut UnitHandle<'_, '_>,
+    determiner: &dyn TaxDeterminer,
+    exit_date: Date,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+) -> Result<u64, DocumentError> {
+    let book = chart::book(unit)?.book_id;
+    let periods = period::list_statutory_periods(
+        unit,
+        &period::StatutoryPeriodFilter {
+            book_id: book,
+            obligation: None,
+            containing: None,
+            state: None,
+        },
+    )?;
+    if !periods.iter().any(|found| found.end == exit_date) {
+        return Err(DocumentError::ExitNotAtPeriodEnd);
+    }
+    let documents = list_documents(
+        unit,
+        &DocumentFilter {
+            book_id: book,
+            document_type: None,
+            journal_code: None,
+            range: None,
+        },
+    )?;
+    let dates = DocumentDates::on(exit_date);
+    let mut posted = 0_u64;
+    for source in &documents {
+        let source_id = raw(source.document_id)?;
+        let deferred: Vec<&LineTaxComponent> = source
+            .intent
+            .tax_components
+            .iter()
+            .filter(|entry| is_deferred(&entry.component))
+            .collect();
+        if deferred.is_empty() || exited(unit, source_id)? {
+            continue;
+        }
+        let accounts = determiner.release_accounts()?;
+        let periods = determiner.statutory_period_for(&PeriodRequest {
+            document_type: DocumentType::TaxRelease,
+            dates,
+            reference_date: Some(exit_date),
+            cause: PeriodCause::Release,
+        })?;
+        let mut released: Vec<LineTaxComponent> = Vec::new();
+        let mut postings: Vec<PostingLine> = Vec::new();
+        let mut rows_to_write: Vec<(i64, i64, i64, i64)> = Vec::new();
+        for (index, entry) in deferred.iter().enumerate() {
+            let component = &entry.component;
+            let (released_base, released_tax): (i64, i64) = unit.sql().query_row(
+                "SELECT COALESCE(SUM(base_minor), 0), COALESCE(SUM(tax_minor), 0) FROM l2_tax_release \
+                 WHERE source_document_id = ?1 AND source_component_id = ?2 AND line_index = ?3",
+                params![source_id, component.component_id, entry.line_index],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?;
+            let (base, tax) = (component.base_minor - released_base, component.tax_minor - released_tax);
+            if base == 0 && tax == 0 {
+                continue;
+            }
+            let output = component.role == TaxRole::DeferredOutput;
+            let moves = if output {
+                [(accounts.deferred_output, tax), (accounts.output, -tax)]
+            } else {
+                [(accounts.deferred_input, -tax), (accounts.input, tax)]
+            };
+            for (account, amount) in moves {
+                match postings.iter_mut().find(|line| line.account_id == account) {
+                    Some(line) => line.amount_minor += amount,
+                    None => postings.push(PostingLine {
+                        account_id: account,
+                        amount_minor: amount,
+                    }),
+                }
+            }
+            released.push(LineTaxComponent {
+                line_index: entry.line_index,
+                component: TaxComponent {
+                    component_id: i64::try_from(index).map_err(|_| LedgerError::ShapeInvalid)?,
+                    role: if output { TaxRole::Output } else { TaxRole::InputRecoverable },
+                    base_minor: base,
+                    tax_minor: tax,
+                    rate: component.rate.clone(),
+                    rule_version_ids: component.rule_version_ids.clone(),
+                    deferred: false,
+                    obligation_periods: periods.clone(),
+                },
+            });
+            rows_to_write.push((component.component_id, entry.line_index, base, tax));
+        }
+        if released.is_empty() {
+            continue;
+        }
+        postings.retain(|line| line.amount_minor != 0);
+        let lines: Vec<IntentLine> = postings
+            .iter()
+            .map(|posting| IntentLine {
+                account_id: posting.account_id,
+                amount_minor: posting.amount_minor,
+                narrative: Some("Cash scheme exit".to_owned()),
+                tracking: Vec::new(),
+            })
+            .collect();
+        let intent = DocumentIntent {
+            header: IntentHeader {
+                pin_set_id: source.intent.header.pin_set_id.clone(),
+                module_versions: source.intent.header.module_versions.clone(),
+                reference_date_overrides: None,
+                document_type: DocumentType::TaxRelease,
+                book_id: book,
+                dates,
+                adjustment: false,
+                reversal: false,
+                reverses_document_id: None,
+                narrative: format!("Cash scheme exit on {exit_date}: outstanding VAT of document {source_id}"),
+            },
+            lines,
+            postings,
+            tax_components: released,
+        };
+        let validated = validate(unit, intent, CurrentDate(utc.date()))?;
+        let request = CommitRequest {
+            intent: validated,
+            provenance: ProvenanceFacts::authored(unit.actor(), utc),
+        };
+        let receipt = unit.commit(&request, &IdempotencyKey::new(format!("{}#exit#{source_id}", key.as_str()))?, utc)?;
+        let release_document = raw(receipt.document_id)?;
+        for (component_id, line_index, base, tax) in rows_to_write {
+            unit.sql().execute(
+                "INSERT INTO l2_cash_exit (release_document_id, source_document_id, source_component_id, \
+                 line_index, base_minor, tax_minor, exit_date) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![release_document, source_id, component_id, line_index, base, tax, exit_date.to_string()],
+            )?;
+        }
+        posted += 1;
+    }
+    Ok(posted)
+}
+
+/// `l2.open_items.exit_cash_scheme`: `exit_cash_scheme_in` in a unit of its own.
+pub fn exit_cash_scheme(
+    ledger: &mut aurion_l1_ledger::LedgerConnection,
+    determiner: &dyn TaxDeterminer,
+    exit_date: Date,
+    actor: &aurion_l1_ledger::audit::HumanActor,
+    key: &IdempotencyKey,
+    utc: UtcTimestamp,
+) -> Result<u64, DocumentError> {
+    aurion_l1_ledger::posting::with_unit(ledger, actor, aurion_l1_ledger::posting::LayerTag::L2, |unit| {
+        exit_cash_scheme_in(unit, determiner, exit_date, key, utc)
+    })
 }
 
 #[cfg(test)]

@@ -38,7 +38,7 @@ use super::args::{
     ListTaxCodesArgs, PostDocumentArgs, PostManualJournalArgs, PreviewDocumentArgs,
     ProfitAndLossArgs, ReverseDocumentArgs, ReverseManualJournalArgs, SaveAccountArgs,
     SaveContactArgs, SaveDocumentDraftArgs, SaveManualJournalDraftArgs, SaveTaxCodeArgs,
-    TrialBalanceArgs, UnallocateArgs,
+    TrialBalanceArgs, UnallocateArgs, CashExitReceipt, ExitCashSchemeArgs,
 };
 use super::{
     Clock, CommandError, CommandHandler, CommandName, CommandOutcome, CommandPayload, CommandSpec,
@@ -424,6 +424,33 @@ fn allocate(
     )?)
 }
 
+/// `exit_cash_scheme` (AC23, HMRC VAT Notice 731 section 6): the guided exit from the cash
+/// accounting scheme. On the last day of a VAT period it releases all outstanding deferred VAT
+/// into that period's return, then sets the UK scheme to standard; a plain setting change away
+/// from cash is refused by the cartridge.
+fn exit_cash_scheme(
+    session: &mut Session,
+    arguments: ExitCashSchemeArgs,
+    clock: &dyn Clock,
+) -> Result<CashExitReceipt, CommandError> {
+    let utc = clock.now();
+    let exit_date: aurion_l1_ledger::Date = arguments.exit_date.parse().map_err(|_| CommandError::ShapeInvalid)?;
+    let key = posting::IdempotencyKey::new(arguments.idempotency_key).map_err(|_| CommandError::ShapeInvalid)?;
+    let current = super::cartridge_tax::configuration_of(session.connection().sqlite(), "uk")?;
+    if current.0.get("vat.scheme").map(String::as_str) != Some("cash") {
+        return Err(CommandError::Other("NotOnCashScheme".to_owned()));
+    }
+    let determiner = determiner_with_calendar(session, clock, &[exit_date])?;
+    let (ledger, actor) = session.parts();
+    let releases = open_items::exit_cash_scheme(ledger, &determiner, exit_date, actor, &key, utc)?;
+    let setting = permissions::write_vault_setting(session, "cartridge.uk.vat.scheme".to_owned(), "standard".to_owned(), utc)?;
+    Ok(CashExitReceipt {
+        exit_date: exit_date.to_string(),
+        releases: u32::try_from(releases).map_err(|_| CommandError::ShapeInvalid)?,
+        audit_seq: u32::try_from(setting.audit_seq).map_err(|_| CommandError::ShapeInvalid)?,
+    })
+}
+
 fn unallocate(
     session: &mut Session,
     arguments: UnallocateArgs,
@@ -733,6 +760,7 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         list_open_items,
     )?;
     add(commands, CommandName::Allocate, WRITERS, allocate)?;
+    add(commands, CommandName::ExitCashScheme, &[Role::Owner], exit_cash_scheme)?;
     add(commands, CommandName::Unallocate, WRITERS, unallocate)?;
     add(commands, CommandName::AgedList, READERS, aged_list)?;
     add(commands, CommandName::ImportBankCsv, WRITERS, import_bank_csv)?;

@@ -207,11 +207,22 @@ pub struct RestoreResult {
     pub checks: Vec<LedgerCheckView>,
 }
 
-/// `accept_restore` takes no arguments: it acts on the restore recorded for
-/// the session (D-175).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// `accept_restore` acts on the restore recorded for the session (D-175). When a vault exists
+/// at the destination, a passphrase of one of its own users is re-entered (AC28).
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct AcceptRestoreArgs {}
+pub struct AcceptRestoreArgs {
+    /// A passphrase that opens the vault the copy would replace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub live_passphrase: Option<String>,
+}
+
+impl std::fmt::Debug for AcceptRestoreArgs {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("AcceptRestoreArgs(..)")
+    }
+}
 
 /// What `accept_restore` did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -363,6 +374,18 @@ fn ledger_checks(
 }
 
 /// Whether the vault's schema has this table.
+/// The (seq, hash, action) rows of a vault's audit chain, in order.
+fn audit_chain(ledger: &LedgerConnection) -> Result<Vec<(i64, String, String)>, CommandError> {
+    let read = || -> rusqlite::Result<Vec<(i64, String, String)>> {
+        let mut statement = ledger
+            .sqlite()
+            .prepare("SELECT seq, hash, action FROM l1_audit_event ORDER BY seq")?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        rows.collect()
+    };
+    read().map_err(|error| CommandError::Ledger(error.into()))
+}
+
 fn has_table(ledger: &LedgerConnection, name: &str) -> Result<bool, CommandError> {
     ledger
         .sqlite()
@@ -554,8 +577,12 @@ impl Commands {
                 utc,
             )?),
             CommandName::AcceptRestore => {
-                let _: AcceptRestoreArgs = payload.read()?;
-                CommandOutcome::of(&self.accept_restore(&session_id.unwrap_or_default(), utc)?)
+                let args: AcceptRestoreArgs = payload.read()?;
+                CommandOutcome::of(&self.accept_restore(
+                    &session_id.unwrap_or_default(),
+                    args.live_passphrase.as_deref(),
+                    utc,
+                )?)
             }
             CommandName::SaveVaultSetting => {
                 let args: SaveVaultSettingArgs = payload.read()?;
@@ -1022,6 +1049,7 @@ impl Commands {
     fn accept_restore(
         &mut self,
         session_id: &str,
+        live_passphrase: Option<&str>,
         utc: UtcTimestamp,
     ) -> Result<ReplaceReceiptView, CommandError> {
         let record = self
@@ -1031,10 +1059,36 @@ impl Commands {
             .ok_or_else(|| other("NoRestorePending"))?;
         let destination_exists = record.destination.0.exists();
         if destination_exists {
-            match lock::acquire(&record.destination) {
-                Ok(proof) => drop(proof),
+            let guard = match lock::acquire(&record.destination) {
+                Ok(proof) => proof,
                 Err(L0Error::HeldBy(_)) => return Err(other("VaultLocked")),
                 Err(error) => return Err(l0(error)),
+            };
+            // AC28: the live vault is opened with a passphrase of its own users, and the copy
+            // replaces it only when the live audit chain holds nothing the copy lacks but
+            // backups, openings, closings and accepted restores, which change no books. A live
+            // vault too damaged to open is replaced (and kept, below).
+            let passphrase = live_passphrase.ok_or_else(|| other("PassphraseRequired"))?;
+            match vault_container::open(&record.destination, &Credential::Passphrase(passphrase.to_owned()), guard) {
+                Ok(handle) => {
+                    let (live, keep) = self.ledger_of(handle)?;
+                    let live_chain = audit_chain(&live);
+                    let _ = vault_container::close_parts(live.into_sqlite(), keep);
+                    let copy = self.sessions.get(session_id).ok_or(CommandError::NoSession)?;
+                    let copy_chain = audit_chain(copy.connection())?;
+                    let live_chain = live_chain?;
+                    let common = live_chain.len().min(copy_chain.len());
+                    let same = |pair: (&(i64, String, String), &(i64, String, String))| pair.0.0 == pair.1.0 && pair.0.1 == pair.1.1;
+                    if !live_chain.iter().zip(&copy_chain).all(same)
+                        || live_chain[common..]
+                            .iter()
+                            .any(|(_, _, action)| !matches!(action.as_str(), "BACKUP_MADE" | "VAULT_OPENED" | "VAULT_CLOSED" | "RESTORE_ACCEPTED"))
+                    {
+                        return Err(other("LiveVaultNewer"));
+                    }
+                }
+                Err(L0Error::WrongKey) => return Err(l0(L0Error::WrongKey)),
+                Err(_) => {}
             }
         }
         let name = record

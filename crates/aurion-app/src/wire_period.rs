@@ -293,7 +293,7 @@ impl ApplyLedgerPolicyRequest {
 }
 
 /// The arguments of `set_lock_date`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export)]
 pub struct SetLockDateRequest {
@@ -303,6 +303,20 @@ pub struct SetLockDateRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub reason: Option<String>,
+    /// The person's own passphrase, re-entered; required to move the date back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub passphrase: Option<String>,
+}
+
+impl std::fmt::Debug for SetLockDateRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SetLockDateRequest")
+            .field("date", &self.date)
+            .field("reason", &self.reason)
+            .finish_non_exhaustive()
+    }
 }
 
 impl SetLockDateRequest {
@@ -311,6 +325,7 @@ impl SetLockDateRequest {
         Ok(SetLockDateArgs {
             date: parse(&self.date)?,
             reason: optional_reason(&self.reason)?,
+            passphrase: self.passphrase,
         })
     }
 }

@@ -19,6 +19,7 @@
 
 use std::collections::BTreeMap;
 
+use aurion_l0_platform::crypto::{Credential, KeySlotSet, unwrap_key};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
@@ -1120,18 +1121,62 @@ fn lock_payload(previous: Option<Date>, new: Date, reason: Option<&Reason>) -> O
         .optional_text("reason", reason.map(|reason| reason.as_str().to_owned()))
 }
 
-/// `l1.period.set_lock_date`: a move forward needs nothing more; a move back
-/// needs the policy's permission, a reason and a `LOCK_DATE_MOVED` row holding
-/// it, and is refused to a date before an unreversed YearEndClose.
+/// Proof that the person re-entered a passphrase that opens their own key slot. Moving the
+/// lock date back is the one way into a locked period, and it takes this proof (owner decision
+/// of 13 December 2026): no engine, automation or other non-human path holds a passphrase.
+#[derive(Debug)]
+pub struct PassphraseChecked(());
+
+impl PassphraseChecked {
+    /// Checks `passphrase` against `own_slots`, the person's own user key slot only.
+    ///
+    /// Errors: `PassphraseRequired` for an empty one; `PassphraseWrong`.
+    pub fn verify(own_slots: &KeySlotSet, passphrase: &str) -> Result<PassphraseChecked, LedgerError> {
+        if passphrase.is_empty() {
+            return Err(LedgerError::PassphraseRequired);
+        }
+        unwrap_key(own_slots, &Credential::Passphrase(passphrase.to_owned()))
+            .map(|_| PassphraseChecked(()))
+            .map_err(|_| LedgerError::PassphraseWrong)
+    }
+}
+
+/// `l1.period.set_lock_date`: a move forward needs nothing more; a move back is refused
+/// with `PassphraseRequired` here and goes through `move_lock_date_back`.
 ///
-/// Errors: `BeforeUnreversedClose`; `MoveBackNotAllowed`; `ReasonRequired`;
-/// `ShapeInvalid` for the date it is already; `NotFound`. Nothing is written on
-/// an error.
+/// Errors: as `move_lock_date_back`, and `PassphraseRequired` for a move back.
 pub fn set_lock_date(
     ledger: &mut LedgerConnection,
     change: &LockChange,
     actor: &HumanActor,
     utc: UtcTimestamp,
+) -> Result<LockReceipt, LedgerError> {
+    set_lock_in(ledger, change, actor, utc, None)
+}
+
+/// `l1.period.move_lock_date_back`: a move back needs the person's re-entered passphrase,
+/// the policy's permission, a reason and a `LOCK_DATE_MOVED` row holding it, and is refused
+/// to a date before an unreversed YearEndClose. A move forward works here too.
+///
+/// Errors: `BeforeUnreversedClose`; `MoveBackNotAllowed`; `ReasonRequired`;
+/// `ShapeInvalid` for the date it is already; `NotFound`. Nothing is written on
+/// an error.
+pub fn move_lock_date_back(
+    ledger: &mut LedgerConnection,
+    change: &LockChange,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+    checked: &PassphraseChecked,
+) -> Result<LockReceipt, LedgerError> {
+    set_lock_in(ledger, change, actor, utc, Some(checked))
+}
+
+fn set_lock_in(
+    ledger: &mut LedgerConnection,
+    change: &LockChange,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+    checked: Option<&PassphraseChecked>,
 ) -> Result<LockReceipt, LedgerError> {
     ledger.unit(|unit| {
         let connection = unit.connection;
@@ -1154,6 +1199,9 @@ pub fn set_lock_date(
             }
             if change.reason.is_none() {
                 return Err(LedgerError::ReasonRequired);
+            }
+            if checked.is_none() {
+                return Err(LedgerError::PassphraseRequired);
             }
         }
         let seq = append(

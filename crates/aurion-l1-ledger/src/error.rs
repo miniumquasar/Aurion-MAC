@@ -92,6 +92,11 @@ pub enum LedgerError {
     RelaxationRefused,
     /// The ledger policy does not allow the lock date to move back.
     MoveBackNotAllowed,
+    /// Moving the lock date back needs the person's own passphrase, re-entered in the same
+    /// action (owner decision of 13 December 2026).
+    PassphraseRequired,
+    /// The re-entered passphrase does not open the person's own key slot.
+    PassphraseWrong,
     /// The lock date would move before an unreversed year-end close.
     BeforeUnreversedClose,
     /// The statutory period does not move between these states.
@@ -148,6 +153,8 @@ impl LedgerError {
             LedgerError::InvalidRange => "InvalidRange",
             LedgerError::RelaxationRefused => "RelaxationRefused",
             LedgerError::MoveBackNotAllowed => "MoveBackNotAllowed",
+            LedgerError::PassphraseRequired => "PassphraseRequired",
+            LedgerError::PassphraseWrong => "PassphraseWrong",
             LedgerError::BeforeUnreversedClose => "BeforeUnreversedClose",
             LedgerError::TransitionNotAllowed => "TransitionNotAllowed",
             LedgerError::YearAlreadyClosed => "YearAlreadyClosed",

@@ -52,6 +52,8 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
   const [settingCartridge, setSettingCartridge] = useState("");
   const [settingKey, setSettingKey] = useState("");
   const [settingValue, setSettingValue] = useState("");
+  const [exitDate, setExitDate] = useState("");
+  const exitKey = useRef(crypto.randomUUID());
   // Which list the left pane shows; a view choice only.
   const [tab, setTab] = useState<"packs" | "rules" | "drift">("packs");
   const inFlight = useRef(false);
@@ -174,6 +176,28 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
         return;
       }
       setNotice({ kind: "done", text: `Saved ${settingKey.trim()} for ${settingCartridge.trim()}.` });
+    });
+  };
+
+  // The guided exit from the VAT cash accounting scheme (AC23): on the last day of a VAT period
+  // the kernel brings all outstanding VAT into that period's return, then sets the scheme to
+  // standard. A plain setting change away from cash is refused by the UK cartridge.
+  const exitCash = (event: FormEvent) => {
+    event.preventDefault();
+    void once(async () => {
+      const reply = await send(
+        { command: "exit_cash_scheme", args: { exit_date: exitDate.trim(), idempotency_key: exitKey.current } },
+        "cash_exit",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      exitKey.current = crypto.randomUUID();
+      setNotice({
+        kind: "done",
+        text: `Left the cash accounting scheme on ${reply.value.exit_date}: ${reply.value.releases} release document(s) brought the outstanding VAT into that period's return. The scheme is now standard.`,
+      });
     });
   };
 
@@ -490,6 +514,23 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
                   <button type="submit" className="primary">
                     Save setting
                   </button>
+                </div>
+              </form>
+              <form className="pane-foot" onSubmit={exitCash} aria-labelledby="cash-exit-title">
+                <h2 id="cash-exit-title">Leave the VAT cash accounting scheme</h2>
+                <p className="summary">
+                  Leaving the cash scheme happens on the last day of a VAT period. All VAT not yet accounted for on unpaid
+                  invoices and bills goes into that period's return (HMRC VAT Notice 731, section 6), then the scheme
+                  becomes standard.
+                </p>
+                <div className="fields">
+                  <label>
+                    Last day of the VAT period
+                    <input value={exitDate} onChange={(event) => setExitDate(event.target.value)} placeholder="YYYY-MM-DD" autoComplete="off" required />
+                  </label>
+                </div>
+                <div className="actions">
+                  <button type="submit">Leave the cash scheme</button>
                 </div>
               </form>
             </>

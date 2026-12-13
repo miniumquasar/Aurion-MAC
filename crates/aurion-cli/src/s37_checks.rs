@@ -438,6 +438,7 @@ pub(crate) fn blue_guardrail() -> Result<Value, String> {
         &SetLockDateArgs {
             date: date_of("2030-03-31")?,
             reason: None,
+            passphrase: None,
         },
     )?;
     let state = crate::s36_checks::state_of(&mut rig.w, under_test)?;

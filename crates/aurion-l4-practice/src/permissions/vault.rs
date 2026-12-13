@@ -326,11 +326,12 @@ pub fn save_vault_setting(
                 key,
                 value,
             )
-            .map_err(|error| match error {
-                aurion_l3_jurisdiction::config::ConfigError::ConfigurationInvalid(why) => {
+            .map_err(|error| match &error {
+                aurion_l3_jurisdiction::config::ConfigError::ConfigurationInvalid(why)
+                | aurion_l3_jurisdiction::config::ConfigError::GuidedChangeRequired(why) => {
                     CommandError::Vault {
-                        code: "ConfigurationInvalid".to_owned(),
-                        detail: why,
+                        code: error.code().to_owned(),
+                        detail: why.clone(),
                     }
                 }
                 other => CommandError::Other(other.code().to_owned()),
@@ -338,6 +339,17 @@ pub fn save_vault_setting(
             (format!("cartridge.{cartridge_id}.{key}"), value.clone())
         }
     };
+    write_vault_setting(session, key, value, utc)
+}
+
+/// Writes one version row of a setting and its `POLICY_CHANGED` row in one transaction. It
+/// checks nothing itself: `save_vault_setting` and the guided steps check first.
+pub(crate) fn write_vault_setting(
+    session: &mut Session,
+    key: String,
+    value: String,
+    utc: UtcTimestamp,
+) -> Result<MasterDataReceipt, CommandError> {
     let (ledger, actor) = session.parts();
     let actor_ref: ActorRef = actor.actor_ref();
     let object_ref = format!("setting:{key}");

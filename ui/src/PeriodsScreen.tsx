@@ -11,8 +11,8 @@ import type { Notice } from "./Notices";
 
 // The Periods and lock screen: the fiscal years, the lock date and the ledger
 // policy. A year is created with its first and last day; the lock date moves
-// forward by a Reviewer or the Owner and back only with a reason, and only when
-// the policy allows it. The policy can be tightened here, never relaxed.
+// forward by a Reviewer or the Owner and back only with a reason and the person's own
+// password re-entered, and only when the policy allows it. The policy can be tightened here, never relaxed.
 export function PeriodsScreen({ active, titleId }: ScreenProps) {
   const [list, setList] = useState<FiscalYearListRecord>({ years: [] });
   const [policy, setPolicy] = useState<LedgerPolicyRecord | undefined>(undefined);
@@ -24,6 +24,7 @@ export function PeriodsScreen({ active, titleId }: ScreenProps) {
   const [longYear, setLongYear] = useState("");
   const [lockDate, setLockDate] = useState(today());
   const [lockReason, setLockReason] = useState("");
+  const [lockPassphrase, setLockPassphrase] = useState("");
   const inFlight = useRef(false);
 
   const reload = useCallback(async () => {
@@ -87,10 +88,16 @@ export function PeriodsScreen({ active, titleId }: ScreenProps) {
       const reply = await send(
         {
           command: "set_lock_date",
-          args: { date: lockDate, reason: lockReason.trim() === "" ? undefined : lockReason },
+          args: {
+            date: lockDate,
+            reason: lockReason.trim() === "" ? undefined : lockReason,
+            passphrase: lockPassphrase === "" ? undefined : lockPassphrase,
+          },
         },
         "lock_receipt",
       );
+      // The password is never kept after the attempt, whatever its outcome.
+      setLockPassphrase("");
       if (!reply.ok) {
         setNotice({ kind: "refused", code: reply.code });
         return;
@@ -136,7 +143,8 @@ export function PeriodsScreen({ active, titleId }: ScreenProps) {
       </header>
       <p className="summary">
         The lock date refuses every posting on or before it. A Reviewer or the Owner moves it forward; moving it
-        back needs a reason and a policy that allows it. A policy can be tightened here and never relaxed.
+        back opens a locked period, so it needs a reason, your own password re-entered and a policy that allows it. A
+        policy can be tightened here and never relaxed.
       </p>
       <Notices notice={notice} />
 
@@ -201,6 +209,15 @@ export function PeriodsScreen({ active, titleId }: ScreenProps) {
               <label>
                 Reason (needed to move it back)
                 <input value={lockReason} onChange={(event) => setLockReason(event.target.value)} autoComplete="off" />
+              </label>
+              <label>
+                Your password (needed to move it back)
+                <input
+                  type="password"
+                  value={lockPassphrase}
+                  onChange={(event) => setLockPassphrase(event.target.value)}
+                  autoComplete="current-password"
+                />
               </label>
             </div>
             <div className="actions">

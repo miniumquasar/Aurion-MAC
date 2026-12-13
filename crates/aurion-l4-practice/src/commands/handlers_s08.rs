@@ -105,23 +105,24 @@ fn set_lock_date(
     // The direction of the move is read before any write (D-170).
     let current = period::list_fiscal_years(session.connection(), book_id)?.lock_date;
     let mut facts = ActFacts::of(CommandName::SetLockDate);
-    facts.lock_move = Some(if current.is_some_and(|lock| arguments.date < lock) {
-        LockMove::Back
-    } else {
-        LockMove::Forward
-    });
+    let back = current.is_some_and(|lock| arguments.date < lock);
+    facts.lock_move = Some(if back { LockMove::Back } else { LockMove::Forward });
     permissions::authorize_act(session, &facts)?;
+    // Moving back opens a locked period: the person re-enters their own passphrase.
+    let checked = match (back, arguments.passphrase.as_deref()) {
+        (true, Some(passphrase)) => Some(permissions::passphrase_checked(session, passphrase)?),
+        _ => None,
+    };
+    let change = LockChange {
+        book_id,
+        date: arguments.date,
+        reason: arguments.reason,
+    };
     let (ledger, actor) = session.parts();
-    Ok(period::set_lock_date(
-        ledger,
-        &LockChange {
-            book_id,
-            date: arguments.date,
-            reason: arguments.reason,
-        },
-        actor,
-        utc,
-    )?)
+    Ok(match &checked {
+        Some(checked) => period::move_lock_date_back(ledger, &change, actor, utc, checked)?,
+        None => period::set_lock_date(ledger, &change, actor, utc)?,
+    })
 }
 
 fn build_year_end_close(

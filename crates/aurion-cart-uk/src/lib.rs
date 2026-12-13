@@ -120,6 +120,15 @@ impl Cartridge for UkCartridge {
         issues
     }
 
+    fn guided_change(&self, key: &str, from: &str, to: &str) -> Option<String> {
+        (key == "vat.scheme" && from == "cash" && to != "cash").then(|| {
+            "leaving the cash accounting scheme goes through the guided exit at the end of a VAT \
+             period, which brings all outstanding VAT into that return (HMRC VAT Notice 731, \
+             section 6)"
+                .to_owned()
+        })
+    }
+
     fn tax_codes(&self) -> Vec<CartTaxCode> {
         tax::tax_codes()
     }

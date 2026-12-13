@@ -46,6 +46,14 @@ const MESSAGES: Record<string, string> = {
   ShapeInvalid:
     "Something is missing or not in its form. Dates are YYYY-MM-DD, every line needs an account, a sales invoice needs an active customer, an amount above zero and a tax code, a quantity is above zero, at most four decimals, and a journal line has its amount in Debit or in Credit, not both.",
   Unbalanced: "The debits and the credits do not balance.",
+  PassphraseRequired: "Moving the lock date back opens a locked period: re-enter your own password.",
+  PassphraseWrong: "That password does not match yours. Nothing was changed.",
+  RestoreCopyReadOnly: "The restored copy is open to look at only. Accept the restore before changing anything.",
+  LiveVaultNewer:
+    "The vault at the destination holds entries this backup lacks. Nothing was replaced. Restore to a new name to look at the backup.",
+  GuidedChangeRequired: "This change goes through its guided step instead of a plain setting.",
+  NotOnCashScheme: "The UK VAT scheme is not the cash accounting scheme, so there is nothing to leave.",
+  ExitNotAtPeriodEnd: "The exit date is not the last day of a VAT period. Define the VAT period first, then leave on its last day.",
   OpeningNotConfirmed: "Preview the file, then confirm the business name before posting.",
   OpeningAlreadyPosted:
     "This book has an opening balance already. Reverse that one first; a book keeps one live opening balance.",
@@ -116,7 +124,8 @@ const MESSAGES: Record<string, string> = {
   EquationFails: "The ledger balance, less the ledger items not yet matched, is not the balance on the statement. Match more lines, or check the balance you typed.",
   LineAlreadyMatched: "This statement line is matched already.",
   CsvUnreadable: "The file could not be read as text, or a quoted cell is not closed.",
-  DateLocked: "This date is on or before the lock date. Nothing can be posted there.",
+  DateLocked:
+    "This date is in a locked period. To change it, move the lock date back on the Periods screen, with a reason and your own password.",
   NameTaken: "Another entry already has this name.",
   NothingAbove: "The first row has no row above to repeat.",
   FileUnreadable: "The file could not be read. Check the path, and that it is a file.",

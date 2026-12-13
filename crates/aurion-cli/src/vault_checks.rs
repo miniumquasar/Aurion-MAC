@@ -319,7 +319,7 @@ pub fn inv_v01(slice: Slice) -> Result<(), String> {
         &mut bench,
         Some(&copy),
         CommandName::AcceptRestore,
-        json!({}),
+        json!({"live_passphrase": TEST_PASSPHRASE}),
     )
     .map_err(|error| format!("accept: {error}"))?;
     ensure!(
@@ -390,7 +390,7 @@ pub fn inv_v01(slice: Slice) -> Result<(), String> {
         &mut bench,
         Some(&first.session.session_id),
         CommandName::AcceptRestore,
-        json!({}),
+        json!({"live_passphrase": TEST_PASSPHRASE}),
     );
     let error = failed.err().ok_or("the faulted accept succeeded")?;
     ensure!(

@@ -7,6 +7,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use aurion_l1_ledger::period::PassphraseChecked;
 use aurion_l0_platform::crypto::{Credential, KdfParams, KeySlot, KeySlotId, KeySlotKind, unwrap_key, wrap_key};
 use aurion_l0_platform::vault_container::{read_key_slots, write_key_slots};
 use aurion_l0_platform::L0Error;
@@ -504,6 +505,29 @@ pub fn remove_key_slot(
         "key slot removed",
         utc,
     )
+}
+
+/// `l4.permissions.passphrase_checked`: the session user re-enters their own passphrase;
+/// only their own user key slot is tried. The proof lets one action into a locked period.
+///
+/// Errors: `PassphraseRequired`; `PassphraseWrong`; `SlotNotBound`.
+pub fn passphrase_checked(session: &Session, passphrase: &str) -> Result<PassphraseChecked, CommandError> {
+    let user: i64 = session
+        .user_id()
+        .to_string()
+        .parse()
+        .map_err(|_| CommandError::ShapeInvalid)?;
+    let slot_id = user_slot_of(session.connection().sqlite(), user)?.ok_or_else(|| other("SlotNotBound"))?;
+    let vault = session.vault().ok_or(CommandError::NoSession)?;
+    let slots = read_key_slots(vault).map_err(l0)?;
+    let own = aurion_l0_platform::crypto::KeySlotSet {
+        slots: slots
+            .slots
+            .into_iter()
+            .filter(|slot| slot.id.0 == slot_id && slot.kind == KeySlotKind::User)
+            .collect(),
+    };
+    Ok(PassphraseChecked::verify(&own, passphrase)?)
 }
 
 /// `l4.permissions.change_passphrase`: re-wraps only the session user's own passphrase

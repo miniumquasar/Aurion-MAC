@@ -217,6 +217,9 @@ impl Run {
             CommandName::SetLockDate,
             &SetLockDateArgs {
                 date: date(on)?,
+                // A move back takes the person's own passphrase, re-entered (owner decision of
+                // 13 December 2026); the vault's test passphrase stands for it.
+                passphrase: reason.as_ref().map(|_| crate::compose::TEST_PASSPHRASE.to_owned()),
                 reason,
             },
         ))

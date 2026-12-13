@@ -11,4 +11,8 @@ date: string,
 /**
  * Why; required to move the date back.
  */
-reason?: string, };
+reason?: string, 
+/**
+ * The person's own passphrase, re-entered; required to move the date back.
+ */
+passphrase?: string, };

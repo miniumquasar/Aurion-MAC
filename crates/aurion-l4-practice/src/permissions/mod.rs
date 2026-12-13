@@ -25,7 +25,7 @@ mod vault;
 
 pub use self::roles::{ActFacts, LockMove, authorize_act, proposer_may, roles_of};
 pub use self::users::{
-    UserInput, UserState, UserView, add_user, change_passphrase, disable_user, list_users,
+    UserInput, UserState, UserView, add_user, change_passphrase, passphrase_checked, disable_user, list_users,
     remove_key_slot, set_role, use_floor_kdf,
 };
 pub(crate) use self::vault::digest_of;
@@ -36,6 +36,7 @@ pub use self::egress_settings::{
 pub use self::vault::{SetupAnswers, VaultSettingChange, save_vault_setting, vault_setting};
 pub(crate) use self::vault::{
     authenticate_vault, bind_owner, creation_actor, record, record_as, store_first_setup_answers,
+    write_vault_setting,
 };
 
 /// The id of the one built-in local user of S01 and S02.

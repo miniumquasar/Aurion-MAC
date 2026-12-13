@@ -485,6 +485,7 @@ fn command_names_are_the_closed_list_of_s09() {
             "export_entity_return",
             "import_entity_return",
             "save_consolidation",
+            "exit_cash_scheme",
         ]
     );
     for name in CommandName::ALL {

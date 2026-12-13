@@ -568,7 +568,8 @@ fn damage_restore_and_accept_bring_the_books_back_and_keep_the_old_vault() {
 
     // Accept in the Owner session on the copy.
     tick(&env);
-    let accepted: ReplaceReceiptView = env.run(&copy, CommandName::AcceptRestore, json!({}));
+    let accepted: ReplaceReceiptView =
+        env.run(&copy, CommandName::AcceptRestore, json!({"live_passphrase": PASS}));
     assert!(
         accepted
             .replaced_path
@@ -628,7 +629,7 @@ fn a_fault_between_the_two_renames_leaves_both_directories_whole_and_a_fresh_res
     let failed: Result<ReplaceReceiptView, _> = env.call(
         Some(&restored.session.session_id),
         CommandName::AcceptRestore,
-        json!({}),
+        json!({"live_passphrase": PASS}),
     );
     let error = failed.expect_err("the swap faults");
     assert_eq!(error.code(), "ReplaceFailed");
@@ -653,13 +654,41 @@ fn a_fault_between_the_two_renames_leaves_both_directories_whole_and_a_fresh_res
     let again = restore(&mut env, &b1.path, "Test.aurion").expect("restores again");
     tick(&env);
     let accepted: ReplaceReceiptView =
-        env.run(&again.session, CommandName::AcceptRestore, json!({}));
+        env.run(&again.session, CommandName::AcceptRestore, json!({"live_passphrase": PASS}));
     assert_eq!(
         accepted.replaced_path, None,
         "the destination did not exist"
     );
     let reopened = env.open_with_passphrase("Test.aurion");
     assert_eq!(env.trial_balance(&reopened), t1);
+}
+
+#[test]
+fn a_restore_over_a_live_vault_with_later_entries_is_refused_and_the_copy_is_read_only() {
+    let mut env = env();
+    let view = env.create("Test.aurion").session;
+    env.seed(&view);
+    let b1 = backup(&mut env, &view);
+    tick(&env);
+    // A later entry in the live vault: the lock date moves forward.
+    let _: Value = env.run(&view, CommandName::SetLockDate, json!({"date": "2029-12-31"}));
+    env.close(&view);
+    let restored = restore(&mut env, &b1.path, "Test.aurion").expect("restores");
+    let copy = Some(restored.session.session_id.as_str());
+    tick(&env);
+    // The copy is for looking at: a write is refused in it.
+    assert_eq!(
+        error_code(env.call::<Value>(copy, CommandName::SetLockDate, json!({"date": "2029-12-31"}))),
+        "RestoreCopyReadOnly"
+    );
+    for (args, code) in [
+        (json!({}), "PassphraseRequired"),
+        (json!({"live_passphrase": "not-the-pass"}), "WrongKey"),
+        (json!({"live_passphrase": PASS}), "LiveVaultNewer"),
+    ] {
+        assert_eq!(error_code(env.call::<Value>(copy, CommandName::AcceptRestore, args)), code);
+    }
+    assert!(names_in(env.dir.path()).iter().all(|n| !n.contains(".replaced-")), "nothing was replaced");
 }
 
 #[test]

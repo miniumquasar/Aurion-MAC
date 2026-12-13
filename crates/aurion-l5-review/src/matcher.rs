@@ -476,7 +476,8 @@ pub enum Condition {
     TaxTreatment,
     /// The source amount lies inside the amount band.
     Amount,
-    /// The target date is in an open period.
+    /// The target date is in an open period: after the lock date and outside every Finalised
+    /// statutory period (AC14).
     Period,
     /// No posted document duplicates the source record.
     NoDuplicate,
@@ -610,7 +611,16 @@ pub fn check_guardrail(
     // Period: the target date lies after the lock date.
     let book = aurion_l1_ledger::chart::book(ledger)?.book_id;
     let lock: Option<Date> = aurion_l1_ledger::period::lock_date(ledger, book)?;
-    if lock.is_some_and(|locked| proposal.target_date <= locked) {
+    let finalised = aurion_l1_ledger::period::list_statutory_periods(
+        ledger,
+        &aurion_l1_ledger::period::StatutoryPeriodFilter {
+            book_id: book,
+            obligation: None,
+            containing: Some(proposal.target_date),
+            state: Some(aurion_l1_ledger::period::StatutoryPeriodState::Finalised),
+        },
+    )?;
+    if lock.is_some_and(|locked| proposal.target_date <= locked) || !finalised.is_empty() {
         failed.push(Condition::Period);
     }
 

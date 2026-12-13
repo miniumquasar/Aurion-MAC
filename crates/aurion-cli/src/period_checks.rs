@@ -387,6 +387,9 @@ impl Lab {
             CommandName::SetLockDate,
             &SetLockDateArgs {
                 date: date(on)?,
+                // A move back takes the person's own passphrase, re-entered (owner decision of
+                // 13 December 2026); the vault's test passphrase stands for it.
+                passphrase: reason.as_ref().map(|_| crate::compose::TEST_PASSPHRASE.to_owned()),
                 reason,
             },
         ))
@@ -1080,7 +1083,7 @@ pub fn role_cases() -> Result<(), String> {
         user: UserInput { name: "Zed".to_owned(), role: Role::Viewer, passphrase: "zed-pass-123".to_owned() },
         owner_passphrase: TEST_PASSPHRASE.to_owned(),
     };
-    let lock = SetLockDateArgs { date: when, reason: None };
+    let lock = SetLockDateArgs { date: when, reason: None, passphrase: None };
 
     let rows_before = lab.count("SELECT COUNT(*) FROM l1_audit_event")?;
     // Viewer: reads pass, every write is refused.

@@ -18,6 +18,8 @@ pub enum ConfigError {
     UnknownCartridge,
     /// The cartridge refuses the value; the text says why.
     ConfigurationInvalid(String),
+    /// The change goes through a guided step of the cartridge; the text says which.
+    GuidedChangeRequired(String),
     /// The vault could not be read.
     Store(String),
 }
@@ -29,6 +31,7 @@ impl ConfigError {
             ConfigError::CartridgeNotPinned => "CartridgeNotPinned",
             ConfigError::UnknownCartridge => "UnknownCartridge",
             ConfigError::ConfigurationInvalid(_) => "ConfigurationInvalid",
+            ConfigError::GuidedChangeRequired(_) => "GuidedChangeRequired",
             ConfigError::Store(_) => "Store",
         }
     }
@@ -72,6 +75,13 @@ pub fn check_cartridge_configuration(
     let schema = schema_from_value(&parsed).map_err(|error| {
         ConfigError::Store(format!("a stored schema is invalid: {}", error.code()))
     })?;
+    if let Some(why) = current
+        .0
+        .get(key)
+        .and_then(|from| cartridge.guided_change(key, from, value))
+    {
+        return Err(ConfigError::GuidedChangeRequired(why));
+    }
     let mut values = current.clone();
     values.0.insert(key.to_owned(), value.to_owned());
     let issues = cartridge.check_configuration(&schema, &values);

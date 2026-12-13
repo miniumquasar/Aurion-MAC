@@ -365,7 +365,7 @@ pub struct ApplyLedgerPolicyArgs {
 }
 
 /// The arguments of `set_lock_date`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SetLockDateArgs {
     /// The new lock date.
@@ -373,6 +373,19 @@ pub struct SetLockDateArgs {
     /// Why; required to move the date back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<Reason>,
+    /// The person's own passphrase, re-entered; required to move the date back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passphrase: Option<String>,
+}
+
+impl std::fmt::Debug for SetLockDateArgs {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SetLockDateArgs")
+            .field("date", &self.date)
+            .field("reason", &self.reason)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The arguments of `build_year_end_close`.
@@ -529,4 +542,27 @@ impl std::fmt::Debug for ChangePassphraseArgs {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str("ChangePassphraseArgs(..)")
     }
+}
+
+/// The arguments of `exit_cash_scheme` (AC23): the last day of the VAT period the exit closes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ExitCashSchemeArgs {
+    /// The exit date, YYYY-MM-DD: the end of a VAT period.
+    pub exit_date: String,
+    /// The key of this call; a repeat posts nothing new.
+    pub idempotency_key: String,
+}
+
+/// What `exit_cash_scheme` did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export)]
+pub struct CashExitReceipt {
+    /// The exit date.
+    pub exit_date: String,
+    /// How many TaxRelease documents brought outstanding VAT into the period's return.
+    pub releases: u32,
+    /// The audit row of the scheme setting's change to standard.
+    pub audit_seq: u32,
 }

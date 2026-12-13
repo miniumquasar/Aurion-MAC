@@ -435,6 +435,8 @@ pub enum CommandName {
     ImportEntityReturn,
     /// Saves a consolidation as a new version.
     SaveConsolidation,
+    /// The guided exit from the UK VAT cash accounting scheme (AC23).
+    ExitCashScheme,
 }
 
 impl CommandName {
@@ -632,6 +634,7 @@ impl CommandName {
         CommandName::ExportEntityReturn,
         CommandName::ImportEntityReturn,
         CommandName::SaveConsolidation,
+        CommandName::ExitCashScheme,
     ];
 
     /// The name as it is written on the channel.
@@ -829,6 +832,7 @@ impl CommandName {
             CommandName::ExportEntityReturn => "export_entity_return",
             CommandName::ImportEntityReturn => "import_entity_return",
             CommandName::SaveConsolidation => "save_consolidation",
+            CommandName::ExitCashScheme => "exit_cash_scheme",
         }
     }
 
@@ -1032,6 +1036,7 @@ impl CommandName {
             | CommandName::ExportEntityReturn
             | CommandName::ImportEntityReturn
             | CommandName::SaveConsolidation
+            | CommandName::ExitCashScheme
             | CommandName::ReproduceDocument => None,
         }
     }
@@ -1315,6 +1320,8 @@ pub struct Commands {
     egress_dir: std::sync::Arc<EgressDir>,
     /// The hook a higher layer registered to refresh its pending records (S36).
     sweeper: Option<Box<dyn ProposalSweeper + Send>>,
+    /// The act whose refresh failed after it committed; retried, alone, before the next command.
+    sweep_pending: Option<CommandName>,
 }
 
 impl fmt::Debug for Commands {
@@ -1467,7 +1474,22 @@ impl Commands {
         if let Some(session) = &session {
             permissions::authorize(session, request.command)?;
         }
+        // A restored copy is for looking at until it is accepted (AC28): only commands a Viewer
+        // may run are allowed in it.
+        if request.session_id.as_deref().is_some_and(|id| self.restores.contains_key(id))
+            && !registered.spec.roles.contains(&Role::Viewer)
+        {
+            return Err(CommandError::Other("RestoreCopyReadOnly".to_owned()));
+        }
         let clock = self.clock.as_deref().ok_or(CommandError::ClockNotSet)?;
+        // A refresh that failed after an earlier act is retried first, alone; the act itself is
+        // never repeated (AC14).
+        if let (Some(pending), Some(sweeper), Some(session)) =
+            (self.sweep_pending, self.sweeper.as_deref(), session.as_deref_mut())
+            && sweeper.refresh(session, pending, clock).is_ok()
+        {
+            self.sweep_pending = None;
+        }
         let outcome =
             registered
                 .handler
@@ -1475,10 +1497,12 @@ impl Commands {
         if sweeps_after(request.command)
             && let (Some(sweeper), Some(session)) = (self.sweeper.as_deref(), session)
         {
-            // The act has committed. A failed sweep leaves proposals Pending that cannot be
-            // approved anyway (the decision re-checks the books), so it does not turn the act's
-            // own result into an error.
-            let _ = sweeper.refresh(session, request.command, clock);
+            // The act has committed and its result is returned once. A failed sweep leaves
+            // proposals Pending that cannot be approved anyway (the decision re-checks the
+            // books); it is kept and retried before the next command.
+            if sweeper.refresh(session, request.command, clock).is_err() {
+                self.sweep_pending = Some(request.command);
+            }
         }
         Ok(outcome)
     }

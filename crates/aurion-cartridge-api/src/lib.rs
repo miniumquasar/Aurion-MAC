@@ -137,6 +137,13 @@ pub trait Cartridge {
         values: &ConfigurationValues,
     ) -> Vec<ConfigIssue>;
 
+    /// `l3.cartridge_api.guided_change`: why moving `key` from `from` to `to` must go through
+    /// a guided step of the cartridge instead of a plain setting change; `None` when it need
+    /// not. The law of the change stays in the cartridge (owner decision of 13 December 2026).
+    fn guided_change(&self, _key: &str, _from: &str, _to: &str) -> Option<String> {
+        None
+    }
+
     /// The tax codes the cartridge offers (S10); none for a cartridge that
     /// does not decide tax.
     fn tax_codes(&self) -> Vec<CartTaxCode> {

@@ -347,6 +347,7 @@ pub fn late_document() -> Result<Value, String> {
         &SetLockDateArgs {
             date: date_of("2030-03-31")?,
             reason: None,
+            passphrase: None,
         },
     )?;
     uk.lab.at("2030-04-05T09:00:00Z")?;

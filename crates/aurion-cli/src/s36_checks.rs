@@ -613,6 +613,7 @@ pub(crate) fn queue_colours() -> Result<Value, String> {
         &SetLockDateArgs {
             date: date_of("2030-02-28")?,
             reason: None,
+            passphrase: None,
         },
     )?;
     out.insert("locked_date".to_owned(), json!(format!("{:?}", state_of(&mut w, pe)?)));

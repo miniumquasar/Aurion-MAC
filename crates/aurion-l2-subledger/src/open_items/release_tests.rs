@@ -366,6 +366,13 @@ fn inv_s11_payment_basis_release_is_exact_and_reversible() {
     )
     .expect("locks");
 
+    // An allocation dated in the locked period is refused (AC30): the lock date must move back
+    // first, which takes the person's passphrase.
+    assert_eq!(
+        run.allocate(cr_b, si9, "40.00", "2030-03-31").expect_err("locked").code(),
+        "DateLocked"
+    );
+
     // (5) Allocate CR-B on 2030-04-05: base 3334, tax 666; reference date 2030-02-20, accounting
     // date 2030-04-05 (the payment date is on or before the lock date).
     let five = run.allocate(cr_b, si9, "40.00", "2030-04-05").expect("step 5");
@@ -530,4 +537,44 @@ fn inv_l17_an_allocation_whose_release_fails_writes_nothing() {
     // The same allocation then works with the real determiner and takes the next numbers.
     let made = run.allocate(cr, si9, "40.00", "2030-02-10").expect("allocates");
     assert!(made.tax_release.is_some());
+}
+
+#[test]
+fn ac23_the_cash_scheme_exit_releases_what_is_outstanding_once() {
+    let mut run = Run::new();
+    let si9 = run.si9();
+    let cr_a = run.receipt("2030-02-10", "40.00");
+    run.allocate(cr_a, si9, "40.00", "2030-02-10").expect("part paid");
+    let book = aurion_l1_ledger::chart::book(&run.b.ledger).expect("book").book_id;
+    define_statutory_period(
+        &mut run.b.ledger,
+        &StatutoryPeriodSpec {
+            book_id: book,
+            obligation: MANUAL_OBLIGATION.to_owned(),
+            code: "2030-Q1".to_owned(),
+            start: date("2030-01-01"),
+            end: date("2030-03-31"),
+        },
+        &run.b.actor,
+        utc("2030-04-01T08:00:00Z"),
+    )
+    .expect("defines the period");
+    let key = run.next_key();
+    let at = run.b.tick();
+    assert_eq!(
+        exit_cash_scheme(&mut run.b.ledger, &run.det, date("2030-03-30"), &run.b.actor, &key, at)
+            .expect_err("not a period end")
+            .code(),
+        "ExitNotAtPeriodEnd"
+    );
+    // On the period end the 1333 of output tax still deferred moves from 2210 to 2200.
+    assert_eq!(exit_cash_scheme(&mut run.b.ledger, &run.det, date("2030-03-31"), &run.b.actor, &key, at), Ok(1));
+    assert_eq!((run.balance("2210"), run.balance("2200")), (0, -2_000));
+    // A later payment releases nothing more, and a second exit finds nothing outstanding.
+    let cr_b = run.receipt("2030-04-10", "40.00");
+    assert!(run.allocate(cr_b, si9, "40.00", "2030-04-10").expect("paid more").tax_release.is_none());
+    assert_eq!((run.balance("2210"), run.balance("2200")), (0, -2_000));
+    let key = run.next_key();
+    let at = run.b.tick();
+    assert_eq!(exit_cash_scheme(&mut run.b.ledger, &run.det, date("2030-03-31"), &run.b.actor, &key, at), Ok(0));
 }

@@ -408,10 +408,42 @@ fn an_amount_outside_the_band_fails_and_the_setting_widens_it() {
 }
 
 #[test]
-fn a_locked_period_fails_the_period_condition() {
+fn a_finalised_or_locked_period_fails_the_period_condition() {
+    use aurion_l1_ledger::period::{
+        MANUAL_OBLIGATION, StatutoryPeriodSpec, StatutoryPeriodState, StatutoryTransition,
+        define_statutory_period, transition_statutory_period,
+    };
     let mut rig = rig();
     let (_, id) = rig.rent_rule_same_words();
     let book = chart::book(&rig.b.ledger).expect("a book").book_id;
+    // AC14: a Finalised VAT period fails the condition before any lock date is set.
+    let at = rig.b.tick();
+    let period = define_statutory_period(
+        &mut rig.b.ledger,
+        &StatutoryPeriodSpec {
+            book_id: book,
+            obligation: MANUAL_OBLIGATION.to_owned(),
+            code: "2030-Q1".to_owned(),
+            start: date("2030-01-01"),
+            end: date("2030-03-31"),
+        },
+        &rig.b.actor,
+        at,
+    )
+    .expect("defines the period");
+    let at = rig.b.tick();
+    transition_statutory_period(
+        &mut rig.b.ledger,
+        &StatutoryTransition {
+            statutory_period_id: period,
+            to: StatutoryPeriodState::Finalised,
+            reason: None,
+        },
+        &rig.b.actor,
+        at,
+    )
+    .expect("finalises");
+    assert_eq!(rig.guardrail(id).failed, vec![Condition::Period]);
     let at = rig.b.tick();
     aurion_l1_ledger::period::set_lock_date(
         &mut rig.b.ledger,

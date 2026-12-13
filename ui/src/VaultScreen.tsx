@@ -28,6 +28,7 @@ export function VaultScreen({ active, titleId, onNavigate }: VaultProps) {
   const [destination, setDestination] = useState("");
   const [kind, setKind] = useState<Kind>("passphrase");
   const [secret, setSecret] = useState("");
+  const [livePassphrase, setLivePassphrase] = useState("");
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
 
@@ -113,7 +114,11 @@ export function VaultScreen({ active, titleId, onNavigate }: VaultProps) {
 
   const accept = () =>
     void guarded(async () => {
-      const reply = await send({ command: "accept_restore", args: {} }, "replace_receipt");
+      const reply = await send(
+        { command: "accept_restore", args: { live_passphrase: livePassphrase === "" ? undefined : livePassphrase } },
+        "replace_receipt",
+      );
+      setLivePassphrase("");
       if (!reply.ok) {
         refuse(reply.code, reply.detail);
         return;
@@ -266,9 +271,20 @@ export function VaultScreen({ active, titleId, onNavigate }: VaultProps) {
               </table>
               <p className="summary">
                 {onCopy
-                  ? "The window is working in the restored copy. Accepting keeps the old vault, if there is one, under its replaced name."
+                  ? "The window is working in the restored copy. Accepting keeps the old vault, if there is one, under its replaced name. A vault already at the destination is replaced only when it holds nothing the backup lacks, and only with the password of one of its own users."
                   : "Open the restored copy to accept it."}
               </p>
+              {onCopy && (
+                <label>
+                  Password of the vault being replaced
+                  <input
+                    type="password"
+                    value={livePassphrase}
+                    onChange={(event) => setLivePassphrase(event.target.value)}
+                    autoComplete="current-password"
+                  />
+                </label>
+              )}
               <div className="actions">
                 <button type="button" className="primary" onClick={accept} disabled={busy || !onCopy}>
                   Accept restore

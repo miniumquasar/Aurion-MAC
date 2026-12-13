@@ -172,6 +172,11 @@ pub fn allocate_in(
     if input.amount.currency != book.base_currency.alpha3() {
         return Err(DocumentError::CurrencyMismatch);
     }
+    // A locked period opens only by moving the lock date back, which takes the person's
+    // passphrase (AC30, owner decision of 13 December 2026).
+    if aurion_l1_ledger::period::lock_date(unit, book.book_id)?.is_some_and(|lock| input.date <= lock) {
+        return Err(LedgerError::DateLocked.into());
+    }
     let amount = aurion_money::parse(&input.amount)?.minor;
     if amount <= 0 {
         return Err(LedgerError::ShapeInvalid.into());

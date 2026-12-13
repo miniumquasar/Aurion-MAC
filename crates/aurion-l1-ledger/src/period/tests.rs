@@ -230,15 +230,32 @@ fn inv_l10_the_lock_date_refuses_postings_and_a_dated_reversal() {
         )
         .expect("a date");
     assert_eq!(dated, "2030-02-03", "the original date is on or before the lock date");
-    // A move back needs a reason.
+    // A move back needs a reason and the person's own passphrase, re-entered.
     assert_eq!(
         lock(&mut c, "2029-12-31", None, "2030-02-04T09:00:00Z")
             .expect_err("no reason")
             .code(),
         "ReasonRequired"
     );
-    let moved = lock(&mut c, "2029-12-31", Some("opened in error"), "2030-02-04T09:00:00Z")
-        .expect("with a reason");
+    assert_eq!(
+        lock(&mut c, "2029-12-31", Some("opened in error"), "2030-02-04T09:00:00Z")
+            .expect_err("no passphrase")
+            .code(),
+        "PassphraseRequired"
+    );
+    use aurion_l0_platform::crypto::{Credential, DataKey, KdfParams, KeySlotSet, wrap_key};
+    let slot = wrap_key(&DataKey([7; 32]), &Credential::Passphrase("right".to_owned()), &KdfParams::floor([1; 16]))
+        .expect("a slot");
+    let own = KeySlotSet { slots: vec![slot] };
+    assert_eq!(PassphraseChecked::verify(&own, "wrong").expect_err("wrong").code(), "PassphraseWrong");
+    let checked = PassphraseChecked::verify(&own, "right").expect("the right passphrase");
+    let change = LockChange {
+        book_id: c.book_id,
+        date: date("2029-12-31"),
+        reason: Some(Reason::new("opened in error").expect("a reason")),
+    };
+    let moved = move_lock_date_back(&mut c.test.ledger, &change, &test_actor(), utc("2030-02-04T09:00:00Z"), &checked)
+        .expect("with a reason and the passphrase");
     assert_eq!((moved.previous, moved.new), (Some(date("2030-01-31")), date("2029-12-31")));
     let payload: String = c
         .test
@@ -398,7 +415,17 @@ fn inv_l15_the_default_policy_allows_everything_it_lists() {
         utc("2031-01-02T09:00:00Z"),
     )
     .expect("reopens");
-    lock(&mut c, "2030-11-30", Some("earlier"), "2031-01-02T10:00:00Z").expect("a move back");
+    use aurion_l0_platform::crypto::{Credential, DataKey, KdfParams, KeySlotSet, wrap_key};
+    let slot = wrap_key(&DataKey([7; 32]), &Credential::Passphrase("pass".to_owned()), &KdfParams::floor([1; 16]))
+        .expect("a slot");
+    let checked = PassphraseChecked::verify(&KeySlotSet { slots: vec![slot] }, "pass").expect("the passphrase");
+    let change = LockChange {
+        book_id: c.book_id,
+        date: date("2030-11-30"),
+        reason: Some(Reason::new("earlier").expect("a reason")),
+    };
+    move_lock_date_back(&mut c.test.ledger, &change, &test_actor(), utc("2031-01-02T10:00:00Z"), &checked)
+        .expect("a move back");
     rent(&mut c, "2030-12-05", "10.00", "late", "2031-03-05").expect("no back-posting limit");
 }
 

@@ -1137,7 +1137,7 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
             "2030-02-03T09:00:00Z",
             Some(&copy),
             CommandName::AcceptRestore,
-            json!({}),
+            json!({"live_passphrase": crate::compose::TEST_PASSPHRASE}),
         )
         .map_err(|error| format!("accept: {error}"))?;
     let after_accept = run.refused::<Value>(
@@ -1173,7 +1173,7 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
             "2030-02-05T09:00:00Z",
             Some(&again.session.session_id),
             CommandName::AcceptRestore,
-            json!({}),
+            json!({"live_passphrase": crate::compose::TEST_PASSPHRASE}),
         )
         .err()
         .ok_or("the faulted accept succeeded")?;
@@ -1212,7 +1212,7 @@ fn s03_vault_roundtrip(actual: &mut Map<String, Value>) -> Result<(), String> {
             "2030-02-07T09:00:00Z",
             Some(&fresh.session.session_id),
             CommandName::AcceptRestore,
-            json!({}),
+            json!({"live_passphrase": crate::compose::TEST_PASSPHRASE}),
         )
         .map_err(|error| format!("accept after the fault: {error}"))?;
     let final_session = run.open_vault("2030-02-07T09:01:00Z", &test)?;

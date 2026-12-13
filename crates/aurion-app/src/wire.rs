@@ -492,6 +492,7 @@ pub enum CommandArgs {
     ImportEntityReturn(aurion_l5_review::matcher::ImportEntityReturnArgs),
     /// Saves a consolidation as a new version.
     SaveConsolidation(aurion_l5_review::matcher::SaveConsolidationArgs),
+    ExitCashScheme(aurion_l4_practice::commands::args::ExitCashSchemeArgs),
     /// The wire form of `setlockdate`.
     SetLockDate(SetLockDateRequest),
     /// The wire form of `buildyearendclose`.
@@ -632,6 +633,7 @@ pub enum CommandResult {
     TrackingList(Vec<TrackingCategoryRecord>),
     /// The answer of `import_opening_balances`.
     OpeningImport(OpeningImportRecord),
+    CashExit(aurion_l4_practice::commands::args::CashExitReceipt),
     /// The answer of `list_vaults`.
     VaultList(Vec<VaultEntry>),
     /// The answer of `attach_file`.
@@ -2127,6 +2129,7 @@ impl CommandArgs {
             CommandArgs::ExportEntityReturn(_) => CommandName::ExportEntityReturn,
             CommandArgs::ImportEntityReturn(_) => CommandName::ImportEntityReturn,
             CommandArgs::SaveConsolidation(_) => CommandName::SaveConsolidation,
+            CommandArgs::ExitCashScheme(_) => CommandName::ExitCashScheme,
             CommandArgs::SetLockDate(_) => CommandName::SetLockDate,
             CommandArgs::BuildYearEndClose(_) => CommandName::BuildYearEndClose,
             CommandArgs::CloseYear(_) => CommandName::CloseYear,
@@ -2361,6 +2364,7 @@ impl CommandArgs {
             CommandArgs::ExportEntityReturn(request) => payload(&request)?,
             CommandArgs::ImportEntityReturn(request) => payload(&request)?,
             CommandArgs::SaveConsolidation(request) => payload(&request)?,
+            CommandArgs::ExitCashScheme(request) => payload(&request)?,
             CommandArgs::SetLockDate(request) => payload(&request.into_args()?)?,
             CommandArgs::BuildYearEndClose(request) => payload(&request.into_args()?)?,
             CommandArgs::CloseYear(request) => payload(&request.into_args()?)?,
@@ -2721,6 +2725,7 @@ impl CommandResult {
             | CommandName::SaveConsolidation => {
                 CommandResult::Consolidation(Box::new(read(outcome)?))
             }
+            CommandName::ExitCashScheme => CommandResult::CashExit(read(outcome)?),
             CommandName::ApplyLedgerPolicy
             | CommandName::SaveTracking
             | CommandName::AddUser

@@ -4,5 +4,9 @@
   "first_quarter_box1_before": "0.00",
   "first_quarter_box1_after": "0.00",
   "second_quarter_box1_after": "130.00",
-  "second_quarter_box6_after": "650.00"
+  "second_quarter_box6_after": "650.00",
+  "second_quarter_unresolved": [
+    "Unresolved: net VAT of 130.00 from the period ending 2030-03-31 is in this return. A person decides how it is corrected and records that decision; AURION gives no correction advice (AC25)."
+  ],
+  "first_quarter_unresolved": []
 }

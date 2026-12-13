@@ -86,8 +86,11 @@ pub fn code_statement_line_in(
     if facts.matched {
         return Err(DocumentError::LineAlreadyMatched);
     }
-    if facts.amount_minor == 0 || coding.tax_code_id.is_none() {
+    if facts.amount_minor == 0 {
         return Err(LedgerError::ShapeInvalid.into());
+    }
+    if coding.tax_code_id.is_none() {
+        return Err(DocumentError::TaxCodeRequired);
     }
     let base = aurion_l1_ledger::chart::book(unit)?.base_currency;
     let gross = Money {

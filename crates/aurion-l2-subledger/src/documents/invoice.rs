@@ -928,7 +928,7 @@ pub(crate) fn build_intent_with(
         if amount.minor <= 0 {
             return Err(LedgerError::ShapeInvalid.into());
         }
-        let code_id = line.tax_code_id.ok_or(LedgerError::ShapeInvalid)?;
+        let code_id = line.tax_code_id.ok_or(DocumentError::TaxCodeRequired)?;
         // An original line belongs to a credit note only (S10).
         if line.original_line.is_some() && !credit {
             return Err(LedgerError::ShapeInvalid.into());
@@ -1655,7 +1655,7 @@ mod tests {
             post_draft(&mut b, no_code, "k2")
                 .expect_err("refused")
                 .code(),
-            "ShapeInvalid"
+            "TaxCodeRequired"
         );
         // No lines, and a zero amount.
         let empty = draft(&mut b, Some(who), PriceMode::Exclusive, &[]);

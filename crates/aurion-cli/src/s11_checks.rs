@@ -362,6 +362,8 @@ pub fn late_document() -> Result<Value, String> {
         "first_quarter_box1_after": box_of(&after_first, "1")?,
         "second_quarter_box1_after": box_of(&after_second, "1")?,
         "second_quarter_box6_after": box_of(&after_second, "6")?,
+        "second_quarter_unresolved": after_second.notes.iter().filter(|note| note.starts_with("Unresolved")).collect::<Vec<_>>(),
+        "first_quarter_unresolved": after_first.notes.iter().filter(|note| note.starts_with("Unresolved")).collect::<Vec<_>>(),
     }))
 }
 

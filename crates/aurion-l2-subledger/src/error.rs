@@ -65,6 +65,9 @@ pub enum DocumentError {
     /// The guided exit from the cash scheme is dated on the last day of a VAT period only
     /// (AC23, HMRC VAT Notice 731 section 6).
     ExitNotAtPeriodEnd,
+    /// A line names no tax code: a person decides how it is treated, never the program
+    /// (AC21, UK-U06).
+    TaxCodeRequired,
 }
 
 impl DocumentError {
@@ -92,6 +95,7 @@ impl DocumentError {
             DocumentError::TaxReleaseNotReversible => "TaxReleaseNotReversible",
             DocumentError::OpeningAlreadyPosted => "OpeningAlreadyPosted",
             DocumentError::ExitNotAtPeriodEnd => "ExitNotAtPeriodEnd",
+            DocumentError::TaxCodeRequired => "TaxCodeRequired",
             DocumentError::AccountNotTaxControl => "AccountNotTaxControl",
             DocumentError::CurrencyMismatch => "CurrencyMismatch",
             DocumentError::Determiner(error) => error.code(),

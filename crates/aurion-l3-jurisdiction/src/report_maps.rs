@@ -294,6 +294,9 @@ struct Fact {
     name: Option<String>,
     base: i64,
     tax: i64,
+    /// The date that placed the component: a release's reference date, else the later of its
+    /// document's date and supply date. Before the period's start, the component came late (AC25).
+    origin: aurion_l1_ledger::Date,
 }
 
 fn tax_code_names(ledger: &(impl LedgerRead + ?Sized)) -> Result<BTreeMap<i64, String>, ReturnError> {
@@ -369,13 +372,13 @@ fn facts_of(
         let id = raw(document.document_id)?;
         // A release names its source document and line in l2_tax_release, in the order it
         // wrote its components; a reversal reads the line of the document it reverses.
-        let releases: Vec<(i64, i64)> = if document.intent.header.document_type == DocumentType::TaxRelease {
+        let releases: Vec<(i64, i64, String)> = if document.intent.header.document_type == DocumentType::TaxRelease {
             let mut statement = ledger.read_sql().prepare(
-                "SELECT source_document_id, line_index FROM l2_tax_release \
+                "SELECT source_document_id, line_index, reference_date FROM l2_tax_release \
                  WHERE release_document_id = ?1 ORDER BY release_row_id",
             )?;
             statement
-                .query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .query_map([id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
                 .collect::<Result<_, _>>()?
         } else {
             Vec::new()
@@ -388,7 +391,7 @@ fn facts_of(
                 .unwrap_or(0);
             let source_name = if document.intent.header.document_type == DocumentType::TaxRelease {
                 match releases.get(position) {
-                    Some((source, line)) => {
+                    Some((source, line, _)) => {
                         let source_document = documents
                             .iter()
                             .find(|candidate| raw(candidate.document_id).ok() == Some(*source))
@@ -401,7 +404,15 @@ fn facts_of(
                 let original = document.intent.header.reverses_document_id.or(Some(document.document_id));
                 name_of(id, original, entry.line_index)?
             };
+            // A release stores its reference date. A document does not, so it counts as late
+            // only when its date and its supply date both fall before the period.
+            let dates = &document.intent.header.dates;
+            let origin = match releases.get(position) {
+                Some((_, _, reference)) => reference.parse().map_err(|_| ReturnError::Ledger(LedgerError::ShapeInvalid))?,
+                None => dates.supply_date.map_or(dates.date, |supply| supply.max(dates.date)),
+            };
             facts.push(Fact {
+                origin,
                 document_id: document.document_id,
                 line_index: entry.line_index,
                 component_id: entry.component.component_id,
@@ -522,6 +533,45 @@ pub fn build_return_draft(
     }
     // AC20: a period with no VAT component at all is an empty return, not a nil one.
     let mut notes = Vec::new();
+    // AC25: tax that reached this period from an earlier one keeps its origin and is marked
+    // unresolved for a person. No correction route or threshold is offered: those need a
+    // reviewed rule, not a guess.
+    let book = chart::book(ledger)?;
+    let earlier: Vec<StatutoryPeriodView> = list_statutory_periods(
+        ledger,
+        &StatutoryPeriodFilter {
+            book_id: book.book_id,
+            obligation: Some(obligation.clone()),
+            containing: None,
+            state: None,
+        },
+    )?
+    .into_iter()
+    .filter(|earlier| earlier.end < view.start)
+    .collect();
+    let mut routed: BTreeMap<String, i64> = BTreeMap::new();
+    for fact in &facts {
+        let sign = match fact.role {
+            TaxRole::Output | TaxRole::ReverseChargeOutput => 1,
+            TaxRole::InputRecoverable | TaxRole::ReverseChargeInput => -1,
+            _ => continue,
+        };
+        if let Some(origin) = earlier.iter().find(|p| p.start <= fact.origin && fact.origin <= p.end) {
+            *routed.entry(origin.end.to_string()).or_default() += sign * fact.tax;
+        }
+    }
+    let scale = 10_i64.pow(u32::from(book.base_currency.exponent()));
+    for (origin_end, net) in routed {
+        let digits = usize::from(book.base_currency.exponent());
+        let sign = if net < 0 { "-" } else { "" };
+        let (whole, part) = ((net / scale).abs(), (net % scale).abs());
+        let amount = if digits == 0 { whole.to_string() } else { format!("{whole}.{part:0digits$}") };
+        notes.push(format!(
+            "Unresolved: net VAT of {sign}{amount} from the period ending {origin_end} is in this \
+             return. A person decides how it is corrected and records that decision; AURION \
+             gives no correction advice (AC25)."
+        ));
+    }
     if facts.is_empty() {
         notes.push("No VAT component falls in this period: an empty return, not a nil one.".to_owned());
     }

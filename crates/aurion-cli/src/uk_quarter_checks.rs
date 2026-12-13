@@ -152,8 +152,15 @@ fn run(quarter: &Quarter) -> Result<Value, String> {
     if let Some(net) = quarter.unpaid_bill {
         bill(&mut uk, "2030-09-30", net)?;
     }
+    // AC21: an unclassified cost is refused until a person chooses its treatment.
+    let mut unclassified = None;
     if let Some(paid) = quarter.wages {
         spend(&mut uk, "2030-09-29", ("5000", paid, "uk.p.oos"))?;
+        let mut args = uk.draft(DocumentType::BankSpend, PriceMode::Exclusive, on("2030-09-29")?, &[("5000", "75.00", "uk.p.oos")])?;
+        args.draft.bank_account = Some(uk.lab.account("1000")?);
+        args.draft.contact_id = None;
+        args.draft.lines[0].tax_code_id = None;
+        unclassified = uk.preview(&args).err();
     }
 
     let balance: TrialBalance = uk.lab.send(
@@ -209,6 +216,7 @@ fn run(quarter: &Quarter) -> Result<Value, String> {
         "box_1_to_5_pence": low,
         "box_5_direction": direction,
         "box_6_to_9_whole_pounds": high,
+        "unclassified_cost": unclassified,
     }))
 }
 

@@ -51,6 +51,7 @@ const MESSAGES: Record<string, string> = {
   RestoreCopyReadOnly: "The restored copy is open to look at only. Accept the restore before changing anything.",
   LiveVaultNewer:
     "The vault at the destination holds entries this backup lacks. Nothing was replaced. Restore to a new name to look at the backup.",
+  TaxCodeRequired: "A line has no tax code. Choose how it is treated for VAT (for wages or other costs outside VAT, an out-of-scope code); AURION never guesses.",
   GuidedChangeRequired: "This change goes through its guided step instead of a plain setting.",
   NotOnCashScheme: "The UK VAT scheme is not the cash accounting scheme, so there is nothing to leave.",
   ExitNotAtPeriodEnd: "The exit date is not the last day of a VAT period. Define the VAT period first, then leave on its last day.",

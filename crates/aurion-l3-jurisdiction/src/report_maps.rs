@@ -426,6 +426,26 @@ fn facts_of(
     Ok(facts)
 }
 
+/// The value of a box made from earlier boxes, with the direction of a difference (UK-G21).
+/// A box of terms is summed from the period's components by `build_return_draft` instead.
+fn derived(definition: &Definition, values: &BTreeMap<String, i64>) -> (i64, Option<String>) {
+    let value = |id: &String| values.get(id).copied().unwrap_or(0);
+    match definition {
+        Definition::Terms(_) => (0, None),
+        Definition::Add(parts) => (parts.iter().map(value).sum(), None),
+        Definition::AbsSub(first, second) => {
+            let (a, b) = (value(first), value(second));
+            // AC20: activity that nets to zero is a nil return, never shown as a payment.
+            let direction = match a.cmp(&b) {
+                std::cmp::Ordering::Greater => "pay",
+                std::cmp::Ordering::Less => "repayment",
+                std::cmp::Ordering::Equal => "nil",
+            };
+            ((a - b).abs(), Some(direction.to_owned()))
+        }
+    }
+}
+
 fn period_view(
     ledger: &(impl LedgerRead + ?Sized),
     id: StatutoryPeriodId,
@@ -502,19 +522,10 @@ pub fn build_return_draft(
                 }
                 sum
             }
-            Definition::Add(parts) => parts.iter().map(|part| values.get(part).copied().unwrap_or(0)).sum(),
-            Definition::AbsSub(first, second) => {
-                let (a, b) = (
-                    values.get(first).copied().unwrap_or(0),
-                    values.get(second).copied().unwrap_or(0),
-                );
-                // AC20: activity that nets to zero is a nil return, never shown as a payment.
-                direction = Some(match a.cmp(&b) {
-                    std::cmp::Ordering::Greater => "pay",
-                    std::cmp::Ordering::Less => "repayment",
-                    std::cmp::Ordering::Equal => "nil",
-                }.to_owned());
-                (a - b).abs()
+            made_of_boxes => {
+                let (value, way) = derived(made_of_boxes, &values);
+                direction = way;
+                value
             }
         };
         values.insert(spec.id.clone(), value);
@@ -694,6 +705,22 @@ mod tests {
         assert_eq!(layouts[0].valid_from, "2021-01-01");
         assert_eq!(layouts[0].boxes.len(), 9);
         assert!(layouts[0].boxes.iter().all(|entry| entry.checked));
+    }
+
+    /// UK-G21 (06 section 8): with boxes 1, 2 and 4 supplied, the UK layout gives box 3 and
+    /// box 5 and its direction.
+    #[test]
+    fn uk_g21_boxes_3_and_5_follow_from_the_supplied_boxes() {
+        let layouts = compile_map(statutory(), aurion_cart_uk::RETURNS).expect("compiles");
+        let definition = |id: &str| {
+            &layouts[0].boxes.iter().find(|entry| entry.id == id).expect("a box").definition
+        };
+        let mut values: BTreeMap<String, i64> =
+            [("1", 10_550), ("2", -10_045), ("4", 10_515)].map(|(id, minor)| (id.to_owned(), minor)).into();
+        let (box_3, _) = derived(definition("3"), &values);
+        values.insert("3".to_owned(), box_3);
+        let (box_5, direction) = derived(definition("5"), &values);
+        assert_eq!((box_3, box_5, direction.as_deref()), (505, 10_010, Some("repayment")));
     }
 
     #[test]

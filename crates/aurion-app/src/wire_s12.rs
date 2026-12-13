@@ -293,6 +293,10 @@ pub struct OpeningImportRecord {
     pub balanced: bool,
     /// Whether the book holds a live opening balance already; Post is then refused.
     pub opening_exists: bool,
+    /// The name of the entity the book belongs to, for the person to confirm.
+    pub entity_name: String,
+    /// How many documents of the book are dated before the opening date.
+    pub earlier_documents: u32,
     /// The rows that could not be read.
     pub errors: Vec<RowErrorRecord>,
     /// The posted document, after a Commit.
@@ -312,6 +316,8 @@ impl TryFrom<OpeningImportResult> for OpeningImportRecord {
             credit_total: result.credit_total.map(|amount| amount.text),
             balanced: result.balanced,
             opening_exists: result.opening_exists,
+            entity_name: result.entity_name,
+            earlier_documents: counter(result.earlier_documents)?,
             errors: result
                 .errors
                 .into_iter()

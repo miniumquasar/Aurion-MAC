@@ -47,12 +47,16 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
   const [resultMode, setResultMode] = useState<ImportModeKind>("preview");
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [busy, setBusy] = useState(false);
+  // Post waits for the person to confirm whose books a previewed file opens (AC13).
+  const [confirmed, setConfirmed] = useState(false);
   const inFlight = useRef(false);
   // One key per form state: a repeated Post of the same form returns the first receipt;
   // changing anything the person typed starts a new one.
   const commitKey = useRef(crypto.randomUUID());
   useEffect(() => {
     commitKey.current = crypto.randomUUID();
+    setConfirmed(false);
+    setResult(undefined);
   }, [
     path,
     openingDate,
@@ -123,6 +127,9 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
       }
       setResult(reply.value);
       setResultMode(mode);
+      if (mode === "preview") {
+        setConfirmed(false);
+      }
       const value = reply.value;
       if (value.errors.length > 0) {
         setNotice({
@@ -135,7 +142,7 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
         setNotice({
           kind: "done",
           text: value.balanced
-            ? `Preview: ${value.lines} line(s), debits equal credits. Nothing was stored.`
+            ? `Preview: ${value.lines} line(s), debits equal credits. Nothing was stored.${value.earlier_documents > 0 ? ` ${value.earlier_documents} document(s) in this book are dated before ${openingDate}; check the opening date.` : ""}`
             : `Preview: ${value.lines} line(s), the debits do not equal the credits. Post will be refused.`,
         });
       } else if (value.document !== undefined) {
@@ -155,6 +162,10 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (!confirmed) {
+      setNotice({ kind: "refused", code: "OpeningNotConfirmed" });
+      return;
+    }
     void run("commit");
   };
 
@@ -171,7 +182,8 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
       <p className="summary">
         Starts a book from a trial balance file. Columns count from 1. Preview reads the file and shows its totals; Post
         stores one opening document in the opening journal, and only when the debits equal the credits. A line on a
-        receivables or payables account needs a contact name and becomes one open item. Post each opening file once.
+        receivables or payables account needs a contact name and becomes one open item. A book keeps one opening balance:
+        Preview first, then confirm the business name to post.
       </p>
       <Notices notice={notice} />
 
@@ -289,11 +301,17 @@ export function OpeningBalanceScreen({ active, titleId }: ScreenProps) {
         </div>
         </div>
         <div className="pane-foot">
+          {result !== undefined && resultMode === "preview" && result.errors.length === 0 && !result.opening_exists && (
+            <label className="inline">
+              <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+              These are the opening balances of {result.entity_name} at {openingDate}.
+            </label>
+          )}
           <div className="actions">
             <button type="button" onClick={() => void run("preview")} disabled={busy}>
               Preview
             </button>
-            <button type="submit" className="primary" disabled={busy || (result !== undefined && result.opening_exists && result.document === undefined)}>
+            <button type="submit" className="primary" disabled={busy || !confirmed}>
               Post <kbd>Enter</kbd>
             </button>
           </div>

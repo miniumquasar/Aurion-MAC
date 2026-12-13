@@ -31,6 +31,14 @@ balanced: boolean,
  */
 opening_exists: boolean, 
 /**
+ * The name of the entity the book belongs to, for the person to confirm.
+ */
+entity_name: string, 
+/**
+ * How many documents of the book are dated before the opening date.
+ */
+earlier_documents: number, 
+/**
  * The rows that could not be read.
  */
 errors: Array<RowErrorRecord>, 

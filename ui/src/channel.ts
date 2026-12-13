@@ -46,6 +46,7 @@ const MESSAGES: Record<string, string> = {
   ShapeInvalid:
     "Something is missing or not in its form. Dates are YYYY-MM-DD, every line needs an account, a sales invoice needs an active customer, an amount above zero and a tax code, a quantity is above zero, at most four decimals, and a journal line has its amount in Debit or in Credit, not both.",
   Unbalanced: "The debits and the credits do not balance.",
+  OpeningNotConfirmed: "Preview the file, then confirm the business name before posting.",
   OpeningAlreadyPosted:
     "This book has an opening balance already. Reverse that one first; a book keeps one live opening balance.",
   AccountInactive: "A line posts to an inactive account.",

@@ -120,6 +120,12 @@ pub struct OpeningImportResult {
     /// `OpeningAlreadyPosted` until that one is reversed (AC13).
     #[serde(default)]
     pub opening_exists: bool,
+    /// The name of the entity the book belongs to, for the person to confirm before Post.
+    #[serde(default)]
+    pub entity_name: String,
+    /// How many documents of the book are dated before the opening date (AC13).
+    #[serde(default)]
+    pub earlier_documents: u64,
     /// The rows that could not be read.
     pub errors: Vec<RowError>,
     /// The posted document, after a Commit.

@@ -64,6 +64,9 @@ fn import_opening_balances(
         balanced: false,
         opening_exists: documents::has_live_opening(session.connection())
             .map_err(|error| CommandError::Other(error.code().to_owned()))?,
+        entity_name: chart::book(session.connection())?.entity_name,
+        earlier_documents: documents::documents_dated_before(session.connection(), read.input.date)
+            .map_err(|error| CommandError::Other(error.code().to_owned()))?,
         errors: read.errors,
         document: None,
     };

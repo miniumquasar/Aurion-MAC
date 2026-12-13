@@ -276,6 +276,19 @@ pub fn has_live_opening(ledger: &(impl LedgerRead + ?Sized)) -> Result<bool, Doc
     Ok(live > 0)
 }
 
+/// How many documents of the book, opening balances aside, are dated before `date`: an
+/// opening at that date would sit after them, so the screen warns before Post (AC13).
+pub fn documents_dated_before(ledger: &(impl LedgerRead + ?Sized), date: Date) -> Result<u64, DocumentError> {
+    let book = chart::book(ledger)?;
+    let earlier: i64 = ledger.read_sql().query_row(
+        "SELECT COUNT(*) FROM l1_document \
+         WHERE book_id = ?1 AND date < ?2 AND document_type <> 'opening_balance'",
+        rusqlite::params![raw_id(book.book_id)?, date.to_string()],
+        |row| row.get(0),
+    )?;
+    Ok(u64::try_from(earlier).unwrap_or(0))
+}
+
 /// Posts an opening trial balance inside the caller's unit: builds, validates and commits
 /// the document in journal OB, then stores the open-item facts of its AR and AP lines. A
 /// repeated key returns the first receipt; a new key while a live opening exists is

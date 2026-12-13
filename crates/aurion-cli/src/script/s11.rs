@@ -47,6 +47,12 @@ macro_rules! quarters {
     )*};
 }
 
+/// AC32: independent numbers (F2).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn independent_numbers(actual: &mut Map<String, Value>) -> Result<(), String> {
+    fill(actual, crate::numbers_checks::independent_numbers())
+}
+
 /// AC34, AC29 and E4: the practice registers (E2 to E4).
 #[cfg(feature = "test-fixtures")]
 pub(super) fn practice_registers(actual: &mut Map<String, Value>) -> Result<(), String> {
@@ -79,5 +85,5 @@ macro_rules! needs_fixtures {
 #[cfg(not(feature = "test-fixtures"))]
 needs_fixtures!(
     tax_release, return_standard, return_cash, late_document, prepare_return, uk_01, uk_02, uk_03, uk_04,
-    uk_05, uk_01b, uk_handoff, practice_acceptance, practice_registers
+    uk_05, uk_01b, uk_handoff, practice_acceptance, practice_registers, independent_numbers
 );

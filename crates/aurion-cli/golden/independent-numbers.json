@@ -1,0 +1,19 @@
+{
+  "script": "independent-numbers",
+  "note": "Acceptance case AC32 on synthetic journals. The digest pins the generator; the expected balances are summed by the generator, not read from the ledger.",
+  "generator_version": "aurion.synthetic-journals.v1",
+  "seed": 20300101,
+  "rows": 60,
+  "input_digest": "66640549b8d981916ad45b235e08bf4d131fd36c24c2e160fa6f6db3d7d81c5f",
+  "same_seed_same_digest": true,
+  "other_seed_other_digest": true,
+  "expected_balance_to_zero": true,
+  "ledger_builds_equal": true,
+  "differences": [],
+  "altered_copy_balances_to_zero": true,
+  "altered_copy_differences": [
+    "1010: expected 40659.74, ledger 40659.73",
+    "6000: expected -11834.08, ledger -11834.07"
+  ],
+  "without_expected_values": "withheld: no approved expected values to compare with"
+}

@@ -35,6 +35,8 @@ mod handlers_s13;
 mod handlers_s14;
 mod selfcheck;
 pub mod vault;
+#[cfg(any(test, feature = "test-fixtures"))]
+mod write_probe;
 
 pub use self::vault::{KdfProfile, empty_payload, migration_units};
 pub use self::cartridge_tax::tax_determiner;
@@ -1505,10 +1507,16 @@ impl Commands {
         {
             self.sweep_pending = None;
         }
+        #[cfg(any(test, feature = "test-fixtures"))]
+        let before = session.as_deref().and_then(write_probe::mark);
         let outcome =
             registered
                 .handler
                 .handle(session.as_deref_mut(), &request.payload, clock)?;
+        #[cfg(any(test, feature = "test-fixtures"))]
+        if let (Some(before), Some(session)) = (before, session.as_deref()) {
+            write_probe::check(request.command, session, before);
+        }
         if sweeps_after(request.command)
             && let (Some(sweeper), Some(session)) = (self.sweeper.as_deref(), session)
         {

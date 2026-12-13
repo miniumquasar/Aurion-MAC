@@ -93,12 +93,23 @@ pub fn fixtures_verdict(cases: &[(&str, &[String], &str)]) -> FixtureResult {
 /// that a run that stops half-way leaves no report, which selfcheck reads
 /// as FAIL, rather than the report of an earlier run.
 pub fn clear(app: &Path) -> Result<(), String> {
-    let path = app.join("target").join("aurion-checks.json");
-    match fs::remove_file(&path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("{}: {error}", path.display())),
+    for name in ["aurion-checks.json", "aurion-checks-tree.json"] {
+        let path = app.join("target").join(name);
+        match fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("{}: {error}", path.display())),
+        }
     }
+    Ok(())
+}
+
+/// F1 (AC31): writes the hash of the tree the report speaks for to
+/// `<app>/target/aurion-checks-tree.json`.
+pub fn write_tree(app: &Path, tree_sha256: &str, files: usize) -> Result<(), String> {
+    let path = app.join("target").join("aurion-checks-tree.json");
+    let json = serde_json::json!({ "tree_sha256": tree_sha256, "files": files, "report": "target/aurion-checks.json" });
+    fs::write(&path, format!("{json:#}\n")).map_err(|error| format!("{}: {error}", path.display()))
 }
 
 /// Writes the report to `<app>/target/aurion-checks.json`.

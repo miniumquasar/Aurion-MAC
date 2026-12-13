@@ -11,6 +11,7 @@ mod frozen;
 mod human_actor;
 mod redacted_payload;
 mod kernel_neutral;
+mod layer_matrix;
 mod layers;
 mod no_float;
 mod no_net;
@@ -19,6 +20,7 @@ mod report;
 mod source_text;
 mod test_keys;
 mod tree_copy;
+mod tree_hash;
 mod ui_money;
 
 use std::fs;
@@ -197,6 +199,14 @@ fn check_all(app: &Path) -> bool {
         return false;
     }
     println!("check-all: report written to target/aurion-checks.json");
+    // F1 (AC31): the tree the report speaks for.
+    match tree_hash::tree_hash(app).and_then(|(hash, files)| report::write_tree(app, &hash, files).map(|()| (hash, files))) {
+        Ok((hash, files)) => println!("check-all: tree sha256 {hash} over {files} files, in target/aurion-checks-tree.json"),
+        Err(error) => {
+            eprintln!("check-all: the tree hash could not be written: {error}");
+            return false;
+        }
+    }
     entries.iter().all(|entry| entry.result == "PASS")
 }
 

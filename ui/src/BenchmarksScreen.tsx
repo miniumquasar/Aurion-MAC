@@ -278,222 +278,227 @@ export function BenchmarksScreen({ active, titleId }: ScreenProps) {
         </dl>
       )}
 
-      <div className="workbench">
-        <section className="pane" aria-labelledby="benchmark-sets-title">
-          <div className="pane-body">
-            <h2 id="benchmark-sets-title">
-              Data sets <span className="count">{sets.length}</span>
-            </h2>
-            {view !== undefined && sets.length === 0 ? <p className="pane-empty">No data sets yet. Type the first one in the form.</p> : null}
-            <div className="actions">
-              <button type="button" onClick={startNew}>
-                New data set
-              </button>
-            </div>
-          </div>
-          {sets.length === 0 ? null : (
-            <table aria-labelledby="benchmark-sets-title">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Describes</th>
-                  <th scope="col">Version</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sets.map((record) => (
-                  <tr
-                    key={record.benchmark_id}
-                    tabIndex={0}
-                    className={record.benchmark_id === pick.id ? "row-action row-current" : "row-action"}
-                    aria-label={`Data set ${record.name}, describes ${record.set.year}, version ${record.version}. Press Enter to load it into the form and set it against this book.`}
-                    onClick={() => choose(record)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        choose(record);
-                      }
-                    }}
-                  >
-                    <th scope="row">{record.name}</th>
-                    <td>{record.set.year}</td>
-                    <td>
-                      <span className="count">{record.version}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-
-        <aside className="pane pane-detail" aria-label="The data set in the form">
-          <form className="pane-body" onSubmit={(event) => void save(event)} aria-labelledby="benchmark-form-title">
-            <h2 id="benchmark-form-title">
-              {form.benchmarkId === null ? "New data set" : form.name}
-              {form.version === undefined ? null : (
-                <>
-                  {" "}
-                  <span className="count">{form.version}</span>
-                </>
-              )}
-            </h2>
-            <div className="fields">
-              <label className="wide">
-                Name
-                <input id="benchmark-name" value={form.name} onChange={(event) => edit({ name: event.target.value })} autoComplete="off" required />
-              </label>
-              <label className="wide">
-                Source
-                <input value={form.source} onChange={(event) => edit({ source: event.target.value })} autoComplete="off" required />
-              </label>
-              <label className="wide">
-                Licence note
-                <textarea value={form.licence} onChange={(event) => edit({ licence: event.target.value })} rows={3} required />
-              </label>
-              <label>
-                Year
-                <input value={form.year} onChange={(event) => edit({ year: event.target.value })} autoComplete="off" inputMode="numeric" required />
-              </label>
-            </div>
-            <table className="grid" aria-label="Ratio rows">
-              <thead>
-                <tr>
-                  <th scope="col">Ratio</th>
-                  <th scope="col" className="amount">
-                    Lower quartile
-                  </th>
-                  <th scope="col" className="amount">
-                    Median
-                  </th>
-                  <th scope="col" className="amount">
-                    Upper quartile
-                  </th>
-                  <th scope="col">
-                    <span className="visually-hidden">Remove</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {form.rows.map((row, index) => (
-                  <tr key={row.key}>
-                    <td>
-                      <select
-                        id={`benchmark-ratio-${row.key}`}
-                        value={row.ratioId}
-                        onChange={(event) => editRow(row.key, { ratioId: event.target.value })}
-                        aria-label={`Ratio of row ${index + 1}`}
+      {/* No fiscal year means no ratios to pick and no sets to list, so only the notice above shows. */}
+      {view === undefined ? null : (
+        <>
+          <div className="workbench">
+            <section className="pane" aria-labelledby="benchmark-sets-title">
+              <div className="pane-body">
+                <h2 id="benchmark-sets-title">
+                  Data sets <span className="count">{sets.length}</span>
+                </h2>
+                {view !== undefined && sets.length === 0 ? <p className="pane-empty">No data sets yet. Type the first one in the form.</p> : null}
+                <div className="actions">
+                  <button type="button" onClick={startNew}>
+                    New data set
+                  </button>
+                </div>
+              </div>
+              {sets.length === 0 ? null : (
+                <table aria-labelledby="benchmark-sets-title">
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Describes</th>
+                      <th scope="col">Version</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sets.map((record) => (
+                      <tr
+                        key={record.benchmark_id}
+                        tabIndex={0}
+                        className={record.benchmark_id === pick.id ? "row-action row-current" : "row-action"}
+                        aria-label={`Data set ${record.name}, describes ${record.set.year}, version ${record.version}. Press Enter to load it into the form and set it against this book.`}
+                        onClick={() => choose(record)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            choose(record);
+                          }
+                        }}
                       >
-                        <option value="">Choose a ratio</option>
-                        {ratios
-                          .filter((ratio) => ratio.id === row.ratioId || !form.rows.some((other) => other.ratioId === ratio.id))
-                          .map((ratio) => (
-                            <option key={ratio.id} value={ratio.id}>
-                              {ratio.name}
-                            </option>
-                          ))}
-                      </select>
-                    </td>
-                    <td>
-                      <input
-                        className="amount"
-                        value={row.lower}
-                        onChange={(event) => editRow(row.key, { lower: event.target.value })}
-                        autoComplete="off"
-                        inputMode="decimal"
-                        aria-label={`Lower quartile of row ${index + 1}`}
-                        aria-describedby="benchmark-quartile-hint"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        className="amount"
-                        value={row.median}
-                        onChange={(event) => editRow(row.key, { median: event.target.value })}
-                        autoComplete="off"
-                        inputMode="decimal"
-                        aria-label={`Median of row ${index + 1}`}
-                        aria-describedby="benchmark-quartile-hint"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        className="amount"
-                        value={row.upper}
-                        onChange={(event) => editRow(row.key, { upper: event.target.value })}
-                        autoComplete="off"
-                        inputMode="decimal"
-                        aria-label={`Upper quartile of row ${index + 1}`}
-                        aria-describedby="benchmark-quartile-hint"
-                      />
-                    </td>
-                    <td>
-                      <button type="button" aria-label={`Remove row ${index + 1}`} onClick={() => removeRow(index)}>
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="actions">
-              <button type="button" onClick={addRow} disabled={form.rows.length >= ratios.length}>
-                Add ratio
-              </button>
-              <button type="submit" className="primary" disabled={busy || incomplete}>
-                Save as a new version
-              </button>
-            </div>
-            <p id="benchmark-quartile-hint" className="hint">
-              Type quartiles as the Ratios screen shows them: times; days for receivable and payable days; margins as a fraction (0.35 is 35%). Up to two
-              decimals.
-            </p>
-          </form>
-        </aside>
-      </div>
+                        <th scope="row">{record.name}</th>
+                        <td>{record.set.year}</td>
+                        <td>
+                          <span className="count">{record.version}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
 
-      <section className="pane" aria-labelledby="benchmark-comparison-title">
-        <div className="pane-body">
-          <h2 id="benchmark-comparison-title">Comparison</h2>
-          {chosen === null ? <p className="pane-empty">Choose a data set to set it against this book.</p> : null}
-        </div>
-        {chosen === null || view === undefined ? null : (
-          <table aria-labelledby="benchmark-comparison-title">
-            <thead>
-              <tr>
-                <th scope="col">Ratio</th>
-                <th scope="col" className="amount">
-                  This book
-                </th>
-                <th scope="col" className="amount">
-                  Lower quartile
-                </th>
-                <th scope="col" className="amount">
-                  Median
-                </th>
-                <th scope="col" className="amount">
-                  Upper quartile
-                </th>
-                <th scope="col">Position</th>
-              </tr>
-            </thead>
-            <tbody>
-              {view.lines.map((line) => (
-                <tr key={line.ratio_id}>
-                  <th scope="row">{line.ratio_name}</th>
-                  <td className="amount">{line.book ?? notComputed(ratios.find((ratio) => ratio.id === line.ratio_id))}</td>
-                  <td className="amount">{line.lower}</td>
-                  <td className="amount">{line.median}</td>
-                  <td className="amount">{line.upper}</td>
-                  <td>
-                    <span className={line.position === "Not computable" ? "status status-pending" : "status"}>{line.position}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+            <aside className="pane pane-detail" aria-label="The data set in the form">
+              <form className="pane-body" onSubmit={(event) => void save(event)} aria-labelledby="benchmark-form-title">
+                <h2 id="benchmark-form-title">
+                  {form.benchmarkId === null ? "New data set" : form.name}
+                  {form.version === undefined ? null : (
+                    <>
+                      {" "}
+                      <span className="count">{form.version}</span>
+                    </>
+                  )}
+                </h2>
+                <div className="fields">
+                  <label className="wide">
+                    Name
+                    <input id="benchmark-name" value={form.name} onChange={(event) => edit({ name: event.target.value })} autoComplete="off" required />
+                  </label>
+                  <label className="wide">
+                    Source
+                    <input value={form.source} onChange={(event) => edit({ source: event.target.value })} autoComplete="off" required />
+                  </label>
+                  <label className="wide">
+                    Licence note
+                    <textarea value={form.licence} onChange={(event) => edit({ licence: event.target.value })} rows={3} required />
+                  </label>
+                  <label>
+                    Year
+                    <input value={form.year} onChange={(event) => edit({ year: event.target.value })} autoComplete="off" inputMode="numeric" required />
+                  </label>
+                </div>
+                <table className="grid" aria-label="Ratio rows">
+                  <thead>
+                    <tr>
+                      <th scope="col">Ratio</th>
+                      <th scope="col" className="amount">
+                        Lower quartile
+                      </th>
+                      <th scope="col" className="amount">
+                        Median
+                      </th>
+                      <th scope="col" className="amount">
+                        Upper quartile
+                      </th>
+                      <th scope="col">
+                        <span className="visually-hidden">Remove</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {form.rows.map((row, index) => (
+                      <tr key={row.key}>
+                        <td>
+                          <select
+                            id={`benchmark-ratio-${row.key}`}
+                            value={row.ratioId}
+                            onChange={(event) => editRow(row.key, { ratioId: event.target.value })}
+                            aria-label={`Ratio of row ${index + 1}`}
+                          >
+                            <option value="">Choose a ratio</option>
+                            {ratios
+                              .filter((ratio) => ratio.id === row.ratioId || !form.rows.some((other) => other.ratioId === ratio.id))
+                              .map((ratio) => (
+                                <option key={ratio.id} value={ratio.id}>
+                                  {ratio.name}
+                                </option>
+                              ))}
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            className="amount"
+                            value={row.lower}
+                            onChange={(event) => editRow(row.key, { lower: event.target.value })}
+                            autoComplete="off"
+                            inputMode="decimal"
+                            aria-label={`Lower quartile of row ${index + 1}`}
+                            aria-describedby="benchmark-quartile-hint"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="amount"
+                            value={row.median}
+                            onChange={(event) => editRow(row.key, { median: event.target.value })}
+                            autoComplete="off"
+                            inputMode="decimal"
+                            aria-label={`Median of row ${index + 1}`}
+                            aria-describedby="benchmark-quartile-hint"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="amount"
+                            value={row.upper}
+                            onChange={(event) => editRow(row.key, { upper: event.target.value })}
+                            autoComplete="off"
+                            inputMode="decimal"
+                            aria-label={`Upper quartile of row ${index + 1}`}
+                            aria-describedby="benchmark-quartile-hint"
+                          />
+                        </td>
+                        <td>
+                          <button type="button" aria-label={`Remove row ${index + 1}`} onClick={() => removeRow(index)}>
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="actions">
+                  <button type="button" onClick={addRow} disabled={form.rows.length >= ratios.length}>
+                    Add ratio
+                  </button>
+                  <button type="submit" className="primary" disabled={busy || incomplete}>
+                    Save as a new version
+                  </button>
+                </div>
+                <p id="benchmark-quartile-hint" className="hint">
+                  Type quartiles as the Ratios screen shows them: times; days for receivable and payable days; margins as a fraction (0.35 is 35%). Up to two
+                  decimals.
+                </p>
+              </form>
+            </aside>
+          </div>
+
+          <section className="pane" aria-labelledby="benchmark-comparison-title">
+            <div className="pane-body">
+              <h2 id="benchmark-comparison-title">Comparison</h2>
+              {chosen === null ? <p className="pane-empty">Choose a data set to set it against this book.</p> : null}
+            </div>
+            {chosen === null || view === undefined ? null : (
+              <table aria-labelledby="benchmark-comparison-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Ratio</th>
+                    <th scope="col" className="amount">
+                      This book
+                    </th>
+                    <th scope="col" className="amount">
+                      Lower quartile
+                    </th>
+                    <th scope="col" className="amount">
+                      Median
+                    </th>
+                    <th scope="col" className="amount">
+                      Upper quartile
+                    </th>
+                    <th scope="col">Position</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.lines.map((line) => (
+                    <tr key={line.ratio_id}>
+                      <th scope="row">{line.ratio_name}</th>
+                      <td className="amount">{line.book ?? notComputed(ratios.find((ratio) => ratio.id === line.ratio_id))}</td>
+                      <td className="amount">{line.lower}</td>
+                      <td className="amount">{line.median}</td>
+                      <td className="amount">{line.upper}</td>
+                      <td>
+                        <span className={line.position === "Not computable" ? "status status-pending" : "status"}>{line.position}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </>
+      )}
     </main>
   );
 }

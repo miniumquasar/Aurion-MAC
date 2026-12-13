@@ -132,7 +132,7 @@ const COMPLY: Stage = {
       ],
     },
     { id: "corporate_tax", label: "Corporate tax", views: [{ screen: "corporate_tax", label: "Tax computation" }] },
-    { id: "transfer_pricing", label: "Transfer pricing", views: [], covers: "Intercompany pricing policies and the evidence behind them." },
+    { id: "transfer_pricing", label: "Transfer pricing", views: [{ screen: "transfer_pricing", label: "Policies and tests" }] },
     { id: "continuous_audit", label: "Continuous audit", views: [{ screen: "continuous_audit", label: "Continuous audit", key: "/" }] },
     { id: "controls", label: "Controls", views: [{ screen: "controls", label: "Controls" }] },
     { id: "sealed_ledger", label: "Sealed ledger", views: [], covers: "Intercompany invoices sealed and acknowledged by both entities." },

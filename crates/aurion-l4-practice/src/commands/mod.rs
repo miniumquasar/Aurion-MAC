@@ -410,6 +410,12 @@ pub enum CommandName {
     SaveBenchmark,
     /// A saved benchmark data set set against this book's ratios for a fiscal year.
     Benchmarks,
+    /// The transfer pricing policies, and the recorded tests of one.
+    TransferPricing,
+    /// Saves a transfer pricing policy as a new version.
+    SaveTransferPricingPolicy,
+    /// Runs a transfer pricing policy's test for a period and records it.
+    TransferPricingTest,
 }
 
 impl CommandName {
@@ -595,6 +601,9 @@ impl CommandName {
         CommandName::RevenueBridge,
         CommandName::SaveBenchmark,
         CommandName::Benchmarks,
+        CommandName::TransferPricing,
+        CommandName::SaveTransferPricingPolicy,
+        CommandName::TransferPricingTest,
     ];
 
     /// The name as it is written on the channel.
@@ -780,6 +789,9 @@ impl CommandName {
             CommandName::RevenueBridge => "revenue_bridge",
             CommandName::SaveBenchmark => "save_benchmark",
             CommandName::Benchmarks => "benchmarks",
+            CommandName::TransferPricing => "transfer_pricing",
+            CommandName::SaveTransferPricingPolicy => "save_transfer_pricing_policy",
+            CommandName::TransferPricingTest => "transfer_pricing_test",
         }
     }
 
@@ -971,6 +983,9 @@ impl CommandName {
             | CommandName::RevenueBridge
             | CommandName::SaveBenchmark
             | CommandName::Benchmarks
+            | CommandName::TransferPricing
+            | CommandName::SaveTransferPricingPolicy
+            | CommandName::TransferPricingTest
             | CommandName::ReproduceDocument => None,
         }
     }

@@ -47,6 +47,7 @@ mod scenarios;
 mod shareholder_returns;
 mod skills;
 mod treasury;
+mod transfer_pricing;
 mod valuation;
 
 pub use self::assets::{
@@ -173,6 +174,12 @@ pub use self::skills::{
 pub use self::treasury::{
     CovenantComparison, CovenantRecord, FacilityRecord, SaveCovenantArgs, SaveFacilityArgs,
     TreasuryRecords, register_treasury, save_covenant, save_facility, stored_treasury,
+};
+pub use self::transfer_pricing::{
+    RangeOutcome, SaveTransferPricingPolicyArgs, TestedMeasure, TransferPricingArgs,
+    TransferPricingMethod, TransferPricingPolicy, TransferPricingRecord, TransferPricingTest,
+    TransferPricingTestArgs, TransferPricingTransaction, TransferPricingView,
+    register_transfer_pricing,
 };
 pub use self::valuation::{
     DcfInput, FlowSource, ListValuationsArgs, MultipleInput, NetDebtSource, RateSource,

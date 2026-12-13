@@ -26,7 +26,7 @@ export function Notices({ notice }: { notice: Notice }) {
         {notice.kind === "refused" ? (
           <span key={key}>
             {`${notice.code}: ${messageFor(notice.code)}`}
-            {notice.detail !== undefined && notice.detail !== notice.code ? ` (${notice.detail})` : ""}
+            {notice.detail !== undefined && notice.detail !== "" && notice.detail !== notice.code ? ` (${notice.detail})` : ""}
           </span>
         ) : (
           ""

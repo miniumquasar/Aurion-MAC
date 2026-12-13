@@ -161,6 +161,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0056_l5_benchmarks",
         include_str!("../migrations/0056_l5_benchmarks.sql"),
     ),
+    (
+        57,
+        "0057_l5_transfer_pricing",
+        include_str!("../migrations/0057_l5_transfer_pricing.sql"),
+    ),
 ];
 
 /// The L5 migrations as the units `l0.vault_container.migrate` applies.
@@ -234,6 +239,7 @@ pub fn register(commands: &mut Commands) -> Result<(), CommandError> {
     matcher::register_market_risk(commands)?;
     matcher::register_risk_lab(commands)?;
     matcher::register_benchmarks(commands)?;
+    matcher::register_transfer_pricing(commands)?;
     Ok(())
 }
 

@@ -168,6 +168,7 @@ const MESSAGES: Record<string, string> = {
   LongYearExceptionNotAllowed: "The pinned pack's ledger policy does not list this kind of longer year.",
   FinancingMix: "The financing mix must add up to 100.00% (it adds up to the percent in brackets).",
   BridgeUnbalanced: "The bridge does not add up to the movement, so it is not shown.",
+  RangeOutOfOrder: "The lower end of the range must not be above the upper end.",
   QuartilesOutOfOrder: "The lower quartile must not be above the median, nor the median above the upper quartile (the ratio in brackets).",
 };
 

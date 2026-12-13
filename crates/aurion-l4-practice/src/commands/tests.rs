@@ -473,6 +473,9 @@ fn command_names_are_the_closed_list_of_s09() {
             "revenue_bridge",
             "save_benchmark",
             "benchmarks",
+            "transfer_pricing",
+            "save_transfer_pricing_policy",
+            "transfer_pricing_test",
         ]
     );
     for name in CommandName::ALL {
@@ -581,6 +584,9 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::RevenueBridge
                 | CommandName::SaveBenchmark
                 | CommandName::Benchmarks
+                | CommandName::TransferPricing
+                | CommandName::SaveTransferPricingPolicy
+                | CommandName::TransferPricingTest
                 | CommandName::ModelRegister
                 | CommandName::ReviewModel
                 | CommandName::Controls

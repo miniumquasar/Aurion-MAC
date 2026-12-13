@@ -94,6 +94,11 @@ pub struct CsvMapping {
     pub reference_column: Option<u32>,
     /// How amounts are written.
     pub decimal_separator: DecimalSeparator,
+    /// The running-balance column, from 0, when the file has one. Each row's balance is
+    /// checked against the row before and its amount, and a break is reported, never
+    /// repaired (C5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub balance_column: Option<u32>,
 }
 
 /// Whether an import reads or stores.
@@ -209,6 +214,69 @@ fn controls(
         ));
     }
     Ok((findings, differs))
+}
+
+/// C5: each row whose running balance does not follow from the row before and its own amount,
+/// as a finding for the person; nothing is repaired. A bank may list its rows newest first,
+/// so both orders are tried and the one with fewer breaks is reported.
+fn balance_breaks(
+    text: &str,
+    mapping: &CsvMapping,
+    currency: CurrencyCode,
+) -> Result<Vec<String>, CommandError> {
+    let Some(column) = mapping.balance_column else {
+        return Ok(Vec::new());
+    };
+    let mut rows = parse_csv(text)?;
+    if mapping.has_header && !rows.is_empty() {
+        rows.remove(0);
+    }
+    let minor = |text: String| {
+        aurion_money::parse(&MoneyText {
+            text,
+            currency: currency.alpha3().to_owned(),
+        })
+        .ok()
+        .map(|money| money.minor)
+    };
+    let shown = |minor: i64| aurion_l2_subledger::documents::money_text(Money { minor, currency }).text;
+    let read: Vec<(usize, Option<i64>, Option<i64>)> = rows
+        .iter()
+        .enumerate()
+        .map(|(index, row)| {
+            let balance = cell(row, column)
+                .map(|value| clean_number(value, mapping.decimal_separator))
+                .and_then(minor);
+            (index + 1, balance, read_amount(row, mapping).ok().and_then(minor))
+        })
+        .collect();
+    let check = |order: Vec<&(usize, Option<i64>, Option<i64>)>| {
+        let mut findings = Vec::new();
+        let mut before: Option<i64> = None;
+        for (number, balance, amount) in order {
+            let (Some(balance), Some(amount)) = (*balance, *amount) else {
+                findings.push(format!("Row {number}: no running balance could be read."));
+                before = None;
+                continue;
+            };
+            if let Some(previous) = before
+                && previous + amount != balance
+            {
+                findings.push(format!(
+                    "Row {number}: the running balance {} does not follow from {} and the \
+                     amount {}; a row may be missing or out of order.",
+                    shown(balance),
+                    shown(previous),
+                    shown(amount)
+                ));
+            }
+            before = Some(balance);
+        }
+        findings
+    };
+    let oldest_first = check(read.iter().collect());
+    let newest_first = check(read.iter().rev().collect());
+    Ok(if newest_first.len() < oldest_first.len() { newest_first } else { oldest_first })
 }
 
 pub(crate) fn other(code: &str) -> CommandError {
@@ -363,6 +431,7 @@ fn read_amount(row: &[String], mapping: &CsvMapping) -> Result<String, &'static 
 fn columns(mapping: &CsvMapping) -> Vec<u32> {
     let mut named = vec![mapping.date_column, mapping.description_column];
     named.extend(mapping.reference_column);
+    named.extend(mapping.balance_column);
     match mapping.amount {
         AmountColumns::Signed { column, .. } => named.push(column),
         AmountColumns::InOut {
@@ -471,7 +540,8 @@ pub fn import_bank_csv(
             controls: Vec::new(),
         });
     }
-    let (findings, differs) = controls(&lines, request.declared.as_ref(), base)?;
+    let (mut findings, differs) = controls(&lines, request.declared.as_ref(), base)?;
+    findings.extend(balance_breaks(&text, &request.mapping, base)?);
     if differs && request.mode == ImportMode::Commit {
         return Err(other("ControlTotalsDiffer"));
     }
@@ -505,6 +575,7 @@ mod tests {
 
     fn mapping() -> CsvMapping {
         CsvMapping {
+            balance_column: None,
             has_header: true,
             date_column: 0,
             date_format: DateFormat::Iso,
@@ -563,6 +634,22 @@ mod tests {
             read_rows(text, &same, "GBP").expect_err("clash").code(),
             "MappingInvalid"
         );
+    }
+
+    /// C5: a running balance that skips a row is reported at that row, in either order.
+    #[test]
+    fn c5_a_running_balance_break_is_reported_and_newest_first_is_read() {
+        let mut mapped = mapping();
+        mapped.balance_column = Some(4);
+        let gbp = aurion_money::currency("GBP").expect("GBP");
+        let oldest = "Date,Description,Amount,Ref,Balance\n2030-07-01,A,100.00,,100.00\n\
+                      2030-07-02,B,-30.00,,70.00\n2030-07-04,D,5.00,,85.00\n";
+        assert_eq!(
+            balance_breaks(oldest, &mapped, gbp).expect("checks"),
+            vec!["Row 3: the running balance 85.00 does not follow from 70.00 and the amount 5.00; a row may be missing or out of order."]
+        );
+        let newest = "Date,Description,Amount,Ref,Balance\n2030-07-02,B,-30.00,,70.00\n2030-07-01,A,100.00,,100.00\n";
+        assert!(balance_breaks(newest, &mapped, gbp).expect("checks").is_empty());
     }
 
     /// AC15: five rows that keep the closing balance cannot prove a seven-row statement complete.

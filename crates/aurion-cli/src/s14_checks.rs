@@ -52,6 +52,7 @@ fn date_of(text: &str) -> Result<aurion_l1_ledger::Date, String> {
 
 fn bank_mapping() -> CsvMapping {
     CsvMapping {
+        balance_column: None,
         has_header: true,
         date_column: 0,
         date_format: DateFormat::Iso,

@@ -176,6 +176,7 @@ impl Banking {
 
     fn mapping() -> CsvMapping {
         CsvMapping {
+            balance_column: None,
             has_header: true,
             date_column: 0,
             date_format: DateFormat::Iso,

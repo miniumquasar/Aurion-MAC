@@ -422,6 +422,7 @@ pub(super) fn s12_opening_tb_import(actual: &mut Map<String, Value>) -> Result<(
 
 fn bank_mapping() -> CsvMapping {
     CsvMapping {
+        balance_column: None,
         has_header: true,
         date_column: 0,
         date_format: DateFormat::Iso,

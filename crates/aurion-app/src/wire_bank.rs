@@ -148,6 +148,10 @@ pub struct CsvMappingRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub money_out_column: Option<String>,
+    /// The running-balance column, from 1, when the file has one (C5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub balance_column: Option<String>,
 }
 
 /// A column as a person counts it, from 1, as the channel counts it, from 0.
@@ -186,6 +190,7 @@ impl CsvMappingRequest {
             amount,
             description_column: column(&self.description_column)?,
             reference_column: optional_column(&self.reference_column)?,
+            balance_column: optional_column(&self.balance_column)?,
             decimal_separator: by_name::<_, DecimalSeparator>(&self.decimal_separator)?,
         })
     }

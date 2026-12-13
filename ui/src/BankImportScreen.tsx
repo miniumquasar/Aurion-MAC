@@ -34,6 +34,7 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
   const [dateFormat, setDateFormat] = useState<DateFormatKind>("iso");
   const [descriptionColumn, setDescriptionColumn] = useState("2");
   const [referenceColumn, setReferenceColumn] = useState("");
+  const [balanceColumn, setBalanceColumn] = useState("");
   const [decimal, setDecimal] = useState<DecimalSeparatorKind>("point");
   const [amountKind, setAmountKind] = useState<AmountKind>("signed");
   const [amountColumn, setAmountColumn] = useState("3");
@@ -129,6 +130,7 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
               date_format: dateFormat,
               description_column: descriptionColumn.trim(),
               reference_column: reference,
+              balance_column: balanceColumn.trim() === "" ? undefined : balanceColumn.trim(),
               decimal_separator: decimal,
               amount_kind: amountKind,
               signed_column: amountKind === "signed" ? amountColumn.trim() : undefined,
@@ -332,6 +334,10 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
           <label>
             Reference column (optional)
             <input value={referenceColumn} onChange={(event) => setReferenceColumn(event.target.value)} inputMode="numeric" autoComplete="off" />
+          </label>
+          <label>
+            Running balance column (optional)
+            <input value={balanceColumn} onChange={(event) => setBalanceColumn(event.target.value)} inputMode="numeric" autoComplete="off" />
           </label>
           <label>
             Amounts are in

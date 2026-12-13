@@ -51,4 +51,8 @@ money_in_column?: string,
 /**
  * The money-out column, from 1 (`in_out`).
  */
-money_out_column?: string, };
+money_out_column?: string, 
+/**
+ * The running-balance column, from 1, when the file has one (C5).
+ */
+balance_column?: string, };

@@ -26,6 +26,7 @@ use aurion_l5_review::close::{BuildChecklistArgs, Checklist, CloseMonthArgs, Mon
 use aurion_l5_review::proposal::Colour;
 use aurion_l4_practice::import_opening::OpeningImportResult;
 use aurion_l4_practice::library::VaultEntry;
+use aurion_l4_practice::exchange::{ExchangeDrafts, ExchangeReceipt, ImportExchangeArgs, TakeExchangeDraftsArgs, TakenReceipt};
 use aurion_l4_practice::licensing::{EnterLicenceArgs, LicenceView};
 use aurion_l1_ledger::chart::{self, Account, AccountId, AccountInput};
 use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId, ManualJournalDraftView};
@@ -273,6 +274,12 @@ pub enum CommandArgs {
     LicenceStatus(NoArgsRequest),
     /// Enters a licence key or a revocation file's text; needs no session.
     EnterLicence(EnterLicenceArgs),
+    /// Checks an OmniFinance `aurion.v1` batch and stores its bank transactions as drafts.
+    ImportExchangeBatch(ImportExchangeArgs),
+    /// The OmniFinance mappings, the last batch and the drafts awaiting a person.
+    ExchangeDrafts(NoArgsRequest),
+    /// Takes OmniFinance drafts into their bank statement.
+    TakeExchangeDrafts(TakeExchangeDraftsArgs),
     /// Encrypts a file into the vault and links it to a draft or a document.
     AttachFile(AttachFileRequest),
     /// Verifies one attachment and writes its bytes to a new file.
@@ -660,6 +667,12 @@ pub enum CommandResult {
     /// The answer of `list_vaults`.
     VaultList(Vec<VaultEntry>),
     Licence(LicenceView),
+    /// The answer of `import_exchange_batch`.
+    ExchangeReceipt(ExchangeReceipt),
+    /// The answer of `exchange_drafts`.
+    ExchangeDrafts(ExchangeDrafts),
+    /// The answer of `take_exchange_drafts`.
+    ExchangeTaken(TakenReceipt),
     /// The answer of `attach_file`.
     Attachment(AttachmentRecord),
     /// The answer of `list_attachments`.
@@ -2043,6 +2056,9 @@ impl CommandArgs {
             CommandArgs::ListVaults(_) => CommandName::ListVaults,
             CommandArgs::LicenceStatus(_) => CommandName::LicenceStatus,
             CommandArgs::EnterLicence(_) => CommandName::EnterLicence,
+            CommandArgs::ImportExchangeBatch(_) => CommandName::ImportExchangeBatch,
+            CommandArgs::ExchangeDrafts(_) => CommandName::ExchangeDrafts,
+            CommandArgs::TakeExchangeDrafts(_) => CommandName::TakeExchangeDrafts,
             CommandArgs::AttachFile(_) => CommandName::AttachFile,
             CommandArgs::OpenAttachment(_) => CommandName::OpenAttachment,
             CommandArgs::ListAttachments(_) => CommandName::ListAttachments,
@@ -2281,6 +2297,9 @@ impl CommandArgs {
             CommandArgs::ListVaults(_) => payload(&aurion_l4_practice::commands::ListVaultsArgs {})?,
             CommandArgs::LicenceStatus(_) => payload(&aurion_l4_practice::licensing::LicenceStatusArgs {})?,
             CommandArgs::EnterLicence(args) => payload(&args)?,
+            CommandArgs::ImportExchangeBatch(args) => payload(&args)?,
+            CommandArgs::ExchangeDrafts(_) => payload(&aurion_l4_practice::exchange::ExchangeDraftsArgs {})?,
+            CommandArgs::TakeExchangeDrafts(args) => payload(&args)?,
             CommandArgs::AttachFile(request) => payload(&request.into_args()?)?,
             CommandArgs::OpenAttachment(request) => payload(&request.into_args()?)?,
             CommandArgs::ListAttachments(request) => payload(&request.into_args()?)?,
@@ -2618,6 +2637,9 @@ impl CommandResult {
             }
             CommandName::ListVaults => CommandResult::VaultList(read(outcome)?),
             CommandName::LicenceStatus | CommandName::EnterLicence => CommandResult::Licence(read(outcome)?),
+            CommandName::ImportExchangeBatch => CommandResult::ExchangeReceipt(read(outcome)?),
+            CommandName::ExchangeDrafts => CommandResult::ExchangeDrafts(read(outcome)?),
+            CommandName::TakeExchangeDrafts => CommandResult::ExchangeTaken(read(outcome)?),
             CommandName::AttachFile => CommandResult::Attachment(
                 read::<aurion_l2_subledger::documents::AttachmentLink>(outcome)?.try_into()?,
             ),

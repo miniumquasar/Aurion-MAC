@@ -485,6 +485,30 @@ fn import_bank_csv(
     crate::import::import_bank_csv(session, &arguments.import, clock.now())
 }
 
+fn import_exchange_batch(
+    session: &mut Session,
+    arguments: crate::exchange::ImportExchangeArgs,
+    clock: &dyn Clock,
+) -> Result<crate::exchange::ExchangeReceipt, CommandError> {
+    crate::exchange::import_batch(session, &arguments, clock.now())
+}
+
+fn exchange_drafts(
+    session: &mut Session,
+    _: crate::exchange::ExchangeDraftsArgs,
+    _: &dyn Clock,
+) -> Result<crate::exchange::ExchangeDrafts, CommandError> {
+    crate::exchange::drafts(session)
+}
+
+fn take_exchange_drafts(
+    session: &mut Session,
+    arguments: crate::exchange::TakeExchangeDraftsArgs,
+    clock: &dyn Clock,
+) -> Result<crate::exchange::TakenReceipt, CommandError> {
+    crate::exchange::take(session, &arguments, clock.now())
+}
+
 fn list_statement_lines(
     session: &mut Session,
     arguments: ListStatementLinesArgs,
@@ -755,6 +779,9 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add(commands, CommandName::Unallocate, WRITERS, unallocate)?;
     add(commands, CommandName::AgedList, READERS, aged_list)?;
     add(commands, CommandName::ImportBankCsv, WRITERS, import_bank_csv)?;
+    add(commands, CommandName::ImportExchangeBatch, WRITERS, import_exchange_batch)?;
+    add(commands, CommandName::ExchangeDrafts, READERS, exchange_drafts)?;
+    add(commands, CommandName::TakeExchangeDrafts, WRITERS, take_exchange_drafts)?;
     add(
         commands,
         CommandName::ListStatementLines,

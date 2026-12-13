@@ -115,6 +115,12 @@ pub enum CommandName {
     AgedList,
     /// Reads a bank CSV under a column mapping, as a Preview or a Commit (S07).
     ImportBankCsv,
+    /// Checks an OmniFinance `aurion.v1` batch and stores its bank transactions as drafts (C4).
+    ImportExchangeBatch,
+    /// The OmniFinance mappings, the last batch and the drafts awaiting a person (C4).
+    ExchangeDrafts,
+    /// Takes OmniFinance drafts into their bank statement (C4).
+    TakeExchangeDrafts,
     /// Lists a bank account's statement lines with their match state (S07).
     ListStatementLines,
     /// Posts a BankSpend or BankReceive from one statement line and matches it (S07).
@@ -490,6 +496,9 @@ impl CommandName {
         CommandName::Unallocate,
         CommandName::AgedList,
         CommandName::ImportBankCsv,
+        CommandName::ImportExchangeBatch,
+        CommandName::ExchangeDrafts,
+        CommandName::TakeExchangeDrafts,
         CommandName::ListStatementLines,
         CommandName::CodeStatementLine,
         CommandName::FindCandidates,
@@ -695,6 +704,9 @@ impl CommandName {
             CommandName::Unallocate => "unallocate",
             CommandName::AgedList => "aged_list",
             CommandName::ImportBankCsv => "import_bank_csv",
+            CommandName::ImportExchangeBatch => "import_exchange_batch",
+            CommandName::ExchangeDrafts => "exchange_drafts",
+            CommandName::TakeExchangeDrafts => "take_exchange_drafts",
             CommandName::ListStatementLines => "list_statement_lines",
             CommandName::CodeStatementLine => "code_statement_line",
             CommandName::FindCandidates => "find_candidates",
@@ -911,6 +923,9 @@ impl CommandName {
             | CommandName::Unallocate
             | CommandName::AgedList
             | CommandName::ImportBankCsv
+            | CommandName::ImportExchangeBatch
+            | CommandName::ExchangeDrafts
+            | CommandName::TakeExchangeDrafts
             | CommandName::ListStatementLines
             | CommandName::CodeStatementLine
             | CommandName::FindCandidates

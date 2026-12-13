@@ -1180,6 +1180,7 @@ pub fn migration_units() -> Vec<MigrationUnit> {
     };
     let mut units = vec![unit("l4", 2, include_str!("../../migrations/0002_l4.sql"))];
     units.push(unit("l4", 11, include_str!("../../migrations/0011_l4_s08.sql")));
+    units.push(unit("l4", 62, include_str!("../../migrations/0062_l4_exchange.sql")));
     units.extend(
         aurion_l2_subledger::MIGRATIONS
             .iter()

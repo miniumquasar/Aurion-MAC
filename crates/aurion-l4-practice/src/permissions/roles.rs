@@ -35,6 +35,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListOpenItems
         | C::AgedList
         | C::ListStatementLines
+        | C::ExchangeDrafts
         | C::FindCandidates
         | C::ListReconciliations
         | C::ListFiscalYears
@@ -168,6 +169,8 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::Allocate
         | C::Unallocate
         | C::ImportBankCsv
+        | C::ImportExchangeBatch
+        | C::TakeExchangeDrafts
         | C::CodeStatementLine
         | C::Approve
         | C::Reject

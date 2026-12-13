@@ -316,3 +316,96 @@ fn an_unreadable_file_and_a_bad_mapping_are_refused() {
     );
     assert_eq!(refused, Err("MappingInvalid".to_owned()));
 }
+
+/// One `aurion.v1` file: the manifest line, then one record per line; returns its path and hash.
+fn exchange_file(
+    directory: &tempfile::TempDir,
+    sequence: u32,
+    previous: Option<&str>,
+    records: &[Value],
+) -> (std::path::PathBuf, String) {
+    use sha2::Digest;
+    let hex = |bytes: &[u8]| -> String { sha2::Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect() };
+    let body: String = records.iter().map(|record| format!("{record}\n")).collect();
+    let manifest = json!({
+        "schema": "aurion.v1", "source": "omnifinance", "organisation_id": "org-1", "batch_id": format!("b{sequence}"),
+        "sequence": sequence, "count": records.len(), "records_hash": hex(body.as_bytes()), "previous_hash": previous,
+    });
+    let text = format!("{manifest}\n{body}");
+    let path = directory.path().join(format!("batch-{sequence}-{}.jsonl", records.len()));
+    std::fs::write(&path, &text).expect("writes the batch");
+    (path, hex(text.as_bytes()))
+}
+
+fn bank_record(id: &str, version: u32, date: &str, amount: &str, status: &str) -> Value {
+    json!({
+        "organisation_id": "org-1", "external_ref": {"source": "omnifinance", "id": id}, "version": version,
+        "bank_account_id": "acc-9", "date": date, "amount": {"amount": amount, "currency": "GBP"},
+        "bank_description": format!("CARD {id}"), "description": "cleaned", "status": status,
+        "proposed_coding": {"account_id": "x"}, "evidence": {"conf": 0.93}, "category_source": "ai", "flags": ["REFUND"],
+    })
+}
+
+#[test]
+fn c4_an_omnifinance_batch_is_checked_whole_and_its_lines_wait_as_drafts() {
+    use crate::exchange::{ExchangeDrafts, ExchangeReceipt, TakenReceipt};
+    let file = TestFile::new();
+    let mut ledger = file.ledger_with_subledger();
+    // Test ledgers carry the L1 and L2 schemas only; L4's tables and L2's audit codes arrive
+    // with the vault's units and the composition root.
+    ledger.sqlite().execute_batch(include_str!("../../migrations/0062_l4_exchange.sql")).expect("the migration applies");
+    aurion_l1_ledger::audit::register_actions(&mut ledger, &aurion_l2_subledger::audit_action_specs()).expect("registers L2's codes");
+    let mut commands = Commands::new();
+    commands.set_clock(Box::new(crate::testing::FixedClock::at("2030-01-10T09:00:00Z")));
+    register_ledger_commands(&mut commands).expect("registers");
+    let view = commands.attach_session(crate::permissions::authenticate(ledger).expect("authenticates"));
+    save_account(&mut commands, &view, "1010", "asset", &["control_bank"]);
+    let directory = tempfile::tempdir().expect("a directory");
+    let args = |path: &std::path::Path, organisation: Option<&str>, linked: bool| {
+        let links = if linked { json!([{"external": "acc-9", "bank_account": "1"}]) } else { json!([]) };
+        json!({"file_path": path.to_string_lossy(), "organisation": organisation, "bank_accounts": links})
+    };
+    let import = |commands: &mut Commands, value: Value| run::<ExchangeReceipt>(commands, &view, CommandName::ImportExchangeBatch, value);
+    let (first, first_hash) = exchange_file(
+        &directory,
+        1,
+        None,
+        &[bank_record("A", 1, "2030-01-05", "-12.50", "active"), bank_record("B", 1, "2030-01-06", "100.00", "active")],
+    );
+    assert_eq!(import(&mut commands, args(&first, None, true)).unwrap_err(), "ExchangeOrganisationUnmapped");
+    assert_eq!(import(&mut commands, args(&first, Some("org-1"), false)).unwrap_err(), "ExchangeBankUnmapped");
+    let receipt = import(&mut commands, args(&first, Some("org-1"), true)).expect("imports batch 1");
+    assert_eq!((receipt.new, receipt.already_imported), (2, false));
+    let again = import(&mut commands, args(&first, None, false)).expect("a batch sent twice");
+    assert_eq!((again.new, again.already_imported), (0, true));
+    let (gap, _) = exchange_file(&directory, 3, Some(&first_hash), &[bank_record("C", 1, "2030-01-07", "1.00", "active")]);
+    assert_eq!(import(&mut commands, args(&gap, None, false)).unwrap_err(), "ExchangeSequenceGap");
+    let (unchained, _) = exchange_file(&directory, 2, Some("00"), &[bank_record("C", 1, "2030-01-07", "1.00", "active")]);
+    assert_eq!(import(&mut commands, args(&unchained, None, false)).unwrap_err(), "ExchangePreviousHashDiffers");
+    let (second, second_hash) = exchange_file(
+        &directory,
+        2,
+        Some(&first_hash),
+        &[
+            bank_record("A", 2, "2030-01-05", "-13.00", "active"),
+            bank_record("B", 1, "2030-01-06", "100.00", "active"),
+            bank_record("A", 1, "2030-01-05", "-12.50", "active"),
+            bank_record("C", 1, "2030-13-01", "1.00", "active"),
+            bank_record("B", 2, "2030-01-06", "100.00", "voided"),
+        ],
+    );
+    let receipt = import(&mut commands, args(&second, None, false)).expect("imports batch 2");
+    assert_eq!((receipt.updated, receipt.duplicates, receipt.stale, receipt.voided), (1, 1, 1, 1));
+    assert_eq!(receipt.notes.iter().map(|note| (note.row, note.code.as_str())).collect::<Vec<_>>(), [(4, "DateUnparseable")]);
+    let open: ExchangeDrafts = run(&mut commands, &view, CommandName::ExchangeDrafts, json!({})).expect("lists drafts");
+    let listed: Vec<(&str, &str, u32)> = open.drafts.iter().map(|d| (d.external_id.as_str(), d.amount.as_str(), d.version)).collect();
+    assert_eq!((open.organisation.as_deref(), open.last_sequence, listed), (Some("org-1"), 2, vec![("A", "-13.00", 2)]));
+    let taken: TakenReceipt =
+        run(&mut commands, &view, CommandName::TakeExchangeDrafts, json!({"draft_ids": [open.drafts[0].draft_id]})).expect("takes A");
+    assert_eq!((taken.taken, taken.new_lines), (1, 1));
+    let (third, _) = exchange_file(&directory, 3, Some(&second_hash), &[bank_record("A", 3, "2030-01-05", "-13.00", "voided")]);
+    let receipt = import(&mut commands, args(&third, None, false)).expect("imports batch 3");
+    assert_eq!(receipt.notes.iter().map(|note| note.code.as_str()).collect::<Vec<_>>(), ["ReverseIfPosted"]);
+    let review: ExchangeDrafts = run(&mut commands, &view, CommandName::ExchangeDrafts, json!({})).expect("lists drafts");
+    assert_eq!(review.drafts.iter().map(|d| (d.state.as_str(), d.review)).collect::<Vec<_>>(), [("taken", true)]);
+}

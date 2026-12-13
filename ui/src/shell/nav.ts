@@ -51,6 +51,7 @@ const RECORD: Stage = {
       views: [
         { screen: "reconcile", label: "Reconcile", key: "E" },
         { screen: "bank_import", label: "Import statement", key: "M" },
+        { screen: "exchange", label: "OmniFinance import" },
         { screen: "batch_coding", label: "Code lines", key: "Q" },
         { screen: "bank_document", label: "Spend and receive", key: "K" },
         { screen: "bank_transfer", label: "Transfer", key: "F" },

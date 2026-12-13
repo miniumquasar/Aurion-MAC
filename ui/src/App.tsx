@@ -7,6 +7,7 @@ import { AuditLogScreen } from "./AuditLogScreen";
 import { AutomationsScreen } from "./AutomationsScreen";
 import { BankDocumentScreen } from "./BankDocumentScreen";
 import { BankImportScreen } from "./BankImportScreen";
+import { ExchangeScreen } from "./ExchangeScreen";
 import { BankTransferScreen } from "./BankTransferScreen";
 import { BatchCodingScreen } from "./BatchCodingScreen";
 import { BenchmarksScreen } from "./BenchmarksScreen";
@@ -134,6 +135,7 @@ export type Screen =
   | "bank_document"
   | "bank_transfer"
   | "bank_import"
+  | "exchange"
   | "batch_coding"
   | "reconcile"
   | "opening_balances"
@@ -183,7 +185,7 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "bridges", "benchmarks", "three_statement", "continuous_audit", "controls", "credit_risk", "market_risk", "valuation", "fair_value", "model_register", "capital_projects", "capital_allocation", "capital_structure", "returns_eva", "pricing", "shareholder_returns", "mergers", "corporate_tax", "transfer_pricing", "sealed_ledger", "consolidation", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "risk_lab", "treasury", "command_centre", "spend", "earnings_quality", "unit_economics", "board_pack", "integrations"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "exchange", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "bridges", "benchmarks", "three_statement", "continuous_audit", "controls", "credit_risk", "market_risk", "valuation", "fair_value", "model_register", "capital_projects", "capital_allocation", "capital_structure", "returns_eva", "pricing", "shareholder_returns", "mergers", "corporate_tax", "transfer_pricing", "sealed_ledger", "consolidation", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "risk_lab", "treasury", "command_centre", "spend", "earnings_quality", "unit_economics", "board_pack", "integrations"];
 
 // Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F1, Alt+F2, Alt+F3, Alt+F5, Alt+F6, Alt+F7, Alt+F8, Alt+F9, Alt+F10, Alt+F11 and Alt+F12 by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
@@ -442,6 +444,7 @@ export function App() {
           <BankDocumentScreen active={on("bank_document")} titleId={titleId("bank_document")} />
           <BankTransferScreen active={on("bank_transfer")} titleId={titleId("bank_transfer")} />
           <BankImportScreen active={on("bank_import")} titleId={titleId("bank_import")} />
+          <ExchangeScreen active={on("exchange")} titleId={titleId("exchange")} />
           <BatchCodingScreen active={on("batch_coding")} titleId={titleId("batch_coding")} />
           <ReconcileScreen active={on("reconcile")} titleId={titleId("reconcile")} />
           <OpeningBalanceScreen active={on("opening_balances")} titleId={titleId("opening_balances")} />

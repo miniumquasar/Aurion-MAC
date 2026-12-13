@@ -11,6 +11,7 @@ pub mod commands;
 pub mod checklist;
 pub mod engagement;
 pub mod registers;
+pub mod exchange;
 pub mod import;
 pub mod import_opening;
 pub mod library;

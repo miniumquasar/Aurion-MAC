@@ -1,0 +1,6 @@
+{
+  "note": "Provisional: twice the first release run on the development Mac (Apple silicon, 16 cores, 2026-12-13: p95 3327 us, 12480 ms for 10k). The owner agrees the final figures; 100k and 1m have no budget yet and report unbudgeted when measured.",
+  "scales": {
+    "10000": { "p95_us": 7000, "total_ms": 25000 }
+  }
+}

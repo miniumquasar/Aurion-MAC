@@ -60,6 +60,9 @@ pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write)
         // The second process of the vault rows and scripts; not for people.
         #[cfg(feature = "test-fixtures")]
         ["vault-child", rest @ ..] => crate::vault_child::run(rest, stdout, stderr),
+        // F3 (AC33): timed posting of the seeded journals at 10k, 100k or 1m rows.
+        #[cfg(feature = "test-fixtures")]
+        ["perf", scales @ ..] if !scales.is_empty() => crate::perf::run(scales, stdout, stderr),
         _ => {
             let _ = writeln!(stderr, "{USAGE}");
             2

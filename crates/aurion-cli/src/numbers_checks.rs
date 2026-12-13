@@ -80,11 +80,19 @@ fn pounds(pence: i64) -> String {
 
 /// Posts `rows` in a new vault and reads each account's January balance from the trial balance.
 pub(crate) fn post(rows: &[Row]) -> Result<BTreeMap<&'static str, i64>, String> {
+    post_timed(rows).map(|(balances, _)| balances)
+}
+
+/// [`post`], with the microseconds each journal took to save and post (F3).
+pub(crate) fn post_timed(rows: &[Row]) -> Result<(BTreeMap<&'static str, i64>, Vec<u128>), String> {
     let mut lab = Lab::new(None)?;
+    let mut micros = Vec::with_capacity(rows.len());
     for (index, row) in rows.iter().enumerate() {
         lab.at(&format!("2030-01-{:02}T10:00:00Z", row.day))?;
+        let started = std::time::Instant::now();
         lab.journal(&format!("2030-01-{:02}", row.day), row.debit, row.credit, &pounds(row.pence), false)?
             .map_err(|code| format!("row {index}: {code}"))?;
+        micros.push(started.elapsed().as_micros());
     }
     let balance: TrialBalance = lab.send(
         CommandName::TrialBalance,
@@ -100,7 +108,7 @@ pub(crate) fn post(rows: &[Row]) -> Result<BTreeMap<&'static str, i64>, String> 
         let id = lab.account(code)?;
         actual.insert(code, balance.rows.iter().filter(|row| row.account_id == id).map(|row| row.balance.minor).sum());
     }
-    Ok(actual)
+    Ok((actual, micros))
 }
 
 /// Each account whose ledger balance differs from the expected one; withheld without expected values.

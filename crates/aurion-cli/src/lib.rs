@@ -30,6 +30,8 @@ pub mod registers_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod numbers_checks;
 #[cfg(feature = "test-fixtures")]
+pub mod perf;
+#[cfg(feature = "test-fixtures")]
 pub mod s12_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod s14_checks;

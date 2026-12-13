@@ -44,6 +44,7 @@ const USAGE: &str = "usage: cargo xtask <check>
   check-frozen-modules               released rule modules match FROZEN.lock (INV-C05)
   check-test-keys                    a release build does not trust the test key (INV-C02)
   check-all                          all of them; writes target/aurion-checks.json
+  perf [10000|100000|1000000]...     timed posting with equal results (AC33); writes target/aurion-perf.json
 
 With --metadata, the dependency-graph part of the check reads the named
 cargo metadata document in place of the live graph.";
@@ -267,6 +268,17 @@ fn main() -> ExitCode {
         ),
         ["check-test-keys"] => print_checked("check-test-keys", &test_keys::check(&app)),
         ["check-all"] => check_all(&app),
+        // F3 (AC33): a release build of aurion-cli posts the seeded journals; the report is
+        // target/aurion-perf.json. xtask links no AURION crate, so it runs the cli.
+        ["perf", scales @ ..] => {
+            let scales = if scales.is_empty() { &["10000"][..] } else { scales };
+            std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+                .current_dir(&app)
+                .args(["run", "-q", "--release", "-p", "aurion-cli", "--features", "test-fixtures", "--", "perf"])
+                .args(scales)
+                .status()
+                .is_ok_and(|status| status.success())
+        }
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);

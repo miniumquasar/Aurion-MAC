@@ -99,7 +99,7 @@ impl Cartridge for UkCartridge {
     }
 
     fn module_versions(&self) -> &[u64] {
-        &[MODULE_VERSION, modules::v2::MODULE_VERSION]
+        &[MODULE_VERSION, modules::v2::MODULE_VERSION, modules::v3::MODULE_VERSION]
     }
 
     /// The generic schema check, plus the guard of 06: a retailer may not
@@ -134,6 +134,7 @@ impl Cartridge for UkCartridge {
     }
 
     fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
+        let module_version = modules::v3::rules_of(module_version);
         match module_version {
             modules::v2::MODULE_VERSION => modules::v2::rule_needs(module_version, facts),
             _ => tax::rule_needs(module_version, facts),
@@ -146,6 +147,7 @@ impl Cartridge for UkCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<TaxTreatment, TaxError> {
+        let module_version = modules::v3::rules_of(module_version);
         match module_version {
             modules::v2::MODULE_VERSION => modules::v2::determine_tax(module_version, facts, rules),
             _ => tax::determine_tax(module_version, facts, rules),
@@ -159,6 +161,7 @@ impl Cartridge for UkCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<Vec<ComputedComponent>, TaxError> {
+        let module_version = modules::v3::rules_of(module_version);
         match module_version {
             modules::v2::MODULE_VERSION => {
                 modules::v2::compute_tax(module_version, treatment, facts, rules)
@@ -172,11 +175,15 @@ impl Cartridge for UkCartridge {
     }
 
     fn component_name(&self, module_version: u64, tax_code: &str) -> Option<String> {
-        modules::v2::component_name(module_version, tax_code)
+        modules::v2::component_name(modules::v3::rules_of(module_version), tax_code)
     }
 
     fn report_map(&self, module_version: u64) -> Option<&'static str> {
-        (module_version == modules::v2::MODULE_VERSION).then_some(RETURNS)
+        match module_version {
+            modules::v2::MODULE_VERSION => Some(RETURNS),
+            modules::v3::MODULE_VERSION => Some(modules::v3::RETURNS),
+            _ => None,
+        }
     }
 
     fn statutory_calendar(
@@ -186,7 +193,7 @@ impl Cartridge for UkCartridge {
         configuration: &ConfigurationValues,
         date: &str,
     ) -> Result<Vec<CartPeriod>, TaxError> {
-        modules::v2::calendar(module_version, obligation, configuration, date)
+        modules::v2::calendar(modules::v3::rules_of(module_version), obligation, configuration, date)
     }
 
     fn statutory_period_of(
@@ -195,7 +202,7 @@ impl Cartridge for UkCartridge {
         obligation: &ObligationId,
         facts: &PeriodFacts,
     ) -> Result<PeriodAssignment, TaxError> {
-        modules::v2::statutory_period_of(module_version, obligation, facts)
+        modules::v2::statutory_period_of(modules::v3::rules_of(module_version), obligation, facts)
     }
 
     fn return_lines(
@@ -204,7 +211,7 @@ impl Cartridge for UkCartridge {
         obligation: &ObligationId,
         facts: &ReturnFacts,
     ) -> Result<Vec<ReturnLine>, TaxError> {
-        modules::v2::return_lines(module_version, obligation, facts)
+        modules::v2::return_lines(modules::v3::rules_of(module_version), obligation, facts)
     }
 }
 
@@ -271,7 +278,7 @@ mod tests {
     #[test]
     fn the_cartridge_declares_the_vat_return() {
         assert_eq!(obligations(), [ObligationId("uk.vat_return".to_owned())]);
-        assert_eq!(UkCartridge.module_versions(), &[1, 2]);
+        assert_eq!(UkCartridge.module_versions(), &[1, 2, 3]);
     }
 
     #[test]

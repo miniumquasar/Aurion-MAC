@@ -101,6 +101,8 @@ struct BoxSpec {
     label: String,
     checked: bool,
     definition: Definition,
+    /// The layout presents the box in whole units, the minor units left out (AC22).
+    whole_units: bool,
 }
 
 /// A compiled layout.
@@ -149,6 +151,11 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
             let id = entry["id"].as_str().ok_or_else(|| invalid("a box has no id"))?;
             let label = entry["label"].as_str().unwrap_or_default();
             let checked = entry["checked"].as_bool().unwrap_or(false);
+            let whole_units = match entry["present"].as_str() {
+                None => false,
+                Some("whole_units") => true,
+                Some(_) => return Err(invalid("an unknown presentation")),
+            };
             let definition = if let Some(parts) = entry["add"].as_array() {
                 Definition::Add(
                     parts
@@ -199,6 +206,7 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
                 label: label.to_owned(),
                 checked,
                 definition,
+                whole_units,
             });
         }
         // Every referenced box exists and comes earlier: no cycle is possible.
@@ -242,9 +250,13 @@ pub struct BoxValue {
     pub box_id: String,
     /// The official wording.
     pub label: String,
-    /// The amount in minor units; box 5 is never negative.
+    /// The amount in minor units, exact; box 5 is never negative.
     pub value_minor: i64,
-    /// For box 5: `pay` or `repayment`.
+    /// The cartridge presents this box in whole units, the minor units left out toward zero
+    /// (AC22); `value_minor` stays exact.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whole_units: bool,
+    /// For box 5: `pay`, `repayment` or `nil`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub direction: Option<String>,
     /// The components that sum to the box.
@@ -485,7 +497,12 @@ pub fn build_return_draft(
                     values.get(first).copied().unwrap_or(0),
                     values.get(second).copied().unwrap_or(0),
                 );
-                direction = Some(if a >= b { "pay" } else { "repayment" }.to_owned());
+                // AC20: activity that nets to zero is a nil return, never shown as a payment.
+                direction = Some(match a.cmp(&b) {
+                    std::cmp::Ordering::Greater => "pay",
+                    std::cmp::Ordering::Less => "repayment",
+                    std::cmp::Ordering::Equal => "nil",
+                }.to_owned());
                 (a - b).abs()
             }
         };
@@ -495,6 +512,7 @@ pub fn build_return_draft(
                 box_id: spec.id.clone(),
                 label: spec.label.clone(),
                 value_minor: value,
+                whole_units: spec.whole_units,
                 direction,
                 drill,
             });
@@ -502,6 +520,21 @@ pub fn build_return_draft(
             omitted.push(spec.id.clone());
         }
     }
+    // AC20: a period with no VAT component at all is an empty return, not a nil one.
+    let mut notes = Vec::new();
+    if facts.is_empty() {
+        notes.push("No VAT component falls in this period: an empty return, not a nil one.".to_owned());
+    }
+    notes.push(
+        if layout.boxes.iter().any(|spec| spec.whole_units) {
+            "Boxes 6 to 9 are shown in whole pounds, the pence left out, as the cartridge's module \
+             presents them; the drill keeps the exact amounts."
+        } else {
+            "Boxes 6 to 9 are shown to the penny; the whole-pound rule is not confirmed (UK-U16)."
+        }
+        .to_owned(),
+    );
+    notes.push("Box 7 holds the recoverable-input bases of the layout only; exempt, irrecoverable and blocked purchases are not added to it (UK-U06).".to_owned());
     Ok(ReturnDraft {
         obligation,
         statutory_period_id: view.statutory_period_id.to_string(),
@@ -511,10 +544,7 @@ pub fn build_return_draft(
         layout_valid_from: layout.valid_from.clone(),
         boxes: shown,
         omitted,
-        notes: vec![
-            "Boxes 6 to 9 are shown to the penny; the whole-pound rule is not confirmed (UK-U16).".to_owned(),
-            "Box 7 holds the recoverable-input bases of the layout only; exempt, irrecoverable and blocked purchases are not added to it (UK-U06).".to_owned(),
-        ],
+        notes,
     })
 }
 

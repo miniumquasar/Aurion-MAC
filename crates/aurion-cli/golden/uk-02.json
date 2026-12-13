@@ -1,0 +1,35 @@
+{
+  "script": "uk-02",
+  "note": "Addendum v0.6 UK-02: B3 received on 1 October; S2 was tax-pointed in July.",
+  "period": {
+    "start": "2030-07-01",
+    "end": "2030-09-30"
+  },
+  "accounts_pence": {
+    "bank": 1087600,
+    "equity": -1000000,
+    "receivables": 30000,
+    "revenue": -140000,
+    "output": -28000,
+    "expense": 42000,
+    "input": 8400,
+    "payables": 0
+  },
+  "trial_debits_pence": 1168000,
+  "trial_credits_pence": 1168000,
+  "profit_before_tax_pence": 98000,
+  "box_1_to_5_pence": {
+    "1": 28000,
+    "2": 0,
+    "3": 28000,
+    "4": 8400,
+    "5": 19600
+  },
+  "box_5_direction": "pay",
+  "box_6_to_9_whole_pounds": {
+    "6": 1400,
+    "7": 420,
+    "8": 0,
+    "9": 0
+  }
+}

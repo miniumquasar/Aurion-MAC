@@ -80,6 +80,12 @@ pub const SCRIPTS: &[&str] = &[
     "s40-ratios-all-cartridges",
     "s40-ratio-refusals",
     "s41-chart-equals-statements",
+    "uk-01",
+    "uk-02",
+    "uk-03",
+    "uk-04",
+    "uk-05",
+    "uk-01b",
 ];
 
 /// Runs the script `name`: `None` when there is no such script, else one
@@ -130,6 +136,12 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s40-ratios-all-cartridges" => Some(compare(GOLDEN_S40_RATIOS, s40::ratios_all_cartridges)),
         "s40-ratio-refusals" => Some(compare(GOLDEN_S40_REFUSALS, s40::ratio_refusals)),
         "s41-chart-equals-statements" => Some(compare(GOLDEN_S41, s41::chart_equals_statements)),
+        "uk-01" => Some(compare(GOLDEN_UK_01, s11::uk_01)),
+        "uk-02" => Some(compare(GOLDEN_UK_02, s11::uk_02)),
+        "uk-03" => Some(compare(GOLDEN_UK_03, s11::uk_03)),
+        "uk-04" => Some(compare(GOLDEN_UK_04, s11::uk_04)),
+        "uk-05" => Some(compare(GOLDEN_UK_05, s11::uk_05)),
+        "uk-01b" => Some(compare(GOLDEN_UK_01B, s11::uk_01b)),
         _ => None,
     }
 }
@@ -201,6 +213,12 @@ const GOLDEN_S40_ACTIVITY: &str = include_str!("../golden/s40-activity.json");
 const GOLDEN_S40_RATIOS: &str = include_str!("../golden/s40-ratios-all-cartridges.json");
 const GOLDEN_S40_REFUSALS: &str = include_str!("../golden/s40-ratio-refusals.json");
 const GOLDEN_S41: &str = include_str!("../golden/s41-chart-equals-statements.json");
+const GOLDEN_UK_01: &str = include_str!("../golden/uk-01.json");
+const GOLDEN_UK_02: &str = include_str!("../golden/uk-02.json");
+const GOLDEN_UK_03: &str = include_str!("../golden/uk-03.json");
+const GOLDEN_UK_04: &str = include_str!("../golden/uk-04.json");
+const GOLDEN_UK_05: &str = include_str!("../golden/uk-05.json");
+const GOLDEN_UK_01B: &str = include_str!("../golden/uk-01b.json");
 const GOLDEN_S14_TRAIL: &str = include_str!("../golden/s14-trail-verify.json");
 const GOLDEN_CONFORMANCE_UK: &str = include_str!("../golden/conformance-uk.json");
 
@@ -1487,7 +1505,13 @@ mod tests {
                 "s40-activity",
                 "s40-ratios-all-cartridges",
                 "s40-ratio-refusals",
-                "s41-chart-equals-statements"
+                "s41-chart-equals-statements",
+                "uk-01",
+                "uk-02",
+                "uk-03",
+                "uk-04",
+                "uk-05",
+                "uk-01b",
             ]
         );
     }

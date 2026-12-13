@@ -1,0 +1,35 @@
+{
+  "script": "uk-03",
+  "note": "Addendum v0.6 UK-03: unpaid P2 on 30 September, net 1,200.00 with 240.00 VAT.",
+  "period": {
+    "start": "2030-07-01",
+    "end": "2030-09-30"
+  },
+  "accounts_pence": {
+    "bank": 1117600,
+    "equity": -1000000,
+    "receivables": 0,
+    "revenue": -140000,
+    "output": -28000,
+    "expense": 162000,
+    "input": 32400,
+    "payables": -144000
+  },
+  "trial_debits_pence": 1312000,
+  "trial_credits_pence": 1312000,
+  "profit_before_tax_pence": -22000,
+  "box_1_to_5_pence": {
+    "1": 28000,
+    "2": 0,
+    "3": 28000,
+    "4": 32400,
+    "5": 4400
+  },
+  "box_5_direction": "repayment",
+  "box_6_to_9_whole_pounds": {
+    "6": 1400,
+    "7": 1620,
+    "8": 0,
+    "9": 0
+  }
+}

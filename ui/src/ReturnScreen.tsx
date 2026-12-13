@@ -110,7 +110,7 @@ export function ReturnScreen({ active, titleId }: ScreenProps) {
                     <td>{entry.label}</td>
                     <td className="amount">
                       {entry.value}
-                      {entry.direction !== null ? ` (${entry.direction === "pay" ? "to pay" : "repayment"})` : ""}
+                      {entry.direction !== null ? ` (${entry.direction === "pay" ? "to pay" : entry.direction === "nil" ? "nil return" : "repayment"})` : ""}
                     </td>
                     <td>
                       <button

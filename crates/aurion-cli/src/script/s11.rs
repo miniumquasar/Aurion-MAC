@@ -37,6 +37,18 @@ pub(super) fn prepare_return(actual: &mut Map<String, Value>) -> Result<(), Stri
     fill(actual, crate::s11_checks::prepare_return())
 }
 
+/// The six UK reference quarters of the Acceptance Addendum v0.6 (B1).
+macro_rules! quarters {
+    ($($name:ident => $text:literal),*) => {$(
+        #[cfg(feature = "test-fixtures")]
+        pub(super) fn $name(actual: &mut Map<String, Value>) -> Result<(), String> {
+            fill(actual, crate::uk_quarter_checks::quarter($text))
+        }
+    )*};
+}
+
+quarters!(uk_01 => "uk-01", uk_02 => "uk-02", uk_03 => "uk-03", uk_04 => "uk-04", uk_05 => "uk-05", uk_01b => "uk-01b");
+
 #[cfg(not(feature = "test-fixtures"))]
 macro_rules! needs_fixtures {
     ($($name:ident),*) => {$(
@@ -47,4 +59,7 @@ macro_rules! needs_fixtures {
 }
 
 #[cfg(not(feature = "test-fixtures"))]
-needs_fixtures!(tax_release, return_standard, return_cash, late_document, prepare_return);
+needs_fixtures!(
+    tax_release, return_standard, return_cash, late_document, prepare_return, uk_01, uk_02, uk_03, uk_04,
+    uk_05, uk_01b
+);

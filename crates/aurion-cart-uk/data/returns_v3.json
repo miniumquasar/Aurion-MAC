@@ -1,0 +1,21 @@
+{"layouts": [
+  {"valid_from": "2021-01-01", "return_id": "uk.vat_return", "boxes": [
+    {"id": "1", "label": "VAT due in the period on sales and other outputs", "checked": true, "terms": [
+      {"field": "tax", "roles": ["Output"]},
+      {"field": "tax", "roles": ["ReverseChargeOutput"], "components": ["rc.srv", "rc.con", "rc.imp"]}]},
+    {"id": "2", "label": "VAT due in the period on acquisitions of goods made in Northern Ireland from EU member states", "checked": true, "terms": []},
+    {"id": "3", "label": "total VAT due (the sum of boxes 1 and 2)", "checked": true, "add": ["1", "2"]},
+    {"id": "4", "label": "VAT reclaimed in the period on purchases and other inputs (including acquisitions from the EU)", "checked": true, "terms": [
+      {"field": "tax", "roles": ["InputRecoverable"]},
+      {"field": "tax", "roles": ["ReverseChargeInput"], "components": ["rc.srv", "rc.con", "rc.imp"]}]},
+    {"id": "5", "label": "net VAT to pay to HMRC or reclaim", "checked": true, "abs_sub": ["3", "4"]},
+    {"id": "6", "present": "whole_units", "label": "total value of sales and all other outputs excluding any VAT", "checked": true, "terms": [
+      {"field": "base", "roles": ["Output"], "components": ["out.std", "out.red", "out.cat", "out.zero", "out.ex", "out.oos", "out.drc"]},
+      {"field": "base", "roles": ["ReverseChargeOutput"], "components": ["rc.srv"]}]},
+    {"id": "7", "present": "whole_units", "label": "the total value of purchases and all other inputs excluding any VAT", "checked": true, "terms": [
+      {"field": "base", "roles": ["InputRecoverable"], "components": ["in.std", "in.red", "in.zero", "in.car.r"]},
+      {"field": "base", "roles": ["ReverseChargeInput"], "components": ["rc.srv", "rc.con", "rc.imp"]}]},
+    {"id": "8", "present": "whole_units", "label": "total value of all supplies of goods and related costs, excluding any VAT, to EU member states", "checked": true, "terms": []},
+    {"id": "9", "present": "whole_units", "label": "total value of all acquisitions goods and related costs, excluding any VAT, from EU member states", "checked": true, "terms": []}
+  ]}
+]}

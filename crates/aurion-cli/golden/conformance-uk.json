@@ -1,10 +1,10 @@
 {
   "script": "conformance-uk",
-  "note": "Eleven golden cases (UK-G01 to G06, G14 to G18) on the two released module versions: 22 runs.",
+  "note": "Eleven golden cases (UK-G01 to G06, G14 to G18) on the three released module versions: 33 runs.",
   "cases": 11,
-  "runs": 22,
+  "runs": 33,
   "failed": [],
-  "latest_module_version": 2,
+  "latest_module_version": 3,
   "latest_runs_every_case": true,
   "every_case_cites_a_source": true
 }

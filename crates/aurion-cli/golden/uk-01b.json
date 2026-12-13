@@ -1,0 +1,35 @@
+{
+  "script": "uk-01b",
+  "note": "Addendum v0.6 UK-01B: the independent matched exercise for Cedar Studio.",
+  "period": {
+    "start": "2030-07-01",
+    "end": "2030-09-30"
+  },
+  "accounts_pence": {
+    "bank": 928400,
+    "equity": -800000,
+    "receivables": 0,
+    "revenue": -155000,
+    "output": -31000,
+    "expense": 48000,
+    "input": 9600,
+    "payables": 0
+  },
+  "trial_debits_pence": 986000,
+  "trial_credits_pence": 986000,
+  "profit_before_tax_pence": 107000,
+  "box_1_to_5_pence": {
+    "1": 31000,
+    "2": 0,
+    "3": 31000,
+    "4": 9600,
+    "5": 21400
+  },
+  "box_5_direction": "pay",
+  "box_6_to_9_whole_pounds": {
+    "6": 1550,
+    "7": 480,
+    "8": 0,
+    "9": 0
+  }
+}

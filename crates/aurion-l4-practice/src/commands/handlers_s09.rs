@@ -831,7 +831,8 @@ fn return_view(
             .map(|entry| ReturnBoxView {
                 box_id: entry.box_id,
                 label: entry.label,
-                value: text(entry.value_minor),
+                // AC22: a box the cartridge presents in whole units drops the minor units.
+                value: if entry.whole_units { (entry.value_minor / 10_i64.pow(u32::from(currency.exponent()))).to_string() } else { text(entry.value_minor) },
                 direction: entry.direction,
                 drill: entry
                     .drill

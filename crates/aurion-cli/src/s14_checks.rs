@@ -373,7 +373,7 @@ pub fn conformance_uk() -> Result<Value, String> {
     let all_ids: Vec<&str> = cases().iter().map(|c| c.id).collect();
     Ok(json!({
         "script": "conformance-uk",
-        "note": "Eleven golden cases (UK-G01 to G06, G14 to G18) on the two released module versions: 22 runs.",
+        "note": "Eleven golden cases (UK-G01 to G06, G14 to G18) on the three released module versions: 33 runs.",
         "cases": all_ids.len(),
         "runs": results.len(),
         "failed": failed,

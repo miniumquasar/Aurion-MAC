@@ -40,7 +40,7 @@ fn key(text: &str) -> Result<IdempotencyKey, String> {
 }
 
 /// A customer receipt or a supplier payment of `amount` dated `on_date`, posted.
-fn settlement(
+pub(crate) fn settlement(
     uk: &mut UkLab,
     kind: DocumentType,
     on_date: &str,
@@ -81,7 +81,7 @@ fn receipt(uk: &mut UkLab, on_date: &str, amount: &str) -> Result<DocumentId, St
     settlement(uk, DocumentType::CustomerReceipt, on_date, amount)
 }
 
-fn allocate(
+pub(crate) fn allocate(
     uk: &mut UkLab,
     from: DocumentId,
     to: DocumentId,

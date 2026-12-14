@@ -54,6 +54,18 @@ pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write)
                 }
             }
         }
+        // An empty vault created at a past moment, to see an ended trial in the application.
+        #[cfg(feature = "test-fixtures")]
+        ["demo-vault", destination, "--created", created] => match write_empty_vault(destination, created) {
+            Ok(()) => {
+                let _ = writeln!(stdout, "wrote {destination}; open it with the passphrase {}", crate::s36_checks::DEMO_PASSPHRASE);
+                0
+            }
+            Err(cause) => {
+                let _ = writeln!(stderr, "{cause}");
+                2
+            }
+        },
         // The stub of the local model, for the gate and for trying the classifier by hand.
         #[cfg(feature = "test-fixtures")]
         ["stub-model", port, mode] => crate::stub_model::run(port, mode, stderr),
@@ -68,6 +80,22 @@ pub fn run(arguments: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write)
             2
         }
     }
+}
+
+/// Writes an empty vault created at `created` (a UTC time) to `destination`, which must not exist.
+#[cfg(feature = "test-fixtures")]
+fn write_empty_vault(destination: &str, created: &str) -> Result<(), String> {
+    use aurion_l4_practice::commands::vault::{CloseReportView, CloseVaultArgs};
+    let destination = std::path::Path::new(destination);
+    if destination.exists() {
+        return Err(format!("{} exists already", destination.display()));
+    }
+    let start = created.parse().map_err(|error| format!("{created}: {error}"))?;
+    let mut fresh = crate::compose::FreshLedger::new(start)?;
+    let _: CloseReportView = fresh
+        .dispatch(aurion_l4_practice::commands::CommandName::CloseVault, &CloseVaultArgs {})
+        .map_err(|error| error.to_string())?;
+    crate::s36_checks::copy_folder(&fresh.vault_path(), destination)
 }
 
 fn run_selfcheck(json: bool, stdout: &mut dyn Write, stderr: &mut dyn Write) -> u8 {

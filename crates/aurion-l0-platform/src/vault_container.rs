@@ -266,11 +266,19 @@ pub fn check_sqlite_floor(version: &str) -> Result<(), L0Error> {
 
 /// `l0.vault_container.check_path`: applies the path rule, writes nothing.
 pub fn check_path(path: &VaultPath) -> Result<(), L0Error> {
-    crate::path_rule::check(
-        path,
-        &crate::path_rule::RuleData::standard(),
-        &crate::path_rule::LocationFacts::read(&path.0),
-    )
+    let rule = |at: &VaultPath| {
+        crate::path_rule::check(
+            at,
+            &crate::path_rule::RuleData::standard(),
+            &crate::path_rule::LocationFacts::read(&at.0),
+        )
+    };
+    rule(path)?;
+    // A link can lead into a sync folder, so the place it leads is checked too.
+    match crate::path_rule::resolved(&path.0) {
+        Some(real) if real != path.0 => rule(&VaultPath(real)),
+        _ => Ok(()),
+    }
 }
 
 /// Opens the SQLCipher file with the raw data key, sets the pragmas of D-13
@@ -643,7 +651,7 @@ mod tests {
             lock::acquire(made.handle.path()),
             Err(L0Error::HeldBy(_))
         ));
-        assert_eq!(made.recovery_key.len(), 79);
+        assert_eq!(made.recovery_key.len(), 95);
     }
 
     #[test]

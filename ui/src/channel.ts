@@ -114,8 +114,11 @@ const MESSAGES: Record<string, string> = {
   PathExists: "A file or folder already exists at this path. Choose a path that is free.",
   HeldBy: "The vault is open in another process or window. Close it there first.",
   WrongKey: "The passphrase or the recovery key does not open this vault.",
+  RecoveryKeyMistyped: "A group of the recovery key is mistyped. Check each group against the key you wrote down.",
   QuickCheckFailed: "The vault file is damaged. Restore a backup.",
   ChainBroken: "The audit trail of this vault is broken. Restore a backup.",
+  ChainCut:
+    "This vault holds less of its audit trail than when it was last closed on this computer, or the trail was rewritten. Restore a backup.",
   LedgerCheckFailed: "The books of this vault do not balance. Restore a backup.",
   SchemaNewer: "This vault was made by a newer version of AURION. Update AURION to open it.",
   SqliteTooOld: "The database library of this AURION build is too old to open vaults safely.",

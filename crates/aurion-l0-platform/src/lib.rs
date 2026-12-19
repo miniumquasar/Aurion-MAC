@@ -56,6 +56,8 @@ pub enum L0Error {
     },
     HeldBy(HolderInfo),
     WrongKey,
+    /// The check character of this recovery-key group (counted from 1) does not match.
+    RecoveryKeyMistyped(usize),
     QuickCheckFailed,
     SchemaNewer,
     FrozenHashMismatch,
@@ -92,6 +94,7 @@ impl L0Error {
             L0Error::SqliteTooOld { .. } => "SqliteTooOld",
             L0Error::HeldBy(_) => "HeldBy",
             L0Error::WrongKey => "WrongKey",
+            L0Error::RecoveryKeyMistyped(_) => "RecoveryKeyMistyped",
             L0Error::QuickCheckFailed => "QuickCheckFailed",
             L0Error::SchemaNewer => "SchemaNewer",
             L0Error::FrozenHashMismatch => "FrozenHashMismatch",
@@ -124,6 +127,7 @@ impl L0Error {
                 format!("ReplaceFailed: {}", named.join(", "))
             }
             L0Error::StorageFailed(text) => format!("StorageFailed: {text}"),
+            L0Error::RecoveryKeyMistyped(group) => format!("RecoveryKeyMistyped: group {group}"),
             other => other.code().to_owned(),
         }
     }

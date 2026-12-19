@@ -810,6 +810,11 @@ impl Commands {
         let (ledger, keep) = self.ledger_of(handle)?;
         let book_id = chart::book(&ledger)?.book_id;
         ledger_checks(&ledger, book_id)?;
+        if let Some(dir) = &self.app_data
+            && !super::anchor::holds(dir, &keep.vault_id, &keep.path.0, &ledger)
+        {
+            return Err(other("ChainCut"));
+        }
         let mut session = permissions::authenticate_vault(ledger, keep)?;
         if let (Some(dir), Some(keep)) = (&self.app_data, session.vault()) {
             let record = super::close_status::read(dir, &keep.vault_id);
@@ -901,6 +906,9 @@ impl Commands {
             utc,
         );
         let vault_id = session.vault().map(|keep| keep.vault_id.clone());
+        if let (Some(dir), Some(keep)) = (&self.app_data, session.vault()) {
+            super::anchor::write(dir, &keep.vault_id, &keep.path.0, session.connection());
+        }
         let (ledger, keep) = session.into_parts();
         let connection = ledger.into_sqlite();
         let report = match keep {
@@ -1154,6 +1162,10 @@ impl Commands {
             }),
             utc,
         );
+        // The restored copy's head replaces the live vault's on this computer.
+        if let (Some(dir), Some(keep), true) = (&self.app_data, session.vault(), written.is_ok()) {
+            super::anchor::write(dir, &keep.vault_id, &record.destination.0, session.connection());
+        }
         let (ledger, keep) = session.into_parts();
         let connection = ledger.into_sqlite();
         if let Some(keep) = keep {

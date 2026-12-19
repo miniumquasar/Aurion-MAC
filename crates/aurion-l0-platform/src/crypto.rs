@@ -147,18 +147,57 @@ fn random<const N: usize>() -> Result<[u8; N], L0Error> {
 }
 
 /// The bytes a credential derives its key from. A recovery key is read
-/// without its dashes and in lowercase, so the grouping a person types does
-/// not matter.
-fn credential_bytes(credential: &Credential) -> Vec<u8> {
+/// without its dashes, whitespace and check characters and in lowercase, so
+/// the grouping a person types does not matter.
+fn credential_bytes(credential: &Credential) -> Result<Vec<u8>, L0Error> {
     match credential {
-        Credential::Passphrase(text) => text.as_bytes().to_vec(),
-        Credential::RecoveryKey(text) => text
-            .chars()
-            .filter(|c| *c != '-' && !c.is_whitespace())
-            .flat_map(char::to_lowercase)
-            .collect::<String>()
-            .into_bytes(),
+        Credential::Passphrase(text) => Ok(text.as_bytes().to_vec()),
+        Credential::RecoveryKey(text) => recovery_digits(text).map(String::into_bytes),
     }
+}
+
+/// The check character of one group of four hex digits: the digits weighted
+/// 1 to 4, modulo 17, so any one mistyped digit or swapped pair is caught.
+fn group_check(digits: &[u8]) -> u8 {
+    let sum: usize = digits
+        .iter()
+        .enumerate()
+        .map(|(i, d)| (i + 1) * usize::from(char::from(*d).to_digit(16).map_or(17, |v| v as u8)))
+        .sum();
+    CHECK_SYMBOLS[sum % 17]
+}
+
+const CHECK_SYMBOLS: &[u8; 17] = b"0123456789abcdefg";
+
+/// The 64 hex digits of a recovery key as typed. A group of five carries a
+/// check character, and a mismatch names the group (counted from 1); a group
+/// of four is the earlier form and is read as it is.
+fn recovery_digits(text: &str) -> Result<String, L0Error> {
+    let clean: String = text
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect();
+    let groups: Vec<&str> = if clean.contains('-') {
+        clean.split('-').collect()
+    } else if clean.len() == 80 && clean.is_ascii() {
+        (0..16).map(|n| &clean[n * 5..n * 5 + 5]).collect()
+    } else {
+        vec![clean.as_str()]
+    };
+    let mut digits = String::with_capacity(64);
+    for (n, group) in groups.iter().enumerate() {
+        if group.len() == 5 && group.is_ascii() {
+            let (four, check) = group.as_bytes().split_at(4);
+            if check[0] != group_check(four) {
+                return Err(L0Error::RecoveryKeyMistyped(n + 1));
+            }
+            digits.push_str(&group[..4]);
+        } else {
+            digits.push_str(group);
+        }
+    }
+    Ok(digits)
 }
 
 /// Argon2id over the credential: a 256-bit key.
@@ -169,20 +208,20 @@ fn derive(credential: &Credential, kdf: &KdfParams) -> Result<[u8; 32], L0Error>
     let argon = argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params);
     let mut out = [0_u8; 32];
     argon
-        .hash_password_into(&credential_bytes(credential), &kdf.salt, &mut out)
+        .hash_password_into(&credential_bytes(credential)?, &kdf.salt, &mut out)
         .map_err(|_| L0Error::KdfParamsInvalid)?;
     Ok(out)
 }
 
-/// 32 random bytes as 64 lowercase hex characters in groups of four joined
-/// by `-` (D-153).
+/// 32 random bytes as 64 lowercase hex characters in groups of four, each
+/// followed by its check character, joined by `-` (D-153).
 fn new_recovery_key() -> Result<String, L0Error> {
     let bytes: [u8; 32] = random()?;
     let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
     Ok(hex
         .as_bytes()
         .chunks(4)
-        .map(|c| String::from_utf8_lossy(c).into_owned())
+        .map(|c| format!("{}{}", String::from_utf8_lossy(c), char::from(group_check(c))))
         .collect::<Vec<_>>()
         .join("-"))
 }
@@ -249,6 +288,8 @@ pub fn wrap_key(
 /// opens: `WrongKey`, and no key material is returned.
 pub fn unwrap_key(slots: &KeySlotSet, credential: &Credential) -> Result<UnlockedKey, L0Error> {
     use aes_gcm::aead::{Aead, KeyInit};
+    // A mistyped recovery key is named before any slot is tried.
+    credential_bytes(credential)?;
     let wanted = match credential {
         Credential::Passphrase(_) => KeySlotKind::User,
         Credential::RecoveryKey(_) => KeySlotKind::Recovery,
@@ -507,16 +548,26 @@ mod tests {
     }
 
     #[test]
-    fn the_recovery_key_is_sixty_four_hex_characters_in_groups_of_four() {
+    fn the_recovery_key_is_sixty_four_hex_characters_in_checked_groups() {
         let keys = create_key_set(&pass("correct-pass-1"), &floor()).unwrap();
         let groups: Vec<&str> = keys.recovery_key.split('-').collect();
         assert_eq!(groups.len(), 16);
-        assert!(
-            groups
-                .iter()
-                .all(|g| g.len() == 4 && g.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')))
+        assert!(groups.iter().all(|g| g.len() == 5
+            && g[..4].chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))));
+        assert_eq!(keys.recovery_key.len(), 80 + 15);
+        let set = set_of(&keys);
+        // The earlier form, four digits a group and no check characters, still opens.
+        let old_form: Vec<&str> = groups.iter().map(|g| &g[..4]).collect();
+        assert!(unwrap_key(&set, &Credential::RecoveryKey(old_form.join("-"))).is_ok());
+        assert!(unwrap_key(&set, &Credential::RecoveryKey(keys.recovery_key.replace('-', "").to_uppercase())).is_ok());
+        // One digit changed in the third group is named, and no slot is tried.
+        let mut typed: Vec<String> = groups.iter().map(|g| (*g).to_owned()).collect();
+        let first = typed[2].remove(0);
+        typed[2].insert(0, if first == '0' { '1' } else { '0' });
+        assert_eq!(
+            unwrap_key(&set, &Credential::RecoveryKey(typed.join("-"))).unwrap_err(),
+            L0Error::RecoveryKeyMistyped(3)
         );
-        assert_eq!(keys.recovery_key.len(), 64 + 15);
     }
 
     #[test]

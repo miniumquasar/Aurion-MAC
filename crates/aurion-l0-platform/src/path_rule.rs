@@ -96,6 +96,15 @@ fn nearest_existing(path: &Path) -> Option<&Path> {
         .find(|candidate| !candidate.as_os_str().is_empty() && candidate.exists())
 }
 
+/// `path` with every link in its existing part resolved, the part not yet
+/// made kept as typed. `None` when nothing of it exists or it will not resolve.
+#[must_use]
+pub fn resolved(path: &Path) -> Option<PathBuf> {
+    let existing = nearest_existing(path)?;
+    let rest = path.strip_prefix(existing).ok()?;
+    Some(std::fs::canonicalize(existing).ok()?.join(rest))
+}
+
 /// macOS: the `f_fstypename` of `statfs` for the volume holding `path`.
 #[cfg(target_vendor = "apple")]
 fn volume_type_name(path: &Path) -> Option<String> {
@@ -218,6 +227,24 @@ mod tests {
             Ok(()) => None,
             Err(other) => panic!("{other:?}"),
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_into_a_sync_folder_is_refused_where_it_leads() {
+        let dir = tempfile::tempdir().unwrap();
+        let synced = dir.path().join("Dropbox");
+        std::fs::create_dir(&synced).unwrap();
+        let link = dir.path().join("Plain");
+        std::os::unix::fs::symlink(&synced, &link).unwrap();
+        let typed = link.join("Books.aurion");
+        assert_eq!(fired(check(&vault(&typed.to_string_lossy()), &RuleData::standard(), &local())), None);
+        let real = resolved(&typed).unwrap();
+        assert_eq!(
+            fired(check(&VaultPath(real), &RuleData::standard(), &local())),
+            Some(PathRule::SyncRootName)
+        );
+        assert!(crate::vault_container::check_path(&VaultPath(typed)).is_err());
     }
 
     #[test]

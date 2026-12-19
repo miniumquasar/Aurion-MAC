@@ -24,7 +24,7 @@ bank_account: string,
  */
 mode: ImportModeKind, 
 /**
- * `csv` (the default) or `ofx`, which is read by its own tags (C5).
+ * `csv` (the default), `ofx`, read by its own tags, `qif`, read by its field letters, or `camt053`, read by its own tags (C5).
  */
 format?: string, 
 /**

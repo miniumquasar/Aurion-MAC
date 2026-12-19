@@ -548,7 +548,7 @@ impl Commands {
         // An ended licence (H2) takes no new vault; a new vault starts its own trial. Backup,
         // restore and licence entry stay open.
         if command == CommandName::CreateVault
-            && let Some(code) = super::licence_refusal(self.app_data.as_deref(), &mut self.licence_cache, &today, None)?
+            && let Some(code) = crate::licensing::licence_refusal(self.app_data.as_deref(), &mut self.licence_cache, &today, None)?
         {
             return Err(other(code));
         }
@@ -563,7 +563,7 @@ impl Commands {
             permissions::authorize(session, command)?;
             // Read-only books (H2) take no setting.
             if command == CommandName::SaveVaultSetting
-                && let Some(code) = super::licence_refusal(
+                && let Some(code) = crate::licensing::licence_refusal(
                     self.app_data.as_deref(),
                     &mut self.licence_cache,
                     &today,

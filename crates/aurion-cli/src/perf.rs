@@ -32,9 +32,10 @@ fn percentiles(micros: &mut [u128]) -> (u128, u128) {
 fn measure(rows: usize) -> Result<Value, String> {
     let data = generate(SEED, rows);
     let started = Instant::now();
-    let (actual, mut micros, report_ms) = post_timed(&data)?;
+    let (actual, mut micros, report_ms, mut searched) = post_timed(&data)?;
     let total_ms = started.elapsed().as_millis();
     let (p50, p95) = percentiles(&mut micros);
+    let (search_p50, search_p95) = percentiles(&mut searched);
     let differences = compare(&expected(&data), &actual)?;
     Ok(json!({
         "input_digest": input_digest(SEED, &data),
@@ -45,6 +46,9 @@ fn measure(rows: usize) -> Result<Value, String> {
         "total_ms": total_ms,
         // One timed trial balance over the whole posted month; not a percentile.
         "trial_balance_ms": report_ms,
+        // §28 local search: twenty searches of the posted book, first page each.
+        "search_p50_us": search_p50,
+        "search_p95_us": search_p95,
     }))
 }
 

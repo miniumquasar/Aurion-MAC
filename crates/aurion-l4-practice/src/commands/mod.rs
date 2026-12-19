@@ -442,6 +442,8 @@ pub enum CommandName {
     /// The open client's close checks, open proposals, unposted drafts, lock date and last
     /// backup, read live for the practice console.
     ClientStatus,
+    /// Finds posted documents by words, reference or amount, newest first, a page at a time.
+    SearchPostings,
     /// The sealable sales documents, the seals sent and the sealed files received.
     SealedLedger,
     /// Writes a sealed sales document, or the acknowledgement of a sealed file received.
@@ -659,6 +661,7 @@ impl CommandName {
         CommandName::SaveTransferPricingPolicy,
         CommandName::TransferPricingTest,
         CommandName::ClientStatus,
+        CommandName::SearchPostings,
         CommandName::SealedLedger,
         CommandName::ExportSealed,
         CommandName::ReceiveSealed,
@@ -867,6 +870,7 @@ impl CommandName {
             CommandName::SaveTransferPricingPolicy => "save_transfer_pricing_policy",
             CommandName::TransferPricingTest => "transfer_pricing_test",
             CommandName::ClientStatus => "client_status",
+            CommandName::SearchPostings => "search_postings",
             CommandName::SealedLedger => "sealed_ledger",
             CommandName::ExportSealed => "export_sealed",
             CommandName::ReceiveSealed => "receive_sealed",
@@ -1082,6 +1086,7 @@ impl CommandName {
             | CommandName::SaveTransferPricingPolicy
             | CommandName::TransferPricingTest
             | CommandName::ClientStatus
+            | CommandName::SearchPostings
             | CommandName::SealedLedger
             | CommandName::ReceiveSealed
             | CommandName::AcknowledgeSealed
@@ -1379,42 +1384,6 @@ pub struct Commands {
     licence_cache: Option<(String, crate::licensing::Writing)>,
 }
 
-/// Why the licence closes writing today, if it does (H2): `LicenceReadOnly` once the latest
-/// licence's term and grace have passed; `LicenceTrialEnded` once no licence is in its term or
-/// grace and `vault` is past its trial. With no vault (creating one) only the first applies. A
-/// host with no application data folder holds no licence. The licence is worked out once a day,
-/// and again after a licence is entered.
-pub(crate) fn licence_refusal(
-    app_data: Option<&std::path::Path>,
-    cache: &mut Option<(String, crate::licensing::Writing)>,
-    today: &str,
-    vault: Option<&aurion_l1_ledger::LedgerConnection>,
-) -> Result<Option<&'static str>, CommandError> {
-    use crate::licensing::Writing;
-    let Some(dir) = app_data else {
-        return Ok(None);
-    };
-    let writing = match cache.as_ref() {
-        Some((day, writing)) if day == today => *writing,
-        _ => {
-            let writing = crate::licensing::writing(&dir.join("licence.json"), today)?;
-            *cache = Some((today.to_owned(), writing));
-            writing
-        }
-    };
-    match (writing, vault) {
-        (Writing::ReadOnly, _) => Ok(Some("LicenceReadOnly")),
-        (Writing::Trial(day), Some(vault)) => {
-            let created: String = vault
-                .sqlite()
-                .query_row("SELECT utc FROM l1_audit_event WHERE seq = 1", [], |row| row.get(0))
-                .map_err(|e| CommandError::from(aurion_l1_ledger::LedgerError::from(e)))?;
-            Ok(crate::licensing::trial_over(&created, day).then_some("LicenceTrialEnded"))
-        }
-        _ => Ok(None),
-    }
-}
-
 impl fmt::Debug for Commands {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
@@ -1578,7 +1547,7 @@ impl Commands {
         if let Some(session) = &session
             && !registered.spec.roles.contains(&Role::Viewer)
             && !request.command.as_str().starts_with("export_")
-            && let Some(code) = licence_refusal(
+            && let Some(code) = crate::licensing::licence_refusal(
                 self.app_data.as_deref(),
                 &mut self.licence_cache,
                 &clock.today().0.to_string(),

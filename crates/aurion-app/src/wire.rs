@@ -28,7 +28,7 @@ use aurion_l4_practice::import_opening::OpeningImportResult;
 use aurion_l4_practice::library::VaultEntry;
 use aurion_l4_practice::exchange::{ExchangeDrafts, ExchangeReceipt, ImportExchangeArgs, TakeExchangeDraftsArgs, TakenReceipt};
 use aurion_l4_practice::licensing::{EnterLicenceArgs, LicenceView};
-use aurion_l1_ledger::chart::{self, Account, AccountId, AccountInput};
+use aurion_l1_ledger::chart::{Account, AccountId, AccountInput};
 use aurion_l1_ledger::journal::{LineInput, ManualJournalDraftId, ManualJournalDraftView};
 use aurion_l1_ledger::posting::{
     self, CommitReceipt, DateRange, DocumentId, DocumentView, DrillResult, DrillTarget,
@@ -67,6 +67,7 @@ use aurion_money::MoneyText;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::wire_chart::{account_type_in, account_type_out, class_in, class_out, flag_in, flag_out};
 use crate::wire_bank::{
     CandidateRecord, CodeStatementLineRequest, CodingReceiptRecord, ConfirmMatchRequest,
     FinaliseReconciliationRequest, FindCandidatesRequest, ImportBankCsvRequest, ImportResultRecord,
@@ -498,6 +499,8 @@ pub enum CommandArgs {
     TransferPricingTest(aurion_l5_review::matcher::TransferPricingTestArgs),
     /// The open client's figures for the practice console, read live.
     ClientStatus(aurion_l6_readmodels::command_centre::ClientStatusArgs),
+    /// Finds posted documents by words, reference or amount, a page at a time.
+    SearchPostings(aurion_l6_readmodels::search::SearchPostingsArgs),
     /// The sealable sales documents, the seals sent and the sealed files received.
     SealedLedger(aurion_l5_review::matcher::SealedLedgerArgs),
     /// Writes a sealed sales document, or the acknowledgement of a sealed file received.
@@ -872,6 +875,8 @@ pub enum CommandResult {
     TransferPricing(Box<aurion_l5_review::matcher::TransferPricingView>),
     /// The answer of `client_status`.
     ClientStatus(aurion_l6_readmodels::command_centre::ClientStatusView),
+    /// The answer of `search_postings`.
+    SearchPostings(aurion_l6_readmodels::search::SearchPostingsView),
     /// The answer of `sealed_ledger`, `export_sealed`, `receive_sealed` and
     /// `acknowledge_sealed`.
     SealedLedger(Box<aurion_l5_review::matcher::SealedLedgerView>),
@@ -1518,90 +1523,6 @@ fn non_empty(text: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.to_owned())
 }
 
-fn account_type_in(value: AccountType) -> chart::AccountType {
-    match value {
-        AccountType::Asset => chart::AccountType::Asset,
-        AccountType::Liability => chart::AccountType::Liability,
-        AccountType::Equity => chart::AccountType::Equity,
-        AccountType::Income => chart::AccountType::Income,
-        AccountType::Expense => chart::AccountType::Expense,
-    }
-}
-
-fn account_type_out(value: chart::AccountType) -> AccountType {
-    match value {
-        chart::AccountType::Asset => AccountType::Asset,
-        chart::AccountType::Liability => AccountType::Liability,
-        chart::AccountType::Equity => AccountType::Equity,
-        chart::AccountType::Income => AccountType::Income,
-        chart::AccountType::Expense => AccountType::Expense,
-    }
-}
-
-fn flag_in(value: AccountFlag) -> chart::AccountFlag {
-    match value {
-        AccountFlag::ControlAr => chart::AccountFlag::ControlAr,
-        AccountFlag::ControlAp => chart::AccountFlag::ControlAp,
-        AccountFlag::ControlTax => chart::AccountFlag::ControlTax,
-        AccountFlag::ControlBank => chart::AccountFlag::ControlBank,
-        AccountFlag::Suspense => chart::AccountFlag::Suspense,
-        AccountFlag::RetainedEarnings => chart::AccountFlag::RetainedEarnings,
-        AccountFlag::RestrictedEquity => chart::AccountFlag::RestrictedEquity,
-    }
-}
-
-fn flag_out(value: chart::AccountFlag) -> AccountFlag {
-    match value {
-        chart::AccountFlag::ControlAr => AccountFlag::ControlAr,
-        chart::AccountFlag::ControlAp => AccountFlag::ControlAp,
-        chart::AccountFlag::ControlTax => AccountFlag::ControlTax,
-        chart::AccountFlag::ControlBank => AccountFlag::ControlBank,
-        chart::AccountFlag::Suspense => AccountFlag::Suspense,
-        chart::AccountFlag::RetainedEarnings => AccountFlag::RetainedEarnings,
-        chart::AccountFlag::RestrictedEquity => AccountFlag::RestrictedEquity,
-    }
-}
-
-fn class_in(value: AnalysisClass) -> chart::AnalysisClass {
-    match value {
-        AnalysisClass::Cash => chart::AnalysisClass::Cash,
-        AnalysisClass::TradeReceivables => chart::AnalysisClass::TradeReceivables,
-        AnalysisClass::Inventory => chart::AnalysisClass::Inventory,
-        AnalysisClass::OtherCurrentAssets => chart::AnalysisClass::OtherCurrentAssets,
-        AnalysisClass::NonCurrentAssets => chart::AnalysisClass::NonCurrentAssets,
-        AnalysisClass::TradePayables => chart::AnalysisClass::TradePayables,
-        AnalysisClass::OtherCurrentLiabilities => chart::AnalysisClass::OtherCurrentLiabilities,
-        AnalysisClass::NonCurrentLiabilities => chart::AnalysisClass::NonCurrentLiabilities,
-        AnalysisClass::Equity => chart::AnalysisClass::Equity,
-        AnalysisClass::Revenue => chart::AnalysisClass::Revenue,
-        AnalysisClass::CostOfSales => chart::AnalysisClass::CostOfSales,
-        AnalysisClass::OperatingExpenses => chart::AnalysisClass::OperatingExpenses,
-        AnalysisClass::FinanceCosts => chart::AnalysisClass::FinanceCosts,
-        AnalysisClass::TaxExpense => chart::AnalysisClass::TaxExpense,
-        AnalysisClass::OtherIncome => chart::AnalysisClass::OtherIncome,
-    }
-}
-
-fn class_out(value: chart::AnalysisClass) -> AnalysisClass {
-    match value {
-        chart::AnalysisClass::Cash => AnalysisClass::Cash,
-        chart::AnalysisClass::TradeReceivables => AnalysisClass::TradeReceivables,
-        chart::AnalysisClass::Inventory => AnalysisClass::Inventory,
-        chart::AnalysisClass::OtherCurrentAssets => AnalysisClass::OtherCurrentAssets,
-        chart::AnalysisClass::NonCurrentAssets => AnalysisClass::NonCurrentAssets,
-        chart::AnalysisClass::TradePayables => AnalysisClass::TradePayables,
-        chart::AnalysisClass::OtherCurrentLiabilities => AnalysisClass::OtherCurrentLiabilities,
-        chart::AnalysisClass::NonCurrentLiabilities => AnalysisClass::NonCurrentLiabilities,
-        chart::AnalysisClass::Equity => AnalysisClass::Equity,
-        chart::AnalysisClass::Revenue => AnalysisClass::Revenue,
-        chart::AnalysisClass::CostOfSales => AnalysisClass::CostOfSales,
-        chart::AnalysisClass::OperatingExpenses => AnalysisClass::OperatingExpenses,
-        chart::AnalysisClass::FinanceCosts => AnalysisClass::FinanceCosts,
-        chart::AnalysisClass::TaxExpense => AnalysisClass::TaxExpense,
-        chart::AnalysisClass::OtherIncome => AnalysisClass::OtherIncome,
-    }
-}
-
 impl SaveAccountRequest {
     fn into_args(self) -> Result<SaveAccountArgs, CommandFailure> {
         let account_id = self
@@ -2168,6 +2089,7 @@ impl CommandArgs {
             CommandArgs::SaveTransferPricingPolicy(_) => CommandName::SaveTransferPricingPolicy,
             CommandArgs::TransferPricingTest(_) => CommandName::TransferPricingTest,
             CommandArgs::ClientStatus(_) => CommandName::ClientStatus,
+            CommandArgs::SearchPostings(_) => CommandName::SearchPostings,
             CommandArgs::SealedLedger(_) => CommandName::SealedLedger,
             CommandArgs::ExportSealed(_) => CommandName::ExportSealed,
             CommandArgs::ReceiveSealed(_) => CommandName::ReceiveSealed,
@@ -2413,6 +2335,7 @@ impl CommandArgs {
             CommandArgs::SaveTransferPricingPolicy(request) => payload(&request)?,
             CommandArgs::TransferPricingTest(request) => payload(&request)?,
             CommandArgs::ClientStatus(request) => payload(&request)?,
+            CommandArgs::SearchPostings(request) => payload(&request)?,
             CommandArgs::SealedLedger(request) => payload(&request)?,
             CommandArgs::ExportSealed(request) => payload(&request)?,
             CommandArgs::ReceiveSealed(request) => payload(&request)?,
@@ -2780,6 +2703,7 @@ impl CommandResult {
                 CommandResult::TransferPricing(Box::new(read(outcome)?))
             }
             CommandName::ClientStatus => CommandResult::ClientStatus(read(outcome)?),
+            CommandName::SearchPostings => CommandResult::SearchPostings(read(outcome)?),
             CommandName::SealedLedger
             | CommandName::ExportSealed
             | CommandName::ReceiveSealed
@@ -2808,6 +2732,7 @@ impl CommandResult {
 
 #[cfg(test)]
 mod tests {
+    use aurion_l1_ledger::chart;
     use serde_json::json;
 
     use super::*;

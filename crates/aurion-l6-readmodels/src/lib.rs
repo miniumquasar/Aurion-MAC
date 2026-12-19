@@ -17,6 +17,7 @@ pub mod earnings_quality;
 pub mod mergers;
 pub mod pricing;
 pub mod ratios;
+pub mod search;
 pub mod spend;
 pub mod treasury;
 pub mod unit_economics;

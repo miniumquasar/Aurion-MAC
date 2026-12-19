@@ -82,6 +82,7 @@ const RECORD: Stage = {
       views: [
         { screen: "journal", label: "Journal entry", key: "2" },
         { screen: "trial_balance", label: "Trial balance", key: "3" },
+        { screen: "search", label: "Search postings" },
         { screen: "accounts", label: "Accounts", key: "1" },
         { screen: "contacts", label: "Contacts", key: "C" },
         { screen: "tax_codes", label: "Tax codes", key: "T" },

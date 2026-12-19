@@ -228,3 +228,39 @@ pub fn enter(file: &Path, text: &str, today: &str) -> Result<LicenceView, Comman
     save(file, &data)?;
     status(file, today)
 }
+
+/// Why the licence closes writing today, if it does (H2): `LicenceReadOnly` once the latest
+/// licence's term and grace have passed; `LicenceTrialEnded` once no licence is in its term or
+/// grace and `vault` is past its trial. With no vault (creating one) only the first applies. A
+/// host with no application data folder holds no licence. The licence is worked out once a day,
+/// and again after a licence is entered.
+pub(crate) fn licence_refusal(
+    app_data: Option<&std::path::Path>,
+    cache: &mut Option<(String, crate::licensing::Writing)>,
+    today: &str,
+    vault: Option<&aurion_l1_ledger::LedgerConnection>,
+) -> Result<Option<&'static str>, CommandError> {
+    use crate::licensing::Writing;
+    let Some(dir) = app_data else {
+        return Ok(None);
+    };
+    let writing = match cache.as_ref() {
+        Some((day, writing)) if day == today => *writing,
+        _ => {
+            let writing = crate::licensing::writing(&dir.join("licence.json"), today)?;
+            *cache = Some((today.to_owned(), writing));
+            writing
+        }
+    };
+    match (writing, vault) {
+        (Writing::ReadOnly, _) => Ok(Some("LicenceReadOnly")),
+        (Writing::Trial(day), Some(vault)) => {
+            let created: String = vault
+                .sqlite()
+                .query_row("SELECT utc FROM l1_audit_event WHERE seq = 1", [], |row| row.get(0))
+                .map_err(|e| CommandError::from(aurion_l1_ledger::LedgerError::from(e)))?;
+            Ok(crate::licensing::trial_over(&created, day).then_some("LicenceTrialEnded"))
+        }
+        _ => Ok(None),
+    }
+}

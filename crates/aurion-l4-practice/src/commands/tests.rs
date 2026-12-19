@@ -487,6 +487,7 @@ fn command_names_are_the_closed_list_of_s09() {
             "save_transfer_pricing_policy",
             "transfer_pricing_test",
             "client_status",
+            "search_postings",
             "sealed_ledger",
             "export_sealed",
             "receive_sealed",
@@ -609,6 +610,7 @@ fn the_ledger_commands_are_registered_once_as_offline_session_commands() {
                 | CommandName::SaveTransferPricingPolicy
                 | CommandName::TransferPricingTest
                 | CommandName::ClientStatus
+                | CommandName::SearchPostings
                 | CommandName::SealedLedger
                 | CommandName::ExportSealed
                 | CommandName::ReceiveSealed

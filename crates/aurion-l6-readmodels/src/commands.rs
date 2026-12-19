@@ -20,6 +20,7 @@ use crate::earnings_quality::{EarningsQualityArgs, earnings_quality};
 use crate::mergers::{MergersArgs, mergers};
 use crate::pricing::{PricingArgs, pricing_margins};
 use crate::ratios::{RatioReport, compute_ratios};
+use crate::search::{SearchPostingsArgs, search_postings};
 use crate::spend::{SpendReviewArgs, spend_review};
 use crate::unit_economics::{UnitEconomicsArgs, unit_economics};
 use crate::valuation::{ValuationRangeArgs, valuation_range};
@@ -260,6 +261,10 @@ impl CommandHandler for ChartHandler {
             let arguments: BenchmarksArgs = payload.read()?;
             return CommandOutcome::of(&benchmarks(session.connection(), &arguments)?);
         }
+        if self.name == CommandName::SearchPostings {
+            let arguments: SearchPostingsArgs = payload.read()?;
+            return CommandOutcome::of(&search_postings(session.connection(), &arguments)?);
+        }
         if self.name == CommandName::ClientStatus {
             let _: ClientStatusArgs = payload.read()?;
             return CommandOutcome::of(&client_status(session, clock)?);
@@ -270,8 +275,8 @@ impl CommandHandler for ChartHandler {
 
 /// Registers `compare_periods`, `chart_series` (S41), `cash_flow_statement`, `treasury_position`,
 /// `command_centre`, `spend_review`, `earnings_quality`, `valuation_range`, `unit_economics`,
-/// `mergers`, `pricing_margins`, `revenue_bridge`, `benchmarks` and `client_status`: offline, for
-/// every role.
+/// `mergers`, `pricing_margins`, `revenue_bridge`, `benchmarks`, `client_status` and
+/// `search_postings`: offline, for every role.
 ///
 /// # Errors
 /// `DuplicateCommand` when one is already registered.
@@ -292,6 +297,7 @@ pub fn register_charts(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::RevenueBridge,
         CommandName::Benchmarks,
         CommandName::ClientStatus,
+        CommandName::SearchPostings,
     ] {
         let spec = CommandSpec {
             name,

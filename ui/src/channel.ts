@@ -119,6 +119,7 @@ const MESSAGES: Record<string, string> = {
   RecoveryKeyMistyped: "A group of the recovery key is mistyped. Check each group against the key you wrote down.",
   QuickCheckFailed: "The vault file is damaged. Restore a backup.",
   ChainBroken: "The audit trail of this vault is broken. Restore a backup.",
+  SearchTextInvalid: "Type between 1 and 100 characters to search for.",
   ChainCut:
     "This vault holds less of its audit trail than when it was last closed on this computer, or the trail was rewritten. Restore a backup.",
   LedgerCheckFailed: "The books of this vault do not balance. Restore a backup.",

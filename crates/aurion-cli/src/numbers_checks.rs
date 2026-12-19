@@ -80,12 +80,13 @@ fn pounds(pence: i64) -> String {
 
 /// Posts `rows` in a new vault and reads each account's January balance from the trial balance.
 pub(crate) fn post(rows: &[Row]) -> Result<BTreeMap<&'static str, i64>, String> {
-    post_timed(rows).map(|(balances, _, _)| balances)
+    post_timed(rows).map(|(balances, ..)| balances)
 }
 
 /// [`post`], with the microseconds each journal took to save and post (F3).
-/// The ledger balance per account, each post's microseconds, and the trial balance's milliseconds.
-type Timed = (BTreeMap<&'static str, i64>, Vec<u128>, u128);
+/// The ledger balance per account, each post's microseconds, the trial balance's milliseconds and
+/// each search's microseconds.
+type Timed = (BTreeMap<&'static str, i64>, Vec<u128>, u128, Vec<u128>);
 
 /// Also returns the milliseconds the month's trial balance took over the posted book.
 pub(crate) fn post_timed(rows: &[Row]) -> Result<Timed, String> {
@@ -109,12 +110,13 @@ pub(crate) fn post_timed(rows: &[Row]) -> Result<Timed, String> {
         },
     )?;
     let report_ms = report.elapsed().as_millis();
+    let searched = search_timed(&mut lab, rows)?;
     let mut actual = BTreeMap::new();
     for code in ACCOUNTS {
         let id = lab.account(code)?;
         actual.insert(code, balance.rows.iter().filter(|row| row.account_id == id).map(|row| row.balance.minor).sum());
     }
-    Ok((actual, micros, report_ms))
+    Ok((actual, micros, report_ms, searched))
 }
 
 /// Each account whose ledger balance differs from the expected one; withheld without expected values.
@@ -161,6 +163,31 @@ pub fn independent_numbers() -> Result<Value, String> {
         "altered_copy_differences": outcome(compare(&altered, &ledger_first)),
         "without_expected_values": outcome(compare(&BTreeMap::new(), &ledger_first)),
     }))
+}
+
+/// §28 local search over the posted book: twenty searches, half for the word every generated
+/// journal carries (the widest match) and half for one generated row's amount. Each answer is
+/// checked: a full first page for the word, and only documents of that amount for the amount.
+fn search_timed(lab: &mut Lab, rows: &[Row]) -> Result<Vec<u128>, String> {
+    use aurion_l6_readmodels::search::{PAGE, SearchPostingsArgs, SearchPostingsView};
+    let mut micros = Vec::new();
+    for index in 0..20 {
+        let row = &rows[index * rows.len() / 20];
+        let text = if index % 2 == 0 { "Journal".to_owned() } else { pounds(row.pence) };
+        let started = std::time::Instant::now();
+        let view: SearchPostingsView =
+            lab.send(CommandName::SearchPostings, &SearchPostingsArgs { text: text.clone(), skip: None })?;
+        micros.push(started.elapsed().as_micros());
+        let right = if index % 2 == 0 {
+            view.hits.len() == PAGE.min(rows.len()) && view.next_skip.is_some() == (rows.len() > PAGE)
+        } else {
+            !view.hits.is_empty() && view.hits.iter().all(|hit| hit.amount == text)
+        };
+        if !right {
+            return Err(format!("search for {text} gave {} hits", view.hits.len()));
+        }
+    }
+    Ok(micros)
 }
 
 #[cfg(test)]

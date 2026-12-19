@@ -11,6 +11,7 @@
 
 mod wire;
 mod wire_bank;
+mod wire_chart;
 mod wire_documents;
 mod wire_period;
 mod wire_s12;

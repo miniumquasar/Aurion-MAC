@@ -192,6 +192,7 @@ transfer_pricing: Owner Reviewer Preparer Viewer
 save_transfer_pricing_policy: Owner Reviewer Preparer
 transfer_pricing_test: Owner Reviewer Preparer
 client_status: Owner Reviewer Preparer Viewer
+search_postings: Owner Reviewer Preparer Viewer
 sealed_ledger: Owner Reviewer Preparer Viewer
 export_sealed: Owner Reviewer Preparer
 receive_sealed: Owner Reviewer Preparer

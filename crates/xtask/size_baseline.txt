@@ -1,0 +1,9 @@
+crates/aurion-app/src/wire.rs 3907
+crates/aurion-cli/src/ledger_checks.rs 1775
+crates/aurion-cli/src/sales_checks.rs 2571
+crates/aurion-cli/src/script.rs 1699
+crates/aurion-l1-ledger/src/period.rs 1879
+crates/aurion-l1-ledger/src/posting.rs 1918
+crates/aurion-l2-subledger/src/documents/invoice.rs 1874
+crates/aurion-l4-practice/src/commands/mod.rs 1687
+crates/aurion-l4-practice/src/commands/vault_tests.rs 1663

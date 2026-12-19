@@ -1,0 +1,203 @@
+selfcheck: Owner Reviewer Preparer Viewer
+save_account: Owner Reviewer Preparer
+list_accounts: Owner Reviewer Preparer Viewer
+save_manual_journal_draft: Owner Reviewer Preparer
+list_manual_journal_drafts: Owner Reviewer Preparer Viewer
+post_manual_journal: Owner Reviewer Preparer
+reverse_manual_journal: Owner Reviewer Preparer
+trial_balance: Owner Reviewer Preparer Viewer
+list_documents: Owner Reviewer Preparer Viewer
+profit_and_loss: Owner Reviewer Preparer Viewer
+balance_sheet: Owner Reviewer Preparer Viewer
+drill_down: Owner Reviewer Preparer Viewer
+create_vault: Owner Reviewer Preparer Viewer
+open_vault: Owner Reviewer Preparer Viewer
+close_vault: Owner Reviewer Preparer Viewer
+backup_vault: Owner Reviewer Preparer
+restore_vault: Owner Reviewer Preparer Viewer
+accept_restore: Owner
+save_vault_setting: Owner
+save_contact: Owner Reviewer Preparer
+list_contacts: Owner Reviewer Preparer Viewer
+save_tax_code: Owner Reviewer Preparer
+list_tax_codes: Owner Reviewer Preparer Viewer
+save_document_draft: Owner Reviewer Preparer
+preview_document: Owner Reviewer Preparer Viewer
+post_document: Owner Reviewer Preparer
+reverse_document: Owner Reviewer Preparer
+list_open_items: Owner Reviewer Preparer Viewer
+allocate: Owner Reviewer Preparer
+unallocate: Owner Reviewer Preparer
+aged_list: Owner Reviewer Preparer Viewer
+import_bank_csv: Owner Reviewer Preparer
+import_exchange_batch: Owner Reviewer Preparer
+exchange_drafts: Owner Reviewer Preparer Viewer
+take_exchange_drafts: Owner Reviewer Preparer
+list_statement_lines: Owner Reviewer Preparer Viewer
+code_statement_line: Owner Reviewer Preparer
+find_candidates: Owner Reviewer Preparer Viewer
+confirm_match: Owner Reviewer Preparer
+unmatch: Owner Reviewer Preparer
+save_reconciliation: Owner Reviewer Preparer
+list_reconciliations: Owner Reviewer Preparer Viewer
+finalise_reconciliation: Owner Reviewer Preparer
+create_fiscal_year: Owner
+list_fiscal_years: Owner Reviewer Preparer Viewer
+ledger_policy: Owner Reviewer Preparer Viewer
+apply_ledger_policy: Owner
+set_lock_date: Owner Reviewer
+build_year_end_close: Owner Reviewer Preparer Viewer
+close_year: Owner Reviewer
+reopen_year: Owner
+define_statutory_period: Owner
+list_statutory_periods: Owner Reviewer Preparer Viewer
+transition_statutory_period: Owner Reviewer
+define_management_slice: Owner
+list_management_slices: Owner Reviewer Preparer Viewer
+reopen_reconciliation: Owner Reviewer
+add_user: Owner
+list_users: Owner Reviewer Preparer Viewer
+disable_user: Owner
+set_role: Owner
+change_passphrase: Owner Reviewer Preparer Viewer
+remove_key_slot: Owner
+install_pack: Owner
+pin_pack_set: Owner
+drift_report: Owner
+list_packs: Owner Reviewer Preparer Viewer
+rule_in_force: Owner Reviewer Preparer Viewer
+list_rule_versions: Owner Reviewer Preparer Viewer
+pack_info: Owner Reviewer Preparer Viewer
+document_tax: Owner Reviewer Preparer Viewer
+reproduce_document: Owner Reviewer Preparer Viewer
+get_return_draft: Owner Reviewer Preparer Viewer
+prepare_return: Owner
+write_vat_handoff: Owner
+check_vat_handoff: Owner
+list_registers: Owner Reviewer Preparer Viewer
+accountant_checklist: Owner Reviewer
+record_decision: Owner Reviewer
+save_tracking: Owner Reviewer Preparer
+list_tracking: Owner Reviewer Preparer Viewer
+import_opening_balances: Owner Reviewer Preparer
+list_vaults: Owner Reviewer Preparer Viewer
+licence_status: Owner Reviewer Preparer Viewer
+enter_licence: Owner Reviewer Preparer Viewer
+attach_file: Owner Reviewer Preparer
+open_attachment: Owner Reviewer Preparer Viewer
+list_attachments: Owner Reviewer Preparer Viewer
+check_attachments: Owner Reviewer Preparer Viewer
+clean_unreferenced_blobs: Owner
+build_checklist: Owner Reviewer Preparer Viewer
+close_month: Owner Reviewer
+export_audit_trail: Owner Reviewer
+list_queue: Owner Reviewer Preparer Viewer
+view_proposal: Owner Reviewer Preparer Viewer
+approve: Owner Reviewer Preparer
+reject: Owner Reviewer Preparer
+rebuild_rule_index: Owner Reviewer Preparer Viewer
+propose_from_rules: Owner Reviewer Preparer
+propose_from_matches: Owner Reviewer Preparer
+list_match_proposals: Owner Reviewer Preparer Viewer
+approve_match: Owner Reviewer Preparer
+batch_approve: Owner Reviewer Preparer
+reverse_batch: Owner Reviewer Preparer
+set_air_gap: Owner
+air_gap_state: Owner Reviewer Preparer Viewer
+add_destination: Owner
+allow_list: Owner Reviewer Preparer Viewer
+classify_with_model: Owner Reviewer Preparer
+compute_ratios: Owner Reviewer Preparer Viewer
+activity_statistics: Owner Reviewer Preparer Viewer
+rebuild_read_models: Owner Reviewer Preparer Viewer
+compare_periods: Owner Reviewer Preparer Viewer
+chart_series: Owner Reviewer Preparer Viewer
+cash_flow_statement: Owner Reviewer Preparer Viewer
+save_skill: Owner Reviewer
+list_skills: Owner Reviewer Preparer Viewer
+propose_from_skills: Owner Reviewer Preparer
+save_recurring_journal: Owner Reviewer
+list_recurring_journals: Owner Reviewer Preparer Viewer
+run_recurring_journals: Owner Reviewer Preparer
+list_audit_events: Owner Reviewer
+save_budget: Owner Reviewer Preparer
+budget_against_actual: Owner Reviewer Preparer Viewer
+save_asset: Owner Reviewer Preparer
+list_assets: Owner Reviewer Preparer Viewer
+prepare_depreciation: Owner Reviewer Preparer
+flux_review: Owner Reviewer Preparer Viewer
+save_flux_explanation: Owner Reviewer Preparer
+journal_audit: Owner Reviewer
+review_audit_entry: Owner Reviewer
+save_loss_rates: Owner Reviewer Preparer
+expected_credit_loss: Owner Reviewer Preparer Viewer
+prepare_credit_provision: Owner Reviewer Preparer
+save_capital_project: Owner Reviewer Preparer
+list_capital_projects: Owner Reviewer Preparer Viewer
+save_driver: Owner Reviewer Preparer
+save_forecast: Owner Reviewer Preparer
+list_forecasts: Owner Reviewer Preparer Viewer
+save_scenario: Owner Reviewer Preparer
+list_scenarios: Owner Reviewer Preparer Viewer
+compare_scenarios: Owner Reviewer Preparer Viewer
+forecast_accuracy: Owner Reviewer Preparer Viewer
+save_facility: Owner Reviewer Preparer
+save_covenant: Owner Reviewer Preparer
+treasury_position: Owner Reviewer Preparer Viewer
+save_revenue_contract: Owner Reviewer Preparer
+list_revenue_contracts: Owner Reviewer Preparer Viewer
+prepare_recognition: Owner Reviewer Preparer
+save_capital_structure: Owner Reviewer Preparer
+capital_structure: Owner Reviewer Preparer Viewer
+returns_and_eva: Owner Reviewer Preparer Viewer
+save_tax_computation: Owner Reviewer Preparer
+tax_computation: Owner Reviewer Preparer Viewer
+prepare_tax_journal: Owner Reviewer Preparer
+command_centre: Owner Reviewer Preparer Viewer
+spend_review: Owner Reviewer Preparer Viewer
+save_earnings_map: Owner Reviewer Preparer
+earnings_quality: Owner Reviewer Preparer Viewer
+board_pack: Owner Reviewer Preparer Viewer
+save_board_commentary: Owner Reviewer Preparer
+mark_board_pack_final: Owner Reviewer
+save_valuation: Owner Reviewer Preparer
+list_valuations: Owner Reviewer Preparer Viewer
+valuation_range: Owner Reviewer Preparer Viewer
+model_register: Owner Reviewer Preparer Viewer
+review_model: Owner Reviewer
+controls: Owner Reviewer Preparer Viewer
+save_control: Owner Reviewer
+record_control_test: Owner Reviewer Preparer
+certify_controls: Owner
+unit_economics: Owner Reviewer Preparer Viewer
+save_fair_value: Owner Reviewer Preparer
+list_fair_values: Owner Reviewer Preparer Viewer
+prepare_remeasurement: Owner Reviewer Preparer
+save_distributable_map: Owner Reviewer Preparer
+save_shareholder_return: Owner Reviewer Preparer
+shareholder_returns: Owner Reviewer Preparer Viewer
+prepare_dividend: Owner Reviewer Preparer
+save_deal: Owner Reviewer Preparer
+mergers: Owner Reviewer Preparer Viewer
+save_rate_basis: Owner Reviewer Preparer
+market_risk: Owner Reviewer Preparer Viewer
+save_simulation: Owner Reviewer Preparer
+list_simulations: Owner Reviewer Preparer Viewer
+run_simulation: Owner Reviewer Preparer Viewer
+pricing_margins: Owner Reviewer Preparer Viewer
+revenue_bridge: Owner Reviewer Preparer Viewer
+save_benchmark: Owner Reviewer Preparer
+benchmarks: Owner Reviewer Preparer Viewer
+transfer_pricing: Owner Reviewer Preparer Viewer
+save_transfer_pricing_policy: Owner Reviewer Preparer
+transfer_pricing_test: Owner Reviewer Preparer
+client_status: Owner Reviewer Preparer Viewer
+sealed_ledger: Owner Reviewer Preparer Viewer
+export_sealed: Owner Reviewer Preparer
+receive_sealed: Owner Reviewer Preparer
+acknowledge_sealed: Owner Reviewer Preparer
+consolidation: Owner Reviewer Preparer Viewer
+export_entity_return: Owner Reviewer Preparer
+import_entity_return: Owner Reviewer Preparer
+save_consolidation: Owner Reviewer Preparer
+exit_cash_scheme: Owner

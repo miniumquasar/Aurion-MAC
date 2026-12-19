@@ -290,3 +290,50 @@ fn main() -> ExitCode {
         ExitCode::from(1)
     }
 }
+
+/// The file-size ratchet (WP02 item 5): a source file over [`size_ratchet::LIMIT`] lines must be
+/// listed in `size_baseline.txt` and may not grow past the count there.
+#[cfg(test)]
+mod size_ratchet {
+    use std::path::{Path, PathBuf};
+
+    pub const LIMIT: usize = 1500;
+
+    fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if path.is_dir() {
+                if !matches!(name.as_str(), "target" | "node_modules" | "dist" | "fixtures") {
+                    sources(&path, found);
+                }
+            } else if [".rs", ".ts", ".tsx"].iter().any(|end| name.ends_with(end)) {
+                found.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn no_source_file_grows_past_its_baseline() {
+        let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let baseline = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("size_baseline.txt"))
+            .unwrap_or_default();
+        let mut found = Vec::new();
+        sources(&app.join("crates"), &mut found);
+        sources(&app.join("ui/src"), &mut found);
+        let mut over = Vec::new();
+        for path in found {
+            let lines = std::fs::read_to_string(&path).map_or(0, |text| text.lines().count());
+            let name = path.strip_prefix(&app).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+            let allowed = baseline
+                .lines()
+                .find_map(|line| line.split_once(' ').filter(|(file, _)| *file == name).and_then(|(_, n)| n.parse().ok()))
+                .unwrap_or(LIMIT);
+            if lines > allowed {
+                over.push(format!("{name} {lines} (allowed {allowed})"));
+            }
+        }
+        assert!(over.is_empty(), "files past their size baseline:\n{}", over.join("\n"));
+    }
+}

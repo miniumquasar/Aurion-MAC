@@ -209,7 +209,7 @@ pub struct ImportBankCsvRequest {
     pub bank_account: String,
     /// Preview or Commit.
     pub mode: ImportModeKind,
-    /// `csv` (the default) or `ofx`, which is read by its own tags (C5).
+    /// `csv` (the default), `ofx`, read by its own tags, `qif`, read by its field letters, or `camt053`, read by its own tags (C5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub format: Option<String>,

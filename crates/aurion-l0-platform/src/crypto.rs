@@ -424,6 +424,17 @@ pub fn blob_name(key: &DataKey, plaintext: &[u8]) -> Result<String, L0Error> {
     Ok(tag.iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// The tag of a backup's hash listing: HMAC-SHA256 under a key derived from the data key, so
+/// only a holder of the vault's key can write a listing that a restore accepts (format 2).
+pub fn manifest_tag(key: &DataKey, listing: &[u8]) -> Result<String, L0Error> {
+    use hmac::{Hmac, KeyInit, Mac};
+    let tag_key = blob_expand(key, b"aurion/backup-manifest")?;
+    let mut mac = <Hmac<sha2::Sha256> as KeyInit>::new_from_slice(&tag_key)
+        .map_err(|_| L0Error::StorageFailed("manifest key refused".to_owned()))?;
+    mac.update(listing);
+    Ok(mac.finalize().into_bytes().iter().map(|b| format!("{b:02x}")).collect())
+}
+
 fn blob_cipher(key: &DataKey, name: &str) -> Result<aes_gcm::Aes256Gcm, L0Error> {
     use aes_gcm::aead::KeyInit;
     let mut info = b"aurion/blob-key/".to_vec();

@@ -110,6 +110,11 @@ pub enum FileFormat {
     Csv,
     /// An OFX or QFX statement, read by its own tags; the mapping is not used.
     Ofx,
+    /// A QIF file, read by its field letters; only the mapping's date format and decimal
+    /// separator are used, because QIF does not say how its dates and amounts are written.
+    Qif,
+    /// An ISO 20022 CAMT.053 statement, read by its own tags; the mapping is not used.
+    Camt053,
 }
 
 /// Whether an import reads or stores.
@@ -579,6 +584,128 @@ fn read_ofx(text: &str, currency: &str) -> Result<(Vec<StatementLineInput>, Vec<
     Ok((lines, errors))
 }
 
+/// Reads the transactions of a QIF file (C5). Each record ends with `^` and gives its date
+/// (`D`, read in the declared date format, with QIF's `'` before the year taken as a separator),
+/// its signed amount (`T`, else `U`), its description (`P`, else `M`) and its check number
+/// (`N`) as the reference. Header lines (`!`) and other fields are not used.
+/// shortcut: a two-digit year is refused as `DateUnparseable`, like a CSV date; read one when a
+/// bank's file needs it, with a declared century.
+fn read_qif(text: &str, mapping: &CsvMapping, currency: &str) -> Result<(Vec<StatementLineInput>, Vec<RowError>), CommandError> {
+    if !text.trim_start().starts_with("!Type:") {
+        return Err(other("QifUnreadable"));
+    }
+    let (mut lines, mut errors) = (Vec::new(), Vec::new());
+    let records = text.split('^').filter(|record| record.lines().any(|line| !line.trim().is_empty() && !line.starts_with('!')));
+    for (index, record) in records.enumerate() {
+        let row = u64::try_from(index + 1).unwrap_or(u64::MAX);
+        let mut fail = |code: &str| errors.push(RowError { row, error: code.to_owned() });
+        let field = |letter: char| {
+            record
+                .lines()
+                .map(str::trim)
+                .find_map(|line| line.strip_prefix(letter))
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        };
+        let Some(date) = field('D').and_then(|text| read_date(&text.replace('\'', "/").replace(' ', ""), mapping.date_format)) else {
+            fail("DateUnparseable");
+            continue;
+        };
+        let Some(amount) = field('T').or_else(|| field('U')) else {
+            fail("ColumnMissing");
+            continue;
+        };
+        let amount = MoneyText { text: clean_number(amount, mapping.decimal_separator), currency: currency.to_owned() };
+        if aurion_money::parse(&amount).is_err() {
+            fail("AmountUnparseable");
+            continue;
+        }
+        let Some(description) = field('P').or_else(|| field('M')) else {
+            fail("ColumnMissing");
+            continue;
+        };
+        lines.push(StatementLineInput { date, amount, description: description.to_owned(), reference: field('N').map(str::to_owned) });
+    }
+    Ok((lines, errors))
+}
+
+/// Reads the entries of a CAMT.053 statement (C5). Each `<Ntry>` gives its booking date
+/// (`BookgDt`, the date of `Dt` or the first ten characters of `DtTm`), its amount (`Amt`, made
+/// negative when `CdtDbtInd` is `DBIT`), its description (the first `Ustrd`, else
+/// `AddtlNtryInf`) and the bank's reference (`AcctSvcrRef`, else `NtryRef`). An amount whose
+/// `Ccy` is not the book's currency is a row error, never converted.
+/// shortcut: tags with a namespace prefix (`<camt:Ntry>`) are not read; strip prefixes when a
+/// bank's file uses them.
+fn read_camt053(text: &str, currency: &str) -> Result<(Vec<StatementLineInput>, Vec<RowError>), CommandError> {
+    if !text.contains("<BkToCstmrStmt>") {
+        return Err(other("Camt053Unreadable"));
+    }
+    let (mut lines, mut errors) = (Vec::new(), Vec::new());
+    for (index, entry) in text.split("<Ntry>").skip(1).enumerate() {
+        let entry = entry.split("</Ntry>").next().unwrap_or(entry);
+        let row = u64::try_from(index + 1).unwrap_or(u64::MAX);
+        let mut fail = |code: &str| errors.push(RowError { row, error: code.to_owned() });
+        let booked = xml_inner(entry, "BookgDt").unwrap_or_default();
+        let date = xml_text(booked, "Dt")
+            .or_else(|| xml_text(booked, "DtTm").and_then(|stamp| stamp.get(..10)))
+            .and_then(|day| day.parse::<Date>().ok());
+        let Some(date) = date else {
+            fail("DateUnparseable");
+            continue;
+        };
+        let Some(open) = entry.find("<Amt") else {
+            fail("ColumnMissing");
+            continue;
+        };
+        let amount_tag = &entry[open..entry[open..].find('>').map_or(entry.len(), |end| open + end)];
+        if !amount_tag.contains(&format!("Ccy=\"{currency}\"")) {
+            fail("CurrencyMismatch");
+            continue;
+        }
+        let Some(value) = xml_text(entry, "Amt") else {
+            fail("ColumnMissing");
+            continue;
+        };
+        let sign = match xml_text(entry, "CdtDbtInd") {
+            Some("CRDT") => "",
+            Some("DBIT") => "-",
+            _ => {
+                fail("ColumnMissing");
+                continue;
+            }
+        };
+        let amount = MoneyText { text: format!("{sign}{value}"), currency: currency.to_owned() };
+        if aurion_money::parse(&amount).is_err() {
+            fail("AmountUnparseable");
+            continue;
+        }
+        let Some(description) = xml_text(entry, "Ustrd").or_else(|| xml_text(entry, "AddtlNtryInf")) else {
+            fail("ColumnMissing");
+            continue;
+        };
+        lines.push(StatementLineInput {
+            date,
+            amount,
+            description: description.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"),
+            reference: xml_text(entry, "AcctSvcrRef").or_else(|| xml_text(entry, "NtryRef")).map(str::to_owned),
+        });
+    }
+    Ok((lines, errors))
+}
+
+/// What lies between `<tag ...>` and `</tag>`, the first time the tag appears.
+fn xml_inner<'a>(block: &'a str, tag: &str) -> Option<&'a str> {
+    let start = [format!("<{tag}>"), format!("<{tag} ")].iter().filter_map(|open| block.find(open.as_str())).min()?;
+    let body = start + block[start..].find('>')? + 1;
+    let end = body + block[body..].find(&format!("</{tag}>"))?;
+    Some(&block[body..end])
+}
+
+/// The trimmed text of the first `<tag>`; none when it is missing or empty.
+fn xml_text<'a>(block: &'a str, tag: &str) -> Option<&'a str> {
+    xml_inner(block, tag).map(str::trim).filter(|text| !text.is_empty() && !text.contains('<'))
+}
+
 /// The text after `<tag>` up to the next tag, trimmed; none when it is empty.
 fn ofx_field<'a>(block: &'a str, tag: &str) -> Option<&'a str> {
     let open = format!("<{tag}>");
@@ -604,6 +731,8 @@ pub fn import_bank_csv(
     let (lines, errors) = match request.format {
         FileFormat::Csv => read_rows(&text, &request.mapping, base.alpha3())?,
         FileFormat::Ofx => read_ofx(&text, base.alpha3())?,
+        FileFormat::Qif => read_qif(&text, &request.mapping, base.alpha3())?,
+        FileFormat::Camt053 => read_camt053(&text, base.alpha3())?,
     };
     if !errors.is_empty() {
         return Ok(ImportBatchResult {
@@ -753,6 +882,44 @@ mod tests {
         );
         let (unverified, differs) = controls(&lines, None, gbp).expect("checks");
         assert!(!differs && unverified[0].starts_with("Completeness unverified"));
+    }
+
+    #[test]
+    fn c5_a_qif_file_is_read_by_its_letters_in_the_declared_date_format() {
+        let qif = "!Type:Bank\nD07/02'2030\nT-12.50\nPCoffee & Co\nN1001\n^\nD08/02/2030\nU1,200.00\nMSalary\n^\nD31/02/2030\nT1.00\nPBad\n^\n";
+        let mut mapped = mapping();
+        mapped.date_format = DateFormat::DayMonthYear;
+        let (lines, errors) = read_qif(qif, &mapped, "GBP").unwrap();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].date, "2030-02-07".parse::<Date>().unwrap());
+        assert_eq!(lines[0].amount.text, "-12.50");
+        assert_eq!((lines[0].description.as_str(), lines[0].reference.as_deref()), ("Coffee & Co", Some("1001")));
+        assert_eq!((lines[1].amount.text.as_str(), lines[1].description.as_str(), lines[1].reference.as_deref()), ("1200.00", "Salary", None));
+        assert_eq!(errors, [RowError { row: 3, error: "DateUnparseable".to_owned() }]);
+        // Read month first, the same file gives other dates, so the format is declared, never guessed.
+        mapped.date_format = DateFormat::MonthDayYear;
+        assert_eq!(read_qif(qif, &mapped, "GBP").unwrap().0[0].date, "2030-07-02".parse::<Date>().unwrap());
+        assert_eq!(read_qif("date,amount", &mapped, "GBP").map(|_| ()).unwrap_err().code(), "QifUnreadable");
+    }
+
+    #[test]
+    fn c5_a_camt053_statement_is_read_by_its_tags_and_another_currency_is_a_row_error() {
+        let entry = |amount: &str, currency: &str, side: &str, date: &str, text: &str| {
+            format!("<Ntry><NtryRef>R1</NtryRef><Amt Ccy=\"{currency}\">{amount}</Amt><CdtDbtInd>{side}</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt>{date}</BookgDt><AcctSvcrRef>BANK-9</AcctSvcrRef><NtryDtls><TxDtls><RmtInf>{text}</RmtInf></TxDtls></NtryDtls></Ntry>")
+        };
+        let camt = format!(
+            "<?xml version=\"1.0\"?><Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:camt.053.001.08\"><BkToCstmrStmt><Stmt>{}{}{}</Stmt></BkToCstmrStmt></Document>",
+            entry("12.50", "GBP", "DBIT", "<Dt>2030-02-07</Dt>", "<Ustrd>Coffee &amp; Co</Ustrd>"),
+            entry("1200.00", "GBP", "CRDT", "<DtTm>2030-02-08T09:30:00</DtTm>", "<Ustrd>Salary</Ustrd>"),
+            entry("5.00", "EUR", "CRDT", "<Dt>2030-02-09</Dt>", "<Ustrd>Refund</Ustrd>"),
+        );
+        let (lines, errors) = read_camt053(&camt, "GBP").unwrap();
+        assert_eq!(lines.len(), 2);
+        assert_eq!((lines[0].date, lines[0].amount.text.as_str()), ("2030-02-07".parse::<Date>().unwrap(), "-12.50"));
+        assert_eq!((lines[0].description.as_str(), lines[0].reference.as_deref()), ("Coffee & Co", Some("BANK-9")));
+        assert_eq!((lines[1].date, lines[1].amount.text.as_str()), ("2030-02-08".parse::<Date>().unwrap(), "1200.00"));
+        assert_eq!(errors, [RowError { row: 3, error: "CurrencyMismatch".to_owned() }]);
+        assert_eq!(read_camt053("<OFX>", "GBP").map(|_| ()).unwrap_err().code(), "Camt053Unreadable");
     }
 
     #[test]

@@ -168,3 +168,23 @@ fn the_session_view_and_the_roles_have_their_wire_names() {
         ]
     );
 }
+
+/// The role-by-command matrix is a ratchet (WP02 item 5): every command's roles are written to
+/// `role_matrix.txt`, and a change to who may run a command fails here until a person reviews
+/// the file. A mismatch writes the matrix as it now is to `role_matrix.txt.new` beside it.
+#[test]
+fn the_roles_of_every_command_match_the_reviewed_matrix() {
+    let now: String = CommandName::ALL
+        .iter()
+        .map(|command| {
+            let roles: Vec<String> = roles_of(*command).iter().map(|role| format!("{role:?}")).collect();
+            format!("{command}: {}\n", roles.join(" "))
+        })
+        .collect();
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("role_matrix.txt");
+    let reviewed = std::fs::read_to_string(&file).unwrap_or_default();
+    if reviewed != now {
+        let _ = std::fs::write(file.with_extension("txt.new"), &now);
+        panic!("the roles of a command changed: compare role_matrix.txt.new with role_matrix.txt");
+    }
+}

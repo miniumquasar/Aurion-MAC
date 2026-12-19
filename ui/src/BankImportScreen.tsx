@@ -29,7 +29,7 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [bankId, setBankId] = useState("");
   const [path, setPath] = useState("");
-  const [format, setFormat] = useState<"csv" | "ofx">("csv");
+  const [format, setFormat] = useState<"csv" | "ofx" | "qif" | "camt053">("csv");
   const [hasHeader, setHasHeader] = useState(true);
   const [dateColumn, setDateColumn] = useState("1");
   const [dateFormat, setDateFormat] = useState<DateFormatKind>("iso");
@@ -315,9 +315,11 @@ export function BankImportScreen({ active, titleId }: ScreenProps) {
           </label>
           <label>
             File format
-            <select value={format} onChange={(event) => setFormat(event.target.value === "ofx" ? "ofx" : "csv")}>
+            <select value={format} onChange={(event) => setFormat(event.target.value === "ofx" || event.target.value === "qif" || event.target.value === "camt053" ? event.target.value : "csv")}>
               <option value="csv">CSV, read under the columns below</option>
               <option value="ofx">OFX or QFX, read by its own tags</option>
+              <option value="qif">QIF, read by its field letters, in the date format below</option>
+              <option value="camt053">CAMT.053 (ISO 20022), read by its own tags</option>
             </select>
           </label>
           <label className="inline">

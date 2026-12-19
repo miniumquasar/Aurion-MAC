@@ -53,6 +53,8 @@ const MESSAGES: Record<string, string> = {
     "The vault at the destination holds entries this backup lacks. Nothing was replaced. Restore to a new name to look at the backup.",
   ControlTotalsDiffer: "The file does not match the row count or totals you gave from the statement. Preview to see each difference; nothing was stored.",
   OfxUnreadable: "The file is not an OFX or QFX statement. Choose CSV for a file of columns.",
+  Camt053Unreadable: "The file is not a CAMT.053 bank statement. Choose CSV for a file of columns.",
+  QifUnreadable: "The file is not a QIF file: it does not start with !Type:. Choose CSV for a file of columns.",
   ExchangeUnreadable: "The file is not an OmniFinance batch: its first line must be the batch manifest.",
   ExchangeSchemaUnknown: "The batch is not in the aurion.v1 schema this version reads.",
   ExchangeCountDiffers: "The batch holds a different number of records than its manifest says. Nothing was stored.",

@@ -1006,7 +1006,7 @@ impl Commands {
             VaultPath(parent_of(&destination.0).join(format!("{name}.restoring-{}", stamp(utc))));
         backup::unpack_backup(&file, &staging).map_err(l0)?;
 
-        match self.open_restored(&staging, args.credential.into()) {
+        match self.open_restored(&staging, &file, args.credential.into()) {
             Ok((session, checks)) => {
                 let view = session.view();
                 self.sessions.insert(view.session_id.clone(), session);
@@ -1056,6 +1056,7 @@ impl Commands {
     fn open_restored(
         &self,
         staging: &VaultPath,
+        file: &FilePath,
         credential: Credential,
     ) -> Result<(permissions::Session, Vec<LedgerCheckView>), CommandError> {
         let guard = lock::acquire(staging).map_err(l0)?;
@@ -1064,6 +1065,8 @@ impl Commands {
             return Err(l0(L0Error::SchemaNewer));
         }
         let (ledger, keep) = self.ledger_of(handle)?;
+        // A format 2 listing must carry the tag of this vault's key (WP02 item 4).
+        backup::check_tag(file, &keep).map_err(l0)?;
         let book_id = chart::book(&ledger)?.book_id;
         let mut checks = ledger_checks(&ledger, book_id)?;
         // The attachment hashes are due from the migration that holds `l2_attachment`

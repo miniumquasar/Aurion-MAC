@@ -2,8 +2,8 @@
 //! D-180).
 //!
 //! A backup file is an uncompressed tar with the members `manifest.json`,
-//! `vault.json`, `ledger.db`, `blobs/...` and `MANIFEST.sha256`, in that
-//! order. `ledger.db` is a snapshot by the SQLite backup API, never a copy of
+//! `vault.json`, `ledger.db`, `blobs/...`, `MANIFEST.sha256` and, from format 2,
+//! `MANIFEST.mac`, the listing's tag under the vault's key, in that order. `ledger.db` is a snapshot by the SQLite backup API, never a copy of
 //! the live file, and stays encrypted. `cache/` is not a member.
 
 use std::collections::BTreeSet;
@@ -20,6 +20,7 @@ use crate::{FilePath, L0Error, VaultPath};
 
 pub const MANIFEST_JSON: &str = "manifest.json";
 pub const MANIFEST_SHA256: &str = "MANIFEST.sha256";
+pub const MANIFEST_MAC: &str = "MANIFEST.mac";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BackupTarget {
@@ -78,7 +79,7 @@ fn member_is_allowed(name: &str) -> bool {
         }
         None => matches!(
             name,
-            MANIFEST_JSON | VAULT_JSON | LEDGER_DB | MANIFEST_SHA256
+            MANIFEST_JSON | VAULT_JSON | LEDGER_DB | MANIFEST_SHA256 | MANIFEST_MAC
         ),
     }
 }
@@ -198,7 +199,7 @@ fn write_members(
     }
     blobs.sort();
     let manifest_json = format!(
-        "{{\"format_version\":1,\"vault_id\":\"{}\",\"schema_version\":{},\"utc_stamp\":\"{}\"}}",
+        "{{\"format_version\":2,\"vault_id\":\"{}\",\"schema_version\":{},\"utc_stamp\":\"{}\"}}",
         keep.vault_id, keep.schema_version, utc_stamp
     )
     .into_bytes();
@@ -220,6 +221,8 @@ fn write_members(
         tar_member(&mut builder, name, bytes, partial)?;
     }
     tar_member(&mut builder, MANIFEST_SHA256, listing.as_bytes(), partial)?;
+    let tag = crate::crypto::manifest_tag(&keep.data_key, listing.as_bytes())?;
+    tar_member(&mut builder, MANIFEST_MAC, tag.as_bytes(), partial)?;
     builder.finish().map_err(|e| storage(partial, e))?;
     Ok(sha(listing.as_bytes()))
 }
@@ -246,10 +249,20 @@ fn read_members(file: &FilePath) -> Result<Vec<(String, Vec<u8>)>, L0Error> {
     Ok(members)
 }
 
+/// The members without the format 2 tag, and the tag. Only the last member may be the tag.
+type Members = [(String, Vec<u8>)];
+
+fn split_tag(members: &Members) -> (&Members, Option<&[u8]>) {
+    match members.split_last() {
+        Some(((name, tag), rest)) if name == MANIFEST_MAC => (rest, Some(tag.as_slice())),
+        _ => (members, None),
+    }
+}
+
 /// The fixed order: `manifest.json`, `vault.json`, `ledger.db`, then blobs,
-/// then `MANIFEST.sha256`; every name allowed, none repeated.
+/// then `MANIFEST.sha256` and the optional tag; every name allowed, none repeated.
 fn shape_is_right(members: &[(String, Vec<u8>)]) -> bool {
-    let names: Vec<&str> = members.iter().map(|(name, _)| name.as_str()).collect();
+    let names: Vec<&str> = split_tag(members).0.iter().map(|(name, _)| name.as_str()).collect();
     if names.len() < 4
         || names[..3] != [MANIFEST_JSON, VAULT_JSON, LEDGER_DB]
         || names[names.len() - 1] != MANIFEST_SHA256
@@ -268,10 +281,11 @@ fn shape_is_right(members: &[(String, Vec<u8>)]) -> bool {
 /// `NotABackup` for a file that is no backup; `HashMismatch` when any hash
 /// differs or a listed member is absent.
 pub fn verify_backup(file: &FilePath) -> Result<BackupVerification, L0Error> {
-    let members = read_members(file)?;
-    if !shape_is_right(&members) {
+    let all = read_members(file)?;
+    if !shape_is_right(&all) {
         return Err(L0Error::NotABackup);
     }
+    let members = split_tag(&all).0;
     let (_, listing_bytes) = &members[members.len() - 1];
     let listing = String::from_utf8(listing_bytes.clone()).map_err(|_| L0Error::NotABackup)?;
     let mut checks = Vec::new();
@@ -315,7 +329,7 @@ pub fn unpack_backup(file: &FilePath, staging: &VaultPath) -> Result<VaultPath, 
     let written = (|| -> Result<(), L0Error> {
         fs::create_dir(staging.0.join(BLOBS_DIR)).map_err(|e| storage(&staging.0, e))?;
         for (name, bytes) in &members {
-            if matches!(name.as_str(), MANIFEST_JSON | MANIFEST_SHA256) {
+            if matches!(name.as_str(), MANIFEST_JSON | MANIFEST_SHA256 | MANIFEST_MAC) {
                 continue;
             }
             let target = staging.0.join(name);
@@ -328,6 +342,22 @@ pub fn unpack_backup(file: &FilePath, staging: &VaultPath) -> Result<VaultPath, 
         return Err(error);
     }
     Ok(staging.clone())
+}
+
+/// `l0.backup.check_tag`: with the restored vault open, whether the backup's listing carries
+/// the tag of that vault's key. `Ok(false)` for a format 1 backup, which has none; a tag that
+/// does not match is `HashMismatch`: the listing was not written by a holder of the key.
+pub fn check_tag(file: &FilePath, keep: &VaultKeep) -> Result<bool, L0Error> {
+    let all = read_members(file)?;
+    let (members, tag) = split_tag(&all);
+    let (Some(tag), Some((_, listing))) = (tag, members.last()) else {
+        return Ok(false);
+    };
+    if tag == crate::crypto::manifest_tag(&keep.data_key, listing)?.as_bytes() {
+        Ok(true)
+    } else {
+        Err(L0Error::HashMismatch)
+    }
 }
 
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -451,12 +481,17 @@ mod tests {
                 "ledger.db",
                 "blobs/b1",
                 "blobs/b2",
-                "MANIFEST.sha256"
+                "MANIFEST.sha256",
+                "MANIFEST.mac"
             ]
         );
         let verified = verify_backup(&FilePath(file.clone())).unwrap();
         assert!(verified.ok);
         assert_eq!(Some(verified.manifest_sha256), receipt.manifest_sha256);
+        // The listing carries the tag of this vault's key, and another vault's key refuses it.
+        assert_eq!(check_tag(&FilePath(file.clone()), &vault.keep), Ok(true));
+        let other = new_vault(dir.path(), "Other.aurion");
+        assert_eq!(check_tag(&FilePath(file.clone()), &other.keep), Err(L0Error::HashMismatch));
         // The snapshot is no copy of the live file and leaves nothing behind.
         let leftovers: Vec<_> = fs::read_dir(dir.path())
             .unwrap()

@@ -1,6 +1,8 @@
 {
-  "note": "Provisional: twice the first release run on the development Mac (Apple silicon, 16 cores, 2026-12-13: p95 3327 us, 12480 ms for 10k). The owner agrees the final figures; 100k and 1m have no budget yet and report unbudgeted when measured.",
+  "note": "10k: provisional, twice the first release run on the development Mac (Apple silicon, 16 cores, 2026-12-13: p95 3327 us, 12480 ms). 100k and 1m: the initial targets of plan section 28, awaiting the owner's approval (local search p95 500 ms at 100k; standard report 2 s at 100k and 10 s at 1m, the month's trial balance standing for it). Posting at 100k and 1m has no target yet. Measured 2026-12-20, release: search p95 77 ms and trial balance 53 ms at 100k; trial balance 527 ms at 1m.",
   "scales": {
-    "10000": { "p95_us": 7000, "total_ms": 25000 }
+    "10000": { "p95_us": 7000, "total_ms": 25000 },
+    "100000": { "search_p95_us": 500000, "trial_balance_ms": 2000 },
+    "1000000": { "trial_balance_ms": 10000 }
   }
 }

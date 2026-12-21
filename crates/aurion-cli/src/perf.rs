@@ -52,7 +52,8 @@ fn measure(rows: usize) -> Result<Value, String> {
     }))
 }
 
-/// The state of a measured scale against its budget (`{"p95_us": n, "total_ms": n}`, if agreed).
+/// The state of a measured scale against its budget: any of `p95_us`, `total_ms`, `search_p95_us`
+/// and `trial_balance_ms`, each checked only when the budget names it.
 fn state(measured: &Value, budget: Option<&Value>) -> String {
     if measured["canonical_match"] != json!(true) {
         return "mismatch".to_owned();
@@ -60,7 +61,7 @@ fn state(measured: &Value, budget: Option<&Value>) -> String {
     let Some(budget) = budget else {
         return "unbudgeted".to_owned();
     };
-    let over: Vec<&str> = ["p95_us", "total_ms"]
+    let over: Vec<&str> = ["p95_us", "total_ms", "search_p95_us", "trial_balance_ms"]
         .into_iter()
         .filter(|key| match (measured[*key].as_u64(), budget[*key].as_u64()) {
             (Some(value), Some(limit)) => value > limit,
@@ -144,6 +145,9 @@ mod tests {
         assert_eq!(super::state(&measured, Some(&json!({"p95_us": 1000, "total_ms": 60}))), "passed");
         assert_eq!(super::state(&measured, Some(&json!({"p95_us": 800, "total_ms": 60}))), "regressed: p95_us");
         assert_eq!(super::state(&measured, None), "unbudgeted");
+        let reported = json!({"canonical_match": true, "search_p95_us": 600_000, "trial_balance_ms": 50});
+        let targets = json!({"search_p95_us": 500_000, "trial_balance_ms": 2000});
+        assert_eq!(super::state(&reported, Some(&targets)), "regressed: search_p95_us");
         assert_eq!(super::state(&json!({"canonical_match": false}), None), "mismatch");
     }
 }

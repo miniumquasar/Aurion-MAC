@@ -6,6 +6,10 @@
 //! restore writes the restored copy's head. The file is named by the vault id and its folder, so
 //! a restored copy elsewhere, which keeps the id, has its own. A missing or unreadable file means no record, never a
 //! refusal, so a vault brought from another computer opens.
+//!
+//! When the host names a Keychain service (the desktop app on macOS), the head is also kept there,
+//! under the file's name, and read from there first: editing or deleting the file then hides nothing,
+//! since only the app can change its own Keychain item without the person being asked.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,14 +23,18 @@ struct Anchor {
     hash: String,
 }
 
-fn file_of(app_data: &Path, vault_id: &str, folder: &Path) -> PathBuf {
+fn name_of(vault_id: &str, folder: &Path) -> String {
     use sha2::{Digest, Sha256};
     let place: String = Sha256::digest(folder.as_os_str().as_encoded_bytes())
         .iter()
         .take(8)
         .map(|b| format!("{b:02x}"))
         .collect();
-    app_data.join("audit-anchor").join(format!("{vault_id}-{place}.json"))
+    format!("{vault_id}-{place}")
+}
+
+fn file_of(app_data: &Path, name: &str) -> PathBuf {
+    app_data.join("audit-anchor").join(format!("{name}.json"))
 }
 
 fn head(ledger: &LedgerConnection) -> Option<Anchor> {
@@ -41,10 +49,18 @@ fn head(ledger: &LedgerConnection) -> Option<Anchor> {
 }
 
 /// Whether the vault still holds the row the last close on this computer recorded.
-pub(crate) fn holds(app_data: &Path, vault_id: &str, folder: &Path, ledger: &LedgerConnection) -> bool {
-    let Some(anchor) = fs::read_to_string(file_of(app_data, vault_id, folder))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Anchor>(&text).ok())
+pub(crate) fn holds(
+    app_data: &Path,
+    keychain: Option<&str>,
+    vault_id: &str,
+    folder: &Path,
+    ledger: &LedgerConnection,
+) -> bool {
+    let name = name_of(vault_id, folder);
+    let Some(anchor) = keychain
+        .and_then(|service| aurion_l0_platform::keychain::read(service, &name))
+        .or_else(|| fs::read(file_of(app_data, &name)).ok())
+        .and_then(|bytes| serde_json::from_slice::<Anchor>(&bytes).ok())
     else {
         return true;
     };
@@ -60,11 +76,21 @@ pub(crate) fn holds(app_data: &Path, vault_id: &str, folder: &Path, ledger: &Led
 
 /// Records the vault's last audit row. A write that fails is ignored: the anchor is a check of
 /// the host, and the vault is already safe on disk.
-pub(crate) fn write(app_data: &Path, vault_id: &str, folder: &Path, ledger: &LedgerConnection) {
+pub(crate) fn write(
+    app_data: &Path,
+    keychain: Option<&str>,
+    vault_id: &str,
+    folder: &Path,
+    ledger: &LedgerConnection,
+) {
     let Some(text) = head(ledger).and_then(|anchor| serde_json::to_string(&anchor).ok()) else {
         return;
     };
-    let file = file_of(app_data, vault_id, folder);
+    let name = name_of(vault_id, folder);
+    if let Some(service) = keychain {
+        aurion_l0_platform::keychain::write(service, &name, text.as_bytes());
+    }
+    let file = file_of(app_data, &name);
     if let Some(parent) = file.parent() {
         let _ = fs::create_dir_all(parent);
     }

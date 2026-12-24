@@ -1374,6 +1374,8 @@ pub struct Commands {
     /// The application data folder: the library index and the closing snapshots live
     /// in it (S13). A host that sets none writes neither.
     app_data: Option<std::path::PathBuf>,
+    /// The Keychain service that also keeps each vault's audit-chain head; `None` keeps the file only.
+    anchor_keychain: Option<String>,
     /// Where the installation's egress settings are (S38): the application data folder.
     egress_dir: std::sync::Arc<EgressDir>,
     /// The hook a higher layer registered to refresh its pending records (S36).
@@ -1439,6 +1441,13 @@ impl Commands {
     pub fn set_app_data_dir(&mut self, path: std::path::PathBuf) {
         self.egress_dir.set(path.clone());
         self.app_data = Some(path);
+    }
+
+    /// `l4.commands.set_anchor_keychain`: the Keychain service under which each close also keeps
+    /// the vault's audit-chain head, read before the file on open. The desktop app sets it once at
+    /// start-up; tests and the command line leave it unset, so they never touch the Keychain.
+    pub fn set_anchor_keychain(&mut self, service: String) {
+        self.anchor_keychain = Some(service);
     }
 
     /// Test builds: verifies packs against `set` instead of the compiled key

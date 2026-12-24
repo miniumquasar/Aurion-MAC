@@ -377,29 +377,7 @@ fn closing_writes_vault_closed_removes_the_session_and_releases_the_lock() {
     assert_eq!(actions, ["VAULT_CREATED", "VAULT_CLOSED", "VAULT_OPENED"]);
 }
 
-#[test]
-fn a_vault_whose_trail_is_shorter_or_other_than_its_last_close_here_is_refused() {
-    let mut env = env();
-    let dir = with_app_data(&mut env);
-    let view = env.create("Test.aurion").session;
-    env.close(&view);
-    let anchors: Vec<PathBuf> = std::fs::read_dir(dir.join("audit-anchor")).unwrap().map(|e| e.unwrap().path()).collect();
-    assert_eq!(anchors.len(), 1);
-    let file = &anchors[0];
-    let reopened = env.open_with_passphrase("Test.aurion");
-    env.close(&reopened);
-    let written = std::fs::read_to_string(file).unwrap();
-    // The tail cut: the anchored row is past the end of the trail.
-    std::fs::write(file, r#"{"seq":999,"hash":"00"}"#).unwrap();
-    assert_eq!(error_code(env.open("Test.aurion", json!({"kind": "passphrase", "text": PASS}))), "ChainCut");
-    // The tail rewritten: the anchored row has another hash.
-    let seq = written.split(['{', ',']).find_map(|part| part.strip_prefix(r#""seq":"#)).unwrap();
-    std::fs::write(file, format!(r#"{{"seq":{seq},"hash":"{}"}}"#, "0".repeat(64))).unwrap();
-    assert_eq!(error_code(env.open("Test.aurion", json!({"kind": "passphrase", "text": PASS}))), "ChainCut");
-    // The anchor as written still opens the vault.
-    std::fs::write(file, written).unwrap();
-    env.open_with_passphrase("Test.aurion");
-}
+mod anchor;
 
 // ---- settings (INV-L16, S03 cases) --------------------------------------------
 

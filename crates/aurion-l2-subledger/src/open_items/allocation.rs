@@ -169,9 +169,6 @@ pub fn allocate_in(
         return Ok(receipt);
     }
     let book = chart::book(unit)?;
-    if input.amount.currency != book.base_currency.alpha3() {
-        return Err(DocumentError::CurrencyMismatch);
-    }
     // A locked period opens only by moving the lock date back, which takes the person's
     // passphrase (AC30, owner decision of 13 December 2026).
     if aurion_l1_ledger::period::lock_date(unit, book.book_id)?.is_some_and(|lock| input.date <= lock) {
@@ -197,6 +194,19 @@ pub fn allocate_in(
             .ok_or(LedgerError::NotFound)
     };
     let (from, to) = (find(input.from)?, find(input.to)?);
+    // The amount is in the documents' own currency: the base currency, or the one
+    // currency both foreign-currency documents share (INV-X01).
+    let in_currency = |document: &DocumentView| {
+        document
+            .intent
+            .fx
+            .as_ref()
+            .map_or(book.base_currency.alpha3(), |fx| fx.currency.as_str())
+            == input.amount.currency
+    };
+    if !in_currency(from) || !in_currency(to) {
+        return Err(DocumentError::CurrencyMismatch);
+    }
     let side = match (
         item_role(unit, from, input.from_line)?,
         item_role(unit, to, input.to_line)?,

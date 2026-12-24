@@ -363,6 +363,7 @@ fn build_in(
         lines,
         postings,
         tax_components: Vec::new(),
+        fx: None,
     })
 }
 
@@ -420,6 +421,7 @@ pub fn reverse_manual_journal(
             | DocumentType::BankTransfer
             | DocumentType::TaxRelease
             | DocumentType::OpeningBalance
+            | DocumentType::FxRealisation
             | DocumentType::YearEndClose => {
                 return Err(LedgerError::NotAManualJournal);
             }

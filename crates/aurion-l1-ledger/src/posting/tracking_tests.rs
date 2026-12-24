@@ -103,6 +103,7 @@ fn spend(chart: &ChartLedger, tracking: Vec<TrackingValueId>) -> DocumentIntent 
             },
         ],
         tax_components: Vec::new(),
+        fx: None,
     }
 }
 

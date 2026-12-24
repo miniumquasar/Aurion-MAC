@@ -205,8 +205,8 @@ pub fn aged_list(
         let bucket = query.buckets.index(query.as_of.days_since(age_from));
         per_contact
             .entry(document.contact)
-            .or_insert_with(|| vec![0; count])[bucket] += document.open;
-        totals[bucket] += document.open;
+            .or_insert_with(|| vec![0; count])[bucket] += document.open_base;
+        totals[bucket] += document.open_base;
         items.push(AgedItem {
             document_id: document.view.document_id,
             journal_code: document.view.journal_code.clone(),
@@ -215,7 +215,7 @@ pub fn aged_list(
             date: dates.date,
             due_date: document.due_date,
             line_index: document.line,
-            open: minor_text(document.open, currency),
+            open: minor_text(document.open_base, currency),
             bucket: u32::try_from(bucket).map_err(|_| LedgerError::ShapeInvalid)?,
         });
     }

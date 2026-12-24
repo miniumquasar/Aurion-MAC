@@ -19,11 +19,18 @@ use crate::registry::{INVARIANT_IDS, REGISTRY};
 #[must_use]
 pub fn is_due(first: &str, slice: Slice) -> bool {
     let Some(first) = Slice::parse(first) else {
-        return false;
+        return APPROVED_GATES
+            .iter()
+            .any(|(gate, built)| *gate == first && *built <= slice);
     };
     let skipped = first >= Slice(15) && first <= Slice(35);
     first <= slice && !skipped
 }
+
+/// The later-horizon gates the owner has approved (G04), each with the slice its code
+/// was built on: its rows are due from that slice, like a slice's own rows.
+/// Multi-currency: approved 25 December 2026, built on S41.
+pub const APPROVED_GATES: &[(&str, Slice)] = &[("multi-currency gate", Slice(41))];
 
 /// A slice id, `S00` to `S99`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -134,7 +141,10 @@ const LEDGER_S40: [Binding; LEDGER_S39.len() + crate::s40_checks::BINDINGS.len()
 const LEDGER_S41: [Binding; LEDGER_S40.len() + crate::s41_checks::BINDINGS.len()] =
     joined(&LEDGER_S40, crate::s41_checks::BINDINGS);
 #[cfg(feature = "test-fixtures")]
-const LEDGER_BINDINGS: &[Binding] = &LEDGER_S41;
+const LEDGER_GATES: [Binding; LEDGER_S41.len() + crate::x_checks::BINDINGS.len()] =
+    joined(&LEDGER_S41, crate::x_checks::BINDINGS);
+#[cfg(feature = "test-fixtures")]
+const LEDGER_BINDINGS: &[Binding] = &LEDGER_GATES;
 #[cfg(not(feature = "test-fixtures"))]
 const LEDGER_BINDINGS: &[Binding] = &[];
 
@@ -424,7 +434,7 @@ mod tests {
     fn a_row_that_becomes_due_needs_a_binding() {
         // INV-T03 is first due at S01 and has no binding entry.
         one_fault(&SMALL, Slice(1), "INV-T03");
-        // A gate is never due, and a static row needs no binding.
+        // A gate is due only once approved, and a static row needs no binding.
         assert_eq!(structure_faults(&SMALL, Slice(0)), Vec::<String>::new());
     }
 

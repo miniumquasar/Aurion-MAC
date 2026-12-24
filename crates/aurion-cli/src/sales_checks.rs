@@ -809,8 +809,8 @@ fn refusal<T: std::fmt::Debug>(
 fn manual_journal_intent(sales: &mut Sales) -> Result<DocumentIntent, String> {
     let (rent, cash) = (sales.bench.account("6000")?, sales.bench.account("1010")?);
     let book_id = sales.bench.fresh.session.book_id;
-    Ok(DocumentIntent {
-        header: IntentHeader {
+    Ok(DocumentIntent::new(
+        IntentHeader {
             pin_set_id: None,
             module_versions: Vec::new(),
             reference_date_overrides: None,
@@ -822,7 +822,7 @@ fn manual_journal_intent(sales: &mut Sales) -> Result<DocumentIntent, String> {
             reverses_document_id: None,
             narrative: "Rent".to_owned(),
         },
-        lines: vec![
+        vec![
             IntentLine {
                 account_id: rent,
                 amount_minor: 5000,
@@ -836,7 +836,7 @@ fn manual_journal_intent(sales: &mut Sales) -> Result<DocumentIntent, String> {
                 tracking: Vec::new(),
             },
         ],
-        postings: vec![
+        vec![
             PostingLine {
                 account_id: rent,
                 amount_minor: 5000,
@@ -846,8 +846,7 @@ fn manual_journal_intent(sales: &mut Sales) -> Result<DocumentIntent, String> {
                 amount_minor: -5000,
             },
         ],
-        tax_components: Vec::new(),
-    })
+    ))
 }
 
 /// INV-L17 unit_of_work_is_all_or_nothing: one unit tagged L2 posts SI-2 through

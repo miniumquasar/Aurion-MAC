@@ -64,6 +64,7 @@ fn invoice(chart: &ChartLedger, net: i64, tax: i64) -> DocumentIntent {
             posting("2200", -tax),
         ],
         tax_components: vec![component(tax, net)],
+        fx: None,
     }
 }
 

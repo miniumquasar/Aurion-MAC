@@ -74,6 +74,7 @@
 
 pub mod audit;
 pub mod chart;
+pub mod fx;
 pub mod journal;
 pub mod period;
 pub mod posting;

@@ -514,8 +514,8 @@ pub fn inv_l01(_slice: Slice) -> Result<(), String> {
         narrative: None,
         tracking: Vec::new(),
     };
-    let intent = DocumentIntent {
-        header: IntentHeader {
+    let intent = DocumentIntent::new(
+        IntentHeader {
             pin_set_id: None,
             module_versions: Vec::new(),
             reference_date_overrides: None,
@@ -527,9 +527,8 @@ pub fn inv_l01(_slice: Slice) -> Result<(), String> {
             reverses_document_id: None,
             narrative: "INV-L01".to_owned(),
         },
-        lines: vec![line(rent, 10000), line(cash, -9999)],
-        tax_components: Vec::new(),
-        postings: vec![
+        vec![line(rent, 10000), line(cash, -9999)],
+        vec![
             PostingLine {
                 account_id: rent,
                 amount_minor: 10000,
@@ -539,7 +538,7 @@ pub fn inv_l01(_slice: Slice) -> Result<(), String> {
                 amount_minor: -9999,
             },
         ],
-    };
+    );
     let validated = posting::validate(bench.ledger()?, intent, current()?)
         .map_err(|error| format!("validate refuses the hand-made unbalanced intent: {error}"))?;
     let utc = bench.tick()?;

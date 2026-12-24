@@ -1642,8 +1642,8 @@ pub(crate) fn build_close_in(
             tracking: Vec::new(),
         })
         .collect();
-    Ok(DocumentIntent {
-        header: IntentHeader {
+    Ok(DocumentIntent::new(
+        IntentHeader {
             pin_set_id: None,
             module_versions: Vec::new(),
             reference_date_overrides: None,
@@ -1657,8 +1657,7 @@ pub(crate) fn build_close_in(
         },
         lines,
         postings,
-        tax_components: Vec::new(),
-    })
+    ))
 }
 
 /// `l1.period.build_year_end_close`: the YearEndClose intent of a fiscal year,

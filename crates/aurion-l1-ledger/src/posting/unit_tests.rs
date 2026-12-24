@@ -59,6 +59,7 @@ fn invoice_request(chart: &ChartLedger) -> CommitRequest {
         lines: vec![line("4000", -100_000)],
         postings: vec![posting("1100", 100_000), posting("4000", -100_000)],
         tax_components: Vec::new(),
+        fx: None,
     };
     CommitRequest {
         intent: validate(&chart.test.ledger, intent, today()).expect("validates"),

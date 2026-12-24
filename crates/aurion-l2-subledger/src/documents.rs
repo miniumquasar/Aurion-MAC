@@ -8,6 +8,7 @@ mod coding;
 #[cfg(test)]
 mod credit_note_tests;
 mod determiner;
+mod fx;
 mod invoice;
 mod master;
 mod opening;

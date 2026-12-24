@@ -144,8 +144,12 @@ pub(crate) struct OpenDocument {
     pub(crate) contact: ContactId,
     /// Signed: invoices and bills positive, receipts and payments negative.
     pub(crate) original: i64,
-    /// Signed like `original`.
+    /// Signed like `original`. Both are in the document's currency (INV-X01).
     pub(crate) open: i64,
+    /// `open` in the base currency: the base share of what is still open. For a
+    /// foreign-currency document it is the original base amount pro rata, so a fully
+    /// settled document is 0 here even before its exchange difference is posted.
+    pub(crate) open_base: i64,
     /// The line of an opening balance that is this item; `None` for the whole document.
     pub(crate) line: Option<i64>,
     /// The reference of an opening balance line.
@@ -351,6 +355,7 @@ pub(crate) fn open_documents(
                         contact: ContactId::from_row(contact),
                         original,
                         open,
+                        open_base: open,
                         line: Some(index),
                         reference,
                         due_date,
@@ -370,13 +375,17 @@ pub(crate) fn open_documents(
         let Some(contact) = contact.map(ContactId::from_row) else {
             continue;
         };
-        let original: i64 = document
-            .intent
-            .postings
-            .iter()
-            .filter(|posting| control.contains(&posting.account_id))
-            .map(|posting| posting.amount_minor * side.sign())
-            .sum();
+        let fx = document.intent.fx.as_ref();
+        let (mut original, mut original_base) = (0_i64, 0_i64);
+        for (at, posting) in document.intent.postings.iter().enumerate() {
+            if control.contains(&posting.account_id) {
+                let txn = fx.map_or(Some(posting.amount_minor), |fx| {
+                    fx.txn.get(at).map(|amount| amount.amount_minor)
+                });
+                original += txn.ok_or(LedgerError::ShapeInvalid)? * side.sign();
+                original_base += posting.amount_minor * side.sign();
+            }
+        }
         let open = if is_invoice {
             original - to_total.get(&(id, None)).copied().unwrap_or(0)
         } else {
@@ -384,11 +393,21 @@ pub(crate) fn open_documents(
         };
         if open != 0 {
             let due_date = document.intent.header.dates.due_date;
+            let open_base = if open == original {
+                original_base
+            } else {
+                // Half up, away from zero, like every translation (`l1.fx.translate`).
+                let scaled = i128::from(original_base) * i128::from(open);
+                let whole = i128::from(original);
+                let rounded = (2 * scaled + scaled.signum() * whole.abs()) / (2 * whole);
+                i64::try_from(rounded).map_err(|_| LedgerError::ShapeInvalid)?
+            };
             out.push(OpenDocument {
                 view: document,
                 contact,
                 original,
                 open,
+                open_base,
                 line: None,
                 reference: None,
                 due_date,
@@ -404,9 +423,13 @@ pub fn list_open_items(
     ledger: &(impl LedgerRead + ?Sized),
     query: &OpenItemQuery,
 ) -> Result<Vec<OpenItem>, DocumentError> {
-    let currency = chart::book(ledger)?.base_currency;
+    let base = chart::book(ledger)?.base_currency;
     let mut items = Vec::new();
     for document in open_documents(ledger, query.side, query.as_of)? {
+        let currency = match &document.view.intent.fx {
+            Some(fx) => aurion_money::currency(&fx.currency)?,
+            None => base,
+        };
         if query
             .contact_id
             .is_some_and(|wanted| wanted != document.contact)
@@ -492,7 +515,7 @@ fn control_figures_at(
     let control_minor = control_balance(ledger, side, as_of)?;
     let open_items_minor = open_documents(ledger, side, as_of)?
         .iter()
-        .map(|document| document.open)
+        .map(|document| document.open_base)
         .sum();
     Ok(ArControl {
         control_minor,

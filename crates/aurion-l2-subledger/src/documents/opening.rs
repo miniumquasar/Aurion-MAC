@@ -245,6 +245,7 @@ pub fn build_opening(
         lines,
         postings,
         tax_components: Vec::new(),
+        fx: None,
     };
     Ok(BuiltOpening {
         intent,

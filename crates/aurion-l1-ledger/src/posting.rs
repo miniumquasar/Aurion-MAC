@@ -109,6 +109,10 @@ pub enum DocumentType {
     /// no suspense line, accepted on AR, AP, Bank and Tax control accounts, built by
     /// L2 `documents` and reversed there.
     OpeningBalance,
+    /// The realised exchange difference of a settled foreign-currency document
+    /// (INV-X01): numbered in journal GJ, base currency only, accepted on AR and AP
+    /// control accounts, built by L3 `unified_overlay` and reversed there.
+    FxRealisation,
 }
 
 impl DocumentType {
@@ -128,6 +132,7 @@ impl DocumentType {
             DocumentType::YearEndClose => "year_end_close",
             DocumentType::TaxRelease => "tax_release",
             DocumentType::OpeningBalance => "opening_balance",
+            DocumentType::FxRealisation => "fx_realisation",
         }
     }
 }
@@ -344,7 +349,13 @@ pub struct DocumentIntent {
     /// determination.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tax_components: Vec<LineTaxComponent>,
+    /// For a document in a currency other than the base (INV-X01), that currency,
+    /// the book rate it was translated at and each posting's amount in it; absent
+    /// for a base-currency document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fx: Option<DocumentFx>,
 }
+
 
 /// An intent that passed `validate`, with the journal it posts to. Only
 /// `validate` builds one.
@@ -636,6 +647,7 @@ impl DocumentType {
             DocumentType::YearEndClose,
             DocumentType::TaxRelease,
             DocumentType::OpeningBalance,
+            DocumentType::FxRealisation,
         ]
         .into_iter()
         .find(|document_type| document_type.as_str() == text)
@@ -648,7 +660,9 @@ impl DocumentType {
     /// of its bank account, which `journal_for` finds.
     fn journal_code(self) -> Option<&'static str> {
         match self {
-            DocumentType::ManualJournal | DocumentType::TaxRelease => Some(GENERAL_JOURNAL),
+            DocumentType::ManualJournal | DocumentType::TaxRelease | DocumentType::FxRealisation => {
+                Some(GENERAL_JOURNAL)
+            }
             DocumentType::SalesInvoice | DocumentType::SalesCreditNote => Some(SALES_JOURNAL),
             DocumentType::PurchaseBill | DocumentType::PurchaseCreditNote => Some(PURCHASE_JOURNAL),
             DocumentType::YearEndClose => Some(CLOSING_JOURNAL),
@@ -726,69 +740,12 @@ fn check_postings(intent: &DocumentIntent) -> Result<(), LedgerError> {
         check_amount(posting.amount_minor)?;
         sum += i128::from(posting.amount_minor);
     }
-    if sum == 0 {
-        Ok(())
-    } else {
-        Err(LedgerError::Unbalanced)
+    if sum != 0 {
+        return Err(LedgerError::Unbalanced);
     }
+    fx::check_txn(intent)
 }
 
-/// The control-account rules of D-47 (INV-S10): an account of control kind AR
-/// accepts only the types that belong to receivables, one of control kind AP
-/// only the types that belong to payables, and one of control kind Bank only
-/// the receipt, payment and bank types, so a manual journal is refused on any
-/// of the three. Tax control accounts accept every type that exists so far,
-/// a manual journal included. A reversal is not checked: it may touch what its
-/// original touched.
-fn check_control_accounts(
-    connection: &Connection,
-    intent: &DocumentIntent,
-) -> Result<(), LedgerError> {
-    if intent.header.reversal {
-        return Ok(());
-    }
-    let accepts_ar = matches!(
-        intent.header.document_type,
-        DocumentType::SalesInvoice
-            | DocumentType::SalesCreditNote
-            | DocumentType::CustomerReceipt
-            | DocumentType::OpeningBalance
-    );
-    let accepts_ap = matches!(
-        intent.header.document_type,
-        DocumentType::PurchaseBill
-            | DocumentType::PurchaseCreditNote
-            | DocumentType::SupplierPayment
-            | DocumentType::OpeningBalance
-    );
-    let accepts_bank = matches!(
-        intent.header.document_type,
-        DocumentType::CustomerReceipt
-            | DocumentType::SupplierPayment
-            | DocumentType::BankSpend
-            | DocumentType::BankReceive
-            | DocumentType::BankTransfer
-            | DocumentType::OpeningBalance
-    );
-    for posting in &intent.postings {
-        let kind: Option<String> = connection
-            .query_row(
-                "SELECT control_kind FROM l1_account_version WHERE account_id = ?1 \
-                 ORDER BY version DESC LIMIT 1",
-                [posting.account_id.0],
-                |row| row.get(0),
-            )
-            .optional()?
-            .flatten();
-        if (kind.as_deref() == Some("ar") && !accepts_ar)
-            || (kind.as_deref() == Some("ap") && !accepts_ap)
-            || (kind.as_deref() == Some("bank") && !accepts_bank)
-        {
-            return Err(LedgerError::ControlAccountRule);
-        }
-    }
-    Ok(())
-}
 
 /// The combination rules of D-62: origin human requires decision authored
 /// and no source; origin rule or model requires a source and an accepted
@@ -1164,17 +1121,21 @@ fn write_document(
         }
     }
     for (posting, index) in intent.postings.iter().zip(0_i64..) {
+        let (currency, txn) = fx::txn_of(intent, index);
         connection.execute(
-            "INSERT INTO l1_posting (document_id, posting_index, account_id, amount_minor) \
-             VALUES (?1, ?2, ?3, ?4)",
+            "INSERT INTO l1_posting (document_id, posting_index, account_id, amount_minor, \
+             txn_currency, txn_amount_minor) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 document_id,
                 index,
                 posting.account_id.0,
-                posting.amount_minor
+                posting.amount_minor,
+                currency,
+                txn
             ],
         )?;
     }
+    fx::write_fx(connection, document_id, intent)?;
 
     for entry in &intent.tax_components {
         let component = &entry.component;
@@ -1324,6 +1285,7 @@ pub(crate) fn validate_in(
         return Err(LedgerError::ShapeInvalid);
     }
     check_accounts(connection, &intent)?;
+    fx::check_fx(connection, &intent)?;
     crate::period::check_posting(connection, &intent, current_date)?;
     let journal = journal_for(connection, &intent)?;
     let journal_id: i64 = connection
@@ -1372,7 +1334,8 @@ pub(crate) fn commit_in(
     // its accounts are checked again here, inside the transaction.
     check_accounts(unit.connection, &intent.intent)?;
     check_postings(&intent.intent)?;
-    check_control_accounts(unit.connection, &intent.intent)?;
+    fx::check_fx(unit.connection, &intent.intent)?;
+    control::check_control_accounts(unit.connection, &intent.intent)?;
     check_provenance(provenance)?;
     crate::period::reopen_prepared_in(unit, &intent.intent, actor, utc)?;
     write_document(
@@ -1520,6 +1483,7 @@ pub(crate) fn commit_reversal_core(
         lines,
         postings,
         tax_components,
+        fx: fx::reversed(original.view.intent.fx.as_ref())?,
     };
     check_postings(&intent)?;
     crate::period::check_reversal(unit.connection, &intent, mode == ReversalMode::Reopen)?;
@@ -1736,19 +1700,7 @@ impl HeaderRow {
             })?;
             line.tracking.push(chart::TrackingValueId(row.get(1)?));
         }
-        let mut postings = Vec::new();
-        let mut statement = connection.prepare(
-            "SELECT account_id, amount_minor FROM l1_posting \
-             WHERE document_id = ?1 ORDER BY posting_index",
-        )?;
-        let mut rows = statement.query([self.document_id])?;
-        while let Some(row) = rows.next()? {
-            postings.push(PostingLine {
-                account_id: AccountId(row.get(0)?),
-                amount_minor: row.get(1)?,
-            });
-        }
-
+        let (postings, fx) = fx::load_postings(connection, self.document_id)?;
         let mut tax_components = Vec::new();
         let mut statement = connection.prepare(
             "SELECT line_index, component_id, role, base_minor, tax_minor, rate, \
@@ -1826,6 +1778,7 @@ impl HeaderRow {
                     lines,
                     postings,
                     tax_components,
+                    fx,
                 },
                 provenance,
                 reversed_by: self.reversed_by.map(DocumentId),
@@ -1897,8 +1850,11 @@ pub fn list_documents(
 }
 
 pub(crate) mod statements;
+mod control;
+mod fx;
 mod unit;
 
+pub use self::fx::{DocumentFx, TxnAmount};
 pub use self::unit::{LayerTag, UnitHandle, with_unit};
 
 pub use self::statements::{

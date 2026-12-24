@@ -47,6 +47,7 @@ fn opening(chart: &ChartLedger, postings: &[(&str, i64)]) -> DocumentIntent {
             })
             .collect(),
         tax_components: Vec::new(),
+        fx: None,
     }
 }
 

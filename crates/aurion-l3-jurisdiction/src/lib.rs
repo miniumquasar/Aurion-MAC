@@ -15,6 +15,7 @@ pub mod rate_tables;
 pub mod registry;
 pub mod report_maps;
 pub mod tax_module;
+pub mod unified_overlay;
 pub mod verify;
 
 #[cfg(test)]

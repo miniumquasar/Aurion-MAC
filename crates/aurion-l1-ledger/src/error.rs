@@ -109,6 +109,12 @@ pub enum LedgerError {
     ReopenNotAllowed,
     /// The fiscal year is not closed.
     YearNotClosed,
+    /// No rate of the currency and purpose is dated on or before the date (INV-X01).
+    NoRate,
+    /// A rate is zero.
+    RateNotPositive,
+    /// A rate has more decimal places than a rate may carry.
+    ScaleTooLarge,
     /// An error of `l1.money` passed through.
     Money(MoneyError),
 }
@@ -161,6 +167,9 @@ impl LedgerError {
             LedgerError::NoRetainedEarningsAccount => "NoRetainedEarningsAccount",
             LedgerError::ReopenNotAllowed => "ReopenNotAllowed",
             LedgerError::YearNotClosed => "YearNotClosed",
+            LedgerError::NoRate => "NoRate",
+            LedgerError::RateNotPositive => "RateNotPositive",
+            LedgerError::ScaleTooLarge => "ScaleTooLarge",
             LedgerError::Money(error) => error.code(),
         }
     }

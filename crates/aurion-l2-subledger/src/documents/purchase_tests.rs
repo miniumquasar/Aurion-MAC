@@ -491,7 +491,7 @@ fn a_retired_code_and_a_foreign_currency_refuse_a_bill() {
     save_draft(&mut b.ledger, &stored, &b.actor).expect("saves");
     assert_eq!(
         post_bill(&mut b, draft, "eur").expect_err("refused").code(),
-        "CurrencyMismatch"
+        "NoRate"
     );
     stored.lines[0].amount.currency = "GBP".to_owned();
     save_draft(&mut b.ledger, &stored, &b.actor).expect("saves");

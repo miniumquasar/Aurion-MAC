@@ -237,6 +237,7 @@ pub(crate) fn release_for(
             lines,
             postings,
             tax_components: released,
+            fx: None,
         };
         let validated = validate(unit, intent, CurrentDate(utc.date()))?;
         let request = CommitRequest {
@@ -412,6 +413,7 @@ pub fn exit_cash_scheme_in(
             lines,
             postings,
             tax_components: released,
+            fx: None,
         };
         let validated = validate(unit, intent, CurrentDate(utc.date()))?;
         let request = CommitRequest {

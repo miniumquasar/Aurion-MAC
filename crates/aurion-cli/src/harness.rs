@@ -29,8 +29,9 @@ pub fn is_due(first: &str, slice: Slice) -> bool {
 
 /// The later-horizon gates the owner has approved (G04), each with the slice its code
 /// was built on: its rows are due from that slice, like a slice's own rows.
-/// Multi-currency: approved 25 December 2026, built on S41.
-pub const APPROVED_GATES: &[(&str, Slice)] = &[("multi-currency gate", Slice(41))];
+/// Multi-currency and unified: approved 25 December 2026, built on S41.
+pub const APPROVED_GATES: &[(&str, Slice)] =
+    &[("multi-currency gate", Slice(41)), ("unified gate", Slice(41))];
 
 /// A slice id, `S00` to `S99`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

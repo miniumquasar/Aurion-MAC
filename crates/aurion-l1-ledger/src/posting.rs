@@ -113,6 +113,9 @@ pub enum DocumentType {
     /// (INV-X01): numbered in journal GJ, base currency only, accepted on AR and AP
     /// control accounts, built by L3 `unified_overlay` and reversed there.
     FxRealisation,
+    /// A group elimination (INV-X02): numbered in journal GJ of a group book, refused in
+    /// every other book (`StatutoryBookTarget`), built by L3 `unified_overlay`.
+    Elimination,
 }
 
 impl DocumentType {
@@ -133,6 +136,7 @@ impl DocumentType {
             DocumentType::TaxRelease => "tax_release",
             DocumentType::OpeningBalance => "opening_balance",
             DocumentType::FxRealisation => "fx_realisation",
+            DocumentType::Elimination => "elimination",
         }
     }
 }
@@ -648,6 +652,7 @@ impl DocumentType {
             DocumentType::TaxRelease,
             DocumentType::OpeningBalance,
             DocumentType::FxRealisation,
+            DocumentType::Elimination,
         ]
         .into_iter()
         .find(|document_type| document_type.as_str() == text)
@@ -660,7 +665,10 @@ impl DocumentType {
     /// of its bank account, which `journal_for` finds.
     fn journal_code(self) -> Option<&'static str> {
         match self {
-            DocumentType::ManualJournal | DocumentType::TaxRelease | DocumentType::FxRealisation => {
+            DocumentType::ManualJournal
+            | DocumentType::TaxRelease
+            | DocumentType::FxRealisation
+            | DocumentType::Elimination => {
                 Some(GENERAL_JOURNAL)
             }
             DocumentType::SalesInvoice | DocumentType::SalesCreditNote => Some(SALES_JOURNAL),
@@ -1286,6 +1294,7 @@ pub(crate) fn validate_in(
     }
     check_accounts(connection, &intent)?;
     fx::check_fx(connection, &intent)?;
+    control::check_book_target(connection, &intent)?;
     crate::period::check_posting(connection, &intent, current_date)?;
     let journal = journal_for(connection, &intent)?;
     let journal_id: i64 = connection
@@ -1335,6 +1344,7 @@ pub(crate) fn commit_in(
     check_accounts(unit.connection, &intent.intent)?;
     check_postings(&intent.intent)?;
     fx::check_fx(unit.connection, &intent.intent)?;
+    control::check_book_target(unit.connection, &intent.intent)?;
     control::check_control_accounts(unit.connection, &intent.intent)?;
     check_provenance(provenance)?;
     crate::period::reopen_prepared_in(unit, &intent.intent, actor, utc)?;

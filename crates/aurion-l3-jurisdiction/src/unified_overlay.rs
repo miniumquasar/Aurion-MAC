@@ -4,13 +4,17 @@
 //!
 //! The multi-currency gate (INV-X01): `fx_realisation` builds the realised exchange
 //! difference of a settlement between two documents in the same foreign currency.
+//!
+//! The unified gate (INV-X02): `build_elimination` builds a group elimination for the
+//! group book of a group workspace, a vault of its own that reads authorised snapshots
+//! of the entity vaults. It never targets an entity's statutory book.
 
 use aurion_l1_ledger::chart::AccountId;
 use aurion_l1_ledger::posting::{
     DocumentDates, DocumentIntent, DocumentType, DocumentView, IntentHeader, IntentLine,
     PostingLine,
 };
-use aurion_l1_ledger::{Date, LedgerError};
+use aurion_l1_ledger::{Date, LedgerError, LedgerRead, chart, group};
 use serde::{Deserialize, Serialize};
 
 /// The later-horizon switches of a vault, read by the L4 handler from its settings.
@@ -18,6 +22,8 @@ use serde::{Deserialize, Serialize};
 pub struct OverlaySwitches {
     /// Multi-currency is on (owner and accounting lead approval, G04).
     pub multi_currency: bool,
+    /// Group workspaces are on (G04).
+    pub unified: bool,
 }
 
 /// Why an overlay builds nothing.
@@ -152,4 +158,58 @@ pub fn fx_realisation(
         tax_components: Vec::new(),
         fx: None,
     })
+}
+
+/// `l3.unified_overlay.build_elimination`: the Elimination intent of a group book on
+/// `date`, with `postings` (balanced, in the group book's accounts). Builds nothing
+/// for any other book; posts nothing.
+///
+/// Errors: `OverlayOff` when the unified gate is off; `StatutoryBookTarget` when the
+/// connection's book is not a group book; `Unbalanced` for postings that do not sum to
+/// zero; `ShapeInvalid` for none.
+pub fn build_elimination(
+    switches: OverlaySwitches,
+    ledger: &(impl LedgerRead + ?Sized),
+    date: Date,
+    narrative: &str,
+    postings: Vec<PostingLine>,
+) -> Result<DocumentIntent, OverlayError> {
+    if !switches.unified {
+        return Err(OverlayError::OverlayOff);
+    }
+    let book = chart::book(ledger)?;
+    if !group::is_group_book(ledger, book.book_id)? {
+        return Err(LedgerError::StatutoryBookTarget.into());
+    }
+    if postings.is_empty() {
+        return Err(LedgerError::ShapeInvalid.into());
+    }
+    if postings.iter().map(|posting| i128::from(posting.amount_minor)).sum::<i128>() != 0 {
+        return Err(LedgerError::Unbalanced.into());
+    }
+    let lines = postings
+        .iter()
+        .map(|posting| IntentLine {
+            account_id: posting.account_id,
+            amount_minor: posting.amount_minor,
+            narrative: None,
+            tracking: Vec::new(),
+        })
+        .collect();
+    Ok(DocumentIntent::new(
+        IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
+            document_type: DocumentType::Elimination,
+            book_id: book.book_id,
+            dates: DocumentDates::on(date),
+            adjustment: false,
+            reversal: false,
+            reverses_document_id: None,
+            narrative: narrative.to_owned(),
+        },
+        lines,
+        postings,
+    ))
 }

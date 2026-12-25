@@ -207,6 +207,7 @@ const MESSAGES: Record<string, string> = {
   ScaleTooLarge: "An exchange rate has at most ten decimal places.",
   OverlayOff: "Multi-currency is off for this vault.",
   NothingToPost: "The two rates agree: there is no exchange difference to post.",
+  StatutoryBookTarget: "An elimination belongs in a group book, never in an entity's own books.",
   ReasonRequired: "Write a reason.",
   SetChanged: "What you were shown has changed. Read it again, then retry.",
   ExceedsReserves: "No draft: the dividend exceeds the reserves at its date (by the amount in brackets).",

@@ -115,6 +115,8 @@ pub enum LedgerError {
     RateNotPositive,
     /// A rate has more decimal places than a rate may carry.
     ScaleTooLarge,
+    /// An Elimination document names a book that is not a group book (INV-X02).
+    StatutoryBookTarget,
     /// An error of `l1.money` passed through.
     Money(MoneyError),
 }
@@ -170,6 +172,7 @@ impl LedgerError {
             LedgerError::NoRate => "NoRate",
             LedgerError::RateNotPositive => "RateNotPositive",
             LedgerError::ScaleTooLarge => "ScaleTooLarge",
+            LedgerError::StatutoryBookTarget => "StatutoryBookTarget",
             LedgerError::Money(error) => error.code(),
         }
     }

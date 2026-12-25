@@ -63,3 +63,14 @@ pub(super) fn check_control_accounts(
     }
     Ok(())
 }
+
+/// An Elimination is written only into a group book (INV-X02); nothing of a group
+/// reaches an entity's statutory book.
+pub(super) fn check_book_target(connection: &Connection, intent: &DocumentIntent) -> Result<(), LedgerError> {
+    if intent.header.document_type == DocumentType::Elimination
+        && !crate::group::is_group_in(connection, intent.header.book_id)?
+    {
+        return Err(LedgerError::StatutoryBookTarget);
+    }
+    Ok(())
+}

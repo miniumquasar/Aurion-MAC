@@ -26,6 +26,8 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
   const [date, setDate] = useState(today);
   const [bankId, setBankId] = useState("");
   const [amount, setAmount] = useState("");
+  // The receipt currency; empty for the book's base currency.
+  const [currency, setCurrency] = useState("");
   const [postKey, setPostKey] = useState(() => crypto.randomUUID());
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [contacts, setContacts] = useState<ContactRecord[]>([]);
@@ -103,6 +105,7 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
             date,
             price_mode: "exclusive",
             narrative: "",
+            currency: currency === "" ? undefined : currency,
             lines: [{ account_id: counter.account_id, description: "", amount, tracking: [] }],
           },
         },
@@ -146,7 +149,7 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
         const reply = await send(
           {
             command: "allocate",
-            args: { from: source, to: item.document_id, amount: amounts[item.document_id], date: allocDate, idempotency_key: keyOfRow },
+            args: { from: source, to: item.document_id, amount: amounts[item.document_id], date: allocDate, idempotency_key: keyOfRow, currency: item.currency },
           },
           "allocation_receipt",
         );
@@ -275,6 +278,10 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
             </select>
           </label>
           <label>
+            Currency
+            <input value={currency} onChange={(event) => setCurrency(event.target.value)} placeholder="Base currency" maxLength={3} autoComplete="off" />
+          </label>
+          <label>
             Amount
             <input className="amount" value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" autoComplete="off" required />
           </label>
@@ -297,7 +304,7 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
               <option value="">Choose a receipt or payment</option>
               {sources.map((item) => (
                 <option key={item.document_id} value={item.document_id}>
-                  {nameOf(item)} ({item.open} open)
+                  {nameOf(item)} ({item.open} {item.currency} open)
                 </option>
               ))}
               {current !== undefined && !sources.some((item) => item.document_id === source) && (
@@ -335,7 +342,7 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
                   <th scope="row">{nameOf(item)}</th>
                   <td>{item.date}</td>
                   <td>{item.due_date ?? ""}</td>
-                  <td className="amount">{item.open}</td>
+                  <td className="amount">{item.open} {item.currency}</td>
                   <td>
                     <input
                       className="amount"

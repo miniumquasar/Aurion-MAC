@@ -40,4 +40,8 @@ original: string,
 /**
  * What is still open.
  */
-open: string, };
+open: string, 
+/**
+ * The currency of `original` and `open`: the document's currency.
+ */
+currency: string, };

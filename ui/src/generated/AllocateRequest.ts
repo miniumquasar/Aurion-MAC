@@ -23,4 +23,8 @@ date: string,
 /**
  * The key the UI made for this call.
  */
-idempotency_key: string, };
+idempotency_key: string, 
+/**
+ * The currency of both documents; absent for the book's base currency.
+ */
+currency?: string, };

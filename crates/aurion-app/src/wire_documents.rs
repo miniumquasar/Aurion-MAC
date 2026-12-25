@@ -35,6 +35,14 @@ fn failure() -> CommandFailure {
     CommandFailure::shape_invalid()
 }
 
+/// A document's currency as the UI sent it, upper case; the base currency when absent or empty.
+fn currency_or_base(currency: Option<&str>) -> String {
+    match currency.map(str::trim).filter(|text| !text.is_empty()) {
+        Some(text) => text.to_ascii_uppercase(),
+        None => DEVELOPMENT_CURRENCY.to_owned(),
+    }
+}
+
 fn parse<T: std::str::FromStr>(text: &str) -> Result<T, CommandFailure> {
     text.parse().map_err(|_| failure())
 }
@@ -483,6 +491,10 @@ pub struct SaveDocumentDraftRequest {
     pub supplier_reference: Option<String>,
     /// The lines.
     pub lines: Vec<DraftLineRequest>,
+    /// The document currency (ISO 4217); absent for the book's base currency.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub currency: Option<String>,
 }
 
 impl SaveDocumentDraftRequest {
@@ -518,7 +530,7 @@ impl SaveDocumentDraftRequest {
                     description: line.description.clone(),
                     amount: MoneyText {
                         text: line.amount.clone(),
-                        currency: DEVELOPMENT_CURRENCY.to_owned(),
+                        currency: currency_or_base(self.currency.as_deref()),
                     },
                     tax_code_id: line
                         .tax_code_id
@@ -786,6 +798,8 @@ pub struct OpenItemRecord {
     pub original: String,
     /// What is still open.
     pub open: String,
+    /// The currency of `original` and `open`: the document's currency.
+    pub currency: String,
 }
 
 impl TryFrom<OpenItem> for OpenItemRecord {
@@ -801,6 +815,7 @@ impl TryFrom<OpenItem> for OpenItemRecord {
             date: item.date.to_string(),
             due_date: item.due_date.map(|date| date.to_string()),
             original: item.original.text,
+            currency: item.open.currency,
             open: item.open.text,
         })
     }
@@ -821,6 +836,10 @@ pub struct AllocateRequest {
     pub date: String,
     /// The key the UI made for this call.
     pub idempotency_key: String,
+    /// The currency of both documents; absent for the book's base currency.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub currency: Option<String>,
 }
 
 impl AllocateRequest {
@@ -834,7 +853,7 @@ impl AllocateRequest {
                 to: parse::<DocumentId>(&self.to)?,
                 amount: MoneyText {
                     text: self.amount,
-                    currency: DEVELOPMENT_CURRENCY.to_owned(),
+                    currency: currency_or_base(self.currency.as_deref()),
                 },
                 date: parse(&self.date)?,
             },

@@ -63,4 +63,8 @@ supplier_reference?: string,
 /**
  * The lines.
  */
-lines: Array<DraftLineRequest>, };
+lines: Array<DraftLineRequest>, 
+/**
+ * The document currency (ISO 4217); absent for the book's base currency.
+ */
+currency?: string, };

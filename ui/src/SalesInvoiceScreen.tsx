@@ -42,6 +42,8 @@ type Entry = {
   dueDate: string;
   priceMode: PriceMode;
   narrative: string;
+  // The document currency; empty for the book's base currency.
+  currency: string;
   lines: LineForm[];
   // The key of this entry form: made once, reused when the same form is
   // posted again, replaced when the next invoice starts.
@@ -74,6 +76,7 @@ function emptyEntry(): Entry {
     dueDate: "",
     priceMode: "exclusive",
     narrative: "",
+    currency: "",
     lines: [emptyLine()],
     idempotencyKey: crypto.randomUUID(),
   };
@@ -191,6 +194,7 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
             due_date: entry.dueDate === "" ? undefined : entry.dueDate,
             price_mode: entry.priceMode,
             narrative: entry.narrative,
+            currency: entry.currency === "" ? undefined : entry.currency,
             lines: entry.lines.map((line) => ({
               account_id: line.accountId,
               description: line.description,
@@ -389,6 +393,10 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
               <option value="exclusive">Tax exclusive (net)</option>
               <option value="inclusive">Tax inclusive (gross)</option>
             </select>
+          </label>
+          <label>
+            Currency
+            <input value={entry.currency} onChange={(event) => edit({ currency: event.target.value })} placeholder="Base currency" maxLength={3} autoComplete="off" />
           </label>
           <label className="wide">
             Narrative

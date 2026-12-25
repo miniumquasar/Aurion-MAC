@@ -37,6 +37,8 @@ type Entry = {
   dueDate: string;
   priceMode: PriceMode;
   narrative: string;
+  // The document currency; empty for the book's base currency.
+  currency: string;
   supplierReference: string;
   lines: LineForm[];
   // The key of this entry form: made once, reused when the same form is
@@ -69,6 +71,7 @@ function emptyEntry(): Entry {
     dueDate: "",
     priceMode: "exclusive",
     narrative: "",
+    currency: "",
     supplierReference: "",
     lines: [emptyLine()],
     idempotencyKey: crypto.randomUUID(),
@@ -181,6 +184,7 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
             due_date: entry.dueDate === "" ? undefined : entry.dueDate,
             price_mode: entry.priceMode,
             narrative: entry.narrative,
+            currency: entry.currency === "" ? undefined : entry.currency,
             supplier_reference: entry.supplierReference.trim() === "" ? undefined : entry.supplierReference,
             lines: entry.lines.map((line) => ({
               account_id: line.accountId,
@@ -385,6 +389,10 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
           <label>
             Supplier's reference
             <input value={entry.supplierReference} onChange={(event) => edit({ supplierReference: event.target.value })} autoComplete="off" />
+          </label>
+          <label>
+            Currency
+            <input value={entry.currency} onChange={(event) => edit({ currency: event.target.value })} placeholder="Base currency" maxLength={3} autoComplete="off" />
           </label>
           <label className="wide">
             Narrative

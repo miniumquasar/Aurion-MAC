@@ -32,6 +32,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListContacts
         | C::ListTaxCodes
         | C::ListFxRates
+        | C::ViewSetupAnswers
         | C::PreviewDocument
         | C::ListOpenItems
         | C::AgedList
@@ -163,6 +164,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::SaveContact
         | C::SaveTaxCode
         | C::RecordFxRate
+        | C::PostFxRealisation
         | C::SaveTracking
         | C::ImportOpeningBalances
         | C::AttachFile

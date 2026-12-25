@@ -191,6 +191,8 @@ pub enum CommandArgs {
     ListTaxCodes(ListTaxCodesRequest),
     RecordFxRate(crate::wire_fx::RecordFxRateRequest),
     ListFxRates(NoArgsRequest),
+    PostFxRealisation(crate::wire_fx::PostFxRealisationRequest),
+    ViewSetupAnswers(NoArgsRequest),
     /// Saves a sales-invoice draft.
     SaveDocumentDraft(SaveDocumentDraftRequest),
     /// Previews the tax and totals of a draft.
@@ -597,6 +599,8 @@ pub enum CommandResult {
     /// The answer of `list_tax_codes`, in id order.
     TaxCodeList(Vec<TaxCodeRecord>),
     FxRateList(Vec<crate::wire_fx::FxRateRecord>),
+    /// The answer of `view_setup_answers`.
+    SetupAnswers(aurion_l4_practice::permissions::SetupAnswers),
     /// The answer of `preview_document`.
     DocumentPreview(PreviewRecord),
     /// The answer of `list_open_items`, in journal and number order.
@@ -1939,6 +1943,8 @@ impl CommandArgs {
             CommandArgs::ListTaxCodes(_) => CommandName::ListTaxCodes,
             CommandArgs::RecordFxRate(_) => CommandName::RecordFxRate,
             CommandArgs::ListFxRates(_) => CommandName::ListFxRates,
+            CommandArgs::PostFxRealisation(_) => CommandName::PostFxRealisation,
+            CommandArgs::ViewSetupAnswers(_) => CommandName::ViewSetupAnswers,
             CommandArgs::SaveDocumentDraft(_) => CommandName::SaveDocumentDraft,
             CommandArgs::PreviewDocument(_) => CommandName::PreviewDocument,
             CommandArgs::PostDocument(_) => CommandName::PostDocument,
@@ -2183,6 +2189,8 @@ impl CommandArgs {
             CommandArgs::ListTaxCodes(request) => payload(&request.into_args())?,
             CommandArgs::RecordFxRate(request) => payload(&request.into_args()?)?,
             CommandArgs::ListFxRates(_) => payload(&aurion_l4_practice::commands::args::ListFxRatesArgs {})?,
+            CommandArgs::PostFxRealisation(request) => payload(&request.into_args()?)?,
+            CommandArgs::ViewSetupAnswers(_) => payload(&aurion_l4_practice::commands::args::ViewSetupAnswersArgs {})?,
             CommandArgs::SaveDocumentDraft(request) => payload(&request.into_args()?)?,
             CommandArgs::PreviewDocument(request) => payload(&request.into_args()?)?,
             CommandArgs::PostDocument(request) => payload(&request.into_args()?)?,
@@ -2457,6 +2465,7 @@ impl CommandResult {
                     .map(TaxCodeRecord::try_from)
                     .collect::<Result<Vec<_>, _>>()?,
             ),
+            CommandName::ViewSetupAnswers => CommandResult::SetupAnswers(read(outcome)?),
             CommandName::ListFxRates => CommandResult::FxRateList(
                 read::<Vec<aurion_l1_ledger::fx::FxRate>>(outcome)?
                     .into_iter()
@@ -2469,7 +2478,7 @@ impl CommandResult {
             CommandName::PreviewDocument => {
                 CommandResult::DocumentPreview(read::<DocumentPreview>(outcome)?.try_into()?)
             }
-            CommandName::PostDocument | CommandName::ReverseDocument => {
+            CommandName::PostDocument | CommandName::ReverseDocument | CommandName::PostFxRealisation => {
                 CommandResult::CommitReceipt(read::<CommitReceipt>(outcome)?.try_into()?)
             }
             CommandName::ListOpenItems => CommandResult::OpenItemList(

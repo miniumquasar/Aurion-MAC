@@ -2,7 +2,8 @@
 
 use aurion_l1_ledger::Date;
 use aurion_l1_ledger::fx::{FxRate, FxRateInput};
-use aurion_l4_practice::commands::args::RecordFxRateArgs;
+use aurion_l1_ledger::posting::IdempotencyKey;
+use aurion_l4_practice::commands::args::{PostFxRealisationArgs, RecordFxRateArgs};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -70,6 +71,33 @@ impl TryFrom<FxRate> for FxRateRecord {
             purpose: by_name(&rate.purpose)?,
             rate: rate.rate,
             publisher: rate.publisher,
+        })
+    }
+}
+
+/// The arguments of `post_fx_realisation`: ids as text, as the screens hold them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct PostFxRealisationRequest {
+    /// The invoice or bill.
+    pub settled: String,
+    /// The receipt or payment allocated to it.
+    pub paying: String,
+    /// The account for exchange gains and losses.
+    pub difference_account: String,
+    /// The key the UI made for this action.
+    pub idempotency_key: String,
+}
+
+impl PostFxRealisationRequest {
+    /// The L4 argument struct.
+    pub fn into_args(self) -> Result<PostFxRealisationArgs, CommandFailure> {
+        Ok(PostFxRealisationArgs {
+            settled: parse(&self.settled)?,
+            paying: parse(&self.paying)?,
+            difference_account: parse(&self.difference_account)?,
+            idempotency_key: IdempotencyKey::new(self.idempotency_key).map_err(|_| CommandFailure::shape_invalid())?,
         })
     }
 }

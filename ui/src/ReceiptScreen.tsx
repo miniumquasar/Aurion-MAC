@@ -11,7 +11,7 @@ import type { Notice } from "./Notices";
 
 type Kind = "customer_receipt" | "supplier_payment";
 
-type Made = { allocationId: string; label: string };
+type Made = { allocationId: string; label: string; settled: string; paying: string };
 
 // The Receipt and payment screen. A receipt (or a supplier payment) is posted
 // to a bank account; the grid below it then lists the open invoices (or bills)
@@ -38,6 +38,7 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
   const [made, setMade] = useState<Made[]>([]);
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [busy, setBusy] = useState(false);
+  const [differenceId, setDifferenceId] = useState("");
   const inFlight = useRef(false);
   const allocationKeys = useRef<Record<string, string>>({});
 
@@ -158,7 +159,7 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
           await reload(side);
           return;
         }
-        setMade((current) => [...current, { allocationId: reply.value.allocation_id, label: `${nameOf(item)} for ${amounts[item.document_id]}` }]);
+        setMade((current) => [...current, { allocationId: reply.value.allocation_id, label: `${nameOf(item)} for ${amounts[item.document_id]}`, settled: item.document_id, paying: source }]);
         setAmounts((current) => ({ ...current, [item.document_id]: "" }));
         delete allocationKeys.current[`${source}:${item.document_id}`];
         setNotice({ kind: "done", text: `Allocation ${reply.value.allocation_id} made to ${nameOf(item)}.` });
@@ -176,6 +177,30 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
         setMade((current) => current.filter((row) => row.allocationId !== entry.allocationId));
         setNotice({ kind: "done", text: `Allocation ${entry.allocationId} is cancelled by allocation ${reply.value.allocation_id}.` });
         await reload(side);
+      } else {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+      }
+    });
+
+  // The realised exchange difference of a foreign-currency settlement, posted by the person.
+  const realise = (entry: Made) =>
+    guarded(async () => {
+      if (differenceId === "") {
+        setNotice({ kind: "refused", code: "NotFound", detail: "Choose the exchange difference account first." });
+        return;
+      }
+      const reply = await send(
+        {
+          command: "post_fx_realisation",
+          args: { settled: entry.settled, paying: entry.paying, difference_account: differenceId, idempotency_key: crypto.randomUUID() },
+        },
+        "commit_receipt",
+      );
+      if (reply.ok) {
+        setNotice({ kind: "done", text: `Posted exchange difference ${reply.value.journal_code}-${reply.value.number}.` });
+        await reload(side);
+      } else if (reply.code === "NoRate") {
+        setNotice({ kind: "refused", code: reply.code, detail: "Both documents are in the base currency: there is no exchange difference." });
       } else {
         setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
       }
@@ -374,12 +399,28 @@ export function ReceiptScreen({ active, titleId }: ScreenProps) {
             <h2>
               Allocations made <span className="count">{made.length}</span>
             </h2>
+            <label>
+              Exchange difference account
+              <select id="receipt-fx-account" value={differenceId} onChange={(event) => setDifferenceId(event.target.value)}>
+                <option value="">Choose an account</option>
+                {accounts
+                  .filter((account) => account.active)
+                  .map((account) => (
+                    <option key={account.account_id} value={account.account_id}>
+                      {account.code} {account.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
             <ul aria-label="Allocations made">
               {made.map((entry) => (
                 <li key={entry.allocationId}>
                   Allocation {entry.allocationId}: {entry.label}{" "}
                   <button type="button" disabled={busy} onClick={() => void unallocate(entry)}>
                     Un-allocate {entry.allocationId}
+                  </button>{" "}
+                  <button type="button" disabled={busy} onClick={() => void realise(entry)}>
+                    Post exchange difference
                   </button>
                 </li>
               ))}

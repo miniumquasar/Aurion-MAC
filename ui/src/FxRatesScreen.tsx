@@ -4,6 +4,7 @@ import type { FormEvent } from "react";
 import type { ScreenProps } from "./App";
 import { send } from "./channel";
 import type { FxRateRecord } from "./generated/FxRateRecord";
+import type { SetupAnswers } from "./generated/SetupAnswers";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
@@ -19,6 +20,7 @@ export function FxRatesScreen({ active, titleId }: ScreenProps) {
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [busy, setBusy] = useState(false);
+  const [answers, setAnswers] = useState<SetupAnswers | null>(null);
   const inFlight = useRef(false);
 
   const reload = useCallback(async () => {
@@ -28,7 +30,33 @@ export function FxRatesScreen({ active, titleId }: ScreenProps) {
     } else {
       setNotice({ kind: "refused", code: reply.code });
     }
+    const switches = await send({ command: "view_setup_answers", args: {} }, "setup_answers");
+    if (switches.ok) {
+      setAnswers(switches.value);
+    }
   }, []);
+
+  // The Owner turns multi-currency on or off; the multi-country answer is saved unchanged.
+  const toggle = async () => {
+    if (answers === null || inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    setBusy(true);
+    const next = { ...answers, multi_currency: !answers.multi_currency };
+    const reply = await send(
+      { command: "save_vault_setting", args: { change: { kind: "setup_answers", answers: next } } },
+      "master_data_receipt",
+    );
+    if (reply.ok) {
+      setNotice({ kind: "done", text: `Multi-currency is now ${next.multi_currency ? "on" : "off"}.` });
+      await reload();
+    } else {
+      setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+    }
+    inFlight.current = false;
+    setBusy(false);
+  };
 
   useEffect(() => {
     if (active) {
@@ -72,6 +100,15 @@ export function FxRatesScreen({ active, titleId }: ScreenProps) {
         foreign currency is translated at the newest book rate dated on or before it. A rate is never changed:
         record a new one instead.
       </p>
+      {answers === null ? null : (
+        <p className="summary">
+          Multi-currency is {answers.multi_currency ? "on" : "off"} for this vault.
+          {answers.multi_currency ? "" : " Exchange differences cannot be posted until it is on."}{" "}
+          <button type="button" id="fx-multi-currency-toggle" disabled={busy} onClick={() => void toggle()}>
+            {answers.multi_currency ? "Turn multi-currency off" : "Turn multi-currency on"}
+          </button>
+        </p>
+      )}
       <Notices notice={notice} />
 
       <div className="workbench">

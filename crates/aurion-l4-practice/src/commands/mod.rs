@@ -31,6 +31,7 @@ mod egress;
 mod handlers;
 mod handlers_s08;
 mod handlers_s09;
+mod handlers_fx;
 mod handlers_s12;
 mod handlers_s13;
 mod handlers_s14;
@@ -102,6 +103,10 @@ pub enum CommandName {
     RecordFxRate,
     /// `list_fx_rates`: the recorded exchange rates.
     ListFxRates,
+    /// `post_fx_realisation`: posts the realised exchange difference of a settlement.
+    PostFxRealisation,
+    /// `view_setup_answers`: the vault's setup answers as they stand.
+    ViewSetupAnswers,
     /// Saves a document draft (`l2.documents.save_draft`; S04).
     SaveDocumentDraft,
     /// Previews the tax and totals of a draft; writes nothing (S04).
@@ -496,6 +501,8 @@ impl CommandName {
         CommandName::ListTaxCodes,
         CommandName::RecordFxRate,
         CommandName::ListFxRates,
+        CommandName::PostFxRealisation,
+        CommandName::ViewSetupAnswers,
         CommandName::SaveDocumentDraft,
         CommandName::PreviewDocument,
         CommandName::PostDocument,
@@ -707,6 +714,8 @@ impl CommandName {
             CommandName::ListTaxCodes => "list_tax_codes",
             CommandName::RecordFxRate => "record_fx_rate",
             CommandName::ListFxRates => "list_fx_rates",
+            CommandName::PostFxRealisation => "post_fx_realisation",
+            CommandName::ViewSetupAnswers => "view_setup_answers",
             CommandName::SaveDocumentDraft => "save_document_draft",
             CommandName::PreviewDocument => "preview_document",
             CommandName::PostDocument => "post_document",
@@ -902,6 +911,7 @@ impl CommandName {
             }
             CommandName::DrillDown
             | CommandName::Allocate
+            | CommandName::PostFxRealisation
             | CommandName::ConfirmMatch
             | CommandName::AttachFile
             | CommandName::ListAttachments
@@ -931,6 +941,7 @@ impl CommandName {
             | CommandName::ListTaxCodes
             | CommandName::RecordFxRate
             | CommandName::ListFxRates
+            | CommandName::ViewSetupAnswers
             | CommandName::SaveDocumentDraft
             | CommandName::PreviewDocument
             | CommandName::PostDocument

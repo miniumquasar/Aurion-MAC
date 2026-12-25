@@ -18,8 +18,11 @@ use aurion_l2_subledger::open_items::{
     self, AllocationInput, OpenItemQuery, OpenItemSide, ar_control, list_open_items,
 };
 use aurion_l1_ledger::books;
-use aurion_l3_jurisdiction::unified_overlay::{self, OverlaySwitches, PolicySet, SettlementFacts};
+use aurion_l3_jurisdiction::unified_overlay::{self, OverlaySwitches, PolicySet};
 use aurion_money::MoneyText;
+use aurion_l4_practice::commands::CommandName;
+use aurion_l4_practice::commands::args::PostFxRealisationArgs;
+use serde_json::json;
 
 use crate::harness::{Binding, Slice};
 use crate::ledger_checks::{Bench, current, date, key};
@@ -118,37 +121,33 @@ fn run(mut fx: Fx, rate_b: &str, received: i64, difference: i64) -> Result<(), S
     .map_err(|error| format!("the open items: {error}"))?;
     ensure!(open.is_empty(), "USD items stay open after a full allocation: {open:?}");
 
-    // The realised difference, off and then on.
-    let facts = SettlementFacts {
-        settled: invoice_view,
-        paying: receipt_view,
-        control_account: ar,
+    // The realised difference through the command a person runs: refused while the
+    // vault's multi-currency answer is no, posted once the Owner turns it on.
+    let realise = PostFxRealisationArgs {
+        settled: invoice.document_id,
+        paying: receipt.document_id,
         difference_account: fx.difference,
-        allocated_minor: 100_000,
-        date: date("2030-03-20")?,
+        idempotency_key: key(&format!("realise-{rate_b}"))?,
     };
-    let off = unified_overlay::fx_realisation(OverlaySwitches::default(), &facts);
+    fx.bench.tick()?;
+    let off = fx.bench.fresh.dispatch::<_, CommitReceipt>(CommandName::PostFxRealisation, &realise);
     ensure!(
         off.as_ref().map_err(|error| error.code()) == Err("OverlayOff"),
-        "with multi-currency off the overlay gives {off:?}"
+        "with multi-currency off the command gives {off:?}"
     );
-    let intent = unified_overlay::fx_realisation(OverlaySwitches { multi_currency: true, ..OverlaySwitches::default() }, &facts)
-        .map_err(|error| format!("the realisation: {}", error.code()))?;
-    let utc = fx.bench.tick()?;
-    let (ledger, actor) = fx.bench.session()?.parts();
-    let validated = posting::validate(ledger, intent, current()?)
-        .map_err(|error| format!("validating the realisation: {error}"))?;
-    let realised = posting::commit(
-        ledger,
-        CommitRequest {
-            intent: validated,
-            provenance: ProvenanceFacts::authored(actor, utc),
-        },
-        actor,
-        &key(&format!("realise-{rate_b}"))?,
-        utc,
-    )
-    .map_err(|error| format!("committing the realisation: {error}"))?;
+    fx.bench.tick()?;
+    let answers = json!({"change": {"kind": "setup_answers",
+                                    "answers": {"multi_country": false, "multi_currency": true}}});
+    fx.bench
+        .fresh
+        .dispatch::<_, serde_json::Value>(CommandName::SaveVaultSetting, &answers)
+        .map_err(|error| format!("turning multi-currency on: {}", error.code()))?;
+    fx.bench.tick()?;
+    let realised: CommitReceipt = fx
+        .bench
+        .fresh
+        .dispatch(CommandName::PostFxRealisation, &realise)
+        .map_err(|error| format!("posting the realisation: {}", error.code()))?;
     let view = fx.bench.document(realised.document_id)?;
     ensure!(view.journal_code == "GJ", "the realisation is numbered in {}", view.journal_code);
     ensure!(

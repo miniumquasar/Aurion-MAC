@@ -179,6 +179,30 @@ pub(crate) fn raw(id: impl std::fmt::Display) -> Result<i64, LedgerError> {
         .map_err(|_| LedgerError::ShapeInvalid)
 }
 
+/// `l2.open_items.settlement`: what the live allocations from `paying` to `settled` add up
+/// to, in minor units of their currency, with the date of the latest; `None` when none is
+/// live. Writes nothing.
+pub fn settlement(
+    ledger: &(impl LedgerRead + ?Sized),
+    paying: DocumentId,
+    settled: DocumentId,
+) -> Result<Option<(i64, Date)>, DocumentError> {
+    let (paying, settled) = (raw(paying)?, raw(settled)?);
+    let rows = allocation_rows(ledger)?;
+    let live: Vec<_> = live_allocations(&rows, None)
+        .into_iter()
+        .filter(|row| row.from == paying && row.to == settled)
+        .collect();
+    let Some(date) = live.iter().map(|row| row.date).max() else {
+        return Ok(None);
+    };
+    let total = live
+        .iter()
+        .try_fold(0_i64, |sum, row| sum.checked_add(row.amount))
+        .ok_or(LedgerError::ShapeInvalid)?;
+    Ok(Some((total, date)))
+}
+
 /// An amount in minor units as display text at the currency's exponent.
 pub(crate) fn minor_text(minor: i64, currency: CurrencyCode) -> MoneyText {
     let exponent = usize::from(currency.exponent());

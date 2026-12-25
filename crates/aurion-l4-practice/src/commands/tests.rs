@@ -318,6 +318,8 @@ fn command_names_are_the_closed_list_of_s09() {
             "list_tax_codes",
             "record_fx_rate",
             "list_fx_rates",
+            "post_fx_realisation",
+            "view_setup_answers",
             "save_document_draft",
             "preview_document",
             "post_document",
@@ -527,6 +529,7 @@ fn no_command_edits_or_deletes_a_posted_document() {
                 PostedDocumentUse::Reverse
             ),
             (CommandName::DrillDown, PostedDocumentUse::Read),
+            (CommandName::PostFxRealisation, PostedDocumentUse::Read),
             (CommandName::ReverseDocument, PostedDocumentUse::Reverse),
             (CommandName::Allocate, PostedDocumentUse::Read),
             (CommandName::ConfirmMatch, PostedDocumentUse::Read),

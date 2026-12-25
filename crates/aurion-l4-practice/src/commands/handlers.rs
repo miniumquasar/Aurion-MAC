@@ -131,7 +131,7 @@ fn list_manual_journal_drafts(
 
 /// Whether any of `accounts` carries the restricted-equity flag, read through
 /// `l1.chart.list_accounts` (D-170).
-fn touches_restricted(
+pub(super) fn touches_restricted(
     session: &Session,
     accounts: &[aurion_l1_ledger::chart::AccountId],
 ) -> Result<bool, CommandError> {
@@ -846,5 +846,6 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     super::handlers_s09::register(commands)?;
     super::handlers_s12::register(commands)?;
     super::handlers_s13::register(commands)?;
+    super::handlers_fx::register(commands)?;
     super::handlers_s14::register(commands)
 }

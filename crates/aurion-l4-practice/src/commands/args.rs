@@ -182,6 +182,26 @@ pub struct RecordFxRateArgs {
 #[serde(deny_unknown_fields)]
 pub struct ListFxRatesArgs {}
 
+/// The arguments of `view_setup_answers`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ViewSetupAnswersArgs {}
+
+/// The arguments of `post_fx_realisation`: the invoice or bill and the receipt or payment
+/// allocated to it, and the account that takes the exchange difference.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PostFxRealisationArgs {
+    /// The invoice or bill.
+    pub settled: DocumentId,
+    /// The receipt or payment.
+    pub paying: DocumentId,
+    /// The account for exchange gains and losses.
+    pub difference_account: aurion_l1_ledger::chart::AccountId,
+    /// The key of this posting call.
+    pub idempotency_key: IdempotencyKey,
+}
+
 /// The arguments of `save_document_draft`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

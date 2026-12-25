@@ -4,7 +4,9 @@
 //! posts it. No arithmetic on money here.
 
 use aurion_l1_ledger::LedgerError;
-use aurion_l1_ledger::posting::{self, CommitReceipt, CommitRequest, DocumentId, DocumentView, ProvenanceFacts};
+use aurion_l1_ledger::posting::{
+    self, CommitReceipt, CommitRequest, DocumentFilter, DocumentId, DocumentType, DocumentView, ProvenanceFacts,
+};
 use aurion_l2_subledger::open_items;
 use aurion_l3_jurisdiction::unified_overlay::{self, OverlaySwitches, SettlementFacts};
 
@@ -64,6 +66,20 @@ fn post_fx_realisation(
     };
     if shared.iter().any(|account| *account != control_account) {
         return Err(CommandError::ShapeInvalid);
+    }
+    // One live realisation per pair: a second would count the difference twice.
+    let tag = unified_overlay::realisation_tag(&settled, &paying);
+    let filter = DocumentFilter {
+        book_id: session.book_id(),
+        document_type: Some(DocumentType::FxRealisation),
+        journal_code: None,
+        range: None,
+    };
+    if posting::list_documents(session.connection(), &filter)?
+        .iter()
+        .any(|view| view.reversed_by.is_none() && view.intent.header.narrative.ends_with(&tag))
+    {
+        return Err(CommandError::Other("AlreadyRealised".to_owned()));
     }
     let facts = SettlementFacts {
         settled,

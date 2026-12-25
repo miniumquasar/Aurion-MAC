@@ -161,6 +161,17 @@ fn run(mut fx: Fx, rate_b: &str, received: i64, difference: i64) -> Result<(), S
         "the realisation posts {:?}",
         shown(&view)
     );
+    // A second realisation of the same pair, under a new key, is refused.
+    fx.bench.tick()?;
+    let again = PostFxRealisationArgs {
+        idempotency_key: key(&format!("realise-again-{rate_b}"))?,
+        ..realise
+    };
+    let twice = fx.bench.fresh.dispatch::<_, CommitReceipt>(CommandName::PostFxRealisation, &again);
+    ensure!(
+        twice.as_ref().map_err(|error| error.code()) == Err("AlreadyRealised"),
+        "a second realisation gives {twice:?}"
+    );
 
     // Every document sums to zero in GBP (and in USD), 1100 is zero, and the books
     // balance with AR equal to its open items.

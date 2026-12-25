@@ -109,6 +109,16 @@ fn base_share(document: &DocumentView, control: AccountId, part: i64) -> Result<
 /// Errors: `OverlayOff` when multi-currency is off; `NoRate` when either document is
 /// in the base currency; `ShapeInvalid` for two currencies or a non-positive amount;
 /// `NothingToPost` when the two rates agree.
+/// The narrative tag naming the settled document and the one that pays it, by journal and
+/// number; L4 reads it to refuse a second live realisation of the same pair.
+#[must_use]
+pub fn realisation_tag(settled: &DocumentView, paying: &DocumentView) -> String {
+    let label = |view: &DocumentView| {
+        format!("{} {}{}", view.journal_code, view.number_prefix.as_deref().unwrap_or(""), view.number)
+    };
+    format!("{} settled by {}", label(settled), label(paying))
+}
+
 pub fn fx_realisation(
     switches: OverlaySwitches,
     facts: &SettlementFacts,
@@ -149,7 +159,7 @@ pub fn fx_realisation(
             adjustment: false,
             reversal: false,
             reverses_document_id: None,
-            narrative: format!("Realised exchange difference, {settled}"),
+            narrative: format!("Realised exchange difference, {settled}, {}", realisation_tag(&facts.settled, &facts.paying)),
         },
         lines: postings
             .iter()

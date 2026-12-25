@@ -32,7 +32,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListContacts
         | C::ListTaxCodes
         | C::ListFxRates
-        | C::ViewSetupAnswers
+        | C::LaterFeatures
         | C::GroupStatus
         | C::PreviewDocument
         | C::ListOpenItems

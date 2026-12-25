@@ -44,7 +44,7 @@ impl CommandName {
             | CommandName::ListTaxCodes
             | CommandName::RecordFxRate
             | CommandName::ListFxRates
-            | CommandName::ViewSetupAnswers
+            | CommandName::LaterFeatures
             | CommandName::DeclareGroupBook
             | CommandName::GroupStatus
             | CommandName::PostElimination

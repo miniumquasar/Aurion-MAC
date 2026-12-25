@@ -17,6 +17,7 @@ const blankLine = (): Line => ({ key: crypto.randomUUID(), account_id: "", debit
 // books refuse. The worksheet beside it reads the members' returns and posts nothing.
 export function GroupBookScreen({ active, titleId }: ScreenProps) {
   const [isGroup, setIsGroup] = useState<boolean | null>(null);
+  const [unified, setUnified] = useState(false);
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [date, setDate] = useState(today);
   const [narrative, setNarrative] = useState("");
@@ -32,6 +33,10 @@ export function GroupBookScreen({ active, titleId }: ScreenProps) {
       setIsGroup(status.value);
     } else {
       setNotice({ kind: "refused", code: status.code });
+    }
+    const features = await send({ command: "later_features", args: {} }, "later_features");
+    if (features.ok) {
+      setUnified(features.value.unified);
     }
     const chart = await send({ command: "list_accounts", args: {} }, "account_list");
     if (chart.ok) {
@@ -61,6 +66,21 @@ export function GroupBookScreen({ active, titleId }: ScreenProps) {
       const reply = await send({ command: "declare_group_book", args: {} }, "master_data_receipt");
       if (reply.ok) {
         setNotice({ kind: "done", text: "This vault's book is now a group book." });
+        await reload();
+      } else {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+      }
+    });
+
+  // The Owner turns the group workspace (the unified later feature) on or off.
+  const toggle = () =>
+    guarded(async () => {
+      const reply = await send(
+        { command: "save_vault_setting", args: { change: { kind: "later_feature", feature: "unified", enabled: !unified, port: null } } },
+        "master_data_receipt",
+      );
+      if (reply.ok) {
+        setNotice({ kind: "done", text: `The group workspace is now ${unified ? "off" : "on"}.` });
         await reload();
       } else {
         setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
@@ -98,6 +118,13 @@ export function GroupBookScreen({ active, titleId }: ScreenProps) {
           Group book
         </h1>
       </header>
+      <p className="summary">
+        The group workspace is {unified ? "on" : "off"} for this vault.
+        {unified ? "" : " Eliminations cannot be posted until it is on."}{" "}
+        <button type="button" id="group-unified-toggle" disabled={busy} onClick={() => void toggle()}>
+          {unified ? "Turn the group workspace off" : "Turn the group workspace on"}
+        </button>
+      </p>
       <Notices notice={notice} />
       {isGroup === null ? null : isGroup ? (
         <p className="summary">This vault's book is a group book. Eliminations are posted here, never in an entity's own books.</p>

@@ -28,6 +28,19 @@ pub const REGIMES: [&str; 8] = [
 pub const US_TAX_PREPARER: &str = "US_TAX_PREPARER";
 /// The one later feature of Horizons 1 to 4 that has a switch.
 pub const LOCAL_MODEL: &str = "local_model";
+/// The overlay features of the gates the owner approved (section 10): a switch with no port,
+/// off until the Owner turns it on.
+pub const OVERLAY_FEATURES: [&str; 2] = ["multi_currency", "unified"];
+
+/// The overlay switches of a vault as the screens read them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LaterFeatures {
+    /// Multi-currency is on.
+    pub multi_currency: bool,
+    /// The group workspace (unified gate) is on.
+    pub unified: bool,
+}
 
 /// The signed consent of a US tax-preparer vault: it names the recipient and the purpose.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -124,7 +137,9 @@ pub(super) fn later_feature_text(
     enabled: bool,
     port: Option<u16>,
 ) -> Result<(String, String), CommandError> {
-    if feature != LOCAL_MODEL || (enabled && port.is_none_or(|port| port == 0)) {
+    let overlay = OVERLAY_FEATURES.contains(&feature);
+    let local = feature == LOCAL_MODEL;
+    if !(local || overlay) || (overlay && port.is_some()) || (local && enabled && port.is_none_or(|port| port == 0)) {
         return Err(invalid());
     }
     let setting = LocalModelSetting { enabled, port };
@@ -154,6 +169,19 @@ pub fn egress_precondition(session: &Session) -> Result<Option<EgressPreconditio
     match vault_setting(session, "egress_precondition")? {
         None => Ok(None),
         Some(text) => serde_json::from_str(&text).map(Some).map_err(|_| invalid()),
+    }
+}
+
+/// Whether the overlay feature `feature` is on for the vault; off when none was saved.
+///
+/// # Errors
+/// As [`regime_set`].
+pub fn later_feature_on(session: &Session, feature: &str) -> Result<bool, CommandError> {
+    match vault_setting(session, &format!("later_feature.{feature}"))? {
+        None => Ok(false),
+        Some(text) => serde_json::from_str::<LocalModelSetting>(&text)
+            .map(|setting| setting.enabled)
+            .map_err(|_| invalid()),
     }
 }
 

@@ -107,8 +107,8 @@ pub enum CommandName {
     ListFxRates,
     /// `post_fx_realisation`: posts the realised exchange difference of a settlement.
     PostFxRealisation,
-    /// `view_setup_answers`: the vault's setup answers as they stand.
-    ViewSetupAnswers,
+    /// `later_features`: which overlay features are on for the vault.
+    LaterFeatures,
     /// `declare_group_book`: makes the vault's empty book a group book (INV-X02).
     DeclareGroupBook,
     /// `group_status`: whether the vault's book is a group book.
@@ -510,7 +510,7 @@ impl CommandName {
         CommandName::RecordFxRate,
         CommandName::ListFxRates,
         CommandName::PostFxRealisation,
-        CommandName::ViewSetupAnswers,
+        CommandName::LaterFeatures,
         CommandName::DeclareGroupBook,
         CommandName::GroupStatus,
         CommandName::PostElimination,
@@ -726,7 +726,7 @@ impl CommandName {
             CommandName::RecordFxRate => "record_fx_rate",
             CommandName::ListFxRates => "list_fx_rates",
             CommandName::PostFxRealisation => "post_fx_realisation",
-            CommandName::ViewSetupAnswers => "view_setup_answers",
+            CommandName::LaterFeatures => "later_features",
             CommandName::DeclareGroupBook => "declare_group_book",
             CommandName::GroupStatus => "group_status",
             CommandName::PostElimination => "post_elimination",

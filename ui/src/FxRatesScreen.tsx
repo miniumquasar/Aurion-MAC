@@ -4,7 +4,7 @@ import type { FormEvent } from "react";
 import type { ScreenProps } from "./App";
 import { send } from "./channel";
 import type { FxRateRecord } from "./generated/FxRateRecord";
-import type { SetupAnswers } from "./generated/SetupAnswers";
+import type { LaterFeatures } from "./generated/LaterFeatures";
 import { NO_NOTICE, Notices } from "./Notices";
 import type { Notice } from "./Notices";
 
@@ -20,7 +20,7 @@ export function FxRatesScreen({ active, titleId }: ScreenProps) {
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [busy, setBusy] = useState(false);
-  const [answers, setAnswers] = useState<SetupAnswers | null>(null);
+  const [answers, setAnswers] = useState<LaterFeatures | null>(null);
   const inFlight = useRef(false);
 
   const reload = useCallback(async () => {
@@ -30,22 +30,22 @@ export function FxRatesScreen({ active, titleId }: ScreenProps) {
     } else {
       setNotice({ kind: "refused", code: reply.code });
     }
-    const switches = await send({ command: "view_setup_answers", args: {} }, "setup_answers");
+    const switches = await send({ command: "later_features", args: {} }, "later_features");
     if (switches.ok) {
       setAnswers(switches.value);
     }
   }, []);
 
-  // The Owner turns multi-currency on or off; the multi-country answer is saved unchanged.
+  // The Owner turns the multi-currency later feature on or off.
   const toggle = async () => {
     if (answers === null || inFlight.current) {
       return;
     }
     inFlight.current = true;
     setBusy(true);
-    const next = { ...answers, multi_currency: !answers.multi_currency };
+    const next = { multi_currency: !answers.multi_currency };
     const reply = await send(
-      { command: "save_vault_setting", args: { change: { kind: "setup_answers", answers: next } } },
+      { command: "save_vault_setting", args: { change: { kind: "later_feature", feature: "multi_currency", enabled: next.multi_currency, port: null } } },
       "master_data_receipt",
     );
     if (reply.ok) {

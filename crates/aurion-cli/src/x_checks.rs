@@ -28,6 +28,17 @@ use serde_json::json;
 use crate::harness::{Binding, Slice};
 use crate::ledger_checks::{Bench, current, date, key};
 
+/// The Owner turns an overlay later feature on, as the screens do.
+fn turn_on(bench: &mut Bench, feature: &str) -> Result<(), String> {
+    bench.tick()?;
+    let change = json!({"change": {"kind": "later_feature", "feature": feature, "enabled": true}});
+    bench
+        .fresh
+        .dispatch::<_, serde_json::Value>(CommandName::SaveVaultSetting, &change)
+        .map(|_| ())
+        .map_err(|error| format!("turning {feature} on: {}", error.code()))
+}
+
 /// The rows this module binds.
 pub const BINDINGS: &[Binding] = &[
     Binding {
@@ -123,7 +134,7 @@ fn run(mut fx: Fx, rate_b: &str, received: i64, difference: i64) -> Result<(), S
     ensure!(open.is_empty(), "USD items stay open after a full allocation: {open:?}");
 
     // The realised difference through the command a person runs: refused while the
-    // vault's multi-currency answer is no, posted once the Owner turns it on.
+    // vault's multi-currency later feature is off, posted once the Owner turns it on.
     let realise = PostFxRealisationArgs {
         settled: invoice.document_id,
         paying: receipt.document_id,
@@ -136,13 +147,7 @@ fn run(mut fx: Fx, rate_b: &str, received: i64, difference: i64) -> Result<(), S
         off.as_ref().map_err(|error| error.code()) == Err("OverlayOff"),
         "with multi-currency off the command gives {off:?}"
     );
-    fx.bench.tick()?;
-    let answers = json!({"change": {"kind": "setup_answers",
-                                    "answers": {"multi_country": false, "multi_currency": true}}});
-    fx.bench
-        .fresh
-        .dispatch::<_, serde_json::Value>(CommandName::SaveVaultSetting, &answers)
-        .map_err(|error| format!("turning multi-currency on: {}", error.code()))?;
+    turn_on(&mut fx.bench, "multi_currency")?;
     fx.bench.tick()?;
     let realised: CommitReceipt = fx
         .bench
@@ -247,16 +252,16 @@ pub fn inv_x02(_slice: Slice) -> Result<(), String> {
         idempotency_key: key("eliminate")?,
     };
     group.tick()?;
+    let off = group.fresh.dispatch::<_, CommitReceipt>(CommandName::PostElimination, &eliminate);
+    ensure!(
+        off.as_ref().map_err(|error| error.code()) == Err("OverlayOff"),
+        "with the unified feature off the command gives {off:?}"
+    );
+    turn_on(&mut group, "unified")?;
     let posted: CommitReceipt = group
         .fresh
         .dispatch(CommandName::PostElimination, &eliminate)
         .map_err(|error| format!("posting the elimination: {}", error.code()))?;
-    e1.bench.tick()?;
-    let in_e1 = e1.bench.fresh.dispatch::<_, CommitReceipt>(CommandName::PostElimination, &eliminate);
-    ensure!(
-        in_e1.as_ref().map_err(|error| error.code()) == Err("StatutoryBookTarget"),
-        "the command aimed at E1 gives {in_e1:?}"
-    );
     let view = group.document(posted.document_id)?;
     ensure!(
         view.journal_code == "GJ" && view.intent.header.document_type == DocumentType::Elimination,

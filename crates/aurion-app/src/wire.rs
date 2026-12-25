@@ -192,7 +192,7 @@ pub enum CommandArgs {
     RecordFxRate(crate::wire_fx::RecordFxRateRequest),
     ListFxRates(NoArgsRequest),
     PostFxRealisation(crate::wire_fx::PostFxRealisationRequest),
-    ViewSetupAnswers(NoArgsRequest),
+    LaterFeatures(NoArgsRequest),
     DeclareGroupBook(NoArgsRequest),
     GroupStatus(NoArgsRequest),
     PostElimination(crate::wire_group::PostEliminationRequest),
@@ -602,8 +602,8 @@ pub enum CommandResult {
     /// The answer of `list_tax_codes`, in id order.
     TaxCodeList(Vec<TaxCodeRecord>),
     FxRateList(Vec<crate::wire_fx::FxRateRecord>),
-    /// The answer of `view_setup_answers`.
-    SetupAnswers(aurion_l4_practice::permissions::SetupAnswers),
+    /// The answer of `later_features`.
+    LaterFeatures(aurion_l4_practice::permissions::LaterFeatures),
     /// The answer of `group_status`: whether the vault's book is a group book.
     GroupStatus(bool),
     /// The answer of `preview_document`.
@@ -1949,7 +1949,7 @@ impl CommandArgs {
             CommandArgs::RecordFxRate(_) => CommandName::RecordFxRate,
             CommandArgs::ListFxRates(_) => CommandName::ListFxRates,
             CommandArgs::PostFxRealisation(_) => CommandName::PostFxRealisation,
-            CommandArgs::ViewSetupAnswers(_) => CommandName::ViewSetupAnswers,
+            CommandArgs::LaterFeatures(_) => CommandName::LaterFeatures,
             CommandArgs::DeclareGroupBook(_) => CommandName::DeclareGroupBook,
             CommandArgs::GroupStatus(_) => CommandName::GroupStatus,
             CommandArgs::PostElimination(_) => CommandName::PostElimination,
@@ -2198,7 +2198,7 @@ impl CommandArgs {
             CommandArgs::RecordFxRate(request) => payload(&request.into_args()?)?,
             CommandArgs::ListFxRates(_) => payload(&aurion_l4_practice::commands::args::ListFxRatesArgs {})?,
             CommandArgs::PostFxRealisation(request) => payload(&request.into_args()?)?,
-            CommandArgs::ViewSetupAnswers(_) => payload(&aurion_l4_practice::commands::args::ViewSetupAnswersArgs {})?,
+            CommandArgs::LaterFeatures(_) => payload(&aurion_l4_practice::commands::args::LaterFeaturesArgs {})?,
             CommandArgs::DeclareGroupBook(_) | CommandArgs::GroupStatus(_) => {
                 payload(&aurion_l4_practice::commands::args::GroupBookArgs {})?
             }
@@ -2477,7 +2477,7 @@ impl CommandResult {
                     .map(TaxCodeRecord::try_from)
                     .collect::<Result<Vec<_>, _>>()?,
             ),
-            CommandName::ViewSetupAnswers => CommandResult::SetupAnswers(read(outcome)?),
+            CommandName::LaterFeatures => CommandResult::LaterFeatures(read(outcome)?),
             CommandName::GroupStatus => CommandResult::GroupStatus(read(outcome)?),
             CommandName::ListFxRates => CommandResult::FxRateList(
                 read::<Vec<aurion_l1_ledger::fx::FxRate>>(outcome)?

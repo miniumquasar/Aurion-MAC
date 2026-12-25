@@ -182,10 +182,10 @@ pub struct RecordFxRateArgs {
 #[serde(deny_unknown_fields)]
 pub struct ListFxRatesArgs {}
 
-/// The arguments of `view_setup_answers`: none.
+/// The arguments of `later_features`: none.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ViewSetupAnswersArgs {}
+pub struct LaterFeaturesArgs {}
 
 /// The arguments of `declare_group_book` and `group_status`: none.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -30,7 +30,7 @@ pub use self::users::{
 };
 pub(crate) use self::vault::digest_of;
 pub use self::egress_settings::{
-    EgressPrecondition, LOCAL_MODEL, LocalModelSetting, REGIMES, US_TAX_PREPARER, UsConsent,
+    EgressPrecondition, LOCAL_MODEL, LaterFeatures, LocalModelSetting, later_feature_on, REGIMES, US_TAX_PREPARER, UsConsent,
     egress_precondition, local_model_setting, regime_set,
 };
 pub use self::vault::{SetupAnswers, VaultSettingChange, save_vault_setting, vault_setting};

@@ -1,6 +1,6 @@
 //! The handler of `post_fx_realisation` (INV-X01): the realised exchange difference of a
 //! foreign-currency invoice or bill and the receipt or payment allocated to it. The switch is
-//! the vault's own multi-currency setup answer; L3 builds the intent and the person's command
+//! the vault's multi-currency later feature; L3 builds the intent and the person's command
 //! posts it. No arithmetic on money here.
 
 use aurion_l1_ledger::LedgerError;
@@ -8,37 +8,32 @@ use aurion_l1_ledger::posting::{self, CommitReceipt, CommitRequest, DocumentId, 
 use aurion_l2_subledger::open_items;
 use aurion_l3_jurisdiction::unified_overlay::{self, OverlaySwitches, SettlementFacts};
 
-use super::args::{PostFxRealisationArgs, ViewSetupAnswersArgs};
+use super::args::{PostFxRealisationArgs, LaterFeaturesArgs};
 use super::handlers::{READERS, WRITERS, add, touches_restricted};
 use super::{Clock, CommandError, CommandName, Commands};
-use crate::permissions::{self, ActFacts, Session, SetupAnswers, vault_setting};
+use crate::permissions::{self, ActFacts, LaterFeatures, Session, later_feature_on};
 
-/// The later-horizon switches of the session's vault. Multi-currency follows its setup
-/// answer; the unified gate is on (approved G04), since a vault opts in by the Owner
-/// declaring its empty book a group book. Second books stay off until they have a screen.
+/// The later-horizon switches of the session's vault: each overlay feature the Owner turned
+/// on as a later feature (`VaultSettingChange::LaterFeature`, off by default). Second books
+/// stay off: their gate waits for a cited second policy set.
 pub(super) fn overlay_switches(session: &Session) -> Result<OverlaySwitches, CommandError> {
-    let answers = setup_answers(session)?;
     Ok(OverlaySwitches {
-        multi_currency: answers.multi_currency,
-        unified: true,
+        multi_currency: later_feature_on(session, "multi_currency")?,
+        unified: later_feature_on(session, "unified")?,
         multi_book: false,
     })
 }
 
-/// The newest setup answers of the vault; both no when none is stored.
-fn setup_answers(session: &Session) -> Result<SetupAnswers, CommandError> {
-    match vault_setting(session, "setup_answers")? {
-        Some(text) => serde_json::from_str(&text).map_err(|_| CommandError::ShapeInvalid),
-        None => Ok(SetupAnswers { multi_country: false, multi_currency: false }),
-    }
-}
-
-fn view_setup_answers(
+fn later_features(
     session: &mut Session,
-    _arguments: ViewSetupAnswersArgs,
+    _arguments: LaterFeaturesArgs,
     _clock: &dyn Clock,
-) -> Result<SetupAnswers, CommandError> {
-    setup_answers(session)
+) -> Result<LaterFeatures, CommandError> {
+    let switches = overlay_switches(session)?;
+    Ok(LaterFeatures {
+        multi_currency: switches.multi_currency,
+        unified: switches.unified,
+    })
 }
 
 fn posted(session: &Session, document: DocumentId) -> Result<DocumentView, CommandError> {
@@ -102,5 +97,5 @@ fn post_fx_realisation(
 /// Registers the multi-currency posting handler.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add(commands, CommandName::PostFxRealisation, WRITERS, post_fx_realisation)?;
-    add(commands, CommandName::ViewSetupAnswers, READERS, view_setup_answers)
+    add(commands, CommandName::LaterFeatures, READERS, later_features)
 }

@@ -1602,14 +1602,14 @@ fn an_ended_trial_or_licence_leaves_the_books_read_only_and_a_licence_reopens_th
         env.call::<Value>(Some(&view.session_id), CommandName::SetLockDate, json!({"date": date}))
     };
 
-    // Unlicensed: a vault is writable for 30 days from its creation, then read-only; a new vault
+    // Unlicensed: a vault is writable for 60 days from its creation, then read-only; a new vault
     // starts its own trial (owner decision, 2026-12-13).
     let mut trial = env();
     with_app_data(&mut trial);
     let books = trial.create("Trial.aurion").session;
     lock_at(&mut trial, &books, "2029-06-30").expect("day 1 of the trial");
-    trial.clock.advance(29 * 86_400);
-    lock_at(&mut trial, &books, "2029-09-30").expect("day 30 of the trial");
+    trial.clock.advance(59 * 86_400);
+    lock_at(&mut trial, &books, "2029-09-30").expect("day 60 of the trial");
     trial.clock.advance(86_400);
     assert_eq!(error_code(lock_at(&mut trial, &books, "2029-12-31")), "LicenceTrialEnded");
     let _ = trial.trial_balance(&books);

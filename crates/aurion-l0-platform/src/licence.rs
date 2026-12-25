@@ -22,8 +22,8 @@ const SIGNATURE_LEN: usize = 64;
 
 /// The product number of AURION in a licence key.
 pub const PRODUCT_AURION: u8 = 1;
-/// Days after a term ends during which the books stay writable.
-pub const GRACE_DAYS: u16 = 14;
+/// Days after a term ends during which the books stay writable (owner decision, 2026-12-25).
+pub const GRACE_DAYS: u16 = 3;
 /// The longest holder name a key carries, in bytes.
 pub const HOLDER_MAX: usize = 64;
 
@@ -272,6 +272,43 @@ pub fn new_installation() -> Result<[u8; 5], crate::L0Error> {
     Ok(code)
 }
 
+/// The installation code of this computer, from the operating system's machine identifier
+/// (owner decision, 2026-12-25): the first five bytes of its SHA-256 behind a domain, so the
+/// identifier itself is never stored or shown. `None` when the system gives none.
+pub fn machine_installation() -> Option<[u8; 5]> {
+    machine_installation_of(&os_machine_id()?)
+}
+
+fn machine_installation_of(id: &str) -> Option<[u8; 5]> {
+    use sha2::Digest;
+    let id = id.trim();
+    if id.is_empty() {
+        return None;
+    }
+    let digest = sha2::Sha256::new().chain_update(b"AURION-INSTALLATION-1\0").chain_update(id.as_bytes()).finalize();
+    <[u8; 5]>::try_from(&digest[..5]).ok()
+}
+
+/// The machine identifier the operating system keeps: IOPlatformUUID on macOS, MachineGuid on
+/// Windows, /etc/machine-id elsewhere. Read locally; nothing is sent anywhere.
+fn os_machine_id() -> Option<String> {
+    let run = |program: &str, args: &[&str]| {
+        let output = std::process::Command::new(program).args(args).output().ok()?;
+        output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+    };
+    if cfg!(target_os = "macos") {
+        let text = run("/usr/sbin/ioreg", &["-rd1", "-c", "IOPlatformExpertDevice"])?;
+        let line = text.lines().find(|line| line.contains("\"IOPlatformUUID\""))?;
+        line.rsplit('"').nth(1).map(str::to_owned)
+    } else if cfg!(windows) {
+        let text = run("reg", &["query", r"HKLM\SOFTWARE\Microsoft\Cryptography", "/v", "MachineGuid"])?;
+        let line = text.lines().find(|line| line.contains("MachineGuid"))?;
+        line.split_whitespace().last().map(str::to_owned)
+    } else {
+        std::fs::read_to_string("/etc/machine-id").ok()
+    }
+}
+
 /// The installation code as shown to a person: eight symbols, `XXXX-XXXX`.
 pub fn installation_text(code: &[u8; 5]) -> String {
     let symbols: String = to_symbols(code).iter().map(|s| char::from(SYMBOLS[usize::from(*s)])).collect();
@@ -457,12 +494,17 @@ mod tests {
         bytes.extend_from_slice(&decode(&text).unwrap()[licence.payload(TEST_LICENCE_KEY).len()..]);
         assert_eq!(read(&encode(&bytes)), Err(LicenceRefusal::BadSignature));
 
+        // The machine code is a stable digest of the identifier, never the identifier itself.
+        let a = machine_installation_of("4C4C4544-0042-3510-8051-B4C04F395A31");
+        assert_eq!(a, machine_installation_of(" 4C4C4544-0042-3510-8051-B4C04F395A31\n"));
+        assert!(a.is_some() && a != machine_installation_of("another") && machine_installation_of(" ").is_none());
+
         let here = [1, 2, 3, 4, 5];
         let state = |day: &str, seen: Option<&str>| standing(std::slice::from_ref(&licence), &[], &here, day_of(day).unwrap(), seen.and_then(day_of)).state;
         assert_eq!(state("2026-12-31", None), LicenceState::NotStarted);
         assert_eq!(state("2027-06-30", None), LicenceState::Active);
-        assert_eq!(state("2028-01-14", None), LicenceState::Grace);
-        assert_eq!(state("2028-01-15", None), LicenceState::ReadOnly);
+        assert_eq!(state("2028-01-03", None), LicenceState::Grace);
+        assert_eq!(state("2028-01-04", None), LicenceState::ReadOnly);
         // A clock set back does not reopen the books.
         assert_eq!(state("2027-06-30", Some("2028-02-01")), LicenceState::ReadOnly);
         assert_eq!(standing(std::slice::from_ref(&licence), &[42], &here, start, None).state, LicenceState::Unlicensed);

@@ -6,7 +6,7 @@
 //! accounting role. A file that cannot be read is moved aside and a fresh one started.
 //!
 //! Without a licence in its term or grace, a vault is writable for `TRIAL_DAYS` from the day of
-//! its first audit row, `VAULT_CREATED` (owner decision, 2026-12-13); that row is in the hash
+//! its first audit row, `VAULT_CREATED` (owner decisions, 2026-12-13 and 2026-12-25); that row is in the hash
 //! chain, so its date is not edited quietly. When the trial, or a term and its grace, have
 //! passed, the books are read-only: reading, export, backup, restore and licence entry stay open.
 
@@ -65,8 +65,9 @@ pub struct EnterLicenceArgs {
 #[ts(export)]
 pub struct LicenceStatusArgs {}
 
-/// Days a vault is writable with no licence in its term or grace, counting its creation day.
-pub const TRIAL_DAYS: u16 = 30;
+/// Days a vault is writable with no licence in its term or grace, counting its creation day
+/// (owner decision, 2026-12-25).
+pub const TRIAL_DAYS: u16 = 60;
 
 fn refused(code: &str, detail: &str) -> CommandError {
     CommandError::Vault { code: code.to_owned(), detail: detail.to_owned() }
@@ -85,7 +86,12 @@ fn load(file: &Path) -> Result<(LicenceFile, [u8; 5]), CommandError> {
     if let Some(code) = licence::installation_of(&data.installation) {
         return Ok((data, code));
     }
-    let code = licence::new_installation().map_err(|_| refused("LicenceStoreFailed", "No random source for the installation code."))?;
+    // A new installation takes the machine's code (owner decision, 2026-12-25); an existing one
+    // keeps the code its licences were issued for.
+    let code = match licence::machine_installation() {
+        Some(code) => code,
+        None => licence::new_installation().map_err(|_| refused("LicenceStoreFailed", "No random source for the installation code."))?,
+    };
     let data = LicenceFile { installation: licence::installation_text(&code), ..data };
     save(file, &data)?;
     Ok((data, code))

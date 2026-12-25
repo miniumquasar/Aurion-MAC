@@ -9,17 +9,15 @@ export type Platform = "mac" | "windows";
 export type Theme = "system" | "light" | "dark";
 export type Density = "comfortable" | "compact" | "dense";
 
-// H1: AURION's own teal, then the eight suite palettes (styles.css, from Aeterna's palettes.json).
+// H1: the five suite palettes from OmniFinance's colour values (styles.css), Burgundy the default
+// (owner, 2026-12-25); AURION's own teal stays as a choice.
 export const PALETTES: [string, string][] = [
-  ["aurion", "AURION teal"],
-  ["burgundy", "Burgundy & Slate"],
+  ["burgundy", "Burgundy"],
   ["sapphire", "Sapphire"],
   ["emerald", "Emerald & Gold"],
   ["graphite", "Graphite & Copper"],
   ["indigo", "Indigo"],
-  ["onyx", "Onyx & Champagne"],
-  ["aubergine", "Aubergine & Rose Gold"],
-  ["petrol", "Petrol & Pearl"],
+  ["aurion", "AURION teal"],
 ];
 
 export function detectPlatform(): Platform {
@@ -39,7 +37,7 @@ const THEMES: Theme[] = ["system", "light", "dark"];
 const DENSITIES: Density[] = ["compact", "comfortable", "dense"];
 
 function read(): Preferences {
-  const fallback: Preferences = { theme: "system", density: "compact", modules: true, palette: "aurion" };
+  const fallback: Preferences = { theme: "system", density: "compact", modules: true, palette: "burgundy" };
   try {
     const raw = window.localStorage.getItem(STORE_KEY);
     if (raw === null) {

@@ -260,6 +260,15 @@ pub fn rate(ledger: &(impl LedgerRead + ?Sized), rate_id: i64) -> Result<FxRate,
     into_rate(raw)
 }
 
+/// `l1.fx.list_rates`: every rate of the book, newest date first.
+pub fn list_rates(ledger: &(impl LedgerRead + ?Sized)) -> Result<Vec<FxRate>, LedgerError> {
+    let mut statement = ledger
+        .read_sql()
+        .prepare(&format!("{RATE_SELECT} ORDER BY date DESC, currency, purpose, rate_id"))?;
+    let raws = statement.query_map([], read_rate)?.collect::<Result<Vec<_>, _>>()?;
+    raws.into_iter().map(into_rate).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

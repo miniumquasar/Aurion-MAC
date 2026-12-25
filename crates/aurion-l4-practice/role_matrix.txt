@@ -21,6 +21,8 @@ save_contact: Owner Reviewer Preparer
 list_contacts: Owner Reviewer Preparer Viewer
 save_tax_code: Owner Reviewer Preparer
 list_tax_codes: Owner Reviewer Preparer Viewer
+record_fx_rate: Owner Reviewer Preparer
+list_fx_rates: Owner Reviewer Preparer Viewer
 save_document_draft: Owner Reviewer Preparer
 preview_document: Owner Reviewer Preparer Viewer
 post_document: Owner Reviewer Preparer

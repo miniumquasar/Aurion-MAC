@@ -169,6 +169,19 @@ pub struct SaveTaxCodeArgs {
 #[serde(deny_unknown_fields)]
 pub struct ListTaxCodesArgs {}
 
+/// The arguments of `record_fx_rate`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecordFxRateArgs {
+    /// The rate as a person typed it.
+    pub rate: aurion_l1_ledger::fx::FxRateInput,
+}
+
+/// The arguments of `list_fx_rates`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListFxRatesArgs {}
+
 /// The arguments of `save_document_draft`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

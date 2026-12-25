@@ -189,6 +189,8 @@ pub enum CommandArgs {
     SaveTaxCode(SaveTaxCodeRequest),
     /// Lists the manual tax codes.
     ListTaxCodes(ListTaxCodesRequest),
+    RecordFxRate(crate::wire_fx::RecordFxRateRequest),
+    ListFxRates(NoArgsRequest),
     /// Saves a sales-invoice draft.
     SaveDocumentDraft(SaveDocumentDraftRequest),
     /// Previews the tax and totals of a draft.
@@ -594,6 +596,7 @@ pub enum CommandResult {
     ContactList(Vec<ContactRecord>),
     /// The answer of `list_tax_codes`, in id order.
     TaxCodeList(Vec<TaxCodeRecord>),
+    FxRateList(Vec<crate::wire_fx::FxRateRecord>),
     /// The answer of `preview_document`.
     DocumentPreview(PreviewRecord),
     /// The answer of `list_open_items`, in journal and number order.
@@ -1934,6 +1937,8 @@ impl CommandArgs {
             CommandArgs::ListContacts(_) => CommandName::ListContacts,
             CommandArgs::SaveTaxCode(_) => CommandName::SaveTaxCode,
             CommandArgs::ListTaxCodes(_) => CommandName::ListTaxCodes,
+            CommandArgs::RecordFxRate(_) => CommandName::RecordFxRate,
+            CommandArgs::ListFxRates(_) => CommandName::ListFxRates,
             CommandArgs::SaveDocumentDraft(_) => CommandName::SaveDocumentDraft,
             CommandArgs::PreviewDocument(_) => CommandName::PreviewDocument,
             CommandArgs::PostDocument(_) => CommandName::PostDocument,
@@ -2176,6 +2181,8 @@ impl CommandArgs {
             CommandArgs::ListContacts(request) => payload(&request.into_args())?,
             CommandArgs::SaveTaxCode(request) => payload(&request.into_args()?)?,
             CommandArgs::ListTaxCodes(request) => payload(&request.into_args())?,
+            CommandArgs::RecordFxRate(request) => payload(&request.into_args()?)?,
+            CommandArgs::ListFxRates(_) => payload(&aurion_l4_practice::commands::args::ListFxRatesArgs {})?,
             CommandArgs::SaveDocumentDraft(request) => payload(&request.into_args()?)?,
             CommandArgs::PreviewDocument(request) => payload(&request.into_args()?)?,
             CommandArgs::PostDocument(request) => payload(&request.into_args()?)?,
@@ -2435,7 +2442,7 @@ impl CommandResult {
             CommandName::SaveVaultSetting => {
                 CommandResult::MasterDataReceipt(read::<MasterDataReceipt>(outcome)?.try_into()?)
             }
-            CommandName::SaveContact | CommandName::SaveTaxCode => {
+            CommandName::SaveContact | CommandName::SaveTaxCode | CommandName::RecordFxRate => {
                 CommandResult::MasterDataReceipt(read::<MasterDataReceipt>(outcome)?.try_into()?)
             }
             CommandName::ListContacts => CommandResult::ContactList(
@@ -2448,6 +2455,12 @@ impl CommandResult {
                 read::<Vec<TaxCodeView>>(outcome)?
                     .into_iter()
                     .map(TaxCodeRecord::try_from)
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            CommandName::ListFxRates => CommandResult::FxRateList(
+                read::<Vec<aurion_l1_ledger::fx::FxRate>>(outcome)?
+                    .into_iter()
+                    .map(crate::wire_fx::FxRateRecord::try_from)
                     .collect::<Result<Vec<_>, _>>()?,
             ),
             CommandName::SaveDocumentDraft => CommandResult::DraftReceipt(DraftReceipt {

@@ -86,6 +86,7 @@ const RECORD: Stage = {
         { screen: "accounts", label: "Accounts", key: "1" },
         { screen: "contacts", label: "Contacts", key: "C" },
         { screen: "tax_codes", label: "Tax codes", key: "T" },
+        { screen: "fx_rates", label: "Exchange rates" },
         { screen: "tracking", label: "Tracking", key: "X" },
         { screen: "opening_balances", label: "Opening balances", key: "O" },
         { screen: "attachments", label: "Attachments", key: "Z" },

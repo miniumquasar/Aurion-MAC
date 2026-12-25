@@ -71,6 +71,7 @@ import { useAppState } from "./session";
 import { StatementScreen } from "./StatementScreen";
 import { SupplierBillScreen } from "./SupplierBillScreen";
 import { TaxCodesScreen } from "./TaxCodesScreen";
+import { FxRatesScreen } from "./FxRatesScreen";
 import { ThreeStatementScreen } from "./ThreeStatementScreen";
 import { TreasuryScreen } from "./TreasuryScreen";
 import { TreatmentSkillsScreen } from "./TreatmentSkillsScreen";
@@ -91,6 +92,7 @@ export type Screen =
   | "journal"
   | "contacts"
   | "tax_codes"
+  | "fx_rates"
   | "treatment_skills"
   | "automations"
   | "audit_log"
@@ -187,7 +189,7 @@ export type DrillRequest = {
 export type DrillProps = { onDrill: (request: DrillRequest) => void };
 
 const PRE_SESSION: Screen[] = ["create_vault", "open_vault"];
-const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "exchange", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "search", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "bridges", "benchmarks", "three_statement", "continuous_audit", "controls", "credit_risk", "market_risk", "valuation", "fair_value", "model_register", "capital_projects", "capital_allocation", "capital_structure", "returns_eva", "pricing", "shareholder_returns", "mergers", "corporate_tax", "transfer_pricing", "sealed_ledger", "consolidation", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "risk_lab", "treasury", "command_centre", "spend", "earnings_quality", "unit_economics", "board_pack", "integrations"];
+const NEEDS_SESSION: Screen[] = ["accounts", "journal", "contacts", "tax_codes", "fx_rates", "sales_invoice", "supplier_bill", "payables", "receipts", "receivables", "aged_receivables", "aged_payables", "bank_document", "bank_transfer", "bank_import", "exchange", "batch_coding", "reconcile", "opening_balances", "tracking", "attachments", "trial_balance", "profit_and_loss", "balance_sheet", "periods", "statutory", "return", "slices", "year_end", "close", "proposals", "home", "ratios", "charts", "users", "postings", "search", "treatment_skills", "automations", "audit_log", "budgets", "fixed_assets", "revenue_recognition", "flux", "bridges", "benchmarks", "three_statement", "continuous_audit", "controls", "credit_risk", "market_risk", "valuation", "fair_value", "model_register", "capital_projects", "capital_allocation", "capital_structure", "returns_eva", "pricing", "shareholder_returns", "mergers", "corporate_tax", "transfer_pricing", "sealed_ledger", "consolidation", "forecast", "drivers", "scenarios", "forecast_accuracy", "stress", "risk_lab", "treasury", "command_centre", "spend", "earnings_quality", "unit_economics", "board_pack", "integrations"];
 
 // Alt+1 to Alt+9, Alt+C, Alt+T, Alt+I, Alt+B, Alt+P, Alt+R, Alt+V, Alt+A, Alt+D, Alt+K, Alt+F, Alt+M, Alt+Q, Alt+E, Alt+O, Alt+X, Alt+Z, Alt+L, Alt+S, Alt+G, Alt+H, Alt+Y, Alt+W, Alt+0, Alt+U, Alt+J, Alt+N, Alt+F1, Alt+F2, Alt+F3, Alt+F5, Alt+F6, Alt+F7, Alt+F8, Alt+F9, Alt+F10, Alt+F11 and Alt+F12 by physical key: on macOS, Option+1 types a symbol, so
 // the key code, not the character, names the screen.
@@ -390,6 +392,7 @@ export function App() {
           <JournalScreen active={on("journal")} titleId={titleId("journal")} />
           <ContactsScreen active={on("contacts")} titleId={titleId("contacts")} />
           <TaxCodesScreen active={on("tax_codes")} titleId={titleId("tax_codes")} />
+          <FxRatesScreen active={on("fx_rates")} titleId={titleId("fx_rates")} />
           <TreatmentSkillsScreen active={on("treatment_skills")} titleId={titleId("treatment_skills")} />
           <AutomationsScreen active={on("automations")} titleId={titleId("automations")} />
           <AuditLogScreen active={on("audit_log")} titleId={titleId("audit_log")} />

@@ -316,6 +316,8 @@ fn command_names_are_the_closed_list_of_s09() {
             "list_contacts",
             "save_tax_code",
             "list_tax_codes",
+            "record_fx_rate",
+            "list_fx_rates",
             "save_document_draft",
             "preview_document",
             "post_document",

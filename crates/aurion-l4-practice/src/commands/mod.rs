@@ -98,6 +98,10 @@ pub enum CommandName {
     SaveTaxCode,
     /// Lists manual tax codes, newest version each (S04).
     ListTaxCodes,
+    /// `record_fx_rate`: records an exchange rate (the multi-currency gate).
+    RecordFxRate,
+    /// `list_fx_rates`: the recorded exchange rates.
+    ListFxRates,
     /// Saves a document draft (`l2.documents.save_draft`; S04).
     SaveDocumentDraft,
     /// Previews the tax and totals of a draft; writes nothing (S04).
@@ -490,6 +494,8 @@ impl CommandName {
         CommandName::ListContacts,
         CommandName::SaveTaxCode,
         CommandName::ListTaxCodes,
+        CommandName::RecordFxRate,
+        CommandName::ListFxRates,
         CommandName::SaveDocumentDraft,
         CommandName::PreviewDocument,
         CommandName::PostDocument,
@@ -699,6 +705,8 @@ impl CommandName {
             CommandName::ListContacts => "list_contacts",
             CommandName::SaveTaxCode => "save_tax_code",
             CommandName::ListTaxCodes => "list_tax_codes",
+            CommandName::RecordFxRate => "record_fx_rate",
+            CommandName::ListFxRates => "list_fx_rates",
             CommandName::SaveDocumentDraft => "save_document_draft",
             CommandName::PreviewDocument => "preview_document",
             CommandName::PostDocument => "post_document",
@@ -921,6 +929,8 @@ impl CommandName {
             | CommandName::ListContacts
             | CommandName::SaveTaxCode
             | CommandName::ListTaxCodes
+            | CommandName::RecordFxRate
+            | CommandName::ListFxRates
             | CommandName::SaveDocumentDraft
             | CommandName::PreviewDocument
             | CommandName::PostDocument

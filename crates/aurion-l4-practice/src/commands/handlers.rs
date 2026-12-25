@@ -314,6 +314,24 @@ fn list_tax_codes(
     Ok(documents::list_tax_codes(session.connection())?)
 }
 
+fn record_fx_rate(
+    session: &mut Session,
+    arguments: super::args::RecordFxRateArgs,
+    clock: &dyn Clock,
+) -> Result<MasterDataReceipt, CommandError> {
+    let utc = clock.now();
+    let (ledger, actor) = session.parts();
+    Ok(aurion_l1_ledger::fx::record_rate(ledger, &arguments.rate, actor, utc)?)
+}
+
+fn list_fx_rates(
+    session: &mut Session,
+    _arguments: super::args::ListFxRatesArgs,
+    _clock: &dyn Clock,
+) -> Result<Vec<aurion_l1_ledger::fx::FxRate>, CommandError> {
+    Ok(aurion_l1_ledger::fx::list_rates(session.connection())?)
+}
+
 fn save_document_draft(
     session: &mut Session,
     arguments: SaveDocumentDraftArgs,
@@ -647,7 +665,7 @@ where
 /// Registers every S01 and S02 handler of L4. When one of the commands already has
 /// a handler nothing is registered.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
-    const OWNED: [CommandName; 52] = [
+    const OWNED: [CommandName; 54] = [
         CommandName::SaveAccount,
         CommandName::ListAccounts,
         CommandName::SaveManualJournalDraft,
@@ -663,6 +681,8 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
         CommandName::ListContacts,
         CommandName::SaveTaxCode,
         CommandName::ListTaxCodes,
+        CommandName::RecordFxRate,
+        CommandName::ListFxRates,
         CommandName::SaveDocumentDraft,
         CommandName::PreviewDocument,
         CommandName::PostDocument,
@@ -749,6 +769,8 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add(commands, CommandName::ListContacts, READERS, list_contacts)?;
     add(commands, CommandName::SaveTaxCode, WRITERS, save_tax_code)?;
     add(commands, CommandName::ListTaxCodes, READERS, list_tax_codes)?;
+    add(commands, CommandName::RecordFxRate, WRITERS, record_fx_rate)?;
+    add(commands, CommandName::ListFxRates, READERS, list_fx_rates)?;
     add(
         commands,
         CommandName::SaveDocumentDraft,

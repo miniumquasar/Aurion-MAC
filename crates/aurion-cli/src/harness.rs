@@ -29,9 +29,9 @@ pub fn is_due(first: &str, slice: Slice) -> bool {
 
 /// The later-horizon gates the owner has approved (G04), each with the slice its code
 /// was built on: its rows are due from that slice, like a slice's own rows.
-/// Multi-currency and unified: approved 25 December 2026, built on S41.
+/// Multi-currency, unified and multi-book: approved 25 December 2026, built on S41.
 pub const APPROVED_GATES: &[(&str, Slice)] =
-    &[("multi-currency gate", Slice(41)), ("unified gate", Slice(41))];
+    &[("multi-currency gate", Slice(41)), ("unified gate", Slice(41)), ("multi-book gate", Slice(41))];
 
 /// A slice id, `S00` to `S99`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -227,8 +227,29 @@ pub const TABLES: Tables = Tables {
 /// used for the tree's own report.
 pub const FIXTURE_ROW_REMOVED: Tables = Tables {
     registry: REGISTRY.split_at(REGISTRY.len() - 1).0,
+    // The removed row's binding goes with it, so the only fault is the missing row.
+    bindings: if same(BINDINGS[BINDINGS.len() - 1].id, REGISTRY[REGISTRY.len() - 1].id) {
+        BINDINGS.split_at(BINDINGS.len() - 1).0
+    } else {
+        BINDINGS
+    },
     ..TABLES
 };
+
+const fn same(left: &str, right: &str) -> bool {
+    let (left, right) = (left.as_bytes(), right.as_bytes());
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
 
 /// Fixture of INV-A03: one due row with no binding entry, INV-M02. Test
 /// data.
@@ -551,7 +572,7 @@ mod tests {
     #[test]
     fn each_fixture_differs_from_the_tree_by_one_entry() {
         assert_eq!(FIXTURE_ROW_REMOVED.registry.len(), REGISTRY.len() - 1);
-        assert_eq!(FIXTURE_ROW_REMOVED.bindings.len(), BINDINGS.len());
+        assert!(BINDINGS.len() - FIXTURE_ROW_REMOVED.bindings.len() <= 1);
         assert_eq!(FIXTURE_DUE_ROW_UNBOUND.registry.len(), REGISTRY.len());
         assert_eq!(FIXTURE_DUE_ROW_UNBOUND.bindings.len(), BINDINGS.len() - 1);
         assert_eq!(FIXTURE_BINDING_WITHOUT_ROW.registry.len(), REGISTRY.len());

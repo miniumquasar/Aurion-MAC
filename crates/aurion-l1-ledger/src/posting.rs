@@ -1497,7 +1497,7 @@ pub(crate) fn commit_reversal_core(
     };
     check_postings(&intent)?;
     crate::period::check_reversal(unit.connection, &intent, mode == ReversalMode::Reopen)?;
-    write_document(
+    let receipt = write_document(
         unit,
         &intent,
         original.journal_id,
@@ -1506,7 +1506,10 @@ pub(crate) fn commit_reversal_core(
         key,
         utc,
         AuditAction::DOCUMENT_REVERSED,
-    )
+    )?;
+    // Every second book is negated in the same unit (INV-X03).
+    crate::books::reverse_second(unit.connection, original.view.document_id.0, receipt.document_id.0)?;
+    Ok(receipt)
 }
 
 /// `l1.posting.commit_reversal`: in one transaction, posts a new document

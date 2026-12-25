@@ -117,6 +117,8 @@ pub enum LedgerError {
     ScaleTooLarge,
     /// An Elimination document names a book that is not a group book (INV-X02).
     StatutoryBookTarget,
+    /// A second book is asked of a vault in single-country mode (INV-X03).
+    SingleCountryMode,
     /// An error of `l1.money` passed through.
     Money(MoneyError),
 }
@@ -173,6 +175,7 @@ impl LedgerError {
             LedgerError::RateNotPositive => "RateNotPositive",
             LedgerError::ScaleTooLarge => "ScaleTooLarge",
             LedgerError::StatutoryBookTarget => "StatutoryBookTarget",
+            LedgerError::SingleCountryMode => "SingleCountryMode",
             LedgerError::Money(error) => error.code(),
         }
     }

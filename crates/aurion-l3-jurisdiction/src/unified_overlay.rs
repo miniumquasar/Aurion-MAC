@@ -8,6 +8,10 @@
 //! The unified gate (INV-X02): `build_elimination` builds a group elimination for the
 //! group book of a group workspace, a vault of its own that reads authorised snapshots
 //! of the entity vaults. It never targets an entity's statutory book.
+//!
+//! The multi-book gate (INV-X03): `recognise` is the second recognition pipeline. It
+//! reads a document intent under a second book's policy set and returns that book's
+//! own postings; it never copies a journal.
 
 use aurion_l1_ledger::chart::AccountId;
 use aurion_l1_ledger::posting::{
@@ -24,6 +28,8 @@ pub struct OverlaySwitches {
     pub multi_currency: bool,
     /// Group workspaces are on (G04).
     pub unified: bool,
+    /// Second books are on (G04); only a multi-country vault can have one.
+    pub multi_book: bool,
 }
 
 /// Why an overlay builds nothing.
@@ -212,4 +218,46 @@ pub fn build_elimination(
         lines,
         postings,
     ))
+}
+
+/// The policy set of a second book: how its recognition differs from the statutory
+/// book's. Stored by `l1.books` as this JSON.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolicySet {
+    /// Statutory account id to the account this book recognises the amount on.
+    pub remap: Vec<(AccountId, AccountId)>,
+}
+
+/// `l3.unified_overlay.recognise`: the postings a second book with `policy_set`
+/// recognises for `intent`, from the intent's own postings. Builds nothing; posts
+/// nothing.
+///
+/// Errors: `OverlayOff` when the multi-book gate is off; `ShapeInvalid` for a policy
+/// set that does not read.
+pub fn recognise(
+    switches: OverlaySwitches,
+    intent: &DocumentIntent,
+    policy_set: &str,
+) -> Result<Vec<PostingLine>, OverlayError> {
+    if !switches.multi_book {
+        return Err(OverlayError::OverlayOff);
+    }
+    let policy: PolicySet =
+        serde_json::from_str(policy_set).map_err(|_| LedgerError::ShapeInvalid)?;
+    Ok(intent
+        .postings
+        .iter()
+        .map(|posting| {
+            let account = policy
+                .remap
+                .iter()
+                .find(|(from, _)| *from == posting.account_id)
+                .map_or(posting.account_id, |(_, to)| *to);
+            PostingLine {
+                account_id: account,
+                amount_minor: posting.amount_minor,
+            }
+        })
+        .collect())
 }

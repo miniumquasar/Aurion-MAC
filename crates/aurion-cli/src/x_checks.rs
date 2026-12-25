@@ -1,7 +1,7 @@
 //! The rows of the later-horizon gates the owner approved (section 10).
 //!
-//! INV-X01: multi-currency, and INV-X02: group workspaces (the unified gate), both
-//! approved by the owner on 25 December 2026.
+//! INV-X01: multi-currency, INV-X02: group workspaces (the unified gate) and INV-X03:
+//! second books, all approved by the owner on 25 December 2026.
 
 use aurion_l1_ledger::chart::{self, AccountInput, AccountType};
 use aurion_l1_ledger::fx::{self, FxRateInput, RatePurpose};
@@ -17,7 +17,8 @@ use aurion_l2_subledger::ids::{ContactId, TaxCodeId};
 use aurion_l2_subledger::open_items::{
     self, AllocationInput, OpenItemQuery, OpenItemSide, ar_control, list_open_items,
 };
-use aurion_l3_jurisdiction::unified_overlay::{self, OverlaySwitches, SettlementFacts};
+use aurion_l1_ledger::books;
+use aurion_l3_jurisdiction::unified_overlay::{self, OverlaySwitches, PolicySet, SettlementFacts};
 use aurion_money::MoneyText;
 
 use crate::harness::{Binding, Slice};
@@ -32,6 +33,10 @@ pub const BINDINGS: &[Binding] = &[
     Binding {
         id: "INV-X02",
         check: inv_x02,
+    },
+    Binding {
+        id: "INV-X03",
+        check: inv_x03,
     },
 ];
 
@@ -127,7 +132,7 @@ fn run(mut fx: Fx, rate_b: &str, received: i64, difference: i64) -> Result<(), S
         off.as_ref().map_err(|error| error.code()) == Err("OverlayOff"),
         "with multi-currency off the overlay gives {off:?}"
     );
-    let intent = unified_overlay::fx_realisation(OverlaySwitches { multi_currency: true, unified: false }, &facts)
+    let intent = unified_overlay::fx_realisation(OverlaySwitches { multi_currency: true, ..OverlaySwitches::default() }, &facts)
         .map_err(|error| format!("the realisation: {}", error.code()))?;
     let utc = fx.bench.tick()?;
     let (ledger, actor) = fx.bench.session()?.parts();
@@ -223,8 +228,8 @@ pub fn inv_x02(_slice: Slice) -> Result<(), String> {
         ]
     };
     let on_switch = OverlaySwitches {
-        multi_currency: false,
         unified: true,
+        ..OverlaySwitches::default()
     };
     let off = unified_overlay::build_elimination(OverlaySwitches::default(), group.ledger()?, on, "E1-E2", pair(receivable));
     ensure!(off.as_ref().map_err(|error| error.code()) == Err("OverlayOff"), "with the gate off: {off:?}");
@@ -293,6 +298,150 @@ pub fn inv_x02(_slice: Slice) -> Result<(), String> {
             .count();
         ensure!(eliminations == 0, "an entity holds {eliminations} eliminations");
     }
+    Ok(())
+}
+
+/// INV-X03 second_book_is_second_pipeline_not_copy: a multi-country vault with its
+/// statutory book B1 and a second book B2 whose policy set recognises rent (6000) as a
+/// lease expense (6100). One manual journal intent is committed: one document, one
+/// number; B1 keeps the intent's postings, B2 holds its own recognition, and each book
+/// sums to zero. Its reversal negates both books in one unit. A single-country vault
+/// refuses a second book (`SingleCountryMode`).
+pub fn inv_x03(_slice: Slice) -> Result<(), String> {
+    let switches = OverlaySwitches {
+        multi_book: true,
+        ..OverlaySwitches::default()
+    };
+    let mut bench = Bench::with_ch()?;
+    let (rent, cash) = (bench.account("6000")?, bench.account("1010")?);
+    let lease = save_account(&mut bench, "6100", "Lease expense", AccountType::Expense)?;
+    let policy = serde_json::to_string(&PolicySet {
+        remap: vec![(rent, lease)],
+    })
+    .map_err(|error| format!("the policy set: {error}"))?;
+    let utc = bench.tick()?;
+    let (ledger, actor) = bench.session()?.parts();
+    books::enable_second_book(ledger, "B2", &policy, true, actor, utc)
+        .map_err(|error| format!("enabling B2: {error}"))?;
+    let b2 = books::second_books(bench.ledger()?)
+        .map_err(|error| format!("the second books: {error}"))?
+        .pop()
+        .ok_or("B2 is not listed")?;
+
+    let statutory = vec![
+        PostingLine {
+            account_id: rent,
+            amount_minor: 45_000,
+        },
+        PostingLine {
+            account_id: cash,
+            amount_minor: -45_000,
+        },
+    ];
+    let lines = statutory
+        .iter()
+        .map(|posting| aurion_l1_ledger::posting::IntentLine {
+            account_id: posting.account_id,
+            amount_minor: posting.amount_minor,
+            narrative: None,
+            tracking: Vec::new(),
+        })
+        .collect();
+    let intent = DocumentIntent::new(
+        aurion_l1_ledger::posting::IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
+            document_type: DocumentType::ManualJournal,
+            book_id: bench.fresh.session.book_id,
+            dates: DocumentDates::on(date("2030-04-05")?),
+            adjustment: false,
+            reversal: false,
+            reverses_document_id: None,
+            narrative: "Rent".to_owned(),
+        },
+        lines,
+        statutory.clone(),
+    );
+    let off = unified_overlay::recognise(OverlaySwitches::default(), &intent, &b2.policy_set);
+    ensure!(off.as_ref().map_err(|error| error.code()) == Err("OverlayOff"), "with the gate off: {off:?}");
+    let second = unified_overlay::recognise(switches, &intent, &b2.policy_set)
+        .map_err(|error| format!("recognising in B2: {}", error.code()))?;
+    ensure!(second != statutory, "B2 recognised a copy of B1: {second:?}");
+    let utc = bench.tick()?;
+    let (ledger, actor) = bench.session()?.parts();
+    let validated = posting::validate(ledger, intent, current()?)
+        .map_err(|error| format!("validating: {error}"))?;
+    let committed = books::commit(
+        ledger,
+        CommitRequest {
+            intent: validated,
+            provenance: ProvenanceFacts::authored(actor, utc),
+        },
+        &[books::Recognised {
+            second_book_id: b2.second_book_id,
+            postings: second.clone(),
+        }],
+        actor,
+        &key("two-books")?,
+        utc,
+    )
+    .map_err(|error| format!("committing in two books: {error}"))?;
+    let documents = bench.documents()?;
+    ensure!(documents.len() == 1, "{} documents for one intent", documents.len());
+    let view = bench.document(committed.document_id)?;
+    ensure!(view.intent.postings == statutory, "B1 holds {:?}", view.intent.postings);
+    let in_b2 = |bench: &mut Bench, document| -> Result<Vec<PostingLine>, String> {
+        Ok(books::second_postings(bench.ledger()?, document)
+            .map_err(|error| format!("B2 postings: {error}"))?
+            .into_iter()
+            .filter(|(book, _)| *book == b2.second_book_id)
+            .map(|(_, posting)| posting)
+            .collect())
+    };
+    ensure!(in_b2(&mut bench, committed.document_id)? == second, "B2 holds the wrong postings");
+    let sum = |postings: &[PostingLine]| postings.iter().map(|posting| posting.amount_minor).sum::<i64>();
+    ensure!(sum(&second) == 0 && sum(&statutory) == 0, "a book does not sum to zero");
+
+    // The reversal negates both books.
+    let utc = bench.tick()?;
+    let (ledger, actor) = bench.session()?.parts();
+    let reversed = aurion_l1_ledger::journal::reverse_manual_journal(
+        ledger,
+        committed.document_id,
+        None,
+        actor,
+        &key("reverse-two-books")?,
+        utc,
+    )
+    .map_err(|error| format!("reversing: {error}"))?;
+    let negate = |postings: &[PostingLine]| {
+        postings
+            .iter()
+            .map(|posting| PostingLine {
+                account_id: posting.account_id,
+                amount_minor: -posting.amount_minor,
+            })
+            .collect::<Vec<_>>()
+    };
+    let reversal = bench.document(reversed.document_id)?;
+    ensure!(reversal.intent.postings == negate(&statutory), "B1 reversal {:?}", reversal.intent.postings);
+    ensure!(in_b2(&mut bench, reversed.document_id)? == negate(&second), "B2 is not reversed with B1");
+    bench.total_is_zero()?;
+
+    // A single-country vault has no second book.
+    let mut single = Bench::with_ch()?;
+    let utc = single.tick()?;
+    let (ledger, actor) = single.session()?.parts();
+    let refused = books::enable_second_book(ledger, "B2", &policy, false, actor, utc);
+    ensure!(
+        refused.as_ref().map_err(|error| error.code()) == Err("SingleCountryMode"),
+        "a single-country vault enables a second book: {refused:?}"
+    );
+    ensure!(
+        books::second_books(single.ledger()?).map_err(|error| error.to_string())?.is_empty(),
+        "the single-country vault lists a second book"
+    );
     Ok(())
 }
 

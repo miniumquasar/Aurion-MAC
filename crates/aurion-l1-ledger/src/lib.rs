@@ -73,6 +73,7 @@
 #![forbid(unsafe_code)]
 
 pub mod audit;
+pub mod books;
 pub mod chart;
 pub mod fx;
 pub mod group;

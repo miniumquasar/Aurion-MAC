@@ -193,6 +193,9 @@ pub enum CommandArgs {
     ListFxRates(NoArgsRequest),
     PostFxRealisation(crate::wire_fx::PostFxRealisationRequest),
     ViewSetupAnswers(NoArgsRequest),
+    DeclareGroupBook(NoArgsRequest),
+    GroupStatus(NoArgsRequest),
+    PostElimination(crate::wire_group::PostEliminationRequest),
     /// Saves a sales-invoice draft.
     SaveDocumentDraft(SaveDocumentDraftRequest),
     /// Previews the tax and totals of a draft.
@@ -601,6 +604,8 @@ pub enum CommandResult {
     FxRateList(Vec<crate::wire_fx::FxRateRecord>),
     /// The answer of `view_setup_answers`.
     SetupAnswers(aurion_l4_practice::permissions::SetupAnswers),
+    /// The answer of `group_status`: whether the vault's book is a group book.
+    GroupStatus(bool),
     /// The answer of `preview_document`.
     DocumentPreview(PreviewRecord),
     /// The answer of `list_open_items`, in journal and number order.
@@ -1568,7 +1573,7 @@ impl From<Account> for AccountRecord {
 }
 
 impl JournalLine {
-    fn into_input(self) -> Result<LineInput, CommandFailure> {
+    pub(crate) fn into_input(self) -> Result<LineInput, CommandFailure> {
         let amount = line_amount(&self.debit, &self.credit)?;
         Ok(LineInput {
             account_id: parse(&self.account_id)?,
@@ -1945,6 +1950,9 @@ impl CommandArgs {
             CommandArgs::ListFxRates(_) => CommandName::ListFxRates,
             CommandArgs::PostFxRealisation(_) => CommandName::PostFxRealisation,
             CommandArgs::ViewSetupAnswers(_) => CommandName::ViewSetupAnswers,
+            CommandArgs::DeclareGroupBook(_) => CommandName::DeclareGroupBook,
+            CommandArgs::GroupStatus(_) => CommandName::GroupStatus,
+            CommandArgs::PostElimination(_) => CommandName::PostElimination,
             CommandArgs::SaveDocumentDraft(_) => CommandName::SaveDocumentDraft,
             CommandArgs::PreviewDocument(_) => CommandName::PreviewDocument,
             CommandArgs::PostDocument(_) => CommandName::PostDocument,
@@ -2191,6 +2199,10 @@ impl CommandArgs {
             CommandArgs::ListFxRates(_) => payload(&aurion_l4_practice::commands::args::ListFxRatesArgs {})?,
             CommandArgs::PostFxRealisation(request) => payload(&request.into_args()?)?,
             CommandArgs::ViewSetupAnswers(_) => payload(&aurion_l4_practice::commands::args::ViewSetupAnswersArgs {})?,
+            CommandArgs::DeclareGroupBook(_) | CommandArgs::GroupStatus(_) => {
+                payload(&aurion_l4_practice::commands::args::GroupBookArgs {})?
+            }
+            CommandArgs::PostElimination(request) => payload(&request.into_args()?)?,
             CommandArgs::SaveDocumentDraft(request) => payload(&request.into_args()?)?,
             CommandArgs::PreviewDocument(request) => payload(&request.into_args()?)?,
             CommandArgs::PostDocument(request) => payload(&request.into_args()?)?,
@@ -2450,7 +2462,7 @@ impl CommandResult {
             CommandName::SaveVaultSetting => {
                 CommandResult::MasterDataReceipt(read::<MasterDataReceipt>(outcome)?.try_into()?)
             }
-            CommandName::SaveContact | CommandName::SaveTaxCode | CommandName::RecordFxRate => {
+            CommandName::SaveContact | CommandName::SaveTaxCode | CommandName::RecordFxRate | CommandName::DeclareGroupBook => {
                 CommandResult::MasterDataReceipt(read::<MasterDataReceipt>(outcome)?.try_into()?)
             }
             CommandName::ListContacts => CommandResult::ContactList(
@@ -2466,6 +2478,7 @@ impl CommandResult {
                     .collect::<Result<Vec<_>, _>>()?,
             ),
             CommandName::ViewSetupAnswers => CommandResult::SetupAnswers(read(outcome)?),
+            CommandName::GroupStatus => CommandResult::GroupStatus(read(outcome)?),
             CommandName::ListFxRates => CommandResult::FxRateList(
                 read::<Vec<aurion_l1_ledger::fx::FxRate>>(outcome)?
                     .into_iter()
@@ -2478,7 +2491,10 @@ impl CommandResult {
             CommandName::PreviewDocument => {
                 CommandResult::DocumentPreview(read::<DocumentPreview>(outcome)?.try_into()?)
             }
-            CommandName::PostDocument | CommandName::ReverseDocument | CommandName::PostFxRealisation => {
+            CommandName::PostDocument
+            | CommandName::ReverseDocument
+            | CommandName::PostFxRealisation
+            | CommandName::PostElimination => {
                 CommandResult::CommitReceipt(read::<CommitReceipt>(outcome)?.try_into()?)
             }
             CommandName::ListOpenItems => CommandResult::OpenItemList(

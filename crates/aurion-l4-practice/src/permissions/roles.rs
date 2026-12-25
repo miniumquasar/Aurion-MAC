@@ -33,6 +33,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListTaxCodes
         | C::ListFxRates
         | C::ViewSetupAnswers
+        | C::GroupStatus
         | C::PreviewDocument
         | C::ListOpenItems
         | C::AgedList
@@ -165,6 +166,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::SaveTaxCode
         | C::RecordFxRate
         | C::PostFxRealisation
+        | C::PostElimination
         | C::SaveTracking
         | C::ImportOpeningBalances
         | C::AttachFile
@@ -231,6 +233,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::CheckVatHandoff
         | C::CleanUnreferencedBlobs
         | C::CertifyControls
+        | C::DeclareGroupBook
         | C::AcceptRestore => OWNER,
     }
 }

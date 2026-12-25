@@ -21,7 +21,8 @@ use aurion_l1_ledger::books;
 use aurion_l3_jurisdiction::unified_overlay::{self, OverlaySwitches, PolicySet};
 use aurion_money::MoneyText;
 use aurion_l4_practice::commands::CommandName;
-use aurion_l4_practice::commands::args::PostFxRealisationArgs;
+use aurion_l4_practice::commands::args::{PostEliminationArgs, PostFxRealisationArgs};
+use aurion_l1_ledger::journal::LineInput;
 use serde_json::json;
 
 use crate::harness::{Binding, Slice};
@@ -207,11 +208,13 @@ pub fn inv_x02(_slice: Slice) -> Result<(), String> {
     ensure!(receivable == 50_000 && payable == 50_000, "the snapshots read {receivable} and {payable}");
 
     // The group workspace: a vault of its own with a group book.
+    // Declared, and later eliminated in, through the commands a person runs.
     let mut group = Bench::with_ch()?;
-    let utc = group.tick()?;
-    let (ledger, actor) = group.session()?.parts();
-    aurion_l1_ledger::group::declare_group_book(ledger, actor, utc)
-        .map_err(|error| format!("declaring the group book: {error}"))?;
+    group.tick()?;
+    group
+        .fresh
+        .dispatch::<_, serde_json::Value>(CommandName::DeclareGroupBook, &json!({}))
+        .map_err(|error| format!("declaring the group book: {}", error.code()))?;
     let ic_receivable = save_account(&mut group, "1150", "Intercompany receivable", AccountType::Asset)?;
     let ic_payable = save_account(&mut group, "2150", "Intercompany payable", AccountType::Liability)?;
     let pair = |amount: i64| {
@@ -234,21 +237,26 @@ pub fn inv_x02(_slice: Slice) -> Result<(), String> {
     ensure!(off.as_ref().map_err(|error| error.code()) == Err("OverlayOff"), "with the gate off: {off:?}");
     let intent = unified_overlay::build_elimination(on_switch, group.ledger()?, on, "E1-E2", pair(receivable))
         .map_err(|error| format!("the elimination: {}", error.code()))?;
-    let utc = group.tick()?;
-    let (ledger, actor) = group.session()?.parts();
-    let validated = posting::validate(ledger, intent.clone(), current()?)
-        .map_err(|error| format!("validating the elimination: {error}"))?;
-    let posted = posting::commit(
-        ledger,
-        CommitRequest {
-            intent: validated,
-            provenance: ProvenanceFacts::authored(actor, utc),
-        },
-        actor,
-        &key("eliminate")?,
-        utc,
-    )
-    .map_err(|error| format!("committing the elimination: {error}"))?;
+    let eliminate = PostEliminationArgs {
+        date: on,
+        narrative: "E1-E2".to_owned(),
+        lines: vec![
+            LineInput { account_id: ic_payable, amount: gbp("500.00"), narrative: None },
+            LineInput { account_id: ic_receivable, amount: gbp("-500.00"), narrative: None },
+        ],
+        idempotency_key: key("eliminate")?,
+    };
+    group.tick()?;
+    let posted: CommitReceipt = group
+        .fresh
+        .dispatch(CommandName::PostElimination, &eliminate)
+        .map_err(|error| format!("posting the elimination: {}", error.code()))?;
+    e1.bench.tick()?;
+    let in_e1 = e1.bench.fresh.dispatch::<_, CommitReceipt>(CommandName::PostElimination, &eliminate);
+    ensure!(
+        in_e1.as_ref().map_err(|error| error.code()) == Err("StatutoryBookTarget"),
+        "the command aimed at E1 gives {in_e1:?}"
+    );
     let view = group.document(posted.document_id)?;
     ensure!(
         view.journal_code == "GJ" && view.intent.header.document_type == DocumentType::Elimination,

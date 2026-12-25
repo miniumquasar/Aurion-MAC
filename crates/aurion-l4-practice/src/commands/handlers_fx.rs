@@ -13,13 +13,15 @@ use super::handlers::{READERS, WRITERS, add, touches_restricted};
 use super::{Clock, CommandError, CommandName, Commands};
 use crate::permissions::{self, ActFacts, Session, SetupAnswers, vault_setting};
 
-/// The later-horizon switches of the session's vault, read from its setup answers. Only
-/// multi-currency has an answer that turns it on today.
-fn overlay_switches(session: &Session) -> Result<OverlaySwitches, CommandError> {
+/// The later-horizon switches of the session's vault. Multi-currency follows its setup
+/// answer; the unified gate is on (approved G04), since a vault opts in by the Owner
+/// declaring its empty book a group book. Second books stay off until they have a screen.
+pub(super) fn overlay_switches(session: &Session) -> Result<OverlaySwitches, CommandError> {
     let answers = setup_answers(session)?;
     Ok(OverlaySwitches {
         multi_currency: answers.multi_currency,
-        ..OverlaySwitches::default()
+        unified: true,
+        multi_book: false,
     })
 }
 

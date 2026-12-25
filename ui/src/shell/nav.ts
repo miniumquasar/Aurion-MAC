@@ -114,7 +114,7 @@ const RECORD: Stage = {
     { id: "spend", label: "Spend", views: [{ screen: "spend", label: "Spend review", key: "F2" }] },
     { id: "assets", label: "Assets and schedules", views: [{ screen: "fixed_assets", label: "Fixed assets", key: "'" }] },
     { id: "revenue", label: "Revenue recognition", views: [{ screen: "revenue_recognition", label: "Contracts", key: "F12" }] },
-    { id: "consolidation", label: "Consolidation", views: [{ screen: "consolidation", label: "Group worksheet" }] },
+    { id: "consolidation", label: "Consolidation", views: [{ screen: "consolidation", label: "Group worksheet" }, { screen: "group_book", label: "Group book" }] },
   ],
 };
 

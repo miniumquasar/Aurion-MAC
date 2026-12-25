@@ -187,6 +187,25 @@ pub struct ListFxRatesArgs {}
 #[serde(deny_unknown_fields)]
 pub struct ViewSetupAnswersArgs {}
 
+/// The arguments of `declare_group_book` and `group_status`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroupBookArgs {}
+
+/// The arguments of `post_elimination`: signed lines in the base currency.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PostEliminationArgs {
+    /// The date of the elimination.
+    pub date: Date,
+    /// Why it is posted.
+    pub narrative: String,
+    /// The lines; they sum to zero.
+    pub lines: Vec<LineInput>,
+    /// The key of this posting call.
+    pub idempotency_key: IdempotencyKey,
+}
+
 /// The arguments of `post_fx_realisation`: the invoice or bill and the receipt or payment
 /// allocated to it, and the account that takes the exchange difference.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

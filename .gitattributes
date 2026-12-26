@@ -1,0 +1,7 @@
+# One line ending on every computer. FROZEN.lock holds the SHA-256 of files as the repository
+# keeps them (LF), and the golden files are compared byte for byte. A Windows checkout that
+# rewrote them with CRLF would refuse every vault (FrozenHashMismatch) and fail the scripts.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary

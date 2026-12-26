@@ -1,0 +1,93 @@
+# Runs the standing gate on a GitHub Windows runner: the checks and tests that the Mac cannot
+# run for Windows. It starts by hand only (Actions tab, "windows-tests", Run workflow), publishes
+# nothing and pushes nothing. Every step runs even when an earlier one fails, and the tests do
+# not stop at the first failure, so one run lists everything that is wrong on Windows.
+# WINDOWS_TESTS.md says what each step covers and what is left for a person at a Windows PC.
+name: windows-tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: "Only the tests whose name contains this text. Empty runs every test."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    # The same main branch is pushed to Aurion-MAC too; only Aurion-Win tests on Windows.
+    if: github.repository == 'miniumquasar/Aurion-Win'
+    runs-on: windows-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      # The same toolchain rust-toolchain.toml pins for the Mac build.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.99.1
+          components: clippy
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install the UI dependencies
+        working-directory: ui
+        run: npm ci
+
+      # The app crate reads ui/dist when it compiles, so this comes first.
+      - name: 1 UI build
+        working-directory: ui
+        run: npm run build
+
+      - name: 2 UI money check
+        if: ${{ !cancelled() }}
+        run: cargo xtask check-ui-money
+
+      # The first compile of the Windows-only code with every warning refused.
+      - name: 3 Clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: 4 Static checks
+        if: ${{ !cancelled() }}
+        run: cargo xtask check-all
+
+      - name: 5 Tests
+        if: ${{ !cancelled() }}
+        env:
+          FILTER: ${{ inputs.filter }}
+        run: |
+          mkdir -p target/gate-logs
+          cargo test --workspace --no-fail-fast ${FILTER:+"$FILTER"} 2>&1 | tee target/gate-logs/windows-tests.log
+
+      - name: The failing tests, on the run's summary page
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### Windows tests"
+            echo '```'
+            grep -E "^test .* FAILED|^test result:|^error" target/gate-logs/windows-tests.log || echo "no test output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-test-log
+          path: target/gate-logs/windows-tests.log
+          if-no-files-found: warn

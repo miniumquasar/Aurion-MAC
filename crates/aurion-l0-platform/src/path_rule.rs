@@ -102,7 +102,23 @@ fn nearest_existing(path: &Path) -> Option<&Path> {
 pub fn resolved(path: &Path) -> Option<PathBuf> {
     let existing = nearest_existing(path)?;
     let rest = path.strip_prefix(existing).ok()?;
-    Some(std::fs::canonicalize(existing).ok()?.join(rest))
+    Some(plain(std::fs::canonicalize(existing).ok()?).join(rest))
+}
+
+/// Windows resolves a path to its extended-length form (`\\?\C:\…`, `\\?\UNC\server\share\…`),
+/// which starts like a UNC name, so a local disk would be refused as a network volume. The
+/// same place in the plain form; any other path as it is. A text test, so it runs anywhere.
+fn plain(path: PathBuf) -> PathBuf {
+    let Some(text) = path.to_str() else {
+        return path;
+    };
+    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{share}"))
+    } else if let Some(local) = text.strip_prefix(r"\\?\") {
+        PathBuf::from(local)
+    } else {
+        path
+    }
 }
 
 /// macOS: the `f_fstypename` of `statfs` for the volume holding `path`.
@@ -446,6 +462,17 @@ mod tests {
         assert_eq!(drive_root("Z:\\data\\Test.aurion"), Some("Z:\\".to_owned()));
         assert_eq!(drive_root("/Users/test"), None);
         assert_eq!(drive_root("12:x"), None);
+    }
+
+    #[test]
+    fn the_extended_length_form_of_windows_is_read_as_the_plain_path() {
+        let local = plain(PathBuf::from(r"\\?\C:\Users\a\Books.aurion"));
+        assert_eq!(local, PathBuf::from(r"C:\Users\a\Books.aurion"));
+        assert!(!is_unc(&local));
+        let share = plain(PathBuf::from(r"\\?\UNC\server\share\Books.aurion"));
+        assert_eq!(share, PathBuf::from(r"\\server\share\Books.aurion"));
+        assert!(is_unc(&share));
+        assert_eq!(plain(PathBuf::from("/Users/a/Books.aurion")), PathBuf::from("/Users/a/Books.aurion"));
     }
 
     #[test]

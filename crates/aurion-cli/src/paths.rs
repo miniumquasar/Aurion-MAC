@@ -17,17 +17,19 @@ pub fn pack_store() -> PathBuf {
     if let Some(dir) = std::env::var_os("AURION_PACK_DIR") {
         return PathBuf::from(dir);
     }
-    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
-    if cfg!(target_os = "macos") {
-        home.join("Library")
-            .join("Application Support")
-            .join("AURION")
-            .join("packs")
+    data_root().join("packs")
+}
+
+/// This user's data folder on this computer. On Windows the local profile, not the roaming
+/// one: a roaming profile is copied to a server, and the closing snapshots are kept here.
+fn data_root() -> PathBuf {
+    let folder = |name: &str| std::env::var_os(name).map_or_else(|| PathBuf::from("."), PathBuf::from);
+    if cfg!(windows) {
+        folder("LOCALAPPDATA").join("AURION")
+    } else if cfg!(target_os = "macos") {
+        folder("HOME").join("Library").join("Application Support").join("AURION")
     } else {
-        home.join(".local")
-            .join("share")
-            .join("aurion")
-            .join("packs")
+        folder("HOME").join(".local").join("share").join("aurion")
     }
 }
 
@@ -39,10 +41,5 @@ pub fn app_data_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("AURION_APP_DATA") {
         return PathBuf::from(dir);
     }
-    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
-    if cfg!(target_os = "macos") {
-        home.join("Library").join("Application Support").join("AURION")
-    } else {
-        home.join(".local").join("share").join("aurion")
-    }
+    data_root()
 }

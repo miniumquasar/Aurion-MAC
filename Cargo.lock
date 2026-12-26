@@ -157,6 +157,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "aurion-cart-de"
+version = "0.1.0"
+dependencies = [
+ "aurion-cartridge-api",
+]
+
+[[package]]
 name = "aurion-cart-uk"
 version = "0.1.0"
 dependencies = [
@@ -176,6 +183,7 @@ name = "aurion-cli"
 version = "0.1.0"
 dependencies = [
  "aurion-cart-ae",
+ "aurion-cart-de",
  "aurion-cart-uk",
  "aurion-cartridge-api",
  "aurion-l0-platform",
@@ -248,6 +256,7 @@ name = "aurion-l3-jurisdiction"
 version = "0.1.0"
 dependencies = [
  "aurion-cart-ae",
+ "aurion-cart-de",
  "aurion-cart-uk",
  "aurion-cartridge-api",
  "aurion-l0-platform",

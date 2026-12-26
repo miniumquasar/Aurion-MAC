@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import type { ScreenProps } from "./App";
 import { send, today } from "./channel";
+import type { CalendarPeriodView } from "./generated/CalendarPeriodView";
 import type { DriftDocumentView } from "./generated/DriftDocumentView";
 import type { PackInfoView } from "./generated/PackInfoView";
 import type { PackView } from "./generated/PackView";
@@ -46,6 +47,8 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
   const [onDate, setOnDate] = useState(today());
   const [inForce, setInForce] = useState<{ date: string; pinSet: number; versions: RuleVersionView[] } | undefined>(undefined);
   const [allVersions, setAllVersions] = useState<RuleVersionView[]>([]);
+  const [periodsDate, setPeriodsDate] = useState(today());
+  const [periods, setPeriods] = useState<{ date: string; list: CalendarPeriodView[] } | undefined>(undefined);
   const [driftPrevious, setDriftPrevious] = useState("1");
   const [driftCurrent, setDriftCurrent] = useState("2");
   const [drift, setDrift] = useState<DriftDocumentView[] | undefined>(undefined);
@@ -134,6 +137,7 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
       });
       setInForce(undefined);
       setAllVersions([]);
+      setPeriods(undefined);
     });
   };
 
@@ -151,6 +155,23 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
       }
       const every = await send({ command: "list_rule_versions", args: { rule_id: rule } }, "rule_version_list");
       setAllVersions(every.ok ? every.value.versions : []);
+    });
+  };
+
+  // The return periods of the pinned pack that end in the year of a day, each with the day
+  // its return is due. Nothing is stored: the pack and the vault's settings give them.
+  const showPeriods = (event: FormEvent) => {
+    event.preventDefault();
+    void once(async () => {
+      const date = periodsDate.trim();
+      const found = await send({ command: "statutory_calendar", args: { date } }, "statutory_calendar");
+      if (!found.ok) {
+        setPeriods(undefined);
+        setNotice({ kind: "refused", code: found.code, detail: found.detail });
+        return;
+      }
+      setPeriods({ date, list: found.value });
+      setNotice({ kind: "done", text: `The return periods of the year of ${date} are shown below.` });
     });
   };
 
@@ -176,6 +197,8 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
         return;
       }
       setNotice({ kind: "done", text: `Saved ${settingKey.trim()} for ${settingCartridge.trim()}.` });
+      // A setting can move the periods: the list shown is cleared, not left stale.
+      setPeriods(undefined);
     });
   };
 
@@ -194,6 +217,7 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
         return;
       }
       exitKey.current = crypto.randomUUID();
+      setPeriods(undefined);
       setNotice({
         kind: "done",
         text: `Left the cash accounting scheme on ${reply.value.exit_date}: ${reply.value.releases} release document(s) brought the outstanding VAT into that period's return. The scheme is now standard.`,
@@ -301,8 +325,11 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
             </>
           ) : tab === "rules" ? (
             <>
-              {inForce === undefined && allVersions.length === 0 ? (
-                <p className="pane-empty">Look up a rule id on the right to see the version in force and every version.</p>
+              {inForce === undefined && allVersions.length === 0 && periods === undefined ? (
+                <p className="pane-empty">
+                  Look up a rule id on the right to see the version in force and every version, or show the return periods
+                  of a year.
+                </p>
               ) : null}
               {inForce !== undefined && (
                 <>
@@ -358,6 +385,47 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
                       ))}
                     </tbody>
                   </table>
+                </>
+              )}
+              {periods !== undefined && (
+                <>
+                  <div className="pane-body">
+                    <h3 id="return-periods-title">Return periods of the year of {periods.date}</h3>
+                    {periods.list.some((period) => period.due_date !== null && !period.holidays_applied) && (
+                      <p className="summary">
+                        The pack holds no public holidays. Where a due day shown here is a public holiday, the return is due
+                        on the next working day.
+                      </p>
+                    )}
+                  </div>
+                  {periods.list.length === 0 ? (
+                    <p className="pane-empty">
+                      The pinned pack gives no return period for that year with the vault's cartridge settings.
+                    </p>
+                  ) : (
+                    <table aria-labelledby="return-periods-title">
+                      <thead>
+                        <tr>
+                          <th scope="col">Code</th>
+                          <th scope="col">Obligation</th>
+                          <th scope="col">First day</th>
+                          <th scope="col">Last day</th>
+                          <th scope="col">Return due</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {periods.list.map((period) => (
+                          <tr key={`${period.obligation}/${period.code}`}>
+                            <th scope="row">{period.code}</th>
+                            <td>{period.obligation}</td>
+                            <td>{period.start}</td>
+                            <td>{period.end}</td>
+                            <td>{period.due_date ?? "No deadline in force in the pinned pack"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </>
               )}
             </>
@@ -486,6 +554,35 @@ export function PacksScreen({ active, titleId }: ScreenProps) {
                 <div className="actions">
                   <button type="submit" className="primary">
                     Show the version in force
+                  </button>
+                </div>
+              </form>
+
+              <form
+                className="pane-foot"
+                onSubmit={(event) => {
+                  setTab("rules");
+                  showPeriods(event);
+                }}
+                aria-labelledby="return-periods-form-title"
+              >
+                <h2 id="return-periods-form-title">Return periods and due dates</h2>
+                <div className="fields">
+                  <label>
+                    Any day of the year
+                    <input
+                      id="return-periods-date"
+                      value={periodsDate}
+                      onChange={(event) => setPeriodsDate(event.target.value)}
+                      placeholder="YYYY-MM-DD"
+                      autoComplete="off"
+                      required
+                    />
+                  </label>
+                </div>
+                <div className="actions">
+                  <button type="submit" className="primary">
+                    Show the return periods
                   </button>
                 </div>
               </form>

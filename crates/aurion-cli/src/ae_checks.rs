@@ -20,9 +20,9 @@ pub(crate) fn ae_pack_builder() -> PackBuilder {
     ae_pack(1, RULES)
 }
 
-/// The `ae` pack `version` carrying `rules`, signed with the public test key.
-pub(crate) fn ae_pack(version: u64, rules: &str) -> PackBuilder {
-    let keys: Vec<Value> = aurion_cart_ae::configuration_schema()
+/// A cartridge's configuration schema as its pack manifest carries it.
+pub(crate) fn schema_json(schema: &aurion_cartridge_api::ConfigurationSchema) -> Value {
+    let keys: Vec<Value> = schema
         .keys
         .iter()
         .map(|key| match &key.kind {
@@ -37,10 +37,15 @@ pub(crate) fn ae_pack(version: u64, rules: &str) -> PackBuilder {
             }
         })
         .collect();
+    json!({ "keys": keys })
+}
+
+/// The `ae` pack `version` carrying `rules`, signed with the public test key.
+pub(crate) fn ae_pack(version: u64, rules: &str) -> PackBuilder {
     PackBuilder::new(ID, "national", version)
         .field("covers_from", json!(COVERS_FROM))
         .field("obligations", json!([aurion_cart_ae::VAT]))
-        .field("configuration_schema", json!({ "keys": keys }))
+        .field("configuration_schema", schema_json(&aurion_cart_ae::configuration_schema()))
         .file("data/chart.json", "chart_template", CHART.as_bytes())
         .file("data/roles.json", "account_roles", ROLES.as_bytes())
         .file("data/policy.json", "ledger_policy", POLICY.as_bytes())
@@ -65,7 +70,7 @@ pub(crate) fn ae_lab(now: &str) -> Result<(Lab, Box<dyn std::any::Any>), String>
 }
 
 /// One rule looked up on one date: `(version, payload)` or the refusal code.
-fn in_force(lab: &mut Lab, rule: &str, date: &str) -> Value {
+pub(crate) fn in_force(lab: &mut Lab, rule: &str, date: &str) -> Value {
     let args = RuleInForceArgs {
         rule_ids: vec![rule.to_owned()],
         date: date.to_owned(),

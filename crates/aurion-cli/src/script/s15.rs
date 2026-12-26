@@ -6,7 +6,13 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 3] = ["s15-ae-dated-rules", "s16-ae-treatments", "s16-ae-recompute"];
+pub(super) const NAMES: [&str; 5] = [
+    "s15-ae-dated-rules",
+    "s16-ae-treatments",
+    "s16-ae-recompute",
+    "s18-de-dated-rules",
+    "s18-de-fiscal-year",
+];
 
 /// Runs the cartridge script `name` against its golden file.
 pub(super) fn run(name: &str) -> Option<Vec<String>> {
@@ -14,6 +20,8 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s15-ae-dated-rules" => Some(super::compare(GOLDEN, s15_ae_dated_rules)),
         "s16-ae-treatments" => Some(super::compare(GOLDEN_S16, s16_ae_treatments)),
         "s16-ae-recompute" => Some(super::compare(GOLDEN_S16_RECOMPUTE, s16_ae_recompute)),
+        "s18-de-dated-rules" => Some(super::compare(GOLDEN_S18, s18_de_dated_rules)),
+        "s18-de-fiscal-year" => Some(super::compare(GOLDEN_S18_YEAR, s18_de_fiscal_year)),
         _ => None,
     }
 }
@@ -83,4 +91,49 @@ pub(super) fn s16_ae_recompute(actual: &mut Map<String, Value>) -> Result<(), St
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s16_ae_recompute(_actual: &mut Map<String, Value>) -> Result<(), String> {
     Err("s16-ae-recompute needs a build with the test-fixtures feature".to_owned())
+}
+
+/// The golden file of `s18-de-dated-rules`, worked by hand from DE-G06, DE-G07 as corrected
+/// by the research session, and the refusal codes of INV-C02.
+pub(super) const GOLDEN_S18: &str = include_str!("../../golden/s18-de-dated-rules.json");
+
+/// The golden file of `s18-de-fiscal-year`, worked by hand: twelve months at most, and the
+/// due days from the tenth-day rule, the standing extension and the 2027 calendar.
+pub(super) const GOLDEN_S18_YEAR: &str = include_str!("../../golden/s18-de-fiscal-year.json");
+
+/// The steps of a script as its golden file holds them.
+#[cfg(feature = "test-fixtures")]
+fn insert_steps(actual: &mut Map<String, Value>, script: &str, steps: Vec<(String, Value)>) {
+    actual.insert("script".to_owned(), json!(script));
+    let steps: Vec<Value> = steps
+        .into_iter()
+        .map(|(step, result)| json!({"step": step, "result": result}))
+        .collect();
+    actual.insert("steps".to_owned(), Value::Array(steps));
+}
+
+/// `s18-de-dated-rules`.
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s18_de_dated_rules(actual: &mut Map<String, Value>) -> Result<(), String> {
+    insert_steps(actual, "s18-de-dated-rules", crate::de_checks::dated_rules()?);
+    Ok(())
+}
+
+/// `s18-de-fiscal-year`.
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s18_de_fiscal_year(actual: &mut Map<String, Value>) -> Result<(), String> {
+    insert_steps(actual, "s18-de-fiscal-year", crate::de_checks::fiscal_year()?);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s18_de_dated_rules(_actual: &mut Map<String, Value>) -> Result<(), String> {
+    Err("s18-de-dated-rules needs a build with the test-fixtures feature".to_owned())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s18_de_fiscal_year(_actual: &mut Map<String, Value>) -> Result<(), String> {
+    Err("s18-de-fiscal-year needs a build with the test-fixtures feature".to_owned())
 }

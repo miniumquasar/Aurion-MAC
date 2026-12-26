@@ -1,0 +1,42 @@
+{"rules": [
+  {"rule_id": "de.vat.rate.standard", "versions": [
+    {"version": 1, "valid_from": "2007-01-01", "payload": {"rate": "0.19"}, "source": "[01 §7.7 #42 s.12(1)][01 §7.7 #72]"},
+    {"version": 2, "valid_from": "2020-07-01", "payload": {"rate": "0.16"}, "source": "[01 §7.7 #58 s.28(1)]"},
+    {"version": 3, "valid_from": "2021-01-01", "payload": {"rate": "0.19"}, "source": "[01 §7.7 #42 s.12(1)][01 §7.7 #72]"}
+  ]},
+  {"rule_id": "de.vat.rate.reduced", "versions": [
+    {"version": 1, "valid_from": "2007-01-01", "payload": {"rate": "0.07"}, "source": "[research DE-U16] UStAE 12.1(1) table; UStG s.12(2)"},
+    {"version": 2, "valid_from": "2020-07-01", "payload": {"rate": "0.05"}, "source": "[01 §7.7 #58 s.28(2)]"},
+    {"version": 3, "valid_from": "2021-01-01", "payload": {"rate": "0.07"}, "source": "[01 §7.7 #42 s.12(2)]"}
+  ]},
+  {"rule_id": "de.vat.rate.gasheat", "versions": [
+    {"version": 1, "valid_from": "2022-10-01", "payload": {"rate_rule": "de.vat.rate.reduced"}, "source": "[01 §7.7 #58 s.28(5),(6)]"},
+    {"version": 2, "valid_from": "2024-04-01", "tombstone": true, "source": "[01 §7.7 #58 s.28(5),(6)]"}
+  ]},
+  {"rule_id": "de.vat.rate.catering", "versions": [
+    {"version": 1, "valid_from": "2020-07-01", "payload": {"rate": "0.05"}, "source": "[research DE dated rules, catering] BMF page of 21 December 2022 (act of 19 June 2020); UStG s.28(2)"},
+    {"version": 2, "valid_from": "2021-01-01", "payload": {"rate": "0.07"}, "source": "[research DE dated rules, catering] BMF page of 21 December 2022; UStG s.12(2)"},
+    {"version": 3, "valid_from": "2024-01-01", "tombstone": true, "source": "[research DE dated rules, catering] BMF page of 21 December 2022; [01 §7.7 #70 Rn.3]"},
+    {"version": 4, "valid_from": "2026-01-01", "payload": {"rate": "0.07"}, "source": "[01 §7.7 #42 s.12(2) Nr.15][01 §7.7 #70 Rn.2]"}
+  ]},
+  {"rule_id": "de.vat.ku.limits", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"prior_year": "22000.00", "current_year": "50000.00", "measure": "turnover_plus_tax", "current_year_test": "expected", "effect": "not_levied"}, "source": "[research DE-U16] UStG s.19(1) S.1 as printed in UStH 2020-2021; BMF-Monatsbericht January 2020"},
+    {"version": 2, "valid_from": "2025-01-01", "payload": {"prior_year": "25000.00", "current_year": "100000.00", "measure": "total_turnover_net", "current_year_test": "actual", "effect": "exempt", "waiver_years": 5}, "source": "[01 §7.7 #52 s.19(1) S.1, (3) S.3]"}
+  ]},
+  {"rule_id": "de.vat.receipts.limit", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"prior_year_total_turnover": "600000.00"}, "source": "[research DE-U16] BMF-Monatsbericht January 2020; UStG s.20 as printed in UStH 2023"},
+    {"version": 2, "valid_from": "2024-01-01", "payload": {"prior_year_total_turnover": "800000.00"}, "source": "[01 §7.7 #54 s.20 S.1 Nr.1][research DE-U16] BGBl. 2024 I Nr. 108 Art. 20, Art. 35(4)"}
+  ]},
+  {"rule_id": "de.ustva.freq.limits", "versions": [
+    {"version": 1, "valid_from": "2025-01-01", "payload": {"monthly_above": "9000.00", "exempt_up_to": "2000.00", "measure": "prior_year_tax"}, "source": "[01 §7.7 #50 s.18(2) S.2-3][research DE-U16] BGBl. 2024 I Nr. 323 Art. 5 Nr.2; BGBl. 2024 I Nr. 108 Art. 23 Nr.4(b)"}
+  ]},
+  {"rule_id": "de.vat.rc13b.min", "versions": [
+    {"version": 1, "valid_from": "2015-01-01", "payload": {"min_net": "5000.00", "per": "economic_transaction"}, "source": "[01 §7.7 #44 s.13b(2) Nr.10, 11][research DE-U17] UStAE 13b.7(3), 13b.7a(2), 13b.18"}
+  ]},
+  {"rule_id": "de.ustva.due", "versions": [
+    {"version": 1, "valid_from": "2026-12-27", "payload": {"day_after_period_end": 10, "standing_extension_months": 1, "moves_off": ["saturday", "sunday"], "public_holidays": "not_in_pack"}, "source": "[01 §7.7 #50 s.18(1) S.1][01 §7.7 #60 s.46 S.1][research DE-U03] AO s.108(3); text in force on 2026-12-27, earlier history not opened"}
+  ]},
+  {"rule_id": "de.zm.due", "versions": [
+    {"version": 1, "valid_from": "2026-12-27", "payload": {"goods_day_after_month": 25, "goods_quarterly_up_to": "50000.00", "services_day_after_quarter": 25, "moves_off": ["saturday", "sunday"], "public_holidays": "not_in_pack"}, "source": "[01 §7.7 #51 s.18a(1) S.1-2, (2) S.1][research DE-U03] AO s.108(3); text in force on 2026-12-27, earlier history not opened"}
+  ]}
+]}

@@ -114,6 +114,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListPacks
         | C::RuleInForce
         | C::ListRuleVersions
+        | C::StatutoryCalendar
         | C::PackInfo
         | C::CloseVault
         | C::ChangePassphrase

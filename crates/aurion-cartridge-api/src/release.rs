@@ -62,6 +62,17 @@ pub struct CartPeriod {
     pub state: CartPeriodState,
 }
 
+/// The last day for the return of a statutory period, as a cartridge works it out from its
+/// deadline data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CartDueDate {
+    /// The due day, `YYYY-MM-DD`.
+    pub date: String,
+    /// `false` when the cartridge has no public-holiday data: a holiday on `date` moves the
+    /// real deadline on, and the reader must be told.
+    pub holidays_applied: bool,
+}
+
 /// What caused the assignment (06 section 7.6).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PeriodEvent {

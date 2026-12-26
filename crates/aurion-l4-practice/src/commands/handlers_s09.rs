@@ -132,6 +132,36 @@ pub struct RuleInForceArgs {
     pub date: String,
 }
 
+/// The arguments of `statutory_calendar`: one day. The answer is the return periods of the
+/// pinned cartridge's calendar that end in that day's calendar year.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(deny_unknown_fields)]
+pub struct StatutoryCalendarArgs {
+    /// `YYYY-MM-DD`.
+    pub date: String,
+}
+
+/// One return period of the pinned cartridge's calendar with the day its return is due.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CalendarPeriodView {
+    /// The obligation the period belongs to.
+    pub obligation: String,
+    /// The period's code: the month it ends in.
+    pub code: String,
+    /// The first day, `YYYY-MM-DD`.
+    pub start: String,
+    /// The last day, `YYYY-MM-DD`.
+    pub end: String,
+    /// The last day for the return; absent when the pinned pack holds no deadline in force
+    /// at the period's end.
+    pub due_date: Option<String>,
+    /// Whether public holidays were applied to `due_date`. When false, a public holiday on
+    /// that day moves the deadline to the next working day.
+    pub holidays_applied: bool,
+}
+
 /// The arguments of `list_rule_versions`: every version of one rule in the
 /// current pin set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -612,6 +642,48 @@ fn rule_in_force(
     })
 }
 
+/// The `statutory_calendar` command (S18): reads the calendar of the pinned national
+/// cartridge through L3 (`calendar::pinned_calendar`) and keeps the periods that end in the
+/// year of the day asked for. Nothing is stored; a vault whose cartridge has no calendar for its settings
+/// gets an empty list.
+fn statutory_calendar(
+    session: Option<&mut Session>,
+    arguments: StatutoryCalendarArgs,
+    _clock: &dyn Clock,
+    _config: &PackConfig,
+) -> Result<Vec<CalendarPeriodView>, CommandError> {
+    let session = session.ok_or(CommandError::NoSession)?;
+    let pin_set = current_pin_set(session)?
+        .ok_or_else(|| CommandError::Other("NoPinSet".to_owned()))?;
+    if !aurion_l3_jurisdiction::content::is_date(&arguments.date) {
+        return Err(CommandError::ShapeInvalid);
+    }
+    let sqlite = session.connection().sqlite();
+    let periods = aurion_l3_jurisdiction::calendar::pinned_calendar(
+        sqlite,
+        pin_set,
+        |cartridge_id| {
+            super::cartridge_tax::configuration_of(sqlite, cartridge_id)
+                .map_err(|error| RateError::Store(format!("{error:?}")))
+        },
+        &arguments.date,
+    )
+    .map_err(|error| rate_failure(&error))?;
+    let year = arguments.date.get(..4).unwrap_or_default();
+    Ok(periods
+        .into_iter()
+        .filter(|entry| entry.period.end.starts_with(year))
+        .map(|entry| CalendarPeriodView {
+            obligation: entry.obligation,
+            code: entry.period.code,
+            start: entry.period.start,
+            end: entry.period.end,
+            holidays_applied: entry.due.as_ref().is_some_and(|due| due.holidays_applied),
+            due_date: entry.due.map(|due| due.date),
+        })
+        .collect())
+}
+
 fn list_rule_versions(
     session: Option<&mut Session>,
     arguments: ListRuleVersionsArgs,
@@ -1055,6 +1127,7 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add_pack(commands, CommandName::ListPacks, READERS, true, list_packs)?;
     add_pack(commands, CommandName::RuleInForce, READERS, false, rule_in_force)?;
     add_pack(commands, CommandName::ListRuleVersions, READERS, false, list_rule_versions)?;
+    add_pack(commands, CommandName::StatutoryCalendar, READERS, false, statutory_calendar)?;
     add_pack(commands, CommandName::PackInfo, READERS, true, pack_info)?;
     Ok(())
 }

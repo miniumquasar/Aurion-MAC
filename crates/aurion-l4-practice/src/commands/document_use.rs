@@ -94,6 +94,7 @@ impl CommandName {
             | CommandName::ListPacks
             | CommandName::RuleInForce
             | CommandName::ListRuleVersions
+            | CommandName::StatutoryCalendar
             | CommandName::PackInfo
             | CommandName::DocumentTax
             | CommandName::GetReturnDraft

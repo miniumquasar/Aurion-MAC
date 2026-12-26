@@ -175,7 +175,13 @@ impl Members {
 /// other letter.
 #[must_use]
 pub fn variant(letter: char) -> Option<Vec<u8>> {
-    let base = tp_pack_1();
+    variant_of(tp_pack_1(), letter)
+}
+
+/// The bytes of variant `letter`, `a` to `m`, of the pack `base`, whose second file is its
+/// role map and which has no tracking categories; `None` for any other letter.
+#[must_use]
+pub fn variant_of(base: PackBuilder, letter: char) -> Option<Vec<u8>> {
     let bytes = match letter {
         // (a) the signature removed.
         'a' => {

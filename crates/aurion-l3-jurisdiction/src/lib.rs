@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod book_data;
+pub mod calendar;
 pub mod config;
 pub mod content;
 pub mod error;
@@ -24,6 +25,8 @@ mod tax_module_tests;
 mod uk_tests;
 #[cfg(test)]
 mod ae_tests;
+#[cfg(test)]
+mod de_tests;
 
 pub use crate::error::PackError;
 pub use crate::pin::{DriftReport, PinError, PinReceipt, drift_report, pin_pack_set};

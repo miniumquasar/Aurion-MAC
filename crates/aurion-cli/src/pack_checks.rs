@@ -195,7 +195,8 @@ pub fn inv_c01(_slice: Slice) -> Result<(), String> {
         copies == 4,
         "the vault holds {copies} rule versions of the pinned pack, not 4"
     );
-    Ok(())
+    // The parameter case for `de`, with its INV-C08 half.
+    crate::de_checks::c01_c08_de()
 }
 
 /// What a refused pack leaves behind: the code it is refused with.
@@ -284,7 +285,8 @@ pub fn inv_c02(_slice: Slice) -> Result<(), String> {
         install(&mut lab, &again) == "PackVersionExists",
         "installing a version twice is not refused"
     );
-    Ok(())
+    // The parameter case for `de`.
+    crate::de_checks::c02_de()
 }
 
 /// INV-C03 pack_update_mutates_no_posting, at L3 and L4: a Preparer's upgrade is
@@ -378,7 +380,8 @@ pub fn inv_c03(_slice: Slice) -> Result<(), String> {
         drift.documents.is_empty(),
         "the drift report names documents before S10"
     );
-    Ok(())
+    // The parameter case for `de`.
+    crate::de_checks::c03_de()
 }
 
 /// The accounts of a vault, by code.
@@ -467,8 +470,9 @@ pub fn inv_c07(_slice: Slice) -> Result<(), String> {
         journal_sets[0] == journal_sets[1],
         "the two vaults hold different journals"
     );
-    // The parameter case for `ae`.
-    crate::ae_checks::c07_ae()
+    // The parameter cases for `ae` and `de`.
+    crate::ae_checks::c07_ae()?;
+    crate::de_checks::c07_de()
 }
 
 /// INV-C08 no_rule_in_force_fails_closed: `rate.reduced` resolves to nothing before its
@@ -615,7 +619,8 @@ pub fn l15_pack_cases() -> Result<(), String> {
         in_force_policy(&mut lab)? == before_refusal,
         "the refused upgrade changed the policy"
     );
-    Ok(())
+    // The long-year cases under the `de` policy.
+    crate::de_checks::l15_de()
 }
 
 /// The three cases of `s09-configuration`: the outcomes, in order.

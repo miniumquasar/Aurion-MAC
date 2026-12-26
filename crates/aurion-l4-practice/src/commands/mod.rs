@@ -216,6 +216,8 @@ pub enum CommandName {
     RuleInForce,
     /// Lists every version of one rule (S09).
     ListRuleVersions,
+    /// The return periods of the pinned cartridge's calendar with their due days (S18).
+    StatutoryCalendar,
     /// Reads a pack's obligations, configuration keys and watch list (S09).
     PackInfo,
     /// Reads the tax components, proof fields and reference dates of a posted document (S10).
@@ -572,6 +574,7 @@ impl CommandName {
         CommandName::ListPacks,
         CommandName::RuleInForce,
         CommandName::ListRuleVersions,
+        CommandName::StatutoryCalendar,
         CommandName::PackInfo,
         CommandName::DocumentTax,
         CommandName::ReproduceDocument,
@@ -791,6 +794,7 @@ impl CommandName {
             CommandName::ListPacks => "list_packs",
             CommandName::RuleInForce => "rule_in_force",
             CommandName::ListRuleVersions => "list_rule_versions",
+            CommandName::StatutoryCalendar => "statutory_calendar",
             CommandName::PackInfo => "pack_info",
             CommandName::DocumentTax => "document_tax",
             CommandName::ReproduceDocument => "reproduce_document",
@@ -1491,5 +1495,5 @@ pub use self::handlers_s09::{
     ReproduceView, ReturnArgs, ReturnBoxView, ReturnDraftView, VAT_REGISTRATION_KEY,
     WriteVatHandoffArgs, CheckVatHandoffArgs, VatHandoffView, VatHandoffEventView,
     RuleInForceArgs, RuleVersionListView, RuleVersionSetView, RuleVersionView, TaxComponentView,
-    WatchEntryView,
+    WatchEntryView, CalendarPeriodView, StatutoryCalendarArgs,
 };

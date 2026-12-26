@@ -1,0 +1,5 @@
+{"entries": [
+  {"date": "2027-01-01", "description": "Reverse charge under s.13b(2) Nr.6 also covers emission certificates. Enacted with a later start; it changes no rule value in this pack.", "source": "[research DE dated rules] Jahressteuergesetz 2026, BGBl. 2026 I Nr. 408, Art. 14 Nr.9, Art. 35(5)"},
+  {"date": "2028-01-01", "description": "Receipts basis: the supplier states it on the invoice (new s.14(4) S.1 Nr.6a) and the recipient deducts input tax only so far as it has paid; for invoices issued after 2027-12-31. Enacted with a later start; no rule version in this pack.", "source": "[research DE-U08] Jahressteuergesetz 2024, BGBl. 2024 I Nr. 387, Art. 27, Art. 56(12)"},
+  {"date": "2030-01-01", "description": "VAT group only by a declaration of the controlling entity to the tax office (new s.2c); in force 2029-07-01, applied from 2030-01-01. Enacted with a later start; no rule version in this pack.", "source": "[research DE-U23] Jahressteuergesetz 2026, BGBl. 2026 I Nr. 408, Art. 15 Nr.3, 4, 9; Art. 35(7)"}
+]}

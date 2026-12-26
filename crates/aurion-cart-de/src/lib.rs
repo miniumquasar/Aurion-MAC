@@ -1,0 +1,263 @@
+//! The Germany cartridge (S18): identity, module version, configuration schema, the
+//! advance-return obligation with its calendar and deadline, and the data of its pack.
+//!
+//! S18 ships data and the calendar: the module decides no tax yet (S19), so every tax
+//! function keeps the trait's refusal. The crate does no input or output (INV-C09).
+#![forbid(unsafe_code)]
+
+mod calendar;
+
+use aurion_cartridge_api::tax::{date_from_days, days_from_date};
+use aurion_cartridge_api::{
+    CartDueDate, CartPeriod, Cartridge, CartridgeKind, ConfigIssue, ConfigKey, ConfigKind,
+    ConfigurationSchema, ConfigurationValues, ObligationId, ResolvedRule, TaxError,
+    check_against_schema,
+};
+
+/// The cartridge id, equal to the manifest `cartridge_id` of its pack.
+pub const ID: &str = "de";
+
+/// The one module version of S18.
+pub const MODULE_VERSION: u64 = 1;
+
+/// `covers_from` of the pack: the 19% standard rate from 1 January 2007 [01 §7.7 #42 s.12(1)].
+pub const COVERS_FROM: &str = "2007-01-01";
+
+/// The dated rules (`rules` content class).
+pub const RULES: &str = include_str!("../data/rules.json");
+
+/// The VAT accounts of a German vault (`chart_template`), written for this product; each
+/// carries the position of the statutory layouts it belongs to (HGB s.266, s.275).
+pub const CHART: &str = include_str!("../data/chart.json");
+
+/// The account-role map (`account_roles`).
+pub const ROLES: &str = include_str!("../data/roles.json");
+
+/// The default ledger policy (`ledger_policy`): a financial year of twelve months at most
+/// [01 §7.7 #3 s.240(2)] (research DE-U25).
+pub const POLICY: &str = include_str!("../data/policy.json");
+
+/// Changes with a later start that this pack holds no rule version for (`watch_list`).
+pub const WATCH_LIST: &str = include_str!("../data/watch.json");
+
+/// The advance-return obligation (Umsatzsteuer-Voranmeldung).
+pub const USTVA: &str = "de.ustva";
+
+/// The rule that holds the deadline of the advance return.
+pub const USTVA_DUE: &str = "de.ustva.due";
+
+/// The values of `de.ustva_frequency`.
+pub const FREQUENCIES: [&str; 3] = ["monthly", "quarterly", "exempt"];
+
+/// The Germany cartridge.
+pub struct DeCartridge;
+
+/// The one instance the app compiles in.
+pub static DE: DeCartridge = DeCartridge;
+
+/// The obligations the cartridge declares: the advance return. The recapitulative statement
+/// joins it in S25.
+#[must_use]
+pub fn obligations() -> Vec<ObligationId> {
+    vec![ObligationId(USTVA.to_owned())]
+}
+
+fn key(name: &str, kind: ConfigKind, default: &str) -> ConfigKey {
+    ConfigKey {
+        key: name.to_owned(),
+        kind,
+        default: default.to_owned(),
+    }
+}
+
+fn choice(values: &[&str]) -> ConfigKind {
+    ConfigKind::Choice(values.iter().map(|value| (*value).to_owned()).collect())
+}
+
+/// The configuration keys of the outline (06, Germany, Books, "Flags"). The return frequency
+/// has no default: the law's tests on prior-year tax are the Owner's to attest, so the key
+/// is text that `check_configuration` holds to its three values.
+#[must_use]
+pub fn configuration_schema() -> ConfigurationSchema {
+    ConfigurationSchema {
+        keys: vec![
+            key("de.vat_regime", choice(&["regular", "kleinunternehmer"]), "regular"),
+            key("de.ku_end_date", ConfigKind::Text, ""),
+            key("de.taxation_basis", choice(&["agreed", "receipts"]), "agreed"),
+            key("de.ustva_frequency", ConfigKind::Text, ""),
+            key("de.standing_extension", ConfigKind::Bool, "false"),
+            key("de.zm_goods_period", choice(&["monthly", "quarterly"]), "monthly"),
+        ],
+    }
+}
+
+/// Whether `text` is a day of the calendar, written `YYYY-MM-DD`.
+fn is_date(text: &str) -> bool {
+    days_from_date(text).is_some_and(|days| date_from_days(days) == text)
+}
+
+impl Cartridge for DeCartridge {
+    fn id(&self) -> &str {
+        ID
+    }
+
+    fn kind(&self) -> CartridgeKind {
+        CartridgeKind::National
+    }
+
+    fn module_versions(&self) -> &[u64] {
+        &[MODULE_VERSION]
+    }
+
+    /// The generic schema check, plus the two text keys: the return frequency is one of its
+    /// three values, and the end of the kleinunternehmer regime is a day on or after
+    /// `covers_from`.
+    fn check_configuration(
+        &self,
+        schema: &ConfigurationSchema,
+        values: &ConfigurationValues,
+    ) -> Vec<ConfigIssue> {
+        let mut issues = check_against_schema(schema, values);
+        let set = |key: &str| values.0.get(key).map(String::as_str).filter(|value| !value.is_empty());
+        if set("de.ustva_frequency").is_some_and(|value| !FREQUENCIES.contains(&value)) {
+            issues.push(ConfigIssue {
+                key: "de.ustva_frequency".to_owned(),
+                reason: "the advance return is monthly, quarterly or exempt".to_owned(),
+            });
+        }
+        if set("de.ku_end_date").is_some_and(|end| !is_date(end) || end < COVERS_FROM) {
+            issues.push(ConfigIssue {
+                key: "de.ku_end_date".to_owned(),
+                reason: "the end of the kleinunternehmer regime is a day (YYYY-MM-DD) on or after \
+                         2007-01-01"
+                    .to_owned(),
+            });
+        }
+        issues
+    }
+
+    fn obligations(&self) -> Vec<ObligationId> {
+        obligations()
+    }
+
+    fn statutory_calendar(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        configuration: &ConfigurationValues,
+        date: &str,
+    ) -> Result<Vec<CartPeriod>, TaxError> {
+        calendar::periods(module_version, obligation, configuration, date)
+    }
+
+    fn deadline_needs(&self, module_version: u64, obligation: &ObligationId) -> Vec<String> {
+        if module_version == MODULE_VERSION && obligation.0 == USTVA {
+            vec![USTVA_DUE.to_owned()]
+        } else {
+            Vec::new()
+        }
+    }
+
+    fn due_date(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        configuration: &ConfigurationValues,
+        period: &CartPeriod,
+        rules: &[ResolvedRule],
+    ) -> Option<CartDueDate> {
+        calendar::due_date(module_version, obligation, configuration, period, rules)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn values(pairs: &[(&str, &str)]) -> ConfigurationValues {
+        ConfigurationValues(
+            pairs
+                .iter()
+                .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn the_six_keys_are_declared_and_their_defaults_pass() {
+        let schema = configuration_schema();
+        let names: Vec<&str> = schema.keys.iter().map(|key| key.key.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "de.vat_regime",
+                "de.ku_end_date",
+                "de.taxation_basis",
+                "de.ustva_frequency",
+                "de.standing_extension",
+                "de.zm_goods_period"
+            ]
+        );
+        assert!(DE.check_configuration(&schema, &values(&[])).is_empty());
+    }
+
+    #[test]
+    fn a_value_outside_a_key_is_refused() {
+        let schema = configuration_schema();
+        for (key, value) in [
+            ("de.vat_regime", "kleinunternehmer"),
+            ("de.taxation_basis", "receipts"),
+            ("de.ustva_frequency", "monthly"),
+            ("de.ustva_frequency", "exempt"),
+            ("de.standing_extension", "true"),
+            ("de.zm_goods_period", "quarterly"),
+            ("de.ku_end_date", "2028-02-29"),
+        ] {
+            assert!(DE.check_configuration(&schema, &values(&[(key, value)])).is_empty(), "{key}={value}");
+        }
+        for (key, value) in [
+            ("de.vat_regime", "small"),
+            ("de.taxation_basis", "cash"),
+            ("de.ustva_frequency", "yearly"),
+            ("de.standing_extension", "yes"),
+            ("de.zm_goods_period", "yearly"),
+            ("de.ku_end_date", "2027-02-29"),
+            ("de.ku_end_date", "2006-12-31"),
+            ("de.ku_end_date", "soon"),
+            ("de.unknown", "1"),
+        ] {
+            let issues = DE.check_configuration(&schema, &values(&[(key, value)]));
+            assert_eq!(issues.len(), 1, "{key}={value}");
+        }
+    }
+
+    #[test]
+    fn the_cartridge_declares_the_advance_return_and_decides_no_tax_yet() {
+        assert_eq!(obligations(), [ObligationId("de.ustva".to_owned())]);
+        assert_eq!(DE.module_versions(), &[1]);
+        assert!(DE.tax_codes().is_empty());
+        assert_eq!(DE.deadline_needs(1, &ObligationId(USTVA.to_owned())), ["de.ustva.due"]);
+        assert!(DE.deadline_needs(1, &ObligationId("recap".to_owned())).is_empty());
+    }
+
+    #[test]
+    fn no_rule_version_starts_before_covers_from() {
+        for version in RULES.split("\"valid_from\": \"").skip(1) {
+            let date = &version[..10];
+            assert!(is_date(date) && date >= COVERS_FROM, "{date}");
+        }
+        // The versions the research left open are not shipped: the receipts limit before
+        // 2020, the frequency limits before 2025 and the kleinunternehmer limits before 2020.
+        assert!(!RULES.contains("500000") && !RULES.contains("7500") && !RULES.contains("17500"));
+    }
+
+    #[test]
+    fn the_chart_is_this_products_own_and_every_account_names_its_layout_position() {
+        assert_eq!(CHART.matches("\"code\"").count(), 6);
+        assert_eq!(CHART.matches("\"position\": \"HGB ").count(), 6);
+        for role in ROLES.split("\"account\": \"").skip(1) {
+            assert!(CHART.contains(&format!("\"code\": \"{}\"", &role[..4])), "{}", &role[..4]);
+        }
+        assert!(POLICY.contains("\"max_year_months\": 12"));
+    }
+}

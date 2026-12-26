@@ -270,6 +270,21 @@ pub fn days_between(earlier: &str, later: &str) -> Option<i64> {
     Some(days_from_date(later)? - days_from_date(earlier)?)
 }
 
+/// The date `days` after 1970-01-01, as `YYYY-MM-DD`: the inverse of [`days_from_date`].
+/// Integer arithmetic only.
+pub fn date_from_days(days: i64) -> String {
+    let shifted = days + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let doe = shifted - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
 // ---- tax arithmetic, shared by every cartridge ----
 
 /// `numerator / denominator` rounded to a whole number in the direction of
@@ -432,6 +447,22 @@ mod tests {
         assert_eq!(days_between("2030-01-01", "2030-01-15"), Some(14));
         assert_eq!(days_from_date("2030-13-01"), None);
         assert_eq!(days_from_date("30-06-2030"), None);
+    }
+
+    #[test]
+    fn a_day_number_gives_its_date_back() {
+        assert_eq!(date_from_days(0), "1970-01-01");
+        assert_eq!(date_from_days(-1), "1969-12-31");
+        for date in ["2007-01-01", "2024-02-29", "2026-12-31", "2027-01-01", "2028-02-29", "2100-03-01"] {
+            assert_eq!(date_from_days(days_from_date(date).expect("a date")), date);
+        }
+        // Every day of forty years, leap days included, comes back as the next day.
+        let start = days_from_date("2000-01-01").expect("a date");
+        for day in start..start + 14_610 {
+            assert_eq!(days_from_date(&date_from_days(day)), Some(day));
+        }
+        // A day that no month has is read as the day it runs over into.
+        assert_eq!(date_from_days(days_from_date("2027-02-30").expect("counted")), "2027-03-02");
     }
 
     #[test]

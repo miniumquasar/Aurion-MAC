@@ -372,6 +372,7 @@ fn command_names_are_the_closed_list_of_s09() {
             "list_packs",
             "rule_in_force",
             "list_rule_versions",
+            "statutory_calendar",
             "pack_info",
             "document_tax",
             "reproduce_document",

@@ -1,0 +1,67 @@
+{
+  "script": "s18-de-fiscal-year",
+  "steps": [
+    {"step": "the ledger policy of the de pack", "result": {
+      "max_year_months": 12,
+      "first_year_max_months": null,
+      "cessation_max_months": null,
+      "adjustment_period_allowed": true,
+      "year_reopen_allowed": true,
+      "lock_move_back_allowed": true
+    }},
+    {"step": "a 13-month year 2030-01-01 to 2031-01-31", "result": "YearTooLong"},
+    {"step": "the same year as a first-year exception", "result": "LongYearExceptionNotAllowed"},
+    {"step": "the same year as a cessation exception", "result": "LongYearExceptionNotAllowed"},
+    {"step": "POLICY_CHANGED rows the three refusals wrote", "result": 0},
+    {"step": "a short first year 2030-01-01 to 2030-06-30", "result": "ok"},
+    {"step": "a 12-month year 2030-07-01 to 2031-06-30", "result": "ok"},
+    {"step": "POLICY_CHANGED rows the two years wrote", "result": 2},
+    {"step": "periods of 2027, no return frequency set", "result": []},
+    {"step": "Owner sets de.ustva_frequency = monthly", "result": "ok"},
+    {"step": "periods of 2027, monthly", "result": [
+      {"obligation": "de.ustva", "code": "2027-01", "start": "2027-01-01", "end": "2027-01-31", "due": "2027-02-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-02", "start": "2027-02-01", "end": "2027-02-28", "due": "2027-03-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-03", "start": "2027-03-01", "end": "2027-03-31", "due": "2027-04-12", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-04", "start": "2027-04-01", "end": "2027-04-30", "due": "2027-05-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-05", "start": "2027-05-01", "end": "2027-05-31", "due": "2027-06-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-06", "start": "2027-06-01", "end": "2027-06-30", "due": "2027-07-12", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-07", "start": "2027-07-01", "end": "2027-07-31", "due": "2027-08-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-08", "start": "2027-08-01", "end": "2027-08-31", "due": "2027-09-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-09", "start": "2027-09-01", "end": "2027-09-30", "due": "2027-10-11", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-10", "start": "2027-10-01", "end": "2027-10-31", "due": "2027-11-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-11", "start": "2027-11-01", "end": "2027-11-30", "due": "2027-12-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-12", "start": "2027-12-01", "end": "2027-12-31", "due": "2028-01-10", "holidays_applied": false}
+    ]},
+    {"step": "Owner sets de.ustva_frequency = quarterly", "result": "ok"},
+    {"step": "Owner sets de.standing_extension = true", "result": "ok"},
+    {"step": "periods of 2027, quarterly with the standing extension", "result": [
+      {"obligation": "de.ustva", "code": "2027-03", "start": "2027-01-01", "end": "2027-03-31", "due": "2027-05-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-06", "start": "2027-04-01", "end": "2027-06-30", "due": "2027-08-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-09", "start": "2027-07-01", "end": "2027-09-30", "due": "2027-11-10", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-12", "start": "2027-10-01", "end": "2027-12-31", "due": "2028-02-10", "holidays_applied": false}
+    ]},
+    {"step": "periods of 2026, quarterly with the standing extension", "result": [
+      {"obligation": "de.ustva", "code": "2026-03", "start": "2026-01-01", "end": "2026-03-31", "due": null, "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2026-06", "start": "2026-04-01", "end": "2026-06-30", "due": null, "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2026-09", "start": "2026-07-01", "end": "2026-09-30", "due": null, "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2026-12", "start": "2026-10-01", "end": "2026-12-31", "due": "2027-02-10", "holidays_applied": false}
+    ]},
+    {"step": "Owner sets de.standing_extension = false", "result": "ok"},
+    {"step": "periods of 2026, quarterly", "result": [
+      {"obligation": "de.ustva", "code": "2026-03", "start": "2026-01-01", "end": "2026-03-31", "due": null, "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2026-06", "start": "2026-04-01", "end": "2026-06-30", "due": null, "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2026-09", "start": "2026-07-01", "end": "2026-09-30", "due": null, "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2026-12", "start": "2026-10-01", "end": "2026-12-31", "due": "2027-01-11", "holidays_applied": false}
+    ]},
+    {"step": "periods of a day that is no date", "result": "ShapeInvalid"},
+    {"step": "a Viewer reads the periods of 2027, quarterly", "result": [
+      {"obligation": "de.ustva", "code": "2027-03", "start": "2027-01-01", "end": "2027-03-31", "due": "2027-04-12", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-06", "start": "2027-04-01", "end": "2027-06-30", "due": "2027-07-12", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-09", "start": "2027-07-01", "end": "2027-09-30", "due": "2027-10-11", "holidays_applied": false},
+      {"obligation": "de.ustva", "code": "2027-12", "start": "2027-10-01", "end": "2027-12-31", "due": "2028-01-10", "holidays_applied": false}
+    ]},
+    {"step": "a Viewer sets de.ustva_frequency = exempt", "result": "RedLine"},
+    {"step": "Owner sets de.ustva_frequency = exempt", "result": "ok"},
+    {"step": "periods of 2027, exempt", "result": []}
+  ]
+}

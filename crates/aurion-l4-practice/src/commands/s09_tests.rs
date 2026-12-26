@@ -186,6 +186,27 @@ fn no_rule_in_force_is_reported_not_substituted() {
 }
 
 #[test]
+fn the_statutory_calendar_needs_a_pin_set_and_a_real_day_and_invents_no_period() {
+    let mut b = bench();
+    let path = write_pack(b.incoming.path(), 1);
+    b.call(CommandName::InstallPack, json!({"path": path})).expect("installed");
+    let day = json!({"date": "2030-06-30"});
+    let none = b.call(CommandName::StatutoryCalendar, day.clone()).expect_err("no pin set yet");
+    assert_eq!(none, "NoPinSet");
+    b.call(
+        CommandName::PinPackSet,
+        json!({"packs": [{"cartridge_id": "tp", "pack_version": 1}]}),
+    )
+    .expect("pinned");
+    let bad = b
+        .call(CommandName::StatutoryCalendar, json!({"date": "2030-02-30"}))
+        .expect_err("no such day");
+    assert_eq!(bad, "ShapeInvalid");
+    // The test cartridge declares no calendar: the list is empty, not made up.
+    assert_eq!(b.call(CommandName::StatutoryCalendar, day).expect("read"), json!([]));
+}
+
+#[test]
 fn only_the_owner_installs_and_pins_and_every_user_reads() {
     use crate::permissions::{Role, roles_of};
     // The drift report is an Owner act from S10: it reads every posted document (S10).
@@ -202,6 +223,7 @@ fn only_the_owner_installs_and_pins_and_every_user_reads() {
         CommandName::ListPacks,
         CommandName::RuleInForce,
         CommandName::ListRuleVersions,
+        CommandName::StatutoryCalendar,
         CommandName::PackInfo,
     ] {
         assert_eq!(

@@ -11,7 +11,7 @@ pub mod release;
 pub mod tax;
 
 pub use crate::release::{
-    CartPeriod, CartPeriodState, PeriodAssignment, PeriodEvent, PeriodFacts, ReturnFacts,
+    CartDueDate, CartPeriod, CartPeriodState, PeriodAssignment, PeriodEvent, PeriodFacts, ReturnFacts,
     ReturnLine, RoutedAmount, release_step, released_to_date,
 };
 pub use crate::tax::{
@@ -195,6 +195,26 @@ pub trait Cartridge {
         _date: &str,
     ) -> Result<Vec<CartPeriod>, TaxError> {
         Err(TaxError::UnsupportedTreatment)
+    }
+
+    /// The rule ids that hold the deadline of `obligation` (06, "Deadlines (data)"); the host
+    /// resolves each on the last day of a period. None for a cartridge without deadline data.
+    fn deadline_needs(&self, _module_version: u64, _obligation: &ObligationId) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The last day for the return of `period`, from the deadline rules the host resolved
+    /// (`rules` holds those in force at the period's end); `None` when the cartridge cannot
+    /// tell.
+    fn due_date(
+        &self,
+        _module_version: u64,
+        _obligation: &ObligationId,
+        _configuration: &ConfigurationValues,
+        _period: &CartPeriod,
+        _rules: &[ResolvedRule],
+    ) -> Option<CartDueDate> {
+        None
     }
 
     /// `l3.cartridge_api.statutory_period_of` (06 section 7.6): the period of

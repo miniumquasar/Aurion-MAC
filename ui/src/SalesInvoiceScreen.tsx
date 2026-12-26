@@ -673,14 +673,14 @@ export function SalesInvoiceScreen({ active, titleId }: ScreenProps) {
       </aside>
       </div>
 
-      <h2 id="open-items-title">
+      <h2 id="open-receivables-title">
         Open receivables <span className="count">{items.length}</span>
       </h2>
-      <section className="pane" aria-labelledby="open-items-title">
+      <section className="pane" aria-labelledby="open-receivables-title">
       {items.length === 0 ? (
         <p className="pane-empty">No open receivables.</p>
       ) : (
-        <table aria-labelledby="open-items-title">
+        <table aria-labelledby="open-receivables-title">
           <thead>
             <tr>
               <th scope="col">Invoice</th>

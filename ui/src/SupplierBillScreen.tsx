@@ -598,14 +598,14 @@ export function SupplierBillScreen({ active, titleId }: ScreenProps) {
       </aside>
       </div>
 
-      <h2 id="open-items-title">
+      <h2 id="open-payables-title">
         Open payables <span className="count">{items.length}</span>
       </h2>
-      <section className="pane" aria-labelledby="open-items-title">
+      <section className="pane" aria-labelledby="open-payables-title">
       {items.length === 0 ? (
         <p className="pane-empty">No open payables.</p>
       ) : (
-        <table aria-labelledby="open-items-title">
+        <table aria-labelledby="open-payables-title">
           <thead>
             <tr>
               <th scope="col">Bill</th>

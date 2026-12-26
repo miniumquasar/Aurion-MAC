@@ -3,7 +3,7 @@
 //! 06_CARTRIDGE_CONTRACT.md (DE-G06; DE-G07 as corrected in docs/research/DE.md), the
 //! statutes the pack cites and the calendar of 2027, never from the program's output.
 
-use aurion_cart_de::{CHART, COVERS_FROM, ID, POLICY, ROLES, RULES, USTVA, WATCH_LIST};
+use aurion_cart_de::{CHART, CHECKLIST, COVERS_FROM, ID, POLICY, ROLES, RULES, USTVA, WATCH_LIST};
 use aurion_l0_platform::updates::testing::PackBuilder;
 use aurion_l1_ledger::period::{LedgerPolicy, LongYearKind};
 use aurion_l4_practice::commands::args::{CreateFiscalYearArgs, LedgerPolicyArgs, ListAccountsArgs};
@@ -34,6 +34,11 @@ type Steps = Vec<(String, Value)>;
 /// The `de` pack `version`, signed with the public test key. Its second file is the role
 /// map, as `pack_tool::variant_of` expects.
 pub(crate) fn de_pack(version: u64) -> PackBuilder {
+    de_pack_with(version, RULES)
+}
+
+/// The `de` pack `version` with `rules` as its rule file.
+pub(crate) fn de_pack_with(version: u64, rules: &str) -> PackBuilder {
     PackBuilder::new(ID, "national", version)
         .field("covers_from", json!(COVERS_FROM))
         .field("obligations", json!([USTVA]))
@@ -41,7 +46,8 @@ pub(crate) fn de_pack(version: u64) -> PackBuilder {
         .file("data/chart.json", "chart_template", CHART.as_bytes())
         .file("data/roles.json", "account_roles", ROLES.as_bytes())
         .file("data/policy.json", "ledger_policy", POLICY.as_bytes())
-        .file("data/rules.json", "rules", RULES.as_bytes())
+        .file("data/checklist.json", "checklist_rules", CHECKLIST.as_bytes())
+        .file("data/rules.json", "rules", rules.as_bytes())
         .file("data/watch.json", "watch_list", WATCH_LIST.as_bytes())
 }
 
@@ -60,7 +66,7 @@ pub(crate) fn de_lab(now: &str) -> Result<(Lab, Box<dyn std::any::Any>), String>
 }
 
 /// Saves one cartridge setting as the session's user; `ok` or the refusal code.
-fn set(lab: &mut Lab, key: &str, value: &str) -> String {
+pub(crate) fn set(lab: &mut Lab, key: &str, value: &str) -> String {
     lab.outcome(
         CommandName::SaveVaultSetting,
         &SaveVaultSettingArgs {

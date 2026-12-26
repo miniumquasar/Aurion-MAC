@@ -646,7 +646,7 @@ fn minor_of(text: &str) -> Result<i64, String> {
         .map_err(|_| format!("{text} is not an amount"))
 }
 
-fn open_sum(
+pub(crate) fn open_sum(
     uk: &mut UkLab,
     side: aurion_l2_subledger::open_items::OpenItemSide,
 ) -> Result<i64, String> {
@@ -910,22 +910,28 @@ fn from_s10(slice: crate::harness::Slice) -> bool {
     crate::harness::Slice::parse("S10").is_some_and(|first| slice >= first)
 }
 
-/// From S10, the rows that name credit notes also run the credit-note gates.
+/// From S10, the rows that name credit notes also run the credit-note gates; from S19 they
+/// run with German documents too (INV-S02, S03, S10 and L16).
 pub fn credit_note_gate_from_s10(slice: crate::harness::Slice) -> Result<(), String> {
     if from_s10(slice) {
-        credit_note_gates()
-    } else {
-        Ok(())
+        credit_note_gates()?;
     }
+    if crate::harness::Slice::parse("S19").is_some_and(|first| slice >= first) {
+        crate::de_doc_checks::gates_de()?;
+    }
+    Ok(())
 }
 
-/// From S10, INV-S01 also runs the UK sweep; from S16, the UAE sweep.
+/// From S10, INV-S01 also runs the UK sweep; from S16, the UAE sweep; from S19, the German.
 pub fn uk_sweep_from_s10(slice: crate::harness::Slice) -> Result<(), String> {
     if from_s10(slice) {
         inv_s01_uk(1_500)?;
     }
     if crate::harness::Slice::parse("S16").is_some_and(|first| slice >= first) {
         crate::ae_checks::inv_s01_ae(500)?;
+    }
+    if crate::harness::Slice::parse("S19").is_some_and(|first| slice >= first) {
+        crate::de_doc_checks::inv_s01_de(150)?;
     }
     Ok(())
 }

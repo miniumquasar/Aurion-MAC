@@ -1,0 +1,48 @@
+{
+  "script": "s19-de-recompute",
+  "steps": [
+    {"step": "DE-G05 an invoice dated 2020-09-15", "result": [
+      "0 Output 100.00 16.00 de/1/de.vat.rate.standard/V2"
+    ]},
+    {"step": "DE-G05 the customer is renamed", "result": {
+      "master_data_rows": 1,
+      "versions": ["1 Acme Ltd", "2 Birch Handel GmbH"]
+    }},
+    {"step": "DE-G05 the invoice of 2020 reproduces", "result": {"equals_stored": true, "components": [
+      "0 Output 100.00 16.00 de/1/de.vat.rate.standard/V2"
+    ]}},
+    {"step": "DE-G18 a credit note of 2026-05-05 against the invoice of 2020", "result": {
+      "components": ["0 Output -100.00 -16.00 de/1/de.vat.rate.standard/V2"],
+      "return": ["2026-05"]
+    }},
+    {"step": "pack 1: an invoice dated 2026-05-06", "result": [
+      "0 Output 100.00 19.00 de/1/de.vat.rate.standard/V3",
+      "1 Output 100.00 7.00 de/1/de.vat.rate.reduced/V3"
+    ]},
+    {"step": "pack 1: a bill dated 2026-05-07", "result": [
+      "0 InputRecoverable 4000.00 760.00 de/1/de.vat.rate.standard/V3",
+      "1 ReverseChargeOutput 1000.00 190.00 de/1/de.vat.rate.standard/V3",
+      "1 ReverseChargeInput 1000.00 190.00 de/1/de.vat.rate.standard/V3"
+    ]},
+    {"step": "pack 2 is installed", "result": "ok"},
+    {"step": "the Owner pins pack 2", "result": "ok"},
+    {"step": "the May 2026 trial balance is the same after the upgrade (INV-C03)", "result": true},
+    {"step": "after the upgrade the invoice of 2020 reproduces", "result": {"equals_stored": true, "components": [
+      "0 Output 100.00 16.00 de/1/de.vat.rate.standard/V2"
+    ]}},
+    {"step": "after the upgrade the invoice reproduces", "result": {"equals_stored": true, "components": [
+      "0 Output 100.00 19.00 de/1/de.vat.rate.standard/V3",
+      "1 Output 100.00 7.00 de/1/de.vat.rate.reduced/V3"
+    ]}},
+    {"step": "after the upgrade the bill reproduces", "result": {"equals_stored": true, "components": [
+      "0 InputRecoverable 4000.00 760.00 de/1/de.vat.rate.standard/V3",
+      "1 ReverseChargeOutput 1000.00 190.00 de/1/de.vat.rate.standard/V3",
+      "1 ReverseChargeInput 1000.00 190.00 de/1/de.vat.rate.standard/V3"
+    ]}},
+    {"step": "pack 2: the same invoice entered again", "result": [
+      "0 Output 100.00 25.00 de/2/de.vat.rate.standard/V4",
+      "1 Output 100.00 7.00 de/2/de.vat.rate.reduced/V3"
+    ]},
+    {"step": "the pin set each invoice names", "result": ["1", "2"]}
+  ]
+}

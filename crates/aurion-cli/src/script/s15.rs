@@ -6,12 +6,14 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 5] = [
+pub(super) const NAMES: [&str; 7] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
     "s18-de-dated-rules",
     "s18-de-fiscal-year",
+    "s19-de-treatments",
+    "s19-de-recompute",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -22,6 +24,8 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s16-ae-recompute" => Some(super::compare(GOLDEN_S16_RECOMPUTE, s16_ae_recompute)),
         "s18-de-dated-rules" => Some(super::compare(GOLDEN_S18, s18_de_dated_rules)),
         "s18-de-fiscal-year" => Some(super::compare(GOLDEN_S18_YEAR, s18_de_fiscal_year)),
+        "s19-de-treatments" => Some(super::compare(GOLDEN_S19, s19_de_treatments)),
+        "s19-de-recompute" => Some(super::compare(GOLDEN_S19_RECOMPUTE, s19_de_recompute)),
         _ => None,
     }
 }
@@ -136,4 +140,38 @@ pub(super) fn s18_de_dated_rules(_actual: &mut Map<String, Value>) -> Result<(),
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s18_de_fiscal_year(_actual: &mut Map<String, Value>) -> Result<(), String> {
     Err("s18-de-fiscal-year needs a build with the test-fixtures feature".to_owned())
+}
+
+/// The golden file of `s19-de-treatments`, worked by hand from DE-G01 to G04, G08 to G10,
+/// G12, G14, G16 and G18 as corrected by the research session.
+pub(super) const GOLDEN_S19: &str = include_str!("../../golden/s19-de-treatments.json");
+
+/// The golden file of `s19-de-recompute`, worked by hand: 16% on 2020-09-15 (DE-G05), 19%
+/// under pack 1, 25% under the test pack 2, and the stored amounts unchanged by the upgrade.
+pub(super) const GOLDEN_S19_RECOMPUTE: &str = include_str!("../../golden/s19-de-recompute.json");
+
+/// `s19-de-treatments`.
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s19_de_treatments(actual: &mut Map<String, Value>) -> Result<(), String> {
+    insert_steps(actual, "s19-de-treatments", crate::de_doc_checks::treatments()?);
+    Ok(())
+}
+
+/// `s19-de-recompute`.
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s19_de_recompute(actual: &mut Map<String, Value>) -> Result<(), String> {
+    insert_steps(actual, "s19-de-recompute", crate::de_doc_checks::recompute()?);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s19_de_treatments(_actual: &mut Map<String, Value>) -> Result<(), String> {
+    Err("s19-de-treatments needs a build with the test-fixtures feature".to_owned())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s19_de_recompute(_actual: &mut Map<String, Value>) -> Result<(), String> {
+    Err("s19-de-recompute needs a build with the test-fixtures feature".to_owned())
 }

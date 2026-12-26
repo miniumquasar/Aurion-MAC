@@ -287,6 +287,10 @@ pub struct PinnedTaxDeterminer {
     /// The statutory periods of every obligation of the cartridge, as stored when the
     /// determiner was built (S11).
     periods: Vec<StatutoryPeriodView>,
+    /// Per line of the last document computed that holds a component: its reference date
+    /// and whether every component is a reverse-charge one. The recipient's tax follows
+    /// its own date, so `statutory_period_for` asks the module with that role.
+    line_sides: std::cell::RefCell<Vec<(Date, bool)>>,
 }
 
 impl PinnedTaxDeterminer {
@@ -336,6 +340,7 @@ impl PinnedTaxDeterminer {
             pinned,
             configuration,
             periods,
+            line_sides: std::cell::RefCell::new(Vec::new()),
         }))
     }
 
@@ -427,6 +432,20 @@ impl PinnedTaxDeterminer {
             .component_name(self.pinned.module_version, tax_code)
     }
 
+    /// The pinned cartridge's turnover watch for this vault, with the limit its rule holds
+    /// on `date` as the rule writes it (`None` when no version is in force or the key is
+    /// missing).
+    #[must_use]
+    pub fn turnover_watch(&self, date: &str) -> Option<(aurion_cartridge_api::TurnoverWatch, Option<String>)> {
+        let pinned = &self.pinned;
+        let watch = pinned.cartridge.turnover_watch(pinned.module_version, &self.configuration)?;
+        let limit = pinned
+            .resolve(&watch.rule_id, date)
+            .and_then(|rule| serde_json::from_str::<serde_json::Value>(&rule.payload).ok())
+            .and_then(|payload| payload.get(&watch.limit_key)?.as_str().map(str::to_owned));
+        Some((watch, limit))
+    }
+
     /// The dated return layouts of the pinned cartridge at its module version (S11).
     #[must_use]
     pub fn report_map(&self) -> Option<&'static str> {
@@ -504,7 +523,11 @@ impl TaxDeterminer for PinnedTaxDeterminer {
         Ok(ReleaseAccounts {
             deferred_output: self.release_account("deferred_output_tax")?,
             output: self.release_account("output_tax")?,
-            deferred_input: self.release_account("deferred_input_tax")?,
+            // A pack that defers no input tax (Germany's receipts basis) names no account
+            // for it; no component ever posts there, so the input account stands in.
+            deferred_input: self
+                .release_account("deferred_input_tax")
+                .or_else(|_| self.release_account("input_tax"))?,
             input: self.release_account("input_tax")?,
         })
     }
@@ -572,11 +595,18 @@ impl TaxDeterminer for PinnedTaxDeterminer {
             .map_err(error_of)?;
 
         let mut results = Vec::with_capacity(request.lines.len());
+        let mut sides = Vec::new();
         for (index, line) in facts.lines.iter().enumerate() {
             let own: Vec<&ComputedComponent> = components
                 .iter()
                 .filter(|component| component.line == index)
                 .collect();
+            if let (Some(date), false) = (applied_dates.get(index), own.is_empty()) {
+                let reverse = own.iter().all(|component| {
+                    matches!(component.role, CartRole::ReverseChargeOutput | CartRole::ReverseChargeInput)
+                });
+                sides.push((*date, reverse));
+            }
             // A line the cartridge gives no component (outside the scope of the tax) keeps its
             // amount as its net, with the sign a credit note's components carry.
             let net = match own.first() {
@@ -631,6 +661,7 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                 components: entries,
             });
         }
+        *self.line_sides.borrow_mut() = sides;
         Ok(TaxResult {
             lines: results,
             pin_set_id: Some(pinned.pin_set_id.to_string()),
@@ -662,14 +693,39 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                 | DocumentType::PurchaseCreditNote
                 | DocumentType::BankSpend
         );
-        let role = if input_side {
-            CartRole::InputRecoverable
-        } else {
-            CartRole::Output
-        };
         let reference = request.reference_date.unwrap_or(request.dates.date);
+        // A purchase document is asked about once per kind of line on this date: ordinary
+        // input tax, and tax the recipient owes. Two answers that differ refuse the commit.
+        let mut roles = Vec::new();
+        if input_side && event == PeriodEvent::Document {
+            for (date, reverse) in self.line_sides.borrow().iter() {
+                let role = if *reverse { CartRole::ReverseChargeInput } else { CartRole::InputRecoverable };
+                if *date == reference && !roles.contains(&role) {
+                    roles.push(role);
+                }
+            }
+        }
+        if roles.is_empty() {
+            roles.push(if input_side { CartRole::InputRecoverable } else { CartRole::Output });
+        }
+        // A document whose period follows a date of its own (a German credit note).
+        let own_date = (event == PeriodEvent::Document)
+            .then(|| kind_of(request.document_type))
+            .flatten()
+            .and_then(|kind| {
+                pinned
+                    .cartridge
+                    .period_date(pinned.module_version, kind, &dates_of(&request.dates))
+            });
         let mut assigned = Vec::new();
         for obligation in obligations {
+            // A vault released from the return has no period of it to give.
+            if !pinned
+                .cartridge
+                .period_applies(pinned.module_version, &obligation, &self.configuration)
+            {
+                continue;
+            }
             let candidates: Vec<&StatutoryPeriodView> = self
                 .periods
                 .iter()
@@ -677,12 +733,12 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                 .collect();
             let mut ordered = candidates.clone();
             ordered.sort_by_key(|view| view.start);
-            let facts = PeriodFacts {
+            let mut facts = PeriodFacts {
                 event,
                 date: request.dates.date.to_string(),
-                reference_date: reference.to_string(),
+                reference_date: own_date.clone().unwrap_or_else(|| reference.to_string()),
                 received_date: request.dates.received_date.map(|date| date.to_string()),
-                role,
+                role: roles[0],
                 periods: ordered
                     .iter()
                     .map(|view| CartPeriod {
@@ -697,20 +753,30 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                     })
                     .collect(),
             };
-            let assignment = match pinned.cartridge.statutory_period_of(
-                pinned.module_version,
-                &obligation,
-                &facts,
-            ) {
-                Ok(assignment) => assignment,
-                Err(CartTaxError::UnsupportedTreatment) => {
-                    return ManualTaxDeterminer.statutory_period_for(request);
-                }
-                Err(CartTaxError::NoStatutoryPeriod) => {
+            let mut assignment = None;
+            for role in &roles {
+                facts.role = *role;
+                let next = match pinned.cartridge.statutory_period_of(
+                    pinned.module_version,
+                    &obligation,
+                    &facts,
+                ) {
+                    Ok(next) => next,
+                    Err(CartTaxError::UnsupportedTreatment) => {
+                        return ManualTaxDeterminer.statutory_period_for(request);
+                    }
+                    Err(CartTaxError::NoStatutoryPeriod) => {
+                        return Err(DeterminerError::NoStatutoryPeriod);
+                    }
+                    Err(other) => return Err(error_of(other)),
+                };
+                // One date, two periods: the lines belong on two documents.
+                if assignment.as_ref().is_some_and(|first| *first != next) {
                     return Err(DeterminerError::NoStatutoryPeriod);
                 }
-                Err(other) => return Err(error_of(other)),
-            };
+                assignment = Some(next);
+            }
+            let assignment = assignment.ok_or(DeterminerError::NoStatutoryPeriod)?;
             let period = ordered
                 .iter()
                 .find(|view| view.code == assignment.period_code)

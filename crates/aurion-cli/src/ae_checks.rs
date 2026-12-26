@@ -163,7 +163,7 @@ fn ae_documents_lab(now: &str) -> Result<UkLab, String> {
     UkLab::from_fresh(fresh, Box::new(pack_dir), now)
 }
 
-fn uk_checks_date(text: &str) -> Result<aurion_l1_ledger::Date, String> {
+pub(crate) fn uk_checks_date(text: &str) -> Result<aurion_l1_ledger::Date, String> {
     text.parse().map_err(|error| format!("{text} is not a date: {error}"))
 }
 
@@ -182,7 +182,7 @@ fn ae_setting(lab: &mut UkLab, key: &str, value: &str) -> String {
 
 /// The stored components of a document, one text per component:
 /// `line role base tax rule-version-ids`.
-fn components(lab: &mut UkLab, document: DocumentId) -> Result<Value, String> {
+pub(crate) fn components(lab: &mut UkLab, document: DocumentId) -> Result<Value, String> {
     let view = lab.tax_of(document)?;
     Ok(json!(view
         .components
@@ -192,12 +192,12 @@ fn components(lab: &mut UkLab, document: DocumentId) -> Result<Value, String> {
 }
 
 /// Saves and posts `args`; a refusal is an error naming `what`.
-fn posted(ae: &mut UkLab, args: &SaveDocumentDraftArgs, what: &str) -> Result<aurion_l1_ledger::posting::CommitReceipt, String> {
+pub(crate) fn posted(ae: &mut UkLab, args: &SaveDocumentDraftArgs, what: &str) -> Result<aurion_l1_ledger::posting::CommitReceipt, String> {
     ae.try_post(args)?.map_err(|code| format!("{what} was refused: {code}"))
 }
 
 /// The trial balance of a range: `code balance` per account in minor units, and the total.
-fn trial_balance(ae: &mut UkLab, start: &str, end: &str) -> Result<Value, String> {
+pub(crate) fn trial_balance(ae: &mut UkLab, start: &str, end: &str) -> Result<Value, String> {
     let balance: TrialBalance = ae.lab.send(
         CommandName::TrialBalance,
         &TrialBalanceArgs {
@@ -207,7 +207,7 @@ fn trial_balance(ae: &mut UkLab, start: &str, end: &str) -> Result<Value, String
             }),
         },
     )?;
-    let codes = ["1000", "1100", "1210", "1211", "2000", "2210", "2211", "4000", "5000", "7990"];
+    let codes = ["1000", "1100", "1210", "1211", "2000", "2210", "2211", "2220", "4000", "5000", "7990"];
     let rows: Vec<String> = balance
         .rows
         .iter()
@@ -223,13 +223,13 @@ fn trial_balance(ae: &mut UkLab, start: &str, end: &str) -> Result<Value, String
     Ok(json!({"rows": rows, "total": balance.total.minor.to_string()}))
 }
 
-fn checklist(ae: &mut UkLab, month: &str) -> Result<Checklist, String> {
+pub(crate) fn checklist(ae: &mut UkLab, month: &str) -> Result<Checklist, String> {
     ae.lab.send(CommandName::BuildChecklist, &json!({"month": month}))
 }
 
 /// One checklist item as `{status, evidence}`, each evidence row `note amount`; `absent`
 /// when the list has no such item. `names` replaces document labels in the notes.
-fn item(list: &Checklist, id: &str, names: &[(String, &str)]) -> Value {
+pub(crate) fn item(list: &Checklist, id: &str, names: &[(String, &str)]) -> Value {
     let Some(found) = list.items.iter().find(|item| item.id == id) else {
         return json!("absent");
     };

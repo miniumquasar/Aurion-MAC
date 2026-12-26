@@ -576,6 +576,7 @@ pub fn inv_s10(slice: Slice) -> Result<(), String> {
             backup_max_age_days: 31,
             snapshot: SnapshotStatus::NoRecord,
             rules: Vec::new(),
+            configuration: Default::default(),
         };
         let month: CloseMonth = "2030-02".parse().map_err(|()| "a month".to_owned())?;
         let list = build_checklist(sales.bench.ledger()?, month, &inputs)

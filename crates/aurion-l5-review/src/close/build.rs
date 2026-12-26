@@ -32,6 +32,9 @@ pub struct CloseInputs {
     pub snapshot: SnapshotStatus,
     /// The items and flags the vault's pack declares.
     pub rules: Vec<PackRule>,
+    /// The settings of the vault's pinned cartridge, by the pack's key names; empty when
+    /// the vault pins none.
+    pub configuration: aurion_cartridge_api::ConfigurationValues,
 }
 
 /// The last closing snapshot of the vault, as L4 keeps it outside the vault.
@@ -179,7 +182,51 @@ pub fn build_checklist(
         last,
         inputs,
     )?);
+    items.extend(turnover_watch(ledger, last, inputs)?);
     Ok(Checklist::new(month, items))
+}
+
+/// The pinned cartridge's turnover watch (Germany's small-business limit): the total of the
+/// calendar year to the month end against the limit in force. Over the limit it is listed
+/// for review; a limit that cannot be read fails rather than passing by silence (D-106).
+fn turnover_watch(
+    ledger: &LedgerConnection,
+    last: Date,
+    inputs: &CloseInputs,
+) -> Result<Option<ChecklistItem>, CloseError> {
+    use aurion_l3_jurisdiction::report_maps::{ReturnError, turnover_watch};
+    use aurion_l3_jurisdiction::tax_module::PinnedTaxDeterminer;
+    let Some(determiner) = PinnedTaxDeterminer::load(ledger, inputs.configuration.clone())? else {
+        return Ok(None);
+    };
+    let figure = turnover_watch(ledger, &determiner, last).map_err(|error| match error {
+        ReturnError::Ledger(error) => error,
+        _ => LedgerError::ShapeInvalid,
+    })?;
+    let Some(figure) = figure else {
+        return Ok(None);
+    };
+    let mut evidence = vec![row(
+        format!("watch:{}", figure.item_id),
+        figure.note,
+        Some(figure.total_minor),
+    )];
+    let status = match figure.limit_minor {
+        Some(limit) => {
+            evidence.push(row(
+                format!("limit:{}", figure.item_id),
+                "the limit in force at the month end".to_owned(),
+                Some(limit),
+            ));
+            if figure.total_minor > limit { ItemStatus::Review } else { ItemStatus::Pass }
+        }
+        None => ItemStatus::Fail,
+    };
+    Ok(Some(ChecklistItem {
+        id: figure.item_id,
+        status,
+        evidence,
+    }))
 }
 
 fn bank_reconciled(

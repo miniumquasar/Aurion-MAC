@@ -82,6 +82,7 @@ pub fn inputs_of(session: &Session, clock: &dyn Clock) -> Result<CloseInputs, Co
                 params: rule.params,
             })
             .collect(),
+        configuration: facts.configuration,
     })
 }
 

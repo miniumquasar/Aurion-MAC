@@ -3,7 +3,7 @@
 Status on 2026-12-27. The Mac is built and tested first; Windows shares the same code.
 
 - **Builds:** the Windows app compiles on a GitHub Windows runner (workflow `windows-build`, last green run 2026-12-25).
-- **Tests:** none has run on Windows yet. On the Mac the same gate passes with 1,666 tests.
+- **Tests:** none has run on Windows yet. On the Mac the same gate passes with 1,679 tests.
 - **Hand checks:** nothing has been tried by a person on a Windows PC.
 
 ## 1. Getting a Windows app without building it
@@ -30,7 +30,7 @@ Workflow `windows-tests`, started by hand: Actions tab, `windows-tests`, "Run wo
 | 2 | UI money check | `cargo xtask check-ui-money` | no arithmetic on money in the UI | pass | pending |
 | 3 | Clippy | `cargo clippy --all-targets -- -D warnings` | the Windows-only code compiles with no warning | pass | pending |
 | 4 | Static checks | `cargo xtask check-all` | frozen files match `FROZEN.lock`; layer, network and float rules | pass | pending |
-| 5 | Tests | `cargo test --workspace --no-fail-fast` | every test below | 1,666 pass | pending |
+| 5 | Tests | `cargo test --workspace --no-fail-fast` | every test below | 1,679 pass | pending |
 
 What step 5 runs, with the Mac counts:
 
@@ -43,8 +43,8 @@ What step 5 runs, with the Mac counts:
 | `aurion-l4-practice` | 212 | commands, sessions, roles, vault lifecycle |
 | `aurion-l5-review` | 386 | close checklist, proposals, the analysis modules |
 | `aurion-l6-readmodels` | 80 | reports |
-| `aurion-money`, `aurion-cartridge-api`, `aurion-cart-uk`, `aurion-cart-ae`, `aurion-cart-de`, `aurion-sys-volume` | 120 | exact decimals, UK and UAE tax modules, the German pack and calendar, the drive-type call |
-| `aurion-cli` | 145 | every scripted scenario against its golden file; the self-check binary |
+| `aurion-money`, `aurion-cartridge-api`, `aurion-cart-uk`, `aurion-cart-ae`, `aurion-cart-de`, `aurion-sys-volume` | 130 | exact decimals, the UK, UAE and German tax modules, the German return calendar, the drive-type call |
+| `aurion-cli` | 148 | every scripted scenario against its golden file; the self-check binary |
 | `aurion-app` | 173 | the wire types the screens use |
 | `xtask` | 124 | the static checks themselves |
 

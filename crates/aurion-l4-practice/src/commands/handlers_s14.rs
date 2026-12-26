@@ -61,6 +61,8 @@ pub struct CloseFacts {
     pub last_close: CloseSnapshotRecord,
     /// The checklist rules of the newest pin set.
     pub rules: Vec<ChecklistItem>,
+    /// The settings saved for the pinned cartridge; empty when the vault pins none.
+    pub configuration: aurion_cartridge_api::ConfigurationValues,
 }
 
 fn other(code: &str) -> CommandError {
@@ -87,10 +89,15 @@ pub fn close_facts(session: &Session) -> Result<CloseFacts, CommandError> {
         }
     }
     let rules = kept;
+    let configuration = match &cartridge {
+        Some(cartridge) => super::cartridge_tax::configuration_of(session.connection().sqlite(), cartridge)?,
+        None => aurion_cartridge_api::ConfigurationValues::default(),
+    };
     Ok(CloseFacts {
         backup_max_age_days,
         last_close: session.last_close().clone(),
         rules,
+        configuration,
     })
 }
 

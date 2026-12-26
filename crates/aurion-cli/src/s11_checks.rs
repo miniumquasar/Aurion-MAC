@@ -46,6 +46,16 @@ pub(crate) fn settlement(
     on_date: &str,
     amount: &str,
 ) -> Result<DocumentId, String> {
+    Ok(settlement_receipt(uk, kind, on_date, amount)?.document_id)
+}
+
+/// Like [`settlement`], with the receipt of the commit (its journal and number).
+pub(crate) fn settlement_receipt(
+    uk: &mut UkLab,
+    kind: DocumentType,
+    on_date: &str,
+    amount: &str,
+) -> Result<aurion_l1_ledger::posting::CommitReceipt, String> {
     let (who, counter) = if kind == DocumentType::CustomerReceipt {
         (uk.customer, "1100")
     } else {
@@ -75,7 +85,7 @@ pub(crate) fn settlement(
         },
     };
     let draft_id: DraftId = uk.lab.send(CommandName::SaveDocumentDraft, &draft)?;
-    Ok(uk.post(draft_id)?.document_id)
+    uk.post(draft_id)
 }
 
 fn receipt(uk: &mut UkLab, on_date: &str, amount: &str) -> Result<DocumentId, String> {
@@ -175,7 +185,7 @@ fn cash_lab() -> Result<UkLab, String> {
     Ok(uk)
 }
 
-fn released(uk: &mut UkLab, made: &AllocationReceipt) -> Result<Value, String> {
+pub(crate) fn released(uk: &mut UkLab, made: &AllocationReceipt) -> Result<Value, String> {
     let release = made.tax_release.as_ref().ok_or("no release was posted")?;
     let view: DocumentTaxView = uk.tax_of(release.document_id)?;
     let component = view.components.first().ok_or("a release with no component")?;

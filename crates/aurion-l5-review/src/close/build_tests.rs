@@ -24,6 +24,7 @@ fn inputs() -> CloseInputs {
         backup_max_age_days: 31,
         snapshot: SnapshotStatus::Succeeded,
         rules: Vec::new(),
+        configuration: Default::default(),
     }
 }
 

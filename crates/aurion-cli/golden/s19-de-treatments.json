@@ -1,0 +1,157 @@
+{
+  "script": "s19-de-treatments",
+  "steps": [
+    {"step": "a sale before the return frequency is set", "result": "NoStatutoryPeriod"},
+    {"step": "Owner sets de.ustva_frequency = monthly", "result": "ok"},
+    {"step": "DE-G01 invoice components", "result": [
+      "0 Output 800000.00 152000.00 de/1/de.vat.rate.standard/V3"
+    ]},
+    {"step": "DE-G14 invoice components", "result": [
+      "0 Output 1000.00 0.00 ",
+      "1 Output 2000.00 140.00 de/1/de.vat.rate.reduced/V3",
+      "2 Output 3000.00 0.00 de/1/de.vat.rc13b.min/V1"
+    ]},
+    {"step": "DE-G16 bill, what is owed to the supplier", "result": {"net": "5100.00", "tax": "779.00", "gross": "5879.00"}},
+    {"step": "DE-G16 bill components", "result": [
+      "0 InputIrrecoverable 100.00 19.00 de/1/de.vat.rate.standard/V3",
+      "1 InputRecoverable 4000.00 760.00 de/1/de.vat.rate.standard/V3",
+      "2 ReverseChargeOutput 1000.00 190.00 de/1/de.vat.rate.standard/V3",
+      "2 ReverseChargeInput 1000.00 190.00 de/1/de.vat.rate.standard/V3"
+    ]},
+    {"step": "import VAT of a customs notice", "result": {
+      "components": ["0 InputRecoverable 0.00 950.00 de/1/de.vat.import/V1"],
+      "reference": ["2026-03-12"]
+    }},
+    {"step": "the DE-G01 invoice names its module, its pin set and the source of standard-rate version 3", "result": {
+      "module_versions": ["de:1"],
+      "pin_set_id": "1",
+      "source": "[01 §7.7 #42 s.12(1)][01 §7.7 #72]"
+    }},
+    {"step": "March 2026 trial balance", "result": {
+      "rows": [
+        "1100 95814000",
+        "1210 171000",
+        "1211 19000",
+        "2000 -682900",
+        "2210 -15214000",
+        "2211 -19000",
+        "4000 -80600000",
+        "5000 511900"
+      ],
+      "total": "0"
+    }},
+    {"step": "the DE-G01 invoice belongs to the return of", "result": ["2026-03"]},
+    {"step": "the DE-G14 invoice belongs to the return of", "result": ["2026-03"]},
+    {"step": "the DE-G16 bill belongs to the return of", "result": ["2026-03"]},
+    {"step": "the customs notice belongs to the return of", "result": ["2026-03"]},
+    {"step": "DE-G02 three lines of gross 238,000.00", "result": {"net": "600000.00", "tax": "114000.00", "gross": "714000.00"}},
+    {"step": "DE-G02 three lines of net 200,000.00", "result": {"net": "600000.00", "tax": "114000.00", "gross": "714000.00"}},
+    {"step": "DE-G03 net 6,500,000.00", "result": {"net": "6500000.00", "tax": "1235000.00", "gross": "7735000.00"}},
+    {"step": "DE-G03 lines of net 2,000,000.00 and three of 1,000,000.00", "result": {"net": "5000000.00", "tax": "950000.00", "gross": "5950000.00"}},
+    {"step": "DE-G08 net 0.13 at 19%", "result": "0.02"},
+    {"step": "DE-G08 net 0.35 at 19%", "result": "0.07"},
+    {"step": "DE-G08 net 0.50 at 7%", "result": "0.04"},
+    {"step": "the DE-G01 invoice reproduces from its stored versions", "result": true},
+    {"step": "the DE-G14 invoice reproduces from its stored versions", "result": true},
+    {"step": "the DE-G16 bill reproduces from its stored versions", "result": true},
+    {"step": "the customs notice reproduces from its stored versions", "result": true},
+    {"step": "an override with no reason", "result": {"refused": "ReasonRequired", "ledger_unchanged": true}},
+    {"step": "the reference date overridden by a human", "result": [
+      "2026-03-27 computed 2026-04-07 reason payment received 2026-03-27 before the supply (UStG s.13(1) Nr.1(a) S.4)"
+    ]},
+    {"step": "the overridden invoice belongs to the return of", "result": ["2026-03"]},
+    {"step": "DE-G09 supply 2026-03-15, invoice 2026-03-20", "result": {"reference": ["2026-03-20"], "return": ["2026-03"]}},
+    {"step": "DE-G09 supply 2026-03-15, no invoice, entered 2026-05-04", "result": {"reference": ["2026-04-30"], "return": ["2026-04"]}},
+    {"step": "issued 2026-03-20, held 2026-04-02: the recipient's tax", "result": ["2026-03"]},
+    {"step": "issued 2026-03-20, held 2026-04-02: ordinary input tax", "result": ["2026-04"]},
+    {"step": "issued 2026-03-20, held 2026-04-02: both on one bill", "result": "NoStatutoryPeriod"},
+    {"step": "DE-G10 net 4,999.99", "result": {
+      "components": ["0 InputRecoverable 4999.99 950.00 de/1/de.vat.rate.standard/V3,de/1/de.vat.rc13b.min/V1"],
+      "owed": "5949.99"
+    }},
+    {"step": "DE-G10 net 5,000.00", "result": {
+      "components": [
+        "0 ReverseChargeOutput 5000.00 950.00 de/1/de.vat.rate.standard/V3,de/1/de.vat.rc13b.min/V1",
+        "0 ReverseChargeInput 5000.00 950.00 de/1/de.vat.rate.standard/V3,de/1/de.vat.rc13b.min/V1"
+      ],
+      "owed": "5000.00"
+    }},
+    {"step": "DE-G10 a price of 5,500.00 that includes tax", "result": "UnsupportedTreatment"},
+    {"step": "Owner sets de.taxation_basis = receipts", "result": "ok"},
+    {"step": "DE-G12 invoice components", "result": [
+      "0 DeferredOutput 1000.00 190.00 de/1/de.vat.rate.standard/V3"
+    ]},
+    {"step": "DE-G12 March 2026 trial balance before any receipt", "result": {
+      "rows": ["1100 119000", "2220 -19000", "4000 -100000"],
+      "total": "0"
+    }},
+    {"step": "DE-G12 allocate 476.00 on 2026-03-10", "result": {"released": {"base": "400.00", "tax": "76.00"}, "return": ["2026-03"]}},
+    {"step": "DE-G12 allocate 714.00 on 2026-04-15", "result": {"released": {"base": "600.00", "tax": "114.00"}, "return": ["2026-04"]}},
+    {"step": "DE-G12 trial balance to the end of April 2026", "result": {
+      "rows": ["1000 119000", "1100 0", "2210 -19000", "2220 0", "4000 -100000"],
+      "total": "0"
+    }},
+    {"step": "April 2026 checklist, an unallocated receipt", "result": {
+      "status": "Review",
+      "evidence": [
+        "the receipt of 2026-04-20 A payment received before the supply is taxed in the return period of the receipt (UStG s.13(1) Nr.1(a) S.4): issue the advance invoice, or allocate the receipt. -11900"
+      ]
+    }},
+    {"step": "DE-G12 un-allocate the 714.00", "result": {"base": "-600.00", "tax": "-114.00"}},
+    {"step": "Owner sets de.vat_regime = kleinunternehmer", "result": "ok"},
+    {"step": "Owner sets de.ustva_frequency = exempt", "result": "ok"},
+    {"step": "a small business charging the standard rate", "result": "UnsupportedTreatment"},
+    {"step": "DE-G04 sales of 80,000.00 in 2026", "result": [
+      "0 Output 80000.00 0.00 de/1/de.vat.ku.limits/V2"
+    ]},
+    {"step": "a released business has no return period", "result": []},
+    {"step": "a bill of net 100.00: no input tax is recovered", "result": [
+      "0 InputIrrecoverable 100.00 19.00 de/1/de.vat.rate.standard/V3"
+    ]},
+    {"step": "a reverse-charge bill of net 1,000.00: the tax is owed and not recovered", "result": [
+      "0 ReverseChargeOutput 1000.00 190.00 de/1/de.vat.rate.standard/V3",
+      "0 ReverseChargeInput 1000.00 190.00 de/1/de.vat.rate.standard/V3"
+    ]},
+    {"step": "February 2026 trial balance", "result": {
+      "rows": ["1100 8000000", "2000 -111900", "2211 -19000", "4000 -8000000", "5000 130900"],
+      "total": "0"
+    }},
+    {"step": "DE-G04 February checklist: 80,000.00 of the limit", "result": {
+      "status": "Pass",
+      "evidence": [
+        "small-business turnover of the calendar year (UStG s.19(1)); the supply that crosses the limit is already taxable: set de.ku_end_date to its date 8000000",
+        "the limit in force at the month end 10000000"
+      ]
+    }},
+    {"step": "DE-G04 March checklist: the order crosses the limit", "result": {
+      "status": "Review",
+      "evidence": [
+        "small-business turnover of the calendar year (UStG s.19(1)); the supply that crosses the limit is already taxable: set de.ku_end_date to its date 12000000",
+        "the limit in force at the month end 10000000"
+      ]
+    }},
+    {"step": "Owner sets de.ku_end_date = 2026-03-17", "result": "ok"},
+    {"step": "Owner sets de.ustva_frequency = monthly", "result": "ok"},
+    {"step": "the order entered without tax is reversed", "result": "ok"},
+    {"step": "DE-G04 the order of 2026-03-17 as a small-business supply", "result": "UnsupportedTreatment"},
+    {"step": "DE-G04 the order of 2026-03-17 at the standard rate", "result": [
+      "0 Output 40000.00 7600.00 de/1/de.vat.rate.standard/V3"
+    ]},
+    {"step": "the taxed order belongs to the return of", "result": ["2026-03"]},
+    {"step": "DE-G04 March checklist after the scheme ended", "result": {
+      "status": "Pass",
+      "evidence": [
+        "small-business turnover of the calendar year (UStG s.19(1)); the supply that crosses the limit is already taxable: set de.ku_end_date to its date 8000000",
+        "the limit in force at the month end 10000000"
+      ]
+    }},
+    {"step": "DE-G18 sales credit note of 2026-05-05", "result": {
+      "components": ["0 Output -100.00 -19.00 de/1/de.vat.rate.standard/V3"],
+      "return": ["2026-05"]
+    }},
+    {"step": "DE-G18 purchase credit note of 2026-05-05", "result": {
+      "components": ["0 InputRecoverable -100.00 -19.00 de/1/de.vat.rate.standard/V3"],
+      "return": ["2026-05"]
+    }}
+  ]
+}

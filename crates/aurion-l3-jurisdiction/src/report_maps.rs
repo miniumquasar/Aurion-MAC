@@ -432,6 +432,83 @@ fn facts_of(
     Ok(facts)
 }
 
+/// What a cartridge's turnover watch comes to for the calendar year of a day.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WatchFigure {
+    /// The checklist item id the cartridge gives it.
+    pub item_id: String,
+    /// The words shown with the figure.
+    pub note: String,
+    /// The bases of the watched component from 1 January to the day, in minor units.
+    pub total_minor: i64,
+    /// The limit in force on the day, in minor units; `None` when it cannot be read.
+    pub limit_minor: Option<i64>,
+}
+
+/// The turnover watch of the pinned cartridge for the calendar year of `last`, up to that
+/// day: the bases of its component on every document dated in the year (a reversal takes
+/// the component of the line it reverses), against the limit in force on `last`. `None`
+/// when the cartridge watches nothing in this vault.
+///
+/// # Errors
+/// An L1 error when the vault cannot be read.
+pub fn turnover_watch(
+    ledger: &(impl LedgerRead + ?Sized),
+    determiner: &PinnedTaxDeterminer,
+    last: aurion_l1_ledger::Date,
+) -> Result<Option<WatchFigure>, ReturnError> {
+    let Some((watch, limit)) = determiner.turnover_watch(&last.to_string()) else {
+        return Ok(None);
+    };
+    let book = chart::book(ledger)?;
+    let start = aurion_l1_ledger::Date::from_ymd(last.year(), 1, 1)
+        .ok_or(ReturnError::Ledger(LedgerError::ShapeInvalid))?;
+    let documents = list_documents(
+        ledger,
+        &DocumentFilter {
+            book_id: book.book_id,
+            document_type: None,
+            journal_code: None,
+            range: Some(aurion_l1_ledger::posting::DateRange { start, end: last }),
+        },
+    )?;
+    let codes = tax_code_names(ledger)?;
+    let mut total = 0_i64;
+    for document in &documents {
+        if document.intent.tax_components.is_empty() {
+            continue;
+        }
+        let original = document.intent.header.reverses_document_id.unwrap_or(document.document_id);
+        let Some(draft) = posted_draft(ledger, original).map_err(|_| ReturnError::NotFound)? else {
+            continue;
+        };
+        for entry in &document.intent.tax_components {
+            let name = usize::try_from(entry.line_index)
+                .ok()
+                .and_then(|index| draft.lines.get(index))
+                .and_then(|line| line.tax_code_id)
+                .and_then(|id| raw(id).ok())
+                .and_then(|id| codes.get(&id))
+                .and_then(|code| determiner.component_name(code));
+            if name.as_deref() == Some(watch.component.as_str()) {
+                total = total
+                    .checked_add(entry.component.base_minor)
+                    .ok_or(ReturnError::Ledger(LedgerError::ShapeInvalid))?;
+            }
+        }
+    }
+    let limit_minor = limit.and_then(|text| {
+        let text = aurion_money::MoneyText { text, currency: book.base_currency.alpha3().to_owned() };
+        aurion_money::parse(&text).ok().map(|money| money.minor)
+    });
+    Ok(Some(WatchFigure {
+        item_id: watch.item_id,
+        note: watch.note,
+        total_minor: total,
+        limit_minor,
+    }))
+}
+
 /// The value of a box made from earlier boxes, with the direction of a difference (UK-G21).
 /// A box of terms is summed from the period's components by `build_return_draft` instead.
 fn derived(definition: &Definition, values: &BTreeMap<String, i64>) -> (i64, Option<String>) {

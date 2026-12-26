@@ -12,7 +12,7 @@ pub mod tax;
 
 pub use crate::release::{
     CartDueDate, CartPeriod, CartPeriodState, PeriodAssignment, PeriodEvent, PeriodFacts, ReturnFacts,
-    ReturnLine, RoutedAmount, release_step, released_to_date,
+    ReturnLine, RoutedAmount, TurnoverWatch, release_step, released_to_date,
 };
 pub use crate::tax::{
     CartDates, CartDocumentKind, CartIdentifierState, CartLevel, CartLine, CartPartyFacts,
@@ -214,6 +214,40 @@ pub trait Cartridge {
         _period: &CartPeriod,
         _rules: &[ResolvedRule],
     ) -> Option<CartDueDate> {
+        None
+    }
+
+    /// Whether a vault with `configuration` has periods of `obligation` at all. `false`
+    /// (a business released from the return) gives its components no period of the
+    /// obligation; `true` with no period for a date refuses the document.
+    fn period_applies(
+        &self,
+        _module_version: u64,
+        _obligation: &ObligationId,
+        _configuration: &ConfigurationValues,
+    ) -> bool {
+        true
+    }
+
+    /// A total of the calendar year the month-end checklist shows against a limit, for a
+    /// vault with `configuration`; none by default.
+    fn turnover_watch(
+        &self,
+        _module_version: u64,
+        _configuration: &ConfigurationValues,
+    ) -> Option<TurnoverWatch> {
+        None
+    }
+
+    /// The date that decides the period of a document's components when it is not the
+    /// line's tax reference date (a credit note whose rate follows the original supply and
+    /// whose period follows its own date). `None` keeps the reference date.
+    fn period_date(
+        &self,
+        _module_version: u64,
+        _kind: CartDocumentKind,
+        _dates: &CartDates,
+    ) -> Option<String> {
         None
     }
 

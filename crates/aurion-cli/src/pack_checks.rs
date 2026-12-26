@@ -925,7 +925,9 @@ pub fn inv_c08_s10(slice: Slice) -> Result<(), String> {
 
 /// INV-C04 stored_rule_version_reproduces_amounts.
 pub fn inv_c04(_slice: Slice) -> Result<(), String> {
-    c04()
+    c04()?;
+    // From S19: the documents of a German fixture month reproduce.
+    crate::de_doc_checks::c04_de()
 }
 
 /// INV-C12 reference_date_override_is_human_only_and_audited.
@@ -935,7 +937,9 @@ pub fn inv_c12(_slice: Slice) -> Result<(), String> {
     // carries no override.
     crate::s36_checks::c12_extension()?;
     // From S16: a proposal carries tracking values of Analysis categories only (D-195).
-    crate::ae_checks::c12_ae()
+    crate::ae_checks::c12_ae()?;
+    // From S19: the same override rule on a German invoice.
+    crate::de_doc_checks::c12_de()
 }
 
 /// Two tests that run the same rows must not run at once: both open the vault of the same name.
@@ -1035,5 +1039,14 @@ fn inv_c10(_slice: Slice) -> Result<(), String> {
     let failed: Vec<_> = aurion_cart_ae::golden::run_all().into_iter().filter(|r| !r.passed).collect();
     ensure!(failed.is_empty(), "UAE golden cases fail: {failed:?}");
     ensure!(!cited("CONSTRUCTED from memory"), "an uncited UAE source was accepted");
+    // The parameter case for `de` (from S19).
+    let cited = aurion_cart_de::golden::source_is_cited;
+    for case in aurion_cart_de::golden::cases() {
+        ensure!(seen.insert(case.id), "{} is listed twice", case.id);
+        ensure!(cited(case.source), "{} cites no research source: {:?}", case.id, case.source);
+    }
+    let failed: Vec<_> = aurion_cart_de::golden::run_all().into_iter().filter(|r| !r.passed).collect();
+    ensure!(failed.is_empty(), "German golden cases fail: {failed:?}");
+    ensure!(!cited("CONSTRUCTED from memory"), "an uncited German source was accepted");
     Ok(())
 }

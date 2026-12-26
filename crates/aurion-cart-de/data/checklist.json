@@ -1,0 +1,9 @@
+{
+  "items": [
+    {
+      "item_id": "de.advance_receipt",
+      "kind": "UnallocatedPayment",
+      "label_key": "A payment received before the supply is taxed in the return period of the receipt (UStG s.13(1) Nr.1(a) S.4): issue the advance invoice, or allocate the receipt."
+    }
+  ]
+}

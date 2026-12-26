@@ -1,24 +1,28 @@
 //! The Germany cartridge (S18): identity, module version, configuration schema, the
 //! advance-return obligation with its calendar and deadline, and the data of its pack.
 //!
-//! S18 ships data and the calendar: the module decides no tax yet (S19), so every tax
-//! function keeps the trait's refusal. The crate does no input or output (INV-C09).
+//! Module version 1 (S19) decides VAT on invoices, bills and credit notes and assigns each
+//! component to its advance-return period. The crate does no input or output (INV-C09).
 #![forbid(unsafe_code)]
-
-mod calendar;
 
 use aurion_cartridge_api::tax::{date_from_days, days_from_date};
 use aurion_cartridge_api::{
-    CartDueDate, CartPeriod, Cartridge, CartridgeKind, ConfigIssue, ConfigKey, ConfigKind,
-    ConfigurationSchema, ConfigurationValues, ObligationId, ResolvedRule, TaxError,
-    check_against_schema,
+    CartDates, CartDocumentKind, CartDueDate, CartPeriod, CartTaxCode, Cartridge, CartridgeKind,
+    ComputedComponent, ConfigIssue, ConfigKey, ConfigKind, ConfigurationSchema,
+    ConfigurationValues, LineRules, ObligationId, PeriodAssignment, PeriodFacts, ResolvedRule,
+    RuleNeeds, TaxError, TaxFacts, TaxTreatment, TurnoverWatch, check_against_schema,
 };
+
+pub mod golden;
+pub mod modules;
+use modules::v1 as tax;
+use modules::v1::calendar;
 
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "de";
 
-/// The one module version of S18.
-pub const MODULE_VERSION: u64 = 1;
+/// The one module version: the return calendar (S18) and tax on documents (S19).
+pub const MODULE_VERSION: u64 = tax::MODULE_VERSION;
 
 /// `covers_from` of the pack: the 19% standard rate from 1 January 2007 [01 §7.7 #42 s.12(1)].
 pub const COVERS_FROM: &str = "2007-01-01";
@@ -36,6 +40,10 @@ pub const ROLES: &str = include_str!("../data/roles.json");
 /// The default ledger policy (`ledger_policy`): a financial year of twelve months at most
 /// [01 §7.7 #3 s.240(2)] (research DE-U25).
 pub const POLICY: &str = include_str!("../data/policy.json");
+
+/// The close-checklist items the cartridge declares (`checklist_rules`): the note on an
+/// unallocated receipt [01 §7.7 #43 s.13(1) Nr.1(a) S.4].
+pub const CHECKLIST: &str = include_str!("../data/checklist.json");
 
 /// Changes with a later start that this pack holds no rule version for (`watch_list`).
 pub const WATCH_LIST: &str = include_str!("../data/watch.json");
@@ -140,6 +148,79 @@ impl Cartridge for DeCartridge {
         obligations()
     }
 
+    fn tax_codes(&self) -> Vec<CartTaxCode> {
+        tax::tax_codes()
+    }
+
+    fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
+        tax::rule_needs(module_version, facts)
+    }
+
+    fn determine_tax(
+        &self,
+        module_version: u64,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<TaxTreatment, TaxError> {
+        tax::determine_tax(module_version, facts, rules)
+    }
+
+    fn compute_tax(
+        &self,
+        module_version: u64,
+        treatment: &TaxTreatment,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<Vec<ComputedComponent>, TaxError> {
+        tax::compute_tax(module_version, treatment, facts, rules)
+    }
+
+    fn component_name(&self, module_version: u64, tax_code: &str) -> Option<String> {
+        tax::component_name(module_version, tax_code)
+    }
+
+    /// A business released from the advance return (`exempt`) has no period of it.
+    fn period_applies(
+        &self,
+        _module_version: u64,
+        obligation: &ObligationId,
+        configuration: &ConfigurationValues,
+    ) -> bool {
+        let frequency = configuration.0.get("de.ustva_frequency").map(String::as_str);
+        obligation.0 != USTVA || frequency != Some("exempt")
+    }
+
+    fn turnover_watch(&self, module_version: u64, configuration: &ConfigurationValues) -> Option<TurnoverWatch> {
+        let small = configuration.0.get("de.vat_regime").map(String::as_str) == Some("kleinunternehmer");
+        (module_version == MODULE_VERSION && small).then(|| TurnoverWatch {
+            item_id: "de.ku_crossing".to_owned(),
+            component: "out.ku".to_owned(),
+            rule_id: "de.vat.ku.limits".to_owned(),
+            limit_key: "current_year".to_owned(),
+            note: "small-business turnover of the calendar year (UStG s.19(1)); the supply that \
+                   crosses the limit is already taxable: set de.ku_end_date to its date"
+                .to_owned(),
+        })
+    }
+
+    fn period_date(
+        &self,
+        module_version: u64,
+        kind: CartDocumentKind,
+        dates: &CartDates,
+    ) -> Option<String> {
+        tax::period_date(module_version, kind, dates)
+    }
+
+    fn statutory_period_of(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        facts: &PeriodFacts,
+    ) -> Result<PeriodAssignment, TaxError> {
+        tax::statutory_period_of(module_version, obligation, facts)
+    }
+
     fn statutory_calendar(
         &self,
         module_version: u64,
@@ -232,10 +313,20 @@ mod tests {
     }
 
     #[test]
-    fn the_cartridge_declares_the_advance_return_and_decides_no_tax_yet() {
+    fn the_cartridge_declares_the_advance_return_and_its_tax_codes() {
         assert_eq!(obligations(), [ObligationId("de.ustva".to_owned())]);
         assert_eq!(DE.module_versions(), &[1]);
-        assert!(DE.tax_codes().is_empty());
+        let codes = DE.tax_codes();
+        assert_eq!(codes.len(), 17);
+        assert_eq!(codes.iter().filter(|code| code.sales).count(), 7);
+        for code in &codes {
+            assert!(DE.component_name(1, &code.code).is_some(), "{}", code.code);
+        }
+        // A vault released from the return has no period of it; any other setting has.
+        let ustva = ObligationId(USTVA.to_owned());
+        assert!(!DE.period_applies(1, &ustva, &values(&[("de.ustva_frequency", "exempt")])));
+        assert!(DE.period_applies(1, &ustva, &values(&[("de.ustva_frequency", "monthly")])));
+        assert!(DE.period_applies(1, &ustva, &values(&[])));
         assert_eq!(DE.deadline_needs(1, &ObligationId(USTVA.to_owned())), ["de.ustva.due"]);
         assert!(DE.deadline_needs(1, &ObligationId("recap".to_owned())).is_empty());
     }

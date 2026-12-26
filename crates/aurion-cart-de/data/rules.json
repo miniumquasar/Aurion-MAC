@@ -33,6 +33,9 @@
   {"rule_id": "de.vat.rc13b.min", "versions": [
     {"version": 1, "valid_from": "2015-01-01", "payload": {"min_net": "5000.00", "per": "economic_transaction"}, "source": "[01 §7.7 #44 s.13b(2) Nr.10, 11][research DE-U17] UStAE 13b.7(3), 13b.7a(2), 13b.18"}
   ]},
+  {"rule_id": "de.vat.import", "versions": [
+    {"version": 1, "valid_from": "2026-01-01", "payload": {"deductible": "arisen", "amount": "customs_notice"}, "source": "[research DE-U26] UStG s.15(1) S.1 Nr.2, s.16(2) S.1; checked for the form year 2026, the earlier wording not opened"}
+  ]},
   {"rule_id": "de.ustva.due", "versions": [
     {"version": 1, "valid_from": "2026-12-27", "payload": {"day_after_period_end": 10, "standing_extension_months": 1, "moves_off": ["saturday", "sunday"], "public_holidays": "not_in_pack"}, "source": "[01 §7.7 #50 s.18(1) S.1][01 §7.7 #60 s.46 S.1][research DE-U03] AO s.108(3); text in force on 2026-12-27, earlier history not opened"}
   ]},

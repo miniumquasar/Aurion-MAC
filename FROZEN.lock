@@ -69,3 +69,5 @@ be291cac3fa419aef17e58943802ae87e44f3225afae73a00e6353e7bccdc82e  crates/aurion-
 1c165140bf09d64e7aa16445d6968c69fc370f4620259b7806bee757c29e4e20  crates/aurion-l1-ledger/migrations/0065_l1_books.sql
 dc150eb20026d5405bb293c0be79fd28e1cb42a516da8e68862ff99b24d6645c  crates/aurion-l3-jurisdiction/migrations/0066_l3_tracking.sql
 f94a97d5ec030793aa33e9282d81c557798f7bc7401f7629c331fd801e3bdfe7  crates/aurion-cart-ae/src/modules/v1.rs
+511bfb594c1c5108c461a3ff0109270a0ba300766ba60f201c1d4780be64c183  crates/aurion-cart-de/src/modules/v1.rs
+52fb945e762fa4a9995f311e573f1d5dd1e39e0cbc5276dfea3f5d1203c58a08  crates/aurion-cart-de/src/modules/v1/calendar.rs

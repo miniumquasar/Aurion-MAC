@@ -1,0 +1,4 @@
+{"categories": [
+  {"category_id": "ae.emirate", "kind": "tax_fact", "values": ["abu_dhabi", "dubai", "sharjah", "ajman", "umm_al_quwain", "ras_al_khaimah", "fujairah"]},
+  {"category_id": "ae.qfzp_class", "kind": "tax_fact", "values": ["qi", "excl", "nq", "pe", "fz_property"]}
+]}

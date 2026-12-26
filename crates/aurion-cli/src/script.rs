@@ -63,6 +63,7 @@ pub const SCRIPTS: &[&str] = &[
     "s14-toy-month-close",
     "s14-trail-verify",
     "conformance-uk",
+    "s15-ae-dated-rules",
     "s36-queue-colours",
     "s37-blue-guardrail",
     "s37-narrative-key",
@@ -124,6 +125,7 @@ pub fn run(name: &str) -> Option<Vec<String>> {
         "s14-toy-month-close" => Some(compare(GOLDEN_S14_TOY, s14::toy_month_close)),
         "s14-trail-verify" => Some(compare(GOLDEN_S14_TRAIL, s14::trail_verify)),
         "conformance-uk" => Some(compare(GOLDEN_CONFORMANCE_UK, s14::conformance_uk)),
+        "s15-ae-dated-rules" => Some(compare(s15::GOLDEN, s15::s15_ae_dated_rules)),
         "s36-queue-colours" => Some(compare(GOLDEN_S36_QUEUE, s36::queue_colours)),
         "s37-blue-guardrail" => Some(compare(GOLDEN_S37_BLUE, s37::blue_guardrail)),
         "s37-narrative-key" => Some(compare(GOLDEN_S37_KEY, s37::narrative_key)),
@@ -156,25 +158,23 @@ pub fn run(name: &str) -> Option<Vec<String>> {
     }
 }
 
-/// The golden file of `s01-golden-tb`, written by hand from the figures of
-/// the scenario (never from the program's output).
+/// The golden file of `s01-golden-tb`, written by hand from the figures of the scenario (never from
+/// the program's output).
 const GOLDEN_S01: &str = include_str!("../golden/s01-golden-tb.json");
 
-/// The golden file of `s02-drill`, worked by hand from the S01 golden data
-/// under the statement layout of 08 S02 (never from the program's output).
+/// The golden file of `s02-drill`, worked by hand from the S01 golden data under the statement
+/// layout of 08 S02 (never from the program's output).
 const GOLDEN_S02: &str = include_str!("../golden/s02-drill.json");
 
-/// The golden file of `s03-vault-roundtrip`, worked by hand from the S01
-/// golden data and the sequence of D-180 (never from the program's output).
+/// The golden file of `s03-vault-roundtrip`, worked by hand from the S01 golden data and the
+/// sequence of D-180 (never from the program's output).
 const GOLDEN_S03_ROUNDTRIP: &str = include_str!("../golden/s03-vault-roundtrip.json");
 
-/// The golden file of `s03-crash`, worked by hand (never from the program's
-/// output).
+/// The golden file of `s03-crash`, worked by hand (never from the program's output).
 const GOLDEN_S03_CRASH: &str = include_str!("../golden/s03-crash.json");
 
-/// The golden file of `s04-sales`, worked by hand from the tax rules of
-/// D-56 and the posting rules of the sales invoice (never from the
-/// program's output).
+/// The golden file of `s04-sales`, worked by hand from the tax rules of D-56 and the posting rules
+/// of the sales invoice (never from the program's output).
 const GOLDEN_S04: &str = include_str!("../golden/s04-sales.json");
 
 mod s04;
@@ -188,6 +188,7 @@ mod s11;
 mod s12;
 mod s13;
 mod s14;
+mod s15;
 mod s36;
 mod s37;
 mod s38;
@@ -195,8 +196,8 @@ mod s39;
 mod s40;
 mod s41;
 
-/// The golden files of the S12 scripts, worked by hand from the opening file and the pattern of
-/// the 200 bank lines (never from the program's output).
+/// The golden files of the S12 scripts, worked by hand from the opening file and the pattern of the
+/// 200 bank lines (never from the program's output).
 const GOLDEN_S12_OPENING: &str = include_str!("../golden/s12-opening-tb-import.json");
 const GOLDEN_S12_BATCH: &str = include_str!("../golden/s12-batch-coding-200.json");
 
@@ -244,44 +245,41 @@ const GOLDEN_S11_CASH: &str = include_str!("../golden/s11-uk-return-cash.json");
 const GOLDEN_S11_LATE: &str = include_str!("../golden/s11-late-document.json");
 const GOLDEN_S11_PREPARE: &str = include_str!("../golden/s11-prepare-return.json");
 
-/// The golden file of `s06-settle`, worked by hand from the allocation rules of
-/// D-58 and the aged buckets of D-179 (never from the program's output).
+/// The golden file of `s06-settle`, worked by hand from the allocation rules of D-58 and the aged
+/// buckets of D-179 (never from the program's output).
 const GOLDEN_S06: &str = include_str!("../golden/s06-settle.json");
 
-/// The golden file of `s07-bank`, worked by hand from the bank document rules
-/// of D-178, the statement-line rules of D-155 and the reconciliation equation
-/// of D-59 (never from the program's output).
+/// The golden file of `s07-bank`, worked by hand from the bank document rules of D-178, the
+/// statement-line rules of D-155 and the reconciliation equation of D-59 (never from the program's
+/// output).
 const GOLDEN_S07: &str = include_str!("../golden/s07-bank.json");
 
-/// The golden file of `s08-toy-year`, worked by hand from the toy year of S01, the
-/// year-end close of D-171 and the reopening by reversal of D-172 (never from the
-/// program's output).
+/// The golden file of `s08-toy-year`, worked by hand from the toy year of S01, the year-end close
+/// of D-171 and the reopening by reversal of D-172 (never from the program's output).
 const GOLDEN_S08_TOY: &str = include_str!("../golden/s08-toy-year.json");
 
-/// The golden file of `s08-strict-policy`, worked by hand from the strict policy of
-/// INV-L15 and the tightening-only rule of D-187 (never from the program's output).
+/// The golden file of `s08-strict-policy`, worked by hand from the strict policy of INV-L15 and the
+/// tightening-only rule of D-187 (never from the program's output).
 const GOLDEN_S08_STRICT: &str = include_str!("../golden/s08-strict-policy.json");
 
-/// The golden file of `s09-tampered-pack`, worked by hand from the refusal codes of
-/// INV-C02 (never from the program's output).
+/// The golden file of `s09-tampered-pack`, worked by hand from the refusal codes of INV-C02 (never
+/// from the program's output).
 const GOLDEN_S09_TAMPERED: &str = include_str!("../golden/s09-tampered-pack.json");
 
-/// The golden file of `s09-configuration`, worked by hand from the three cases of the S09
-/// gate (never from the program's output).
+/// The golden file of `s09-configuration`, worked by hand from the three cases of the S09 gate
+/// (never from the program's output).
 const GOLDEN_S09_CONFIGURATION: &str = include_str!("../golden/s09-configuration.json");
 
-/// The golden file of `s10-uk-rounding-examples`, worked by hand from the UK golden tests
-/// of 06_CARTRIDGE_CONTRACT.md and the rounding rules of D-56 (never from the program's
-/// output).
+/// The golden file of `s10-uk-rounding-examples`, worked by hand from the UK golden tests of
+/// 06_CARTRIDGE_CONTRACT.md and the rounding rules of D-56 (never from the program's output).
 const GOLDEN_S10_ROUNDING: &str = include_str!("../golden/s10-uk-rounding-examples.json");
 
-/// The golden file of `s10-uk-credit-notes`, worked by hand: an invoice of 100.00 standard
-/// rated and a credit note of 40.00 against it (never from the program's output).
+/// The golden file of `s10-uk-credit-notes`, worked by hand: an invoice of 100.00 standard rated
+/// and a credit note of 40.00 against it (never from the program's output).
 const GOLDEN_S10_CREDIT_NOTES: &str = include_str!("../golden/s10-uk-credit-notes.json");
 
-/// The golden file of `s05-bills`, worked by hand from the tax rules of D-56 and
-/// D-156 and the posting rules of the supplier bill (never from the program's
-/// output).
+/// The golden file of `s05-bills`, worked by hand from the tax rules of D-56 and D-156 and the
+/// posting rules of the supplier bill (never from the program's output).
 const GOLDEN_S05: &str = include_str!("../golden/s05-bills.json");
 
 /// Runs `scenario` and compares what it built with `golden`. A scenario
@@ -1504,6 +1502,7 @@ mod tests {
                 "s14-toy-month-close",
                 "s14-trail-verify",
                 "conformance-uk",
+                "s15-ae-dated-rules",
                 "s36-queue-colours",
                 "s37-blue-guardrail",
                 "s37-narrative-key",

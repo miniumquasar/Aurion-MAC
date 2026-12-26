@@ -53,6 +53,8 @@ pub mod s41_checks;
 pub mod stub_model;
 pub mod uk_checks;
 #[cfg(feature = "test-fixtures")]
+pub mod ae_checks;
+#[cfg(feature = "test-fixtures")]
 pub mod x_checks;
 pub mod registry;
 #[cfg(feature = "test-fixtures")]

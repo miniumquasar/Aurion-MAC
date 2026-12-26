@@ -1,0 +1,20 @@
+{"rules": [
+  {"rule_id": "ae.vat.rate.standard", "versions": [
+    {"version": 1, "valid_from": "2018-01-01", "payload": {"rate": "0.05"}, "source": "[01 §3.7 #27 Art.3]"}
+  ]},
+  {"rule_id": "ae.vat.rate.zero", "versions": [
+    {"version": 1, "valid_from": "2018-01-01", "payload": {"rate": "0.00"}, "source": "[01 §3.7 #27 Art.45]"}
+  ]},
+  {"rule_id": "ae.vat.exempt", "versions": [
+    {"version": 1, "valid_from": "2018-01-01", "payload": {"in_force": true}, "source": "[01 §3.7 #27 Art.46]"}
+  ]},
+  {"rule_id": "ae.vat.dz", "versions": [
+    {"version": 1, "valid_from": "2018-01-01", "payload": {"in_force": true}, "source": "[01 §3.7 #27 Art.50]"}
+  ]},
+  {"rule_id": "ae.vat.period", "versions": [
+    {"version": 1, "valid_from": "2018-01-01", "payload": {"months": 3, "due_day_after_end": 28}, "source": "[01 §3.7 #28 Arts.62, 64]"}
+  ]},
+  {"rule_id": "ae.ct.qfzp_class", "versions": [
+    {"version": 1, "valid_from": "2023-06-01", "payload": {"tags": ["qi", "excl", "nq", "pe", "fz_property"]}, "source": "[01 §3.7 #1 Art.69][01 §3.7 #9 Art.7]"}
+  ]}
+]}

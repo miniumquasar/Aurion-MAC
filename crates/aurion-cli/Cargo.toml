@@ -26,6 +26,7 @@ test-keys = ["aurion-l0-platform/test-keys"]
 
 [dependencies]
 aurion-cart-uk = { workspace = true }
+aurion-cart-ae = { workspace = true }
 aurion-cartridge-api = { workspace = true }
 aurion-l0-platform = { workspace = true }
 aurion-l1-ledger = { workspace = true }

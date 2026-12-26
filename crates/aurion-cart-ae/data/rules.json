@@ -16,5 +16,18 @@
   ]},
   {"rule_id": "ae.ct.qfzp_class", "versions": [
     {"version": 1, "valid_from": "2023-06-01", "payload": {"tags": ["qi", "excl", "nq", "pe", "fz_property"]}, "source": "[01 §3.7 #1 Art.69][01 §3.7 #9 Art.7]"}
+  ]},
+  {"rule_id": "ae.vat.unpaid_window", "versions": [
+    {"version": 1, "valid_from": "2018-01-01", "payload": {"months": 6, "from": "agreed_payment_date"}, "source": "[research AE-U16(a)] CD 52/2017 VAT ER Art.54(2)"}
+  ]},
+  {"rule_id": "ae.vat.err.limit", "versions": [
+    {"version": 1, "valid_from": "2018-01-01", "payload": {"aed": "10000.00", "corrected_in": "return_of_discovery_period"}, "source": "[research AE-U16(b)] CD 36/2017 Art.8(1)-(2)"},
+    {"version": 2, "valid_from": "2023-08-01", "payload": {"aed": "10000.00", "corrected_in": "earlier_of_unfiled_or_discovery_return"}, "source": "[research AE-U16(b)] CD 74/2023 Art.10(1)"},
+    {"version": 3, "valid_from": "2026-04-01", "payload": {"aed": "10000.00", "corrected_in": "earlier_of_unfiled_or_discovery_return", "covers_refund_overstatement": true}, "source": "[research AE-U16(b)] CD 74/2023 Art.10 as amended by CD 17/2026"}
+  ]},
+  {"rule_id": "ae.vat.vd.days", "versions": [
+    {"version": 1, "valid_from": "2018-01-01", "payload": {"business_days": 20}, "source": "[research AE-U16(c)] CD 36/2017 Art.8(1),(2)(b),(3)"},
+    {"version": 2, "valid_from": "2023-08-01", "payload": {"business_days": 20}, "source": "[research AE-U16(c)] CD 74/2023 Art.10(1)(a)"},
+    {"version": 3, "valid_from": "2026-04-01", "payload": {"business_days": 20}, "source": "[research AE-U16(c)] CD 74/2023 Art.10 as amended by CD 17/2026"}
   ]}
 ]}

@@ -1,6 +1,7 @@
 //! The checks of S15 on the United Arab Emirates cartridge: a vault created with a signed
 //! `ae` pack, driven only through `l4.commands.dispatch`. Every expected value is worked by
-//! hand from 06_CARTRIDGE_CONTRACT.md (AE-G04, AE-G05) and the VAT law, never from the
+//! hand from 06_CARTRIDGE_CONTRACT.md (AE-G04, AE-G05 as corrected in docs/research/AE.md)
+//! and the VAT law, never from the
 //! program's output.
 
 use aurion_cart_ae::{CHART, COVERS_FROM, ID, POLICY, ROLES, RULES, TRACKING, WATCH_LIST};
@@ -92,8 +93,10 @@ pub fn dated_rules() -> Result<Vec<(String, Value)>, String> {
     // AE-G04.
     steps.push(("AE-G04 standard rate on 2017-12-31".to_owned(), in_force(&mut lab, "ae.vat.rate.standard", "2017-12-31")));
     steps.push(("AE-G04 standard rate on 2018-01-01".to_owned(), in_force(&mut lab, "ae.vat.rate.standard", "2018-01-01")));
-    // AE-G05: the Voluntary Disclosure deadline is not shipped while AE-U16 is open.
-    steps.push(("AE-G05 ae.vat.vd.days on 2026-04-01".to_owned(), in_force(&mut lab, "ae.vat.vd.days", "2026-04-01")));
+    // AE-G05, corrected by the research session (docs/research/AE.md AE-U16(c)).
+    for on in ["2026-03-31", "2026-04-01"] {
+        steps.push((format!("AE-G05 ae.vat.vd.days on {on}"), in_force(&mut lab, "ae.vat.vd.days", on)));
+    }
     // The cartridge settings, as the Owner.
     let setting = |key: &str, value: &str| SaveVaultSettingArgs {
         change: VaultSettingChange::CartridgeSetting {

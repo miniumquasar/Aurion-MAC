@@ -216,7 +216,7 @@ mod tests {
             let date = &version[..10];
             assert!(date >= COVERS_FROM, "{date}");
         }
-        // AE-U16 is open: the unpaid window, error limit and disclosure deadline are not shipped.
-        assert!(!RULES.contains("unpaid_window") && !RULES.contains("err.limit") && !RULES.contains("vd.days"));
+        // AE-U16 closed by the research session: the three rules are shipped.
+        assert!(RULES.contains("unpaid_window") && RULES.contains("err.limit") && RULES.contains("vd.days"));
     }
 }

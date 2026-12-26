@@ -100,17 +100,18 @@ fn the_other_vat_rules_run_from_covers_from_and_fail_closed_before() {
 }
 
 #[test]
-fn rules_blocked_by_ae_u16_are_not_shipped() {
+fn the_ae_u16_rules_follow_their_instruments() {
     let (db, _) = ae_database();
-    let open: i64 = db
-        .query_row(
-            "SELECT COUNT(*) FROM l3_rule_version WHERE rule_id IN \
-             ('ae.vat.unpaid_window','ae.vat.err.limit','ae.vat.vd.days')",
-            [],
-            |row| row.get(0),
-        )
-        .expect("a count");
-    assert_eq!(open, 0);
+    let at = |rule: &str, date: &str| payload_on(&db, rule, date).expect("in force");
+    assert!(payload_on(&db, "ae.vat.unpaid_window", "2017-12-31").is_none());
+    assert_eq!(at("ae.vat.unpaid_window", "2018-01-01")["months"], 6);
+    // AE-G05, as corrected by the research session: 20 Business Days on both dates.
+    assert_eq!(at("ae.vat.vd.days", "2026-03-31")["business_days"], 20);
+    assert_eq!(at("ae.vat.vd.days", "2026-04-01")["business_days"], 20);
+    // The error limit keeps AED 10,000; its wording follows each instrument.
+    assert_eq!(at("ae.vat.err.limit", "2023-07-31")["corrected_in"], "return_of_discovery_period");
+    assert_eq!(at("ae.vat.err.limit", "2023-08-01")["aed"], "10000.00");
+    assert_eq!(at("ae.vat.err.limit", "2026-04-01")["covers_refund_overstatement"], true);
 }
 
 #[test]

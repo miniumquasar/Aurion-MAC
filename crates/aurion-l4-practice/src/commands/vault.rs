@@ -750,6 +750,8 @@ impl Commands {
             })?;
             // One vault tax code for each code the cartridge offers (S10).
             super::cartridge_tax::seed_cartridge_tax_codes(&mut ledger, &actor, utc)?;
+            // And one tracking category for each the pack declares (S16).
+            super::cartridge_tax::seed_cartridge_tracking(&mut ledger, &actor, utc)?;
         }
         // The row's reference and digest derive only from the fixed creation
         // inputs and the book: no vault id, key, salt or nonce (D-173).

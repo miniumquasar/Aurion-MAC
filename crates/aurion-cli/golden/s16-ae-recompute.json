@@ -1,0 +1,34 @@
+{
+  "script": "s16-ae-recompute",
+  "steps": [
+    {"step": "Owner sets ae.vat_first_period_end = 2030-03-31", "result": "ok"},
+    {"step": "pack 1: an invoice dated 2030-03-10", "result": [
+      "0 Output 100.00 5.00 ae/1/ae.vat.rate.standard/V1",
+      "1 Output 10000.00 0.00 ae/1/ae.vat.rate.zero/V1"
+    ]},
+    {"step": "pack 1: a bill dated 2030-03-12", "result": [
+      "0 InputRecoverable 10000.00 500.00 ae/1/ae.vat.rate.standard/V1",
+      "1 InputIrrecoverable 80000.00 4000.00 ae/1/ae.vat.rate.standard/V1",
+      "2 ReverseChargeOutput 1000000.00 50000.00 ae/1/ae.vat.rate.standard/V1",
+      "2 ReverseChargeInput 1000000.00 50000.00 ae/1/ae.vat.rate.standard/V1"
+    ]},
+    {"step": "pack 2 is installed", "result": "ok"},
+    {"step": "the Owner pins pack 2", "result": "ok"},
+    {"step": "the March trial balance is the same after the upgrade (INV-C03)", "result": true},
+    {"step": "after the upgrade the invoice reproduces", "result": {"equals_stored": true, "components": [
+      "0 Output 100.00 5.00 ae/1/ae.vat.rate.standard/V1",
+      "1 Output 10000.00 0.00 ae/1/ae.vat.rate.zero/V1"
+    ]}},
+    {"step": "after the upgrade the bill reproduces", "result": {"equals_stored": true, "components": [
+      "0 InputRecoverable 10000.00 500.00 ae/1/ae.vat.rate.standard/V1",
+      "1 InputIrrecoverable 80000.00 4000.00 ae/1/ae.vat.rate.standard/V1",
+      "2 ReverseChargeOutput 1000000.00 50000.00 ae/1/ae.vat.rate.standard/V1",
+      "2 ReverseChargeInput 1000000.00 50000.00 ae/1/ae.vat.rate.standard/V1"
+    ]}},
+    {"step": "pack 2: the same invoice entered again", "result": [
+      "0 Output 100.00 10.00 ae/2/ae.vat.rate.standard/V2",
+      "1 Output 10000.00 0.00 ae/2/ae.vat.rate.zero/V1"
+    ]},
+    {"step": "the pin set each invoice names", "result": ["1", "2"]}
+  ]
+}

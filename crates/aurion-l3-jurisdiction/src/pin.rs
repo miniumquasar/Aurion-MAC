@@ -146,6 +146,17 @@ pub fn pin_pack_set(
                 )
                 .map_err(store)?;
         }
+        for category in &data.tracking {
+            let values = serde_json::to_string(&category.values)
+                .map_err(|error| RateError::Store(error.to_string()))?;
+            unit.sql()
+                .execute(
+                    "INSERT INTO l3_tracking_category (pin_set_id, category_id, kind, value_names) \
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![next, category.category_id, category.kind, values],
+                )
+                .map_err(store)?;
+        }
         for pack in packs {
             unit.sql()
                 .execute(
@@ -208,6 +219,46 @@ pub fn pinned_checklist_rules(
                 kind,
                 label_key,
                 params,
+            })
+        })
+        .collect()
+}
+
+/// `l3.rate_tables.pinned_tracking` (S16): the tracking categories copied into the vault by the
+/// newest pin set, in the order the pack lists them, each with its kind (D-195). Empty for a
+/// vault with no pin set. Writes nothing.
+///
+/// # Errors
+/// `Store` when the vault cannot be read.
+pub fn pinned_tracking(
+    ledger: &(impl aurion_l1_ledger::LedgerRead + ?Sized),
+) -> Result<Vec<crate::book_data::TrackingCategory>, RateError> {
+    let store = |error: rusqlite::Error| RateError::Store(error.to_string());
+    let mut statement = ledger
+        .read_sql()
+        .prepare(
+            "SELECT category_id, kind, value_names FROM l3_tracking_category \
+             WHERE pin_set_id = (SELECT MAX(pin_set_id) FROM l3_pin_set) ORDER BY rowid",
+        )
+        .map_err(store)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(store)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(store)?;
+    rows.into_iter()
+        .map(|(category_id, kind, values)| {
+            Ok(crate::book_data::TrackingCategory {
+                category_id,
+                kind,
+                values: serde_json::from_str(&values)
+                    .map_err(|error| RateError::Store(error.to_string()))?,
             })
         })
         .collect()
@@ -374,6 +425,9 @@ mod tests {
         {"item_id":"uk.unallocated","kind":"UnallocatedPayment","label_key":"uk.note.unallocated"},
         {"item_id":"uk.bills","kind":"UnpaidBillWindow","label_key":"uk.bills","parameters":{"days":60}}]}"#;
 
+    const TRACKING: &[u8] =
+        br#"{"categories":[{"category_id":"tp.place","kind":"tax_fact","values":["north","south"]}]}"#;
+
     #[test]
     fn a_pin_copies_the_checklist_rules_and_a_vault_with_no_pin_has_none() {
         let mut b = bench();
@@ -381,12 +435,14 @@ mod tests {
             pinned_checklist_rules(&b.ledger).expect("reads"),
             Vec::new()
         );
+        assert_eq!(pinned_tracking(&b.ledger).expect("reads"), Vec::new());
         let dir = tempfile::tempdir().expect("a directory");
         let file = PackBuilder::new(TP_ID, "national", 1)
             .file("data/chart.json", "chart_template", CHART)
             .file("data/rules.json", "rules", RULES_1)
             .file("data/policy.json", "ledger_policy", POLICY_SAME)
             .file("data/checklist.json", "checklist_rules", CHECKLIST)
+            .file("data/tracking.json", "tracking_categories", TRACKING)
             .write(dir.path(), "pack.aurpack");
         let pack = verify_pack_with_keys(&file, &trusted_for_tests(), &compiled_cartridges())
             .expect("valid");
@@ -409,6 +465,21 @@ mod tests {
                 .execute("UPDATE l3_checklist_rule SET kind = 'x'", [])
                 .is_err(),
             "the rule rows are insert-only"
+        );
+        // The pack's tracking categories are copied with their kind (D-195).
+        let tracking = pinned_tracking(&b.ledger).expect("reads");
+        assert_eq!(tracking.len(), 1);
+        assert_eq!(
+            (tracking[0].category_id.as_str(), tracking[0].kind.as_str()),
+            ("tp.place", "tax_fact")
+        );
+        assert_eq!(tracking[0].values, ["north", "south"]);
+        assert!(
+            b.ledger
+                .sqlite()
+                .execute("DELETE FROM l3_tracking_category", [])
+                .is_err(),
+            "the tracking rows are insert-only"
         );
     }
 

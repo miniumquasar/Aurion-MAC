@@ -65,6 +65,11 @@ pub const MIGRATIONS: &[(u32, &str, &str)] = &[
         "0061_l3_vat_handoff",
         include_str!("../migrations/0061_l3_vat_handoff.sql"),
     ),
+    (
+        66,
+        "0066_l3_tracking",
+        include_str!("../migrations/0066_l3_tracking.sql"),
+    ),
 ];
 
 /// The audit codes L3 writes, declared to L1 and registered by the composition

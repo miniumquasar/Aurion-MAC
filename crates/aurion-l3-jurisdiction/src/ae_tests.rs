@@ -4,7 +4,8 @@
 //! CONSTRUCTED in 06_CARTRIDGE_CONTRACT.md from the date and rate of the VAT law.
 
 use aurion_cart_ae::{
-    CHART, COVERS_FROM, ID, POLICY, ROLES, RULES, TRACKING, WATCH_LIST, configuration_schema,
+    CHART, CHECKLIST, COVERS_FROM, ID, POLICY, ROLES, RULES, TRACKING, WATCH_LIST,
+    configuration_schema,
 };
 use aurion_cartridge_api::ConfigKind;
 use aurion_l0_platform::updates::testing::{PackBuilder, trusted_for_tests};
@@ -40,6 +41,7 @@ fn ae_pack() -> PackBuilder {
         .file("data/roles.json", "account_roles", ROLES.as_bytes())
         .file("data/policy.json", "ledger_policy", POLICY.as_bytes())
         .file("data/tracking.json", "tracking_categories", TRACKING.as_bytes())
+        .file("data/checklist.json", "checklist_rules", CHECKLIST.as_bytes())
         .file("data/rules.json", "rules", RULES.as_bytes())
         .file("data/watch.json", "watch_list", WATCH_LIST.as_bytes())
 }

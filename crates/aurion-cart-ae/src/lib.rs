@@ -2,20 +2,26 @@
 //! schema, obligations and the data of its pack. Mainland and free zone are modes of
 //! one cartridge (`ae.mode`), not two products.
 //!
-//! S15 ships data only: the module decides no tax yet (S16), so every tax function
-//! keeps the trait's refusal. The crate does no input or output (INV-C09).
+//! Module version 1 (S16) decides VAT on invoices, bills and credit notes and assigns each
+//! component to its quarterly VAT period. The crate does no input or output (INV-C09).
 #![forbid(unsafe_code)]
 
 use aurion_cartridge_api::{
-    Cartridge, CartridgeKind, ConfigIssue, ConfigKey, ConfigKind, ConfigurationSchema,
-    ConfigurationValues, ObligationId, check_against_schema, tax::days_from_date,
+    CartPeriod, CartTaxCode, Cartridge, CartridgeKind, ComputedComponent, ConfigIssue, ConfigKey,
+    ConfigKind, ConfigurationSchema, ConfigurationValues, LineRules, ObligationId,
+    PeriodAssignment, PeriodFacts, RuleNeeds, TaxError, TaxFacts, TaxTreatment,
+    check_against_schema, tax::days_from_date,
 };
+
+pub mod golden;
+pub mod modules;
+use modules::v1 as tax;
 
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "ae";
 
-/// The one module version of S15.
-pub const MODULE_VERSION: u64 = 1;
+/// The one module version: tax on documents (S16).
+pub const MODULE_VERSION: u64 = tax::MODULE_VERSION;
 
 /// `covers_from` of the pack: VAT at 5% from 1 January 2018 [01 §3.7 #27 Art.3].
 pub const COVERS_FROM: &str = "2018-01-01";
@@ -36,6 +42,12 @@ pub const POLICY: &str = include_str!("../data/policy.json");
 /// The tracking categories (`tracking_categories`): the Emirate of a sales line and
 /// the free-zone income class.
 pub const TRACKING: &str = include_str!("../data/tracking.json");
+
+/// The close-checklist items the cartridge declares (`checklist_rules`): a bill still open
+/// after the unpaid window [01 §3.7 #28 Art.54(2)], an income line with no qualifying-income
+/// class in free-zone mode [01 §3.7 #9 Arts.2(2)(a), 3, 5(2)], and the note on an unallocated
+/// receipt [01 §3.7 #27 Art.25].
+pub const CHECKLIST: &str = include_str!("../data/checklist.json");
 
 /// Announced changes that are not law yet (`watch_list`): none.
 pub const WATCH_LIST: &str = include_str!("../data/watch.json");
@@ -142,6 +154,56 @@ impl Cartridge for AeCartridge {
     fn obligations(&self) -> Vec<ObligationId> {
         obligations()
     }
+
+    fn tax_codes(&self) -> Vec<CartTaxCode> {
+        tax::tax_codes()
+    }
+
+    fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
+        tax::rule_needs(module_version, facts)
+    }
+
+    fn determine_tax(
+        &self,
+        module_version: u64,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<TaxTreatment, TaxError> {
+        tax::determine_tax(module_version, facts, rules)
+    }
+
+    fn compute_tax(
+        &self,
+        module_version: u64,
+        treatment: &TaxTreatment,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<Vec<ComputedComponent>, TaxError> {
+        tax::compute_tax(module_version, treatment, facts, rules)
+    }
+
+    fn component_name(&self, module_version: u64, tax_code: &str) -> Option<String> {
+        tax::component_name(module_version, tax_code)
+    }
+
+    fn statutory_calendar(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        configuration: &ConfigurationValues,
+        date: &str,
+    ) -> Result<Vec<CartPeriod>, TaxError> {
+        tax::calendar(module_version, obligation, configuration, date)
+    }
+
+    fn statutory_period_of(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        facts: &PeriodFacts,
+    ) -> Result<PeriodAssignment, TaxError> {
+        tax::statutory_period_of(module_version, obligation, facts)
+    }
 }
 
 #[cfg(test)]
@@ -204,10 +266,19 @@ mod tests {
     }
 
     #[test]
-    fn the_cartridge_declares_the_vat_obligation_and_decides_no_tax_yet() {
+    fn the_cartridge_declares_the_vat_obligation_and_its_thirteen_codes() {
         assert_eq!(obligations(), [ObligationId("ae.vat".to_owned())]);
         assert_eq!(AE.module_versions(), &[1]);
-        assert!(AE.tax_codes().is_empty());
+        assert_eq!(AE.tax_codes().len(), 13);
+    }
+
+    #[test]
+    fn the_checklist_window_is_the_unpaid_window_rule_and_names_a_declared_category() {
+        // One fact in two places: the window of `ae.vat.unpaid_window` and of the checklist item.
+        assert!(RULES.contains(r#""payload": {"months": 6, "from": "agreed_payment_date"}"#));
+        assert!(CHECKLIST.contains(r#""parameters": {"months": 6}"#));
+        assert!(CHECKLIST.contains(r#""category": "ae.qfzp_class""#));
+        assert!(TRACKING.contains(r#""ae.qfzp_class""#));
     }
 
     #[test]

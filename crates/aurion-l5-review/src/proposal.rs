@@ -370,8 +370,9 @@ fn stamp(utc: UtcTimestamp) -> String {
 /// line, `PROPOSAL_CREATED`. An older Pending proposal for the same line becomes Superseded.
 ///
 /// # Errors
-/// `NotFound` for an unknown line, `LineAlreadyMatched`, `ShapeInvalid` for a line with no
-/// amount to code, and kernel errors.
+/// `NotFound` for an unknown line, `LineAlreadyMatched`, `ForbiddenField` for a tracking value
+/// of a category that is not Analysis, `ShapeInvalid` for a line with no amount to code, and
+/// kernel errors.
 pub fn create_proposal_in(
     unit: &mut UnitHandle<'_, '_>,
     input: &NewProposal,
@@ -380,6 +381,24 @@ pub fn create_proposal_in(
     let line = matching::statement_line(&*unit, input.line)?;
     if line.matched {
         return Err(ProposalError::LineAlreadyMatched);
+    }
+    // A proposal carries tracking values of Analysis categories only: a value of a category
+    // the pinned pack marks as a tax fact or as override provenance is refused (D-195).
+    if !input.payload.tracking.is_empty() {
+        let fenced: Vec<String> = aurion_l3_jurisdiction::pin::pinned_tracking(&*unit)
+            .map_err(|_| LedgerError::ShapeInvalid)?
+            .into_iter()
+            .filter(|category| category.kind != "analysis")
+            .map(|category| category.category_id)
+            .collect();
+        let carries = aurion_l1_ledger::chart::list_tracking(&*unit)?
+            .iter()
+            .filter(|category| fenced.contains(&category.name))
+            .flat_map(|category| &category.values)
+            .any(|value| input.payload.tracking.contains(&value.value_id));
+        if carries {
+            return Err(ProposalError::ForbiddenField);
+        }
     }
     let payload = serde_json::to_string(&input.payload).map_err(|_| LedgerError::ShapeInvalid)?;
     supersede_pending_in(unit, input.line, utc, None)?;

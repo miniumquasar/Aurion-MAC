@@ -1,0 +1,70 @@
+{
+  "script": "s16-ae-treatments",
+  "steps": [
+    {"step": "a sale before the first VAT period end is set", "result": "NoStatutoryPeriod"},
+    {"step": "Owner sets ae.vat_first_period_end = 2030-03-31", "result": "ok"},
+    {"step": "AE-G01, G07, G11 invoice components", "result": [
+      "0 Output 100.00 5.00 ae/1/ae.vat.rate.standard/V1",
+      "1 Output 10000.00 0.00 ae/1/ae.vat.rate.zero/V1",
+      "2 Output 10000.00 0.00 ae/1/ae.vat.exempt/V1"
+    ]},
+    {"step": "the invoice names its module, its pin set and the source of standard-rate version 1", "result": {
+      "module_versions": ["ae:1"],
+      "pin_set_id": "1",
+      "source": "[01 §3.7 #27 Art.3]"
+    }},
+    {"step": "AE-G03, G09, G10 bill components", "result": [
+      "0 InputRecoverable 10000.00 500.00 ae/1/ae.vat.rate.standard/V1",
+      "1 InputIrrecoverable 80000.00 4000.00 ae/1/ae.vat.rate.standard/V1",
+      "2 ReverseChargeOutput 1000000.00 50000.00 ae/1/ae.vat.rate.standard/V1",
+      "2 ReverseChargeInput 1000000.00 50000.00 ae/1/ae.vat.rate.standard/V1"
+    ]},
+    {"step": "February 2030 trial balance", "result": {
+      "rows": [
+        "1100 2115500",
+        "1210 50000",
+        "1211 5000000",
+        "2000 -109450000",
+        "2210 -500",
+        "2211 -5000000",
+        "4000 -2115000",
+        "5000 109400000"
+      ],
+      "total": "0"
+    }},
+    {"step": "AE-G08 gross 105.00 inclusive", "result": "5.00"},
+    {"step": "AE-G08 net 100.00 exclusive", "result": "5.00"},
+    {"step": "AE-G08 net 0.10, the tie", "result": "0.01"},
+    {"step": "AE-G18 an override with no reason", "result": {"refused": "ReasonRequired", "ledger_unchanged": true}},
+    {"step": "AE-G18 reference date overridden by a human", "result": [
+      "2030-03-28 computed 2030-04-03 reason advance received 2030-03-28 before supply and invoice (VAT Law Art.25)"
+    ]},
+    {"step": "the invoice reproduces from its stored versions", "result": true},
+    {"step": "the bill reproduces from its stored versions", "result": true},
+    {"step": "AE-G10 bill A components", "result": [
+      "0 InputRecoverable 10000.00 500.00 ae/1/ae.vat.rate.standard/V1"
+    ]},
+    {"step": "AE-G10 July 2030 checklist, the window ends 2030-07-31", "result": {"status": "Pass", "evidence": []}},
+    {"step": "AE-G10 August 2030 checklist", "result": {"status": "Review", "evidence": [
+      "bill B has been open since 2030-01-31 1050000",
+      "input tax recovered on bill B 50000"
+    ]}},
+    {"step": "AE-G10 the flag posts nothing", "result": true},
+    {"step": "AE-G12 Owner sets ae.vat_first_period_end = 2030-04-30", "result": "ok"},
+    {"step": "AE-G12 Owner sets ae.mode = free_zone", "result": "ok"},
+    {"step": "AE-G12 February, every income line tagged", "result": {"status": "Pass", "evidence": []}},
+    {"step": "AE-G12 February, what fails", "result": []},
+    {"step": "AE-G12 close February", "result": "ok"},
+    {"step": "AE-G12 March, one income line untagged", "result": {"status": "Fail", "evidence": [
+      "the untagged invoice has no ae.qfzp_class value -100000"
+    ]}},
+    {"step": "AE-G12 March, what fails", "result": ["ae.qfzp_tag"]},
+    {"step": "AE-G12 close March", "result": "ChecklistNotClear"},
+    {"step": "AE-G12 March in mainland mode", "result": {"set": "ok", "item": "absent"}},
+    {"step": "INV-C12 a proposal carrying a value of each category", "result": [
+      "ae.emirate: proposes: ForbiddenField",
+      "ae.qfzp_class: proposes: ForbiddenField",
+      "Project: proposed"
+    ]}
+  ]
+}

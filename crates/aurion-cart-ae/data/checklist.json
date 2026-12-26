@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "item_id": "ae.unpaid_bill",
+      "kind": "UnpaidBillWindow",
+      "label_key": "ae.close.unpaid_bill",
+      "parameters": {"months": 6}
+    },
+    {
+      "item_id": "ae.qfzp_tag",
+      "kind": "RequiredTrackingCategory",
+      "label_key": "ae.close.qfzp_tag",
+      "parameters": {
+        "category": "ae.qfzp_class",
+        "account_types": ["income"],
+        "when": {"setting": "ae.mode", "equals": "free_zone"}
+      }
+    },
+    {
+      "item_id": "ae.advance_receipt",
+      "kind": "UnallocatedPayment",
+      "label_key": "A payment received before supply and invoice can fix the date of supply (VAT Law Art.25): override the line's reference date with a reason."
+    }
+  ]
+}

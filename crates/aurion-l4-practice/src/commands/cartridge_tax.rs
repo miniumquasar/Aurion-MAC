@@ -176,6 +176,51 @@ pub(crate) fn seed_cartridge_tax_codes(
     Ok(())
 }
 
+/// Makes sure the book has a tracking category for each one the pinned pack declares, named
+/// by the pack's category id, with each of its values (S16). Categories and values already
+/// there are left alone, so the call can run again after every pin-set change.
+///
+/// # Errors
+/// An L1 error from reading or saving; `Store` when the pinned rows cannot be read.
+pub(crate) fn seed_cartridge_tracking(
+    ledger: &mut LedgerConnection,
+    actor: &HumanActor,
+    utc: UtcTimestamp,
+) -> Result<(), CommandError> {
+    use aurion_l1_ledger::chart::{self, TrackingInput};
+    let declared = aurion_l3_jurisdiction::pin::pinned_tracking(&*ledger)
+        .map_err(|_| CommandError::Other("Store".to_owned()))?;
+    for category in declared {
+        let named = |ledger: &LedgerConnection| -> Result<_, LedgerError> {
+            Ok(chart::list_tracking(ledger)?
+                .into_iter()
+                .find(|have| have.name == category.category_id))
+        };
+        if named(ledger)?.is_none() {
+            let input = TrackingInput::Category {
+                category_id: None,
+                name: category.category_id.clone(),
+                active: true,
+            };
+            chart::save_tracking(ledger, &input, actor, utc)?;
+        }
+        let have = named(ledger)?.ok_or(LedgerError::NotFound)?;
+        for value in &category.values {
+            if have.values.iter().any(|existing| &existing.name == value) {
+                continue;
+            }
+            let input = TrackingInput::Value {
+                value_id: None,
+                category_id: have.category_id,
+                name: value.clone(),
+                active: true,
+            };
+            chart::save_tracking(ledger, &input, actor, utc)?;
+        }
+    }
+    Ok(())
+}
+
 /// The pinned determiner of the vault `session` works in, for the return commands (S11).
 ///
 /// # Errors

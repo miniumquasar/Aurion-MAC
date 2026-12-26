@@ -467,7 +467,8 @@ pub fn inv_c07(_slice: Slice) -> Result<(), String> {
         journal_sets[0] == journal_sets[1],
         "the two vaults hold different journals"
     );
-    Ok(())
+    // The parameter case for `ae`.
+    crate::ae_checks::c07_ae()
 }
 
 /// INV-C08 no_rule_in_force_fails_closed: `rate.reduced` resolves to nothing before its
@@ -927,7 +928,9 @@ pub fn inv_c12(_slice: Slice) -> Result<(), String> {
     c12()?;
     // From S36: a proposal payload with a reference-date field is refused; an approved document
     // carries no override.
-    crate::s36_checks::c12_extension()
+    crate::s36_checks::c12_extension()?;
+    // From S16: a proposal carries tracking values of Analysis categories only (D-195).
+    crate::ae_checks::c12_ae()
 }
 
 /// Two tests that run the same rows must not run at once: both open the vault of the same name.
@@ -1018,5 +1021,14 @@ fn inv_c10(_slice: Slice) -> Result<(), String> {
     for bad in ["", "CONSTRUCTED", "CONSTRUCTED from memory", "see the research"] {
         ensure!(!source_is_cited(bad), "{bad:?} was accepted as a source");
     }
+    // The parameter case for `ae` (from S16): its cases are cited, unique, and all pass.
+    let cited = aurion_cart_ae::golden::source_is_cited;
+    for case in aurion_cart_ae::golden::cases() {
+        ensure!(seen.insert(case.id), "{} is listed twice", case.id);
+        ensure!(cited(case.source), "{} cites no research source: {:?}", case.id, case.source);
+    }
+    let failed: Vec<_> = aurion_cart_ae::golden::run_all().into_iter().filter(|r| !r.passed).collect();
+    ensure!(failed.is_empty(), "UAE golden cases fail: {failed:?}");
+    ensure!(!cited("CONSTRUCTED from memory"), "an uncited UAE source was accepted");
     Ok(())
 }

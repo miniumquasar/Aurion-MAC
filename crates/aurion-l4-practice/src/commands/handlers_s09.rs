@@ -443,6 +443,8 @@ fn pin_set(
     let receipt = pin_pack_set(ledger, book, &loaded, actor, clock.now()).map_err(pin_failure)?;
     // The new pin set may offer cartridge tax codes the vault does not have yet (S10).
     super::cartridge_tax::seed_cartridge_tax_codes(ledger, actor, clock.now())?;
+    // And tracking categories or values the book does not have yet (S16).
+    super::cartridge_tax::seed_cartridge_tracking(ledger, actor, clock.now())?;
     Ok(PinReceiptView {
         pin_set_id: receipt.pin_set_id,
         audit_seq: receipt.audit_seq,

@@ -577,8 +577,16 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                 .iter()
                 .filter(|component| component.line == index)
                 .collect();
-            let first = own.first().ok_or(DeterminerError::UnsupportedTreatment)?;
-            let net = first.base;
+            // A line the cartridge gives no component (outside the scope of the tax) keeps its
+            // amount as its net, with the sign a credit note's components carry.
+            let net = match own.first() {
+                Some(first) => first.base,
+                None if kind.is_credit_note() => Money {
+                    minor: line.amount.minor.checked_neg().ok_or(DeterminerError::Tax(L2TaxError::Overflow))?,
+                    currency: line.amount.currency,
+                },
+                None => line.amount,
+            };
             let mut tax = 0_i64;
             let mut entries = Vec::new();
             for component in &own {
@@ -636,10 +644,11 @@ impl TaxDeterminer for PinnedTaxDeterminer {
         &self,
         request: &PeriodRequest,
     ) -> Result<Vec<ObligationPeriod>, DeterminerError> {
-        // Module version 1 has no statutory periods of its own: the manual rule applies.
+        // A module with no statutory periods of its own (UK module version 1) refuses with
+        // `UnsupportedTreatment` below, and the manual rule applies.
         let pinned = &self.pinned;
         let obligations = pinned.cartridge.obligations();
-        if pinned.module_version < 2 || obligations.is_empty() {
+        if obligations.is_empty() {
             return ManualTaxDeterminer.statutory_period_for(request);
         }
         let event = match request.cause {
@@ -688,13 +697,20 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                     })
                     .collect(),
             };
-            let assignment = pinned
-                .cartridge
-                .statutory_period_of(pinned.module_version, &obligation, &facts)
-                .map_err(|error| match error {
-                    CartTaxError::NoStatutoryPeriod => DeterminerError::NoStatutoryPeriod,
-                    other => error_of(other),
-                })?;
+            let assignment = match pinned.cartridge.statutory_period_of(
+                pinned.module_version,
+                &obligation,
+                &facts,
+            ) {
+                Ok(assignment) => assignment,
+                Err(CartTaxError::UnsupportedTreatment) => {
+                    return ManualTaxDeterminer.statutory_period_for(request);
+                }
+                Err(CartTaxError::NoStatutoryPeriod) => {
+                    return Err(DeterminerError::NoStatutoryPeriod);
+                }
+                Err(other) => return Err(error_of(other)),
+            };
             let period = ordered
                 .iter()
                 .find(|view| view.code == assignment.period_code)

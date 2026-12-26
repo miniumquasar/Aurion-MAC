@@ -73,13 +73,46 @@ pub fn close_facts(session: &Session) -> Result<CloseFacts, CommandError> {
         .and_then(|text| text.parse::<i64>().ok())
         .filter(|days| *days >= 1)
         .unwrap_or(BACKUP_MAX_AGE_DEFAULT_DAYS);
-    let rules = aurion_l3_jurisdiction::pin::pinned_checklist_rules(session.connection())
+    let mut rules = aurion_l3_jurisdiction::pin::pinned_checklist_rules(session.connection())
         .map_err(|_| other("Store"))?;
+    // A rule the pack ties to a cartridge setting applies only while the setting has that
+    // value; a condition that cannot be read leaves the rule in force (D-106).
+    let cartridge = super::cartridge_tax::pinned_for(session)
+        .ok()
+        .map(|pinned| pinned.cartridge_id().to_owned());
+    let mut kept = Vec::with_capacity(rules.len());
+    for rule in rules.drain(..) {
+        if rule_applies(session, cartridge.as_deref(), &rule)? {
+            kept.push(rule);
+        }
+    }
+    let rules = kept;
     Ok(CloseFacts {
         backup_max_age_days,
         last_close: session.last_close().clone(),
         rules,
     })
+}
+
+/// Whether a pack's checklist rule is in force in this vault: a rule whose parameters carry
+/// `"when": {"setting": <key>, "equals": <value>}` applies only while that setting of the
+/// pinned cartridge holds that value.
+// shortcut: an unset setting never equals, so a pack cannot condition on a schema default;
+// read the default from the pinned schema here when one needs to.
+fn rule_applies(
+    session: &Session,
+    cartridge: Option<&str>,
+    rule: &ChecklistItem,
+) -> Result<bool, CommandError> {
+    let when = rule.params.as_ref().and_then(|params| params.get("when"));
+    let condition = when.and_then(|when| {
+        Some((when.get("setting")?.as_str()?, when.get("equals")?.as_str()?))
+    });
+    let (Some((setting, equals)), Some(cartridge)) = (condition, cartridge) else {
+        return Ok(true);
+    };
+    let saved = vault_setting(session, &format!("cartridge.{cartridge}.{setting}"))?;
+    Ok(saved.as_deref() == Some(equals))
 }
 
 /// `l4.commands.export_audit_trail`: reads the whole chain through `l1.audit.export_trail`,

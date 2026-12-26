@@ -599,3 +599,67 @@ fn a_bill_open_longer_than_the_window_is_listed_for_review() {
     let bad = build(&b, &with(rule(KIND_UNPAID_BILL_WINDOW, None)));
     assert_eq!(item(&bad, "pack.UnpaidBillWindow").status, ItemStatus::Fail);
 }
+
+#[test]
+fn a_required_category_can_cover_income_lines_only() {
+    let mut b = quiet();
+    project_alpha(&mut b);
+    let income_only = with(rule(
+        KIND_REQUIRED_CATEGORY,
+        Some(serde_json::json!({"category": "Project", "account_types": ["income"]})),
+    ));
+    // An untagged expense line is outside the rule; an untagged income line fails it.
+    posted_line(
+        &mut b,
+        DocumentType::PurchaseBill,
+        "5000",
+        DocumentDates::on(date("2030-02-03")),
+        Vec::new(),
+        "p1",
+    );
+    let list = build(&b, &income_only);
+    assert_eq!(item(&list, "pack.RequiredTrackingCategory").status, ItemStatus::Pass);
+    posted_line(
+        &mut b,
+        DocumentType::SalesInvoice,
+        "4000",
+        DocumentDates::on(date("2030-02-04")),
+        Vec::new(),
+        "s1",
+    );
+    let list = build(&b, &income_only);
+    let failing = item(&list, "pack.RequiredTrackingCategory");
+    assert_eq!(failing.status, ItemStatus::Fail);
+    assert_eq!(failing.evidence.len(), 1);
+    // An account type the crate does not know makes the rule unreadable: it fails.
+    let odd = with(rule(
+        KIND_REQUIRED_CATEGORY,
+        Some(serde_json::json!({"category": "Project", "account_types": ["asset"]})),
+    ));
+    assert_eq!(
+        item(&build(&b, &odd), "pack.RequiredTrackingCategory").status,
+        ItemStatus::Fail
+    );
+}
+
+#[test]
+fn a_window_in_months_runs_to_the_same_day_of_the_later_month() {
+    // Worked by hand: a bill due 2029-08-31 has six months until 2030-02-28 (February is
+    // shorter), so on the month end 2030-02-28 the window has not yet run; due one day
+    // earlier, 2029-08-30, it ran on 2030-02-28 as well (the day does not exist), and due
+    // 2029-08-27 it ran on 2030-02-27, before the month end.
+    for (due, listed) in [("2029-08-31", 0), ("2029-08-30", 0), ("2029-08-27", 1)] {
+        let mut b = quiet();
+        let mut dates = DocumentDates::on(date("2029-08-01"));
+        dates.due_date = Some(date(due));
+        posted_line(&mut b, DocumentType::PurchaseBill, "5000", dates, Vec::new(), "p1");
+        let list = build(
+            &b,
+            &with(rule(
+                KIND_UNPAID_BILL_WINDOW,
+                Some(serde_json::json!({"months": 6})),
+            )),
+        );
+        assert_eq!(item(&list, "pack.UnpaidBillWindow").evidence.len(), listed, "due {due}");
+    }
+}

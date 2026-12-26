@@ -159,6 +159,11 @@ impl UkLab {
         })
     }
 
+    /// The bare lab, with what keeps its pack folder alive.
+    pub(crate) fn into_parts(self) -> (Lab, Box<dyn std::any::Any>) {
+        (self.lab, self._pack)
+    }
+
     /// The vault tax code that stands for the pack's `code`.
     pub(crate) fn code(&mut self, code: &str) -> Result<TaxCodeId, String> {
         let codes: Vec<TaxCodeView> = self
@@ -914,13 +919,15 @@ pub fn credit_note_gate_from_s10(slice: crate::harness::Slice) -> Result<(), Str
     }
 }
 
-/// From S10, INV-S01 also runs the UK sweep.
+/// From S10, INV-S01 also runs the UK sweep; from S16, the UAE sweep.
 pub fn uk_sweep_from_s10(slice: crate::harness::Slice) -> Result<(), String> {
     if from_s10(slice) {
-        inv_s01_uk(1_500)
-    } else {
-        Ok(())
+        inv_s01_uk(1_500)?;
     }
+    if crate::harness::Slice::parse("S16").is_some_and(|first| slice >= first) {
+        crate::ae_checks::inv_s01_ae(500)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

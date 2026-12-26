@@ -15,4 +15,8 @@ unified: boolean,
 /**
  * Period-end revaluation is on (provisional policy).
  */
-revaluation: boolean, };
+revaluation: boolean, 
+/**
+ * Second books can be added (multi-country vaults only).
+ */
+multi_book: boolean, };

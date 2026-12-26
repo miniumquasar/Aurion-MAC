@@ -515,6 +515,86 @@ pub fn inv_x03(_slice: Slice) -> Result<(), String> {
         books::second_books(single.ledger()?).map_err(|error| error.to_string())?.is_empty(),
         "the single-country vault lists a second book"
     );
+    through_commands()
+}
+
+/// INV-X03 through the commands a person runs: refused while the multi-book later feature is
+/// off and in a single-country vault; once the vault is multi-country the Owner adds B2, and an
+/// ordinary posting is recognised in B2 by the vault's own recogniser, with no caller help.
+fn through_commands() -> Result<(), String> {
+    let mut bench = Bench::with_ch()?;
+    let (rent, cash) = (bench.account("6000")?, bench.account("1010")?);
+    let lease = save_account(&mut bench, "6100", "Lease expense", AccountType::Expense)?;
+    let enable = json!({"name": "B2", "remap": [[rent, lease]]});
+    let attempt = |bench: &mut Bench| -> Result<Result<serde_json::Value, String>, String> {
+        bench.tick()?;
+        Ok(bench
+            .fresh
+            .dispatch::<_, serde_json::Value>(CommandName::EnableSecondBook, &enable)
+            .map_err(|error| error.code().to_owned()))
+    };
+    let off = attempt(&mut bench)?;
+    ensure!(off == Err("OverlayOff".to_owned()), "with multi-book off: {off:?}");
+    turn_on(&mut bench, "multi_book")?;
+    let single = attempt(&mut bench)?;
+    ensure!(single == Err("SingleCountryMode".to_owned()), "in a single-country vault: {single:?}");
+    bench.tick()?;
+    let answers = json!({"change": {"kind": "setup_answers", "answers": {"multi_country": true, "multi_currency": false}}});
+    bench
+        .fresh
+        .dispatch::<_, serde_json::Value>(CommandName::SaveVaultSetting, &answers)
+        .map_err(|error| format!("answering multi-country: {}", error.code()))?;
+    attempt(&mut bench)?.map_err(|code| format!("enabling B2: {code}"))?;
+
+    let statutory = vec![
+        PostingLine { account_id: rent, amount_minor: 12_000 },
+        PostingLine { account_id: cash, amount_minor: -12_000 },
+    ];
+    let intent = DocumentIntent::new(
+        aurion_l1_ledger::posting::IntentHeader {
+            pin_set_id: None,
+            module_versions: Vec::new(),
+            reference_date_overrides: None,
+            document_type: DocumentType::ManualJournal,
+            book_id: bench.fresh.session.book_id,
+            dates: DocumentDates::on(date("2030-04-06")?),
+            adjustment: false,
+            reversal: false,
+            reverses_document_id: None,
+            narrative: "Rent".to_owned(),
+        },
+        statutory
+            .iter()
+            .map(|posting| aurion_l1_ledger::posting::IntentLine {
+                account_id: posting.account_id,
+                amount_minor: posting.amount_minor,
+                narrative: None,
+                tracking: Vec::new(),
+            })
+            .collect(),
+        statutory.clone(),
+    );
+    let utc = bench.tick()?;
+    let (ledger, actor) = bench.session()?.parts();
+    let validated = posting::validate(ledger, intent, current()?).map_err(|error| format!("validating: {error}"))?;
+    let request = CommitRequest {
+        intent: validated,
+        provenance: ProvenanceFacts::authored(actor, utc),
+    };
+    let committed = posting::commit(ledger, request, actor, &key("ordinary")?, utc)
+        .map_err(|error| format!("an ordinary commit in a two-book vault: {error}"))?;
+    let in_b2: Vec<_> = books::second_postings(bench.ledger()?, committed.document_id)
+        .map_err(|error| format!("B2 postings: {error}"))?
+        .into_iter()
+        .map(|(_, posting)| (posting.account_id, posting.amount_minor))
+        .collect();
+    ensure!(in_b2 == vec![(lease, 12_000), (cash, -12_000)], "B2 recognised {in_b2:?}");
+    bench.tick()?;
+    let listed: serde_json::Value = bench
+        .fresh
+        .dispatch(CommandName::SecondBooks, &json!({}))
+        .map_err(|error| format!("listing second books: {}", error.code()))?;
+    ensure!(listed[0]["balances"].as_array().map(Vec::len) == Some(2), "B2 lists {listed}");
     Ok(())
 }
 

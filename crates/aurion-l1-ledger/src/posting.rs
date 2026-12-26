@@ -1354,7 +1354,7 @@ pub(crate) fn commit_in(
     control::check_control_accounts(unit.connection, &intent.intent)?;
     check_provenance(provenance)?;
     crate::period::reopen_prepared_in(unit, &intent.intent, actor, utc)?;
-    write_document(
+    let receipt = write_document(
         unit,
         &intent.intent,
         intent.journal_id,
@@ -1363,7 +1363,9 @@ pub(crate) fn commit_in(
         key,
         utc,
         AuditAction::DOCUMENT_POSTED,
-    )
+    )?;
+    crate::books::recognise_in(unit, &intent.intent, receipt.document_id.0)?;
+    Ok(receipt)
 }
 
 /// `l1.posting.commit` (pipeline steps 5 to 7 of D-54): in one transaction,

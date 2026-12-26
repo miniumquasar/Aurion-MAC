@@ -234,6 +234,22 @@ pub struct PostRevaluationArgs {
     pub idempotency_key: IdempotencyKey,
 }
 
+/// The arguments of `enable_second_book`: its name and how it recognises differently, as
+/// pairs of statutory account and the account this book uses instead.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnableSecondBookArgs {
+    /// The book's name.
+    pub name: String,
+    /// Statutory account to this book's account.
+    pub remap: Vec<(aurion_l1_ledger::chart::AccountId, aurion_l1_ledger::chart::AccountId)>,
+}
+
+/// The arguments of `second_books`: none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SecondBooksArgs {}
+
 /// The arguments of `save_document_draft`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

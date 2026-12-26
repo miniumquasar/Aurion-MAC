@@ -504,6 +504,7 @@ impl Commands {
     ) -> Result<(LedgerConnection, vault_container::VaultKeep), CommandError> {
         let (connection, keep) = handle.split();
         let mut ledger = LedgerConnection::new(connection)?;
+        ledger.set_recogniser(Some(super::handlers_books::recogniser()));
         audit::register_actions(&mut ledger, &self.audit_specs)?;
         Ok((ledger, keep))
     }

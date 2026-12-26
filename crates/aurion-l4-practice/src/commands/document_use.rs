@@ -49,6 +49,8 @@ impl CommandName {
             | CommandName::GroupStatus
             | CommandName::PostElimination
             | CommandName::PostRevaluation
+            | CommandName::EnableSecondBook
+            | CommandName::SecondBooks
             | CommandName::SaveDocumentDraft
             | CommandName::PreviewDocument
             | CommandName::PostDocument

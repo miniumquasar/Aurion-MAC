@@ -92,7 +92,7 @@ mod ids;
 mod testing;
 
 pub use crate::connection::{
-    LedgerConnection, LedgerRead, MIGRATIONS, Migration, OuterUnit, migration_units,
+    LedgerConnection, LedgerRead, MIGRATIONS, Migration, OuterUnit, Recogniser, migration_units,
 };
 pub use crate::dates::{Date, UtcTimestamp};
 pub use crate::error::{Blocker, LedgerError};

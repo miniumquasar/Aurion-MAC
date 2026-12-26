@@ -193,6 +193,8 @@ pub enum CommandArgs {
     ListFxRates(NoArgsRequest),
     PostFxRealisation(crate::wire_fx::PostFxRealisationRequest),
     PostRevaluation(crate::wire_fx::PostRevaluationRequest),
+    EnableSecondBook(crate::wire_group::EnableSecondBookRequest),
+    SecondBooks(NoArgsRequest),
     LaterFeatures(NoArgsRequest),
     DeclareGroupBook(NoArgsRequest),
     GroupStatus(NoArgsRequest),
@@ -607,6 +609,8 @@ pub enum CommandResult {
     LaterFeatures(aurion_l4_practice::permissions::LaterFeatures),
     /// The answer of `group_status`: whether the vault's book is a group book.
     GroupStatus(bool),
+    /// The answer of `second_books`.
+    SecondBookList(Vec<crate::wire_group::SecondBookRecord>),
     /// The answer of `preview_document`.
     DocumentPreview(PreviewRecord),
     /// The answer of `list_open_items`, in journal and number order.
@@ -1951,6 +1955,8 @@ impl CommandArgs {
             CommandArgs::ListFxRates(_) => CommandName::ListFxRates,
             CommandArgs::PostFxRealisation(_) => CommandName::PostFxRealisation,
             CommandArgs::PostRevaluation(_) => CommandName::PostRevaluation,
+            CommandArgs::EnableSecondBook(_) => CommandName::EnableSecondBook,
+            CommandArgs::SecondBooks(_) => CommandName::SecondBooks,
             CommandArgs::LaterFeatures(_) => CommandName::LaterFeatures,
             CommandArgs::DeclareGroupBook(_) => CommandName::DeclareGroupBook,
             CommandArgs::GroupStatus(_) => CommandName::GroupStatus,
@@ -2201,6 +2207,8 @@ impl CommandArgs {
             CommandArgs::ListFxRates(_) => payload(&aurion_l4_practice::commands::args::ListFxRatesArgs {})?,
             CommandArgs::PostFxRealisation(request) => payload(&request.into_args()?)?,
             CommandArgs::PostRevaluation(request) => payload(&request.into_args()?)?,
+            CommandArgs::EnableSecondBook(request) => payload(&request.into_args()?)?,
+            CommandArgs::SecondBooks(_) => payload(&aurion_l4_practice::commands::args::SecondBooksArgs {})?,
             CommandArgs::LaterFeatures(_) => payload(&aurion_l4_practice::commands::args::LaterFeaturesArgs {})?,
             CommandArgs::DeclareGroupBook(_) | CommandArgs::GroupStatus(_) => {
                 payload(&aurion_l4_practice::commands::args::GroupBookArgs {})?
@@ -2465,7 +2473,7 @@ impl CommandResult {
             CommandName::SaveVaultSetting => {
                 CommandResult::MasterDataReceipt(read::<MasterDataReceipt>(outcome)?.try_into()?)
             }
-            CommandName::SaveContact | CommandName::SaveTaxCode | CommandName::RecordFxRate | CommandName::DeclareGroupBook => {
+            CommandName::SaveContact | CommandName::SaveTaxCode | CommandName::RecordFxRate | CommandName::DeclareGroupBook | CommandName::EnableSecondBook => {
                 CommandResult::MasterDataReceipt(read::<MasterDataReceipt>(outcome)?.try_into()?)
             }
             CommandName::ListContacts => CommandResult::ContactList(
@@ -2482,6 +2490,9 @@ impl CommandResult {
             ),
             CommandName::LaterFeatures => CommandResult::LaterFeatures(read(outcome)?),
             CommandName::GroupStatus => CommandResult::GroupStatus(read(outcome)?),
+            CommandName::SecondBooks => CommandResult::SecondBookList(
+                read::<Vec<aurion_l4_practice::commands::SecondBookView>>(outcome)?.into_iter().map(Into::into).collect(),
+            ),
             CommandName::ListFxRates => CommandResult::FxRateList(
                 read::<Vec<aurion_l1_ledger::fx::FxRate>>(outcome)?
                     .into_iter()

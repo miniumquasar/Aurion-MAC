@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 use crate::audit::{self, AuditAction, AuditEventDraft, HumanActor, MasterDataReceipt};
 use crate::canonical::ObjectBuilder;
 use crate::chart::{self, AccountId};
-use crate::posting::{self, CommitReceipt, CommitRequest, DocumentId, IdempotencyKey, PostingLine};
+use crate::connection::Unit;
+use crate::posting::{self, CommitReceipt, CommitRequest, DocumentId, DocumentIntent, IdempotencyKey, PostingLine};
 use crate::{LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
 
 /// A second book.
@@ -97,7 +98,11 @@ pub fn enable_second_book(
 
 /// `l1.books.second_books`: the second books of the vault, oldest first.
 pub fn second_books(ledger: &(impl LedgerRead + ?Sized)) -> Result<Vec<SecondBook>, LedgerError> {
-    let mut statement = ledger.read_sql().prepare(
+    books_in(ledger.read_sql())
+}
+
+fn books_in(connection: &Connection) -> Result<Vec<SecondBook>, LedgerError> {
+    let mut statement = connection.prepare(
         "SELECT second_book_id, name, policy_set FROM l1_second_book ORDER BY second_book_id",
     )?;
     let rows = statement.query_map([], |row| {
@@ -112,11 +117,10 @@ pub fn second_books(ledger: &(impl LedgerRead + ?Sized)) -> Result<Vec<SecondBoo
 
 /// `l1.books.commit`: commits a document to the statutory book exactly as
 /// `l1.posting.commit` does and, in the same unit, writes what every second book
-/// recognised for it. Every second book of the vault takes part.
+/// recognised for it, as given here instead of by the connection's recogniser.
 ///
 /// Errors: those of `l1.posting.commit`; `ShapeInvalid` when the recognised sets do
-/// not name each second book once; `Unbalanced` for a set that does not sum to zero;
-/// `NotFound` for an unknown account. Nothing is written on an error.
+/// not name each second book once; those of [`recognise_in`]. Nothing is written on an error.
 pub fn commit(
     ledger: &mut LedgerConnection,
     request: CommitRequest,
@@ -132,30 +136,57 @@ pub fn commit(
     if books != named {
         return Err(LedgerError::ShapeInvalid);
     }
-    let known: Vec<AccountId> = chart::list_accounts(ledger, &Default::default())?
-        .into_iter()
-        .map(|account| account.account_id)
-        .collect();
-    for set in recognised {
-        if set.postings.iter().any(|posting| !known.contains(&posting.account_id)) {
-            return Err(LedgerError::NotFound);
-        }
-        if set.postings.is_empty() {
+    let given = recognised.to_vec();
+    let earlier = ledger.set_recogniser(Some(Box::new(move |_intent, book: &SecondBook| {
+        given
+            .iter()
+            .find(|set| set.second_book_id == book.second_book_id)
+            .map(|set| set.postings.clone())
+            .ok_or(LedgerError::ShapeInvalid)
+    })));
+    let outcome = posting::commit(ledger, request, actor, key, utc);
+    ledger.set_recogniser(earlier);
+    outcome
+}
+
+/// Writes, in the commit's unit, what every second book of the vault recognises for a
+/// document just written; nothing when the vault has none.
+///
+/// Errors: `SecondBookUnrecognised` when the vault has a second book and the connection no
+/// recogniser; `NotFound` for an unknown account; `ShapeInvalid` for an empty set;
+/// `Unbalanced` for a set that does not sum to zero.
+pub(crate) fn recognise_in(unit: &Unit<'_>, intent: &DocumentIntent, document_id: i64) -> Result<(), LedgerError> {
+    let books = books_in(unit.connection)?;
+    if books.is_empty() {
+        return Ok(());
+    }
+    let recogniser = unit.recogniser.ok_or(LedgerError::SecondBookUnrecognised)?;
+    for book in &books {
+        let postings = recogniser(intent, book)?;
+        if postings.is_empty() {
             return Err(LedgerError::ShapeInvalid);
         }
-        if set.postings.iter().map(|posting| i128::from(posting.amount_minor)).sum::<i128>() != 0 {
+        if postings.iter().map(|posting| i128::from(posting.amount_minor)).sum::<i128>() != 0 {
             return Err(LedgerError::Unbalanced);
         }
-    }
-    ledger.unit(|unit| {
-        let receipt = posting::commit_in(unit, &request.intent, &request.provenance, actor, key, utc)?;
-        if !receipt.replayed {
-            for set in recognised {
-                write_set(unit.connection, receipt.document_id.0, set.second_book_id, set.postings.iter().map(|posting| (posting.account_id.0, posting.amount_minor)))?;
+        for posting in &postings {
+            let known: bool = unit.connection.query_row(
+                "SELECT EXISTS (SELECT 1 FROM l1_account WHERE account_id = ?1)",
+                [posting.account_id.0],
+                |row| row.get(0),
+            )?;
+            if !known {
+                return Err(LedgerError::NotFound);
             }
         }
-        Ok(receipt)
-    })
+        write_set(
+            unit.connection,
+            document_id,
+            book.second_book_id,
+            postings.iter().map(|posting| (posting.account_id.0, posting.amount_minor)),
+        )?;
+    }
+    Ok(())
 }
 
 fn write_set(
@@ -216,6 +247,25 @@ pub fn second_postings(
                 amount_minor: row.get(2)?,
             },
         ))
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// `l1.books.second_trial_balance`: per account, the sum of a second book's postings, in
+/// account order; accounts whose sum is zero are left out. Writes nothing.
+pub fn second_trial_balance(
+    ledger: &(impl LedgerRead + ?Sized),
+    second_book_id: i64,
+) -> Result<Vec<PostingLine>, LedgerError> {
+    let mut statement = ledger.read_sql().prepare(
+        "SELECT account_id, SUM(amount_minor) FROM l1_second_posting WHERE second_book_id = ?1 \
+         GROUP BY account_id HAVING SUM(amount_minor) != 0 ORDER BY account_id",
+    )?;
+    let rows = statement.query_map([second_book_id], |row| {
+        Ok(PostingLine {
+            account_id: AccountId(row.get(0)?),
+            amount_minor: row.get(1)?,
+        })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }

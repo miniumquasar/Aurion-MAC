@@ -320,6 +320,8 @@ fn command_names_are_the_closed_list_of_s09() {
             "list_fx_rates",
             "post_fx_realisation",
             "post_revaluation",
+            "enable_second_book",
+            "second_books",
             "later_features",
             "declare_group_book",
             "group_status",

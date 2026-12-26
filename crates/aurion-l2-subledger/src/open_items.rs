@@ -206,7 +206,7 @@ pub fn settlement(
 }
 
 /// An amount in minor units as display text at the currency's exponent.
-pub(crate) fn minor_text(minor: i64, currency: CurrencyCode) -> MoneyText {
+pub fn minor_text(minor: i64, currency: CurrencyCode) -> MoneyText {
     let exponent = usize::from(currency.exponent());
     let digits = minor.unsigned_abs().to_string();
     let body = if exponent == 0 {

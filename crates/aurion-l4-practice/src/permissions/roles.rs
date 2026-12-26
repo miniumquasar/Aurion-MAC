@@ -34,6 +34,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::ListFxRates
         | C::LaterFeatures
         | C::GroupStatus
+        | C::SecondBooks
         | C::PreviewDocument
         | C::ListOpenItems
         | C::AgedList
@@ -235,6 +236,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::CleanUnreferencedBlobs
         | C::CertifyControls
         | C::DeclareGroupBook
+        | C::EnableSecondBook
         | C::AcceptRestore => OWNER,
     }
 }

@@ -6,6 +6,7 @@ import { send, today } from "./channel";
 import type { AccountRecord } from "./generated/AccountRecord";
 import type { JournalLine } from "./generated/JournalLine";
 import { NO_NOTICE, Notices } from "./Notices";
+import { SecondBooksPanel } from "./SecondBooksPanel";
 import type { Notice } from "./Notices";
 
 type Line = JournalLine & { key: string };
@@ -224,6 +225,7 @@ export function GroupBookScreen({ active, titleId }: ScreenProps) {
           </div>
         </form>
       ) : null}
+      {isGroup ? null : <SecondBooksPanel active={active} accounts={accounts} />}
     </main>
   );
 }

@@ -132,19 +132,38 @@ impl LedgerRead for LedgerConnection {
     }
 }
 
+/// How a second book recognises a document intent under its policy set: L3's pipeline,
+/// handed to L1 by the layer that opens the connection, so L1 never calls up (INV-X03).
+pub type Recogniser = Box<
+    dyn Fn(&crate::posting::DocumentIntent, &crate::books::SecondBook) -> Result<Vec<crate::posting::PostingLine>, LedgerError>
+        + Send
+        + Sync,
+>;
+
 /// An open SQLite connection handed to L1: the development file in S01 and
 /// S02. It also carries the audit codes and actor kinds registered on it
 /// for the life of the process (`l1.audit.register_actions`).
-#[derive(Debug)]
 pub struct LedgerConnection {
     pub(crate) connection: Connection,
     pub(crate) registry: ActionRegistry,
+    /// The second-book recogniser, when the opening layer gave one.
+    pub(crate) recogniser: Option<Recogniser>,
     #[cfg(feature = "test-fixtures")]
     pub(crate) armed: Vec<FaultPoint>,
     /// Fault points at which the process dies instead of the operation
     /// failing (INV-V04).
     #[cfg(feature = "test-fixtures")]
     pub(crate) crash_armed: Vec<FaultPoint>,
+}
+
+impl std::fmt::Debug for LedgerConnection {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("LedgerConnection")
+            .field("registry", &self.registry)
+            .field("recogniser", &self.recogniser.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 impl LedgerConnection {
@@ -162,6 +181,7 @@ impl LedgerConnection {
         Ok(LedgerConnection {
             connection,
             registry: ActionRegistry::default(),
+            recogniser: None,
             #[cfg(feature = "test-fixtures")]
             armed: Vec::new(),
             #[cfg(feature = "test-fixtures")]
@@ -203,6 +223,7 @@ impl LedgerConnection {
         let mut unit = Unit {
             connection: &transaction,
             registry: &self.registry,
+            recogniser: self.recogniser.as_ref(),
             #[cfg(feature = "test-fixtures")]
             armed: &mut self.armed,
             #[cfg(feature = "test-fixtures")]
@@ -221,6 +242,12 @@ impl LedgerConnection {
     #[must_use]
     pub fn sqlite(&self) -> &Connection {
         &self.connection
+    }
+
+    /// Sets how every second book of the vault recognises the documents this connection
+    /// commits; replaces an earlier one and returns it.
+    pub fn set_recogniser(&mut self, recogniser: Option<Recogniser>) -> Option<Recogniser> {
+        std::mem::replace(&mut self.recogniser, recogniser)
     }
 
     /// Gives the SQLite connection back, for `l0.vault_container.close`.
@@ -278,6 +305,8 @@ pub(crate) struct Unit<'a> {
     pub(crate) connection: &'a Connection,
     /// The audit codes and actor kinds registered on the connection.
     pub(crate) registry: &'a ActionRegistry,
+    /// The second-book recogniser of the connection.
+    pub(crate) recogniser: Option<&'a Recogniser>,
     #[cfg(feature = "test-fixtures")]
     armed: &'a mut Vec<FaultPoint>,
     #[cfg(feature = "test-fixtures")]

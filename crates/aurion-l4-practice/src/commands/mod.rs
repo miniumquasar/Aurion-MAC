@@ -34,6 +34,8 @@ mod handlers_s08;
 mod handlers_s09;
 mod handlers_fx;
 mod handlers_group;
+mod handlers_books;
+pub use self::handlers_books::SecondBookView;
 mod handlers_s12;
 mod handlers_s13;
 mod handlers_s14;
@@ -110,6 +112,10 @@ pub enum CommandName {
     /// `post_revaluation`: posts the revaluation of monetary open items at a date and its
     /// reversal the next day.
     PostRevaluation,
+    /// `enable_second_book`: the Owner adds a second book to a multi-country vault (INV-X03).
+    EnableSecondBook,
+    /// `second_books`: the second books and what each recognised.
+    SecondBooks,
     /// `later_features`: which overlay features are on for the vault.
     LaterFeatures,
     /// `declare_group_book`: makes the vault's empty book a group book (INV-X02).
@@ -514,6 +520,8 @@ impl CommandName {
         CommandName::ListFxRates,
         CommandName::PostFxRealisation,
         CommandName::PostRevaluation,
+        CommandName::EnableSecondBook,
+        CommandName::SecondBooks,
         CommandName::LaterFeatures,
         CommandName::DeclareGroupBook,
         CommandName::GroupStatus,
@@ -731,6 +739,8 @@ impl CommandName {
             CommandName::ListFxRates => "list_fx_rates",
             CommandName::PostFxRealisation => "post_fx_realisation",
             CommandName::PostRevaluation => "post_revaluation",
+            CommandName::EnableSecondBook => "enable_second_book",
+            CommandName::SecondBooks => "second_books",
             CommandName::LaterFeatures => "later_features",
             CommandName::DeclareGroupBook => "declare_group_book",
             CommandName::GroupStatus => "group_status",

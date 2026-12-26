@@ -16,13 +16,12 @@ use super::{Clock, CommandError, CommandName, Commands};
 use crate::permissions::{self, ActFacts, LaterFeatures, Session, later_feature_on};
 
 /// The later-horizon switches of the session's vault: each overlay feature the Owner turned
-/// on as a later feature (`VaultSettingChange::LaterFeature`, off by default). Second books
-/// stay off: their gate waits for a cited second policy set.
+/// on as a later feature (`VaultSettingChange::LaterFeature`, off by default).
 pub(super) fn overlay_switches(session: &Session) -> Result<OverlaySwitches, CommandError> {
     Ok(OverlaySwitches {
         multi_currency: later_feature_on(session, "multi_currency")?,
         unified: later_feature_on(session, "unified")?,
-        multi_book: false,
+        multi_book: later_feature_on(session, "multi_book")?,
         revaluation: later_feature_on(session, "fx_revaluation")?,
     })
 }
@@ -37,6 +36,7 @@ fn later_features(
         multi_currency: switches.multi_currency,
         unified: switches.unified,
         revaluation: switches.revaluation,
+        multi_book: switches.multi_book,
     })
 }
 

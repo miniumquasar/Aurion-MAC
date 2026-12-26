@@ -119,6 +119,9 @@ pub enum LedgerError {
     StatutoryBookTarget,
     /// A second book is asked of a vault in single-country mode (INV-X03).
     SingleCountryMode,
+    /// The vault has a second book but no recogniser was given for this connection, so the
+    /// document cannot be recognised in every book (INV-X03).
+    SecondBookUnrecognised,
     /// An error of `l1.money` passed through.
     Money(MoneyError),
 }
@@ -176,6 +179,7 @@ impl LedgerError {
             LedgerError::ScaleTooLarge => "ScaleTooLarge",
             LedgerError::StatutoryBookTarget => "StatutoryBookTarget",
             LedgerError::SingleCountryMode => "SingleCountryMode",
+            LedgerError::SecondBookUnrecognised => "SecondBookUnrecognised",
             LedgerError::Money(error) => error.code(),
         }
     }

@@ -25,6 +25,8 @@ record_fx_rate: Owner Reviewer Preparer
 list_fx_rates: Owner Reviewer Preparer Viewer
 post_fx_realisation: Owner Reviewer Preparer
 post_revaluation: Owner Reviewer Preparer
+enable_second_book: Owner
+second_books: Owner Reviewer Preparer Viewer
 later_features: Owner Reviewer Preparer Viewer
 declare_group_book: Owner
 group_status: Owner Reviewer Preparer Viewer

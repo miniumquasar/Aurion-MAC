@@ -10,7 +10,7 @@ use aurion_l1_ledger::posting::{
 use aurion_l2_subledger::open_items;
 use aurion_l3_jurisdiction::unified_overlay::{self, OverlaySwitches, SettlementFacts};
 
-use super::args::{PostFxRealisationArgs, LaterFeaturesArgs};
+use super::args::{LaterFeaturesArgs, PostFxRealisationArgs, PostRevaluationArgs};
 use super::handlers::{READERS, WRITERS, add, touches_restricted};
 use super::{Clock, CommandError, CommandName, Commands};
 use crate::permissions::{self, ActFacts, LaterFeatures, Session, later_feature_on};
@@ -23,6 +23,7 @@ pub(super) fn overlay_switches(session: &Session) -> Result<OverlaySwitches, Com
         multi_currency: later_feature_on(session, "multi_currency")?,
         unified: later_feature_on(session, "unified")?,
         multi_book: false,
+        revaluation: later_feature_on(session, "fx_revaluation")?,
     })
 }
 
@@ -35,6 +36,7 @@ fn later_features(
     Ok(LaterFeatures {
         multi_currency: switches.multi_currency,
         unified: switches.unified,
+        revaluation: switches.revaluation,
     })
 }
 
@@ -110,8 +112,38 @@ fn post_fx_realisation(
     )?)
 }
 
-/// Registers the multi-currency posting handler.
+/// Posts the period-end revaluation of monetary open items and, in the same unit, its reversal
+/// dated the next day, so a later realisation still measures from each document's own rate.
+fn post_revaluation(
+    session: &mut Session,
+    arguments: PostRevaluationArgs,
+    clock: &dyn Clock,
+) -> Result<CommitReceipt, CommandError> {
+    let (today, utc) = (clock.today(), clock.now());
+    let switches = overlay_switches(session)?;
+    let intent = unified_overlay::revaluation(session.connection(), switches, arguments.date, arguments.difference_account)
+        .map_err(|error| match error {
+            unified_overlay::OverlayError::Ledger(error) => CommandError::Ledger(error),
+            other => CommandError::Other(other.code().to_owned()),
+        })?;
+    let accounts: Vec<_> = intent.postings.iter().map(|line| line.account_id).collect();
+    let mut act = ActFacts::of(CommandName::PostRevaluation);
+    act.restricted_equity = touches_restricted(session, &accounts)?;
+    permissions::authorize_act(session, &act)?;
+    let next_day = arguments.date.add_days(1).ok_or(CommandError::ShapeInvalid)?;
+    let (ledger, actor) = session.parts();
+    let intent = posting::validate(ledger, intent, today)?;
+    let request = CommitRequest {
+        intent,
+        provenance: ProvenanceFacts::authored(actor, utc),
+    };
+    let (posted, _reversal) = posting::commit_reversing(ledger, request, next_day, actor, &arguments.idempotency_key, utc)?;
+    Ok(posted)
+}
+
+/// Registers the multi-currency posting handlers.
 pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     add(commands, CommandName::PostFxRealisation, WRITERS, post_fx_realisation)?;
+    add(commands, CommandName::PostRevaluation, WRITERS, post_revaluation)?;
     add(commands, CommandName::LaterFeatures, READERS, later_features)
 }

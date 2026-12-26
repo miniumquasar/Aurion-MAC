@@ -12,6 +12,8 @@ mod aged;
 mod allocation;
 pub use self::release::{exit_cash_scheme, exit_cash_scheme_in};
 mod release;
+mod revaluation;
+pub use self::revaluation::{MonetaryItem, monetary_fx_items};
 #[cfg(test)]
 mod release_tests;
 #[cfg(test)]
@@ -540,7 +542,8 @@ fn control_figures_at(
     let open_items_minor = open_documents(ledger, side, as_of)?
         .iter()
         .map(|document| document.open_base)
-        .sum();
+        .sum::<i64>()
+        + revaluation::revalued_on_control(ledger, side, as_of)?;
     Ok(ArControl {
         control_minor,
         open_items_minor,

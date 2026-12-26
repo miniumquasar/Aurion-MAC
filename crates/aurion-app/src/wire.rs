@@ -192,6 +192,7 @@ pub enum CommandArgs {
     RecordFxRate(crate::wire_fx::RecordFxRateRequest),
     ListFxRates(NoArgsRequest),
     PostFxRealisation(crate::wire_fx::PostFxRealisationRequest),
+    PostRevaluation(crate::wire_fx::PostRevaluationRequest),
     LaterFeatures(NoArgsRequest),
     DeclareGroupBook(NoArgsRequest),
     GroupStatus(NoArgsRequest),
@@ -1949,6 +1950,7 @@ impl CommandArgs {
             CommandArgs::RecordFxRate(_) => CommandName::RecordFxRate,
             CommandArgs::ListFxRates(_) => CommandName::ListFxRates,
             CommandArgs::PostFxRealisation(_) => CommandName::PostFxRealisation,
+            CommandArgs::PostRevaluation(_) => CommandName::PostRevaluation,
             CommandArgs::LaterFeatures(_) => CommandName::LaterFeatures,
             CommandArgs::DeclareGroupBook(_) => CommandName::DeclareGroupBook,
             CommandArgs::GroupStatus(_) => CommandName::GroupStatus,
@@ -2198,6 +2200,7 @@ impl CommandArgs {
             CommandArgs::RecordFxRate(request) => payload(&request.into_args()?)?,
             CommandArgs::ListFxRates(_) => payload(&aurion_l4_practice::commands::args::ListFxRatesArgs {})?,
             CommandArgs::PostFxRealisation(request) => payload(&request.into_args()?)?,
+            CommandArgs::PostRevaluation(request) => payload(&request.into_args()?)?,
             CommandArgs::LaterFeatures(_) => payload(&aurion_l4_practice::commands::args::LaterFeaturesArgs {})?,
             CommandArgs::DeclareGroupBook(_) | CommandArgs::GroupStatus(_) => {
                 payload(&aurion_l4_practice::commands::args::GroupBookArgs {})?
@@ -2494,6 +2497,7 @@ impl CommandResult {
             CommandName::PostDocument
             | CommandName::ReverseDocument
             | CommandName::PostFxRealisation
+            | CommandName::PostRevaluation
             | CommandName::PostElimination => {
                 CommandResult::CommitReceipt(read::<CommitReceipt>(outcome)?.try_into()?)
             }

@@ -3,7 +3,7 @@
 use aurion_l1_ledger::Date;
 use aurion_l1_ledger::fx::{FxRate, FxRateInput};
 use aurion_l1_ledger::posting::IdempotencyKey;
-use aurion_l4_practice::commands::args::{PostFxRealisationArgs, RecordFxRateArgs};
+use aurion_l4_practice::commands::args::{PostFxRealisationArgs, PostRevaluationArgs, RecordFxRateArgs};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -96,6 +96,30 @@ impl PostFxRealisationRequest {
         Ok(PostFxRealisationArgs {
             settled: parse(&self.settled)?,
             paying: parse(&self.paying)?,
+            difference_account: parse(&self.difference_account)?,
+            idempotency_key: IdempotencyKey::new(self.idempotency_key).map_err(|_| CommandFailure::shape_invalid())?,
+        })
+    }
+}
+
+/// The arguments of `post_revaluation`, as the screens hold them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct PostRevaluationRequest {
+    /// The period-end date, YYYY-MM-DD.
+    pub date: String,
+    /// The account for exchange gains and losses.
+    pub difference_account: String,
+    /// The key the UI made for this action.
+    pub idempotency_key: String,
+}
+
+impl PostRevaluationRequest {
+    /// The L4 argument struct.
+    pub fn into_args(self) -> Result<PostRevaluationArgs, CommandFailure> {
+        Ok(PostRevaluationArgs {
+            date: parse::<Date>(&self.date)?,
             difference_account: parse(&self.difference_account)?,
             idempotency_key: IdempotencyKey::new(self.idempotency_key).map_err(|_| CommandFailure::shape_invalid())?,
         })

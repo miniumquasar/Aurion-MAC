@@ -11,4 +11,8 @@ multi_currency: boolean,
 /**
  * The group workspace (unified gate) is on.
  */
-unified: boolean, };
+unified: boolean, 
+/**
+ * Period-end revaluation is on (provisional policy).
+ */
+revaluation: boolean, };

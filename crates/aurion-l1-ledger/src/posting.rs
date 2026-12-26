@@ -113,6 +113,9 @@ pub enum DocumentType {
     /// (INV-X01): numbered in journal GJ, base currency only, accepted on AR and AP
     /// control accounts, built by L3 `unified_overlay` and reversed there.
     FxRealisation,
+    /// The unrealised exchange difference on monetary open items at a period end (provisional
+    /// policy, its own switch): numbered in GJ like `FxRealisation`, reversed the next day.
+    Revaluation,
     /// A group elimination (INV-X02): numbered in journal GJ of a group book, refused in
     /// every other book (`StatutoryBookTarget`), built by L3 `unified_overlay`.
     Elimination,
@@ -136,6 +139,7 @@ impl DocumentType {
             DocumentType::TaxRelease => "tax_release",
             DocumentType::OpeningBalance => "opening_balance",
             DocumentType::FxRealisation => "fx_realisation",
+            DocumentType::Revaluation => "revaluation",
             DocumentType::Elimination => "elimination",
         }
     }
@@ -652,6 +656,7 @@ impl DocumentType {
             DocumentType::TaxRelease,
             DocumentType::OpeningBalance,
             DocumentType::FxRealisation,
+            DocumentType::Revaluation,
             DocumentType::Elimination,
         ]
         .into_iter()
@@ -668,6 +673,7 @@ impl DocumentType {
             DocumentType::ManualJournal
             | DocumentType::TaxRelease
             | DocumentType::FxRealisation
+            | DocumentType::Revaluation
             | DocumentType::Elimination => {
                 Some(GENERAL_JOURNAL)
             }
@@ -1865,9 +1871,11 @@ pub fn list_documents(
 pub(crate) mod statements;
 mod control;
 mod fx;
+mod reversing;
 mod unit;
 
 pub use self::fx::{DocumentFx, TxnAmount};
+pub use self::reversing::commit_reversing;
 pub use self::unit::{LayerTag, UnitHandle, with_unit};
 
 pub use self::statements::{

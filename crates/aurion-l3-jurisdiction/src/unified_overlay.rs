@@ -21,6 +21,9 @@ use aurion_l1_ledger::posting::{
 use aurion_l1_ledger::{Date, LedgerError, LedgerRead, chart, group};
 use serde::{Deserialize, Serialize};
 
+mod revaluation;
+pub use self::revaluation::revaluation;
+
 /// The later-horizon switches of a vault, read by the L4 handler from its settings.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OverlaySwitches {
@@ -30,6 +33,10 @@ pub struct OverlaySwitches {
     pub unified: bool,
     /// Second books are on (G04); only a multi-country vault can have one.
     pub multi_book: bool,
+    /// Period-end revaluation of monetary open items is on (provisional policy, needs
+    /// multi-currency too).
+    #[serde(default)]
+    pub revaluation: bool,
 }
 
 /// Why an overlay builds nothing.

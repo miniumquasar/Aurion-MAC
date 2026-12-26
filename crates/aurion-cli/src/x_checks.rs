@@ -80,7 +80,57 @@ fn usd(text: &str) -> MoneyText {
 /// GBP and the trial balance to 0. At 0.85 the difference is a 5000 credit.
 pub fn inv_x01(_slice: Slice) -> Result<(), String> {
     run(Fx::new()?, "0.75", 75_000, 5_000)?;
-    run(Fx::new()?, "0.85", 85_000, -5_000)
+    run(Fx::new()?, "0.85", 85_000, -5_000)?;
+    revalue(Fx::new()?)
+}
+
+/// The period-end revaluation (provisional policy, its own switch): an open USD 1000.00
+/// invoice at 0.80 and an unallocated USD 200.00 receipt (an advance) at 0.80, revalued on
+/// 2030-03-31 at 0.90. Refused until both switches are on; then GJ posts Dr 1100 10000, Cr
+/// the difference account 10000, the advance untouched, reversed on 2030-04-01; AR equals its
+/// open items on both days and the books balance.
+fn revalue(mut fx: Fx) -> Result<(), String> {
+    fx.rate("2030-03-01", "0.80")?;
+    fx.rate("2030-03-31", "0.90")?;
+    let (ar, sales, bank) = (fx.bench.account("1100")?, fx.bench.account("4000")?, fx.bench.account("1000")?);
+    fx.post(DocumentType::SalesInvoice, "2030-03-01", sales, None, Some(fx.zero), usd("1000.00"))?;
+    fx.post(DocumentType::CustomerReceipt, "2030-03-10", ar, Some(bank), None, usd("200.00"))?;
+    let args = aurion_l4_practice::commands::args::PostRevaluationArgs {
+        date: date("2030-03-31")?,
+        difference_account: fx.difference,
+        idempotency_key: key("revalue")?,
+    };
+    turn_on(&mut fx.bench, "multi_currency")?;
+    fx.bench.tick()?;
+    let off = fx.bench.fresh.dispatch::<_, CommitReceipt>(CommandName::PostRevaluation, &args);
+    ensure!(
+        off.as_ref().map_err(|error| error.code()) == Err("OverlayOff"),
+        "with revaluation off the command gives {off:?}"
+    );
+    turn_on(&mut fx.bench, "fx_revaluation")?;
+    fx.bench.tick()?;
+    let posted: CommitReceipt = fx
+        .bench
+        .fresh
+        .dispatch(CommandName::PostRevaluation, &args)
+        .map_err(|error| format!("posting the revaluation: {}", error.code()))?;
+    let view = fx.bench.document(posted.document_id)?;
+    let lines: Vec<_> = view.intent.postings.iter().map(|line| (line.account_id, line.amount_minor)).collect();
+    ensure!(view.journal_code == "GJ", "the revaluation is numbered in {}", view.journal_code);
+    ensure!(lines == vec![(ar, 10_000), (fx.difference, -10_000)], "the revaluation posts {lines:?}");
+    let reversal = view.reversed_by.ok_or("the revaluation has no reversal")?;
+    let reversal = fx.bench.document(reversal)?;
+    ensure!(
+        reversal.intent.header.dates.date == date("2030-04-01")?,
+        "the reversal is dated {}",
+        reversal.intent.header.dates.date
+    );
+    for day in ["2030-03-31", "2030-04-01"] {
+        let control = open_items::control_as_of(fx.bench.ledger()?, OpenItemSide::Receivable, date(day)?)
+            .map_err(|error| format!("AR control on {day}: {error}"))?;
+        ensure!(control.matches(), "AR control on {day}: {control:?}");
+    }
+    fx.bench.total_is_zero()
 }
 
 fn run(mut fx: Fx, rate_b: &str, received: i64, difference: i64) -> Result<(), String> {

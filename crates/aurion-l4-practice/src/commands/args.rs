@@ -221,6 +221,19 @@ pub struct PostFxRealisationArgs {
     pub idempotency_key: IdempotencyKey,
 }
 
+/// The arguments of `post_revaluation`: the period-end date and the account that takes the
+/// unrealised exchange difference.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PostRevaluationArgs {
+    /// The date the open items are revalued at; the reversal is dated the day after.
+    pub date: aurion_l1_ledger::Date,
+    /// The account for exchange gains and losses.
+    pub difference_account: aurion_l1_ledger::chart::AccountId,
+    /// The key of this posting call.
+    pub idempotency_key: IdempotencyKey,
+}
+
 /// The arguments of `save_document_draft`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

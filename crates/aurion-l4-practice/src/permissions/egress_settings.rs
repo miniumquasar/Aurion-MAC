@@ -30,7 +30,7 @@ pub const US_TAX_PREPARER: &str = "US_TAX_PREPARER";
 pub const LOCAL_MODEL: &str = "local_model";
 /// The overlay features of the gates the owner approved (section 10): a switch with no port,
 /// off until the Owner turns it on.
-pub const OVERLAY_FEATURES: [&str; 2] = ["multi_currency", "unified"];
+pub const OVERLAY_FEATURES: [&str; 3] = ["multi_currency", "unified", "fx_revaluation"];
 
 /// The overlay switches of a vault as the screens read them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -40,6 +40,8 @@ pub struct LaterFeatures {
     pub multi_currency: bool,
     /// The group workspace (unified gate) is on.
     pub unified: bool,
+    /// Period-end revaluation is on (provisional policy).
+    pub revaluation: bool,
 }
 
 /// The signed consent of a US tax-preparer vault: it names the recipient and the purpose.

@@ -319,6 +319,7 @@ fn command_names_are_the_closed_list_of_s09() {
             "record_fx_rate",
             "list_fx_rates",
             "post_fx_realisation",
+            "post_revaluation",
             "later_features",
             "declare_group_book",
             "group_status",

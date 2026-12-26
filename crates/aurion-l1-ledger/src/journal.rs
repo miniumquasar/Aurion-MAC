@@ -422,6 +422,7 @@ pub fn reverse_manual_journal(
             | DocumentType::TaxRelease
             | DocumentType::OpeningBalance
             | DocumentType::FxRealisation
+            | DocumentType::Revaluation
             | DocumentType::Elimination
             | DocumentType::YearEndClose => {
                 return Err(LedgerError::NotAManualJournal);

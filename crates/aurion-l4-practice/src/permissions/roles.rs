@@ -166,6 +166,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::SaveTaxCode
         | C::RecordFxRate
         | C::PostFxRealisation
+        | C::PostRevaluation
         | C::PostElimination
         | C::SaveTracking
         | C::ImportOpeningBalances

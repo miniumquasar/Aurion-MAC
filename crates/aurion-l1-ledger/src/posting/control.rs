@@ -26,6 +26,7 @@ pub(super) fn check_control_accounts(
             | DocumentType::CustomerReceipt
             | DocumentType::OpeningBalance
             | DocumentType::FxRealisation
+            | DocumentType::Revaluation
     );
     let accepts_ap = matches!(
         intent.header.document_type,
@@ -34,6 +35,7 @@ pub(super) fn check_control_accounts(
             | DocumentType::SupplierPayment
             | DocumentType::OpeningBalance
             | DocumentType::FxRealisation
+            | DocumentType::Revaluation
     );
     let accepts_bank = matches!(
         intent.header.document_type,

@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import type { ScreenProps } from "./App";
 import { send } from "./channel";
+import type { AccountRecord } from "./generated/AccountRecord";
 import type { FxRateRecord } from "./generated/FxRateRecord";
 import type { LaterFeatures } from "./generated/LaterFeatures";
 import { NO_NOTICE, Notices } from "./Notices";
@@ -21,6 +22,9 @@ export function FxRatesScreen({ active, titleId }: ScreenProps) {
   const [notice, setNotice] = useState<Notice>(NO_NOTICE);
   const [busy, setBusy] = useState(false);
   const [answers, setAnswers] = useState<LaterFeatures | null>(null);
+  const [accounts, setAccounts] = useState<AccountRecord[]>([]);
+  const [revalueDate, setRevalueDate] = useState("");
+  const [differenceId, setDifferenceId] = useState("");
   const inFlight = useRef(false);
 
   const reload = useCallback(async () => {
@@ -34,22 +38,25 @@ export function FxRatesScreen({ active, titleId }: ScreenProps) {
     if (switches.ok) {
       setAnswers(switches.value);
     }
+    const accountReply = await send({ command: "list_accounts", args: {} }, "account_list");
+    if (accountReply.ok) {
+      setAccounts(accountReply.value);
+    }
   }, []);
 
-  // The Owner turns the multi-currency later feature on or off.
-  const toggle = async () => {
-    if (answers === null || inFlight.current) {
+  // The Owner turns a later feature on or off: multi-currency, or period-end revaluation.
+  const toggle = async (feature: "multi_currency" | "fx_revaluation", label: string, on: boolean) => {
+    if (inFlight.current) {
       return;
     }
     inFlight.current = true;
     setBusy(true);
-    const next = { multi_currency: !answers.multi_currency };
     const reply = await send(
-      { command: "save_vault_setting", args: { change: { kind: "later_feature", feature: "multi_currency", enabled: next.multi_currency, port: null } } },
+      { command: "save_vault_setting", args: { change: { kind: "later_feature", feature, enabled: !on, port: null } } },
       "master_data_receipt",
     );
     if (reply.ok) {
-      setNotice({ kind: "done", text: `Multi-currency is now ${next.multi_currency ? "on" : "off"}.` });
+      setNotice({ kind: "done", text: `${label} is now ${on ? "off" : "on"}.` });
       await reload();
     } else {
       setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
@@ -63,6 +70,32 @@ export function FxRatesScreen({ active, titleId }: ScreenProps) {
       void reload();
     }
   }, [active, reload]);
+
+  // The person posts the period-end revaluation; its reversal is dated the next day.
+  const revalue = async (event: FormEvent) => {
+    event.preventDefault();
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    setBusy(true);
+    const reply = await send(
+      {
+        command: "post_revaluation",
+        args: { date: revalueDate, difference_account: differenceId, idempotency_key: crypto.randomUUID() },
+      },
+      "commit_receipt",
+    );
+    if (reply.ok) {
+      setNotice({ kind: "done", text: `Posted revaluation ${reply.value.journal_code}-${reply.value.number}, reversed the next day.` });
+    } else if (reply.code === "NothingToPost") {
+      setNotice({ kind: "refused", code: reply.code, detail: "No open invoice, bill or credit note in another currency moves at that date's rate." });
+    } else {
+      setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+    }
+    inFlight.current = false;
+    setBusy(false);
+  };
 
   const edit = (changes: Partial<Form>) => setForm((current) => ({ ...current, ...changes }));
 
@@ -104,8 +137,28 @@ export function FxRatesScreen({ active, titleId }: ScreenProps) {
         <p className="summary">
           Multi-currency is {answers.multi_currency ? "on" : "off"} for this vault.
           {answers.multi_currency ? "" : " Exchange differences cannot be posted until it is on."}{" "}
-          <button type="button" id="fx-multi-currency-toggle" disabled={busy} onClick={() => void toggle()}>
+          <button
+            type="button"
+            id="fx-multi-currency-toggle"
+            disabled={busy}
+            onClick={() => void toggle("multi_currency", "Multi-currency", answers.multi_currency)}
+          >
             {answers.multi_currency ? "Turn multi-currency off" : "Turn multi-currency on"}
+          </button>
+        </p>
+      )}
+      {answers === null || !answers.multi_currency ? null : (
+        <p className="summary">
+          Period-end revaluation is {answers.revaluation ? "on" : "off"}. It restates open invoices, bills and credit
+          notes in another currency at the closing book rate, never advances, and follows a provisional policy until
+          the accounting lead confirms one.{" "}
+          <button
+            type="button"
+            id="fx-revaluation-toggle"
+            disabled={busy}
+            onClick={() => void toggle("fx_revaluation", "Period-end revaluation", answers.revaluation)}
+          >
+            {answers.revaluation ? "Turn revaluation off" : "Turn revaluation on"}
           </button>
         </p>
       )}
@@ -198,6 +251,46 @@ export function FxRatesScreen({ active, titleId }: ScreenProps) {
               </button>
             </div>
           </form>
+          {answers !== null && answers.multi_currency && answers.revaluation ? (
+            <form className="pane-body" onSubmit={(event) => void revalue(event)} aria-labelledby="fx-revalue-title">
+              <h2 id="fx-revalue-title">Revalue open items</h2>
+              <div className="fields">
+                <label>
+                  Period end
+                  <input
+                    id="fx-revalue-date"
+                    type="date"
+                    value={revalueDate}
+                    onChange={(event) => setRevalueDate(event.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Exchange difference account
+                  <select
+                    id="fx-revalue-account"
+                    value={differenceId}
+                    onChange={(event) => setDifferenceId(event.target.value)}
+                    required
+                  >
+                    <option value="">Choose an account</option>
+                    {accounts
+                      .filter((account) => account.active)
+                      .map((account) => (
+                        <option key={account.account_id} value={account.account_id}>
+                          {account.code} {account.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+              <div className="actions">
+                <button type="submit" className="primary" disabled={busy}>
+                  Post revaluation
+                </button>
+              </div>
+            </form>
+          ) : null}
         </aside>
       </div>
     </main>

@@ -1,0 +1,113 @@
+{"rules": [
+  {"rule_id": "eu.vat.rate.standard.AT", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.20"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of AT 20 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.BE", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.21"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of BE 21 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.BG", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.20"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of BG 20 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.CY", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.19"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of CY 19 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.CZ", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.21"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of CZ 21 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.DE", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.19"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of DE 19 % from the first day asked, 2020-01-01 (not the day it was enacted)"},
+    {"version": 2, "valid_from": "2020-07-01", "payload": {"rate": "0.16"}, "source": "[research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of DE 19 % on the day before, 16 % from 2020-07-01"},
+    {"version": 3, "valid_from": "2021-01-01", "payload": {"rate": "0.19"}, "source": "[research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of DE 16 % on the day before, 19 % from 2021-01-01"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.DK", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.25"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of DK 25 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.EE", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.20"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of EE 20 % from the first day asked, 2020-01-01 (not the day it was enacted)"},
+    {"version": 2, "valid_from": "2024-01-01", "payload": {"rate": "0.22"}, "source": "[research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of EE 20 % on the day before, 22 % from 2024-01-01"},
+    {"version": 3, "valid_from": "2025-07-01", "payload": {"rate": "0.24"}, "source": "[01 §6.7 #38][research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of EE 22 % on the day before, 24 % from 2025-07-01"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.EL", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.24"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of EL 24 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.ES", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.21"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of ES 21 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.FI", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.24"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of FI 24 % from the first day asked, 2020-01-01 (not the day it was enacted)"},
+    {"version": 2, "valid_from": "2024-09-01", "payload": {"rate": "0.255"}, "source": "[01 §6.7 #37][research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of FI 24 % on the day before, 25.5 % from 2024-09-01"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.FR", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.20"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of FR 20 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.HR", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.25"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of HR 25 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.HU", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.27"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of HU 27 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.IE", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.23"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of IE 23 % from the first day asked, 2020-01-01 (not the day it was enacted)"},
+    {"version": 2, "valid_from": "2020-09-01", "payload": {"rate": "0.21"}, "source": "[research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of IE 23 % on the day before, 21 % from 2020-09-01"},
+    {"version": 3, "valid_from": "2021-03-01", "payload": {"rate": "0.23"}, "source": "[research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of IE 21 % on the day before, 23 % from 2021-03-01"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.IT", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.22"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of IT 22 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.LT", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.21"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of LT 21 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.LU", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.17"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of LU 17 % from the first day asked, 2020-01-01 (not the day it was enacted)"},
+    {"version": 2, "valid_from": "2023-01-01", "payload": {"rate": "0.16"}, "source": "[research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of LU 17 % on the day before, 16 % from 2023-01-01"},
+    {"version": 3, "valid_from": "2024-01-01", "payload": {"rate": "0.17"}, "source": "[research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of LU 16 % on the day before, 17 % from 2024-01-01"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.LV", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.21"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of LV 21 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.MT", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.18"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of MT 18 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.NL", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.21"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of NL 21 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.PL", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.23"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of PL 23 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.PT", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.23"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of PT 23 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.RO", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.19"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of RO 19 % from the first day asked, 2020-01-01 (not the day it was enacted)"},
+    {"version": 2, "valid_from": "2025-08-01", "payload": {"rate": "0.21"}, "source": "[01 §6.7 #40 p.1][research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of RO 19 % on the day before, 21 % from 2025-08-01"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.SE", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.25"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of SE 25 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.SI", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.22"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of SI 22 % from the first day asked, 2020-01-01 (not the day it was enacted)"}
+  ]},
+  {"rule_id": "eu.vat.rate.standard.SK", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"rate": "0.20"}, "source": "[01 §6.7 #18][research EU-U10, EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of SK 20 % from the first day asked, 2020-01-01 (not the day it was enacted)"},
+    {"version": 2, "valid_from": "2025-01-01", "payload": {"rate": "0.23"}, "source": "[01 §6.7 #39][research EU-U12] Taxes in Europe Database, VAT web service of the European Commission (retrieveVatRates), read 2026-12-27: standard rate of SK 20 % on the day before, 23 % from 2025-01-01"}
+  ]},
+  {"rule_id": "eu.fact.ics", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"fact": "IcSupplyGoods"}, "source": "[01 §6.7 #1 Art 138][01 §6.7 #3 Art 45a][research EU-U10] Directive 2006/112/EC art. 138(1), (1a): the same text in the consolidations of 2020-01-01 and 2025-04-14"}
+  ]},
+  {"rule_id": "eu.fact.ica", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"fact": "IcAcquisitionGoods"}, "source": "[01 §6.7 #1][research EU-U10] Directive 2006/112/EC arts. 2, 20, 40 to 42, 200: the same text in the consolidations of 2020-01-01 and 2025-04-14, but for the reference to the small-enterprise exemption in art. 2"}
+  ]},
+  {"rule_id": "eu.fact.srv", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"fact": "B2bServiceReverseCharge"}, "source": "[01 §6.7 #1][01 §6.7 #2][research EU-U10] Directive 2006/112/EC arts. 44, 196: the same text in the consolidations of 2020-01-01 and 2025-04-14"}
+  ]},
+  {"rule_id": "eu.fact.ds", "versions": [
+    {"version": 1, "valid_from": "2021-07-01", "payload": {"fact": "DistanceSaleOss"}, "source": "[01 §6.7 #1 Arts 33(a), 59c][research EU-U10] Directive 2006/112/EC arts. 14(4), 33(a), 59c, consolidated 2021-07-01; the regime before that day was not read"},
+    {"version": 2, "valid_from": "2027-01-01", "tombstone": true, "source": "[01 §6.7 #8 Arts 2, 6(2)] refusal version of the outline (EU-U11). The research read the text of 2027-01-01 and found no break on this day (docs/research/EU.md, decision D7): the refusal stays until the Owner decides"}
+  ]},
+  {"rule_id": "eu.ds.threshold", "versions": [
+    {"version": 1, "valid_from": "2021-07-01", "payload": {"amount": "10000.00", "currency": "EUR"}, "source": "[01 §6.7 #1 Art 59c(1)][research EU-U11] Directive 2006/112/EC art. 59c(1)(c), consolidated 2021-07-01: EUR 10 000, in the current and the preceding calendar year"}
+  ]},
+  {"rule_id": "eu.vat.prefix_list", "versions": [
+    {"version": 1, "valid_from": "2020-01-01", "payload": {"prefixes": ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"], "not_supported": ["XI"]}, "source": "[01 §6.7 #1 Art 215][research EU-U01, EU-U03] Directive 2006/112/EC art. 215: the prefix is the ISO 3166 alpha-2 code of the Member State of issue; Greece may use EL. XI (Northern Ireland) is in art. 215 from the consolidation of 2021-07-01; this pack does not support it (decision D8)"}
+  ]}
+]}

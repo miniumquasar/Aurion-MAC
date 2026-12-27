@@ -849,5 +849,6 @@ pub(super) fn register(commands: &mut Commands) -> Result<(), CommandError> {
     super::handlers_fx::register(commands)?;
     super::handlers_group::register(commands)?;
     super::handlers_books::register(commands)?;
-    super::handlers_s14::register(commands)
+    super::handlers_s14::register(commands)?;
+    super::handlers_s24::register(commands)
 }

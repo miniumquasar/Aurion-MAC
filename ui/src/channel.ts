@@ -231,6 +231,8 @@ const MESSAGES: Record<string, string> = {
   PackStoreNotSet: "This AURION has no pack folder.",
   PackNotVerified: "The pack is not installed, or it no longer verifies. Install it again.",
   OverlayNotAllowed: "An overlay can be pinned only with the national cartridge it requires.",
+  NoPinSet: "No pack is pinned in this vault yet. Pin one on the Packs and rates screen first.",
+  NoIdentifierCheck: "No pinned pack checks tax identifiers. Nothing was checked.",
   NoRuleInForce: "No rule version is in force on this date. Nothing was substituted: the rule has not started yet, or it has been withdrawn.",
   ConfigurationInvalid: "The pinned pack does not accept this setting: the key is not one it declares, or the value is not of its kind.",
   LongYearExceptionNotAllowed: "The pinned pack's ledger policy does not list this kind of longer year.",

@@ -20,7 +20,9 @@ const KERNEL_CRATES: [&str; 2] = ["aurion-l1-ledger", "aurion-l2-subledger"];
 
 /// Words that name a jurisdiction when they stand as a whole part of an
 /// identifier.
-const JURISDICTION_PARTS: [&str; 11] = ["uk", "gb", "uae", "hmrc", "gst", "german", "germany", "ustva", "french", "france", "ca3"];
+const JURISDICTION_PARTS: [&str; 14] = [
+    "uk", "gb", "uae", "hmrc", "gst", "german", "germany", "ustva", "french", "france", "ca3", "eu", "oss", "vies",
+];
 
 /// Whether a dependency name is a cartridge crate or the jurisdiction runtime.
 fn names_cartridge(dependency: &str) -> bool {

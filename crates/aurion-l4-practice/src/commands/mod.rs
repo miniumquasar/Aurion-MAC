@@ -39,6 +39,7 @@ pub use self::handlers_books::SecondBookView;
 mod handlers_s12;
 mod handlers_s13;
 mod handlers_s14;
+mod handlers_s24;
 mod selfcheck;
 pub mod vault;
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -218,6 +219,8 @@ pub enum CommandName {
     ListRuleVersions,
     /// The return periods of the pinned cartridge's calendar with their due days (S18).
     StatutoryCalendar,
+    /// Checks the form of a contact's tax identifier against pinned pack data, offline (S24).
+    CheckPartyIdentifier,
     /// Reads a pack's obligations, configuration keys and watch list (S09).
     PackInfo,
     /// Reads the tax components, proof fields and reference dates of a posted document (S10).
@@ -575,6 +578,7 @@ impl CommandName {
         CommandName::RuleInForce,
         CommandName::ListRuleVersions,
         CommandName::StatutoryCalendar,
+        CommandName::CheckPartyIdentifier,
         CommandName::PackInfo,
         CommandName::DocumentTax,
         CommandName::ReproduceDocument,
@@ -795,6 +799,7 @@ impl CommandName {
             CommandName::RuleInForce => "rule_in_force",
             CommandName::ListRuleVersions => "list_rule_versions",
             CommandName::StatutoryCalendar => "statutory_calendar",
+            CommandName::CheckPartyIdentifier => "check_party_identifier",
             CommandName::PackInfo => "pack_info",
             CommandName::DocumentTax => "document_tax",
             CommandName::ReproduceDocument => "reproduce_document",
@@ -1497,3 +1502,4 @@ pub use self::handlers_s09::{
     RuleInForceArgs, RuleVersionListView, RuleVersionSetView, RuleVersionView, TaxComponentView,
     WatchEntryView, CalendarPeriodView, StatutoryCalendarArgs,
 };
+pub use self::handlers_s24::{CheckPartyIdentifierArgs, PartyIdentifierView};

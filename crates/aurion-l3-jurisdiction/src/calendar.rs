@@ -7,12 +7,11 @@
 //! closed (INV-C08). Nothing is stored here; the periods of L1 are defined when a document
 //! needs them (S11).
 
-use aurion_cartridge_api::{CartDueDate, CartPeriod, ConfigurationValues, ResolvedRule};
+use aurion_cartridge_api::{CartDueDate, CartPeriod, ConfigurationValues};
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::rate_tables::{RateError, resolve_rule_versions};
+use crate::rate_tables::{RateError, RuleVersionRecord, resolve_rule_versions};
 use crate::registry::compiled_cartridges;
-use crate::tax_module::version_id;
 
 /// One statutory period of an obligation with its due day.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,16 +73,7 @@ pub fn pinned_calendar(
             let mut rules = Vec::new();
             for rule_id in &needs {
                 match resolve_rule_versions(connection, pin_set_id, &[rule_id.as_str()], &period.end) {
-                    Ok(set) => rules.extend(set.versions.into_iter().map(|record| ResolvedRule {
-                        version_id: version_id(
-                            &record.cartridge_id,
-                            record.pack_version,
-                            &record.rule_id,
-                            record.version,
-                        ),
-                        rule_id: record.rule_id,
-                        payload: record.payload.to_string(),
-                    })),
+                    Ok(set) => rules.extend(set.versions.into_iter().map(RuleVersionRecord::resolved)),
                     Err(RateError::NoRuleInForce { .. }) => {}
                     Err(error) => return Err(error),
                 }

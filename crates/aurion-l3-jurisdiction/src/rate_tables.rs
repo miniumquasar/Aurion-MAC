@@ -53,6 +53,22 @@ pub struct RuleVersionRecord {
     pub source: String,
 }
 
+impl RuleVersionRecord {
+    /// The version as a cartridge is given it: its stored id and its payload as JSON text.
+    pub fn resolved(self) -> aurion_cartridge_api::ResolvedRule {
+        aurion_cartridge_api::ResolvedRule {
+            version_id: crate::tax_module::version_id(
+                &self.cartridge_id,
+                self.pack_version,
+                &self.rule_id,
+                self.version,
+            ),
+            rule_id: self.rule_id,
+            payload: self.payload.to_string(),
+        }
+    }
+}
+
 /// The versions in force for a query, one per rule asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuleVersionSet {

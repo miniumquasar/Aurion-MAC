@@ -59,7 +59,7 @@ use aurion_l4_practice::commands::{
     CommandName, CommandOutcome, CommandPayload, CommandRequest, DriftReportArgs, DriftReportView,
     DocumentTaxArgs, DocumentTaxView, InstallPackArgs, ListPacksArgs, ListRuleVersionsArgs,
     PackInfoArgs, PackInfoView, PackView, PinPackSetArgs, PinReceiptView, ReproduceView,
-    CalendarPeriodView, StatutoryCalendarArgs,
+    CalendarPeriodView, StatutoryCalendarArgs, CheckPartyIdentifierArgs, PartyIdentifierView,
     ReturnArgs, ReturnDraftView, WriteVatHandoffArgs, CheckVatHandoffArgs, VatHandoffView, ListRegistersArgs, AccountantChecklistArgs,
     RuleInForceArgs, RuleVersionListView, RuleVersionSetView, SelfcheckReport, SelfcheckRequest,
 };
@@ -257,6 +257,7 @@ pub enum CommandArgs {
     /// A pack's obligations, keys and watch list.
     PackInfo(PackInfoArgs),
     StatutoryCalendar(StatutoryCalendarArgs),
+    CheckPartyIdentifier(CheckPartyIdentifierArgs),
     /// The tax components and proof fields of a posted document.
     DocumentTax(DocumentTaxArgs),
     /// A posted document recomputed from what it stored.
@@ -668,6 +669,7 @@ pub enum CommandResult {
     /// The answer of `pack_info`.
     PackInfo(PackInfoView),
     StatutoryCalendar(Vec<CalendarPeriodView>),
+    PartyIdentifier(PartyIdentifierView),
     /// The answer of `document_tax`.
     DocumentTax(DocumentTaxView),
     /// The answer of `reproduce_document`.
@@ -1993,6 +1995,7 @@ impl CommandArgs {
             CommandArgs::ListRuleVersions(_) => CommandName::ListRuleVersions,
             CommandArgs::PackInfo(_) => CommandName::PackInfo,
             CommandArgs::StatutoryCalendar(_) => CommandName::StatutoryCalendar,
+            CommandArgs::CheckPartyIdentifier(_) => CommandName::CheckPartyIdentifier,
             CommandArgs::DocumentTax(_) => CommandName::DocumentTax,
             CommandArgs::ReproduceDocument(_) => CommandName::ReproduceDocument,
             CommandArgs::GetReturnDraft(_) => CommandName::GetReturnDraft,
@@ -2247,6 +2250,7 @@ impl CommandArgs {
             CommandArgs::ListRuleVersions(request) => payload(&request)?,
             CommandArgs::PackInfo(request) => payload(&request)?,
             CommandArgs::StatutoryCalendar(request) => payload(&request)?,
+            CommandArgs::CheckPartyIdentifier(request) => payload(&request)?,
             CommandArgs::DocumentTax(request) => payload(&request)?,
             CommandArgs::ReproduceDocument(request) => payload(&request)?,
             CommandArgs::GetReturnDraft(request) => payload(&request)?,
@@ -2595,6 +2599,7 @@ impl CommandResult {
             CommandName::ListRuleVersions => CommandResult::RuleVersionList(read::<RuleVersionListView>(outcome)?),
             CommandName::PackInfo => CommandResult::PackInfo(read::<PackInfoView>(outcome)?),
             CommandName::StatutoryCalendar => CommandResult::StatutoryCalendar(read::<Vec<CalendarPeriodView>>(outcome)?),
+            CommandName::CheckPartyIdentifier => CommandResult::PartyIdentifier(read::<PartyIdentifierView>(outcome)?),
             CommandName::DocumentTax => CommandResult::DocumentTax(read::<DocumentTaxView>(outcome)?),
             CommandName::GetReturnDraft | CommandName::PrepareReturn => {
                 CommandResult::ReturnDraft(read::<ReturnDraftView>(outcome)?)

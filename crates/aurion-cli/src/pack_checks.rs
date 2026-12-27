@@ -197,7 +197,8 @@ pub fn inv_c01(_slice: Slice) -> Result<(), String> {
     );
     // The parameter cases for `de` and `fr`, each with its INV-C08 half.
     crate::de_checks::c01_c08_de()?;
-    crate::fr_checks::c01_c08_fr()
+    crate::fr_checks::c01_c08_fr()?;
+    crate::eu_checks::c01_c08_eu()
 }
 
 /// What a refused pack leaves behind: the code it is refused with.
@@ -288,7 +289,8 @@ pub fn inv_c02(_slice: Slice) -> Result<(), String> {
     );
     // The parameter cases for `de` and `fr`.
     crate::de_checks::c02_de()?;
-    crate::fr_checks::c02_fr()
+    crate::fr_checks::c02_fr()?;
+    crate::eu_checks::c02_eu()
 }
 
 /// INV-C03 pack_update_mutates_no_posting, at L3 and L4: a Preparer's upgrade is
@@ -384,7 +386,8 @@ pub fn inv_c03(_slice: Slice) -> Result<(), String> {
     );
     // The parameter cases for `de` and `fr`.
     crate::de_checks::c03_de()?;
-    crate::fr_checks::c03_fr()
+    crate::fr_checks::c03_fr()?;
+    crate::eu_checks::c03_eu()
 }
 
 /// The accounts of a vault, by code.

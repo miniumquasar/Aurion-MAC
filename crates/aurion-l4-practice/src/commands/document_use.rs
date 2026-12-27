@@ -95,6 +95,7 @@ impl CommandName {
             | CommandName::RuleInForce
             | CommandName::ListRuleVersions
             | CommandName::StatutoryCalendar
+            | CommandName::CheckPartyIdentifier
             | CommandName::PackInfo
             | CommandName::DocumentTax
             | CommandName::GetReturnDraft

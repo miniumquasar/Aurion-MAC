@@ -5,14 +5,15 @@
 //! Order, so that one defect gives one code: the manifest fields
 //! (`ManifestIncomplete`), the compiled cartridge and its module version
 //! (`ManifestIncomplete`, `UnknownModuleVersion`), then every data file
-//! against its content class (`ContentInvalid`). A refused pack is refused
-//! whole: nothing is returned, nothing is written.
+//! against its content class and the rules against the cartridge's own check
+//! (`ContentInvalid`). A refused pack is refused whole: nothing is returned,
+//! nothing is written.
 
 use std::collections::BTreeSet;
 
 use aurion_cartridge_api::{
     Cartridge, CartridgeKind, ConfigKey, ConfigKind, ConfigurationSchema, ContentClass, DataFile,
-    ObligationId, VerifiedPack,
+    ObligationId, ResolvedRule, VerifiedPack,
 };
 use aurion_l0_platform::FilePath;
 use aurion_l0_platform::updates::{VerifiedPackFile, verify_pack_file};
@@ -236,6 +237,9 @@ fn check_contents(
         });
     }
     content::check_facts(&facts).map_err(PackError::ContentInvalid)?;
+    cartridge
+        .check_pack_rules(module_version, &rules_of(cartridge_id, pack_version, &data))
+        .map_err(PackError::ContentInvalid)?;
 
     let manifest_digest: String = Sha256::digest(&file.manifest_bytes)
         .iter()
@@ -254,6 +258,30 @@ fn check_contents(
         data,
     };
     Ok(LoadedPack { pack, file })
+}
+
+/// Every rule version of the pack's rule files that is not a tombstone, as a cartridge reads
+/// one: the files have passed `check_rules`.
+fn rules_of(cartridge_id: &str, pack_version: u64, data: &[DataFile]) -> Vec<ResolvedRule> {
+    let mut found = Vec::new();
+    for file in data.iter().filter(|file| file.class == ContentClass::Rules) {
+        let value: Value = serde_json::from_slice(&file.bytes).unwrap_or(Value::Null);
+        for rule in value.get("rules").and_then(Value::as_array).into_iter().flatten() {
+            let rule_id = rule.get("rule_id").and_then(Value::as_str).unwrap_or_default();
+            for version in rule.get("versions").and_then(Value::as_array).into_iter().flatten() {
+                let Some(payload) = version.get("payload") else {
+                    continue;
+                };
+                let number = version.get("version").and_then(Value::as_u64).unwrap_or(0);
+                found.push(ResolvedRule {
+                    rule_id: rule_id.to_owned(),
+                    version_id: crate::tax_module::version_id(cartridge_id, pack_version, rule_id, number),
+                    payload: payload.to_string(),
+                });
+            }
+        }
+    }
+    found
 }
 
 #[cfg(test)]

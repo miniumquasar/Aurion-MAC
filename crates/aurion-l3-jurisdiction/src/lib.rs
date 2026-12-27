@@ -11,6 +11,7 @@ pub mod config;
 pub mod content;
 pub mod error;
 pub mod handoff;
+pub mod identifier;
 pub mod pin;
 pub mod rate_tables;
 pub mod registry;

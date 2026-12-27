@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 11] = [
+pub(super) const NAMES: [&str; 14] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -18,6 +18,9 @@ pub(super) const NAMES: [&str; 11] = [
     "s21-fr-ledger-policy",
     "s22-fr-treatments",
     "s22-fr-recompute",
+    "s24-eu-dated-rules",
+    "s24-eu-pack-refusals",
+    "s24-eu-vat-prefix",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -34,6 +37,9 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s21-fr-ledger-policy" => Some(super::compare(GOLDEN_S21_POLICY, s21_fr_ledger_policy)),
         "s22-fr-treatments" => Some(super::compare(GOLDEN_S22, s22_fr_treatments)),
         "s22-fr-recompute" => Some(super::compare(GOLDEN_S22_RECOMPUTE, s22_fr_recompute)),
+        "s24-eu-dated-rules" => Some(super::compare(GOLDEN_S24, |actual| s24_eu(actual, "s24-eu-dated-rules"))),
+        "s24-eu-pack-refusals" => Some(super::compare(GOLDEN_S24_REFUSALS, |actual| s24_eu(actual, "s24-eu-pack-refusals"))),
+        "s24-eu-vat-prefix" => Some(super::compare(GOLDEN_S24_PREFIX, |actual| s24_eu(actual, "s24-eu-vat-prefix"))),
         _ => None,
     }
 }
@@ -251,4 +257,32 @@ pub(super) fn s22_fr_treatments(_actual: &mut Map<String, Value>) -> Result<(), 
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s22_fr_recompute(_actual: &mut Map<String, Value>) -> Result<(), String> {
     Err("s22-fr-recompute needs a build with the test-fixtures feature".to_owned())
+}
+
+/// The golden file of `s24-eu-dated-rules`, worked by hand from EU-G01 and EU-G02 with the
+/// rate history of the research session (docs/research/EU.md, "Dated rules to ship").
+pub(super) const GOLDEN_S24: &str = include_str!("../../golden/s24-eu-dated-rules.json");
+
+/// The golden file of `s24-eu-pack-refusals`, worked by hand from EU-G03, D-83 and INV-C02.
+pub(super) const GOLDEN_S24_REFUSALS: &str = include_str!("../../golden/s24-eu-pack-refusals.json");
+
+/// The golden file of `s24-eu-vat-prefix`, worked by hand from EU-G04 and art. 215.
+pub(super) const GOLDEN_S24_PREFIX: &str = include_str!("../../golden/s24-eu-vat-prefix.json");
+
+/// The three scripts of the EU VAT overlay pack (S24).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s24_eu(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s24-eu-dated-rules" => crate::eu_checks::dated_rules()?,
+        "s24-eu-pack-refusals" => crate::eu_checks::pack_refusals()?,
+        _ => crate::eu_checks::vat_prefix()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s24_eu(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
 }

@@ -7,9 +7,11 @@
 
 use std::collections::BTreeMap;
 
+pub mod overlay;
 pub mod release;
 pub mod tax;
 
+pub use crate::overlay::{OverlayFact, PartyIdentifierCheck, PartyIdentifierFacts, ServiceSide};
 pub use crate::release::{
     CartDueDate, CartPeriod, CartPeriodState, PeriodAssignment, PeriodEvent, PeriodFacts, ReturnFacts,
     ReturnLine, RoutedAmount, TurnoverWatch, release_step, released_to_date,
@@ -142,6 +144,43 @@ pub trait Cartridge {
     /// not. The law of the change stays in the cartridge (owner decision of 13 December 2026).
     fn guided_change(&self, _key: &str, _from: &str, _to: &str) -> Option<String> {
         None
+    }
+
+    /// What the cartridge refuses in the rules of a pack of its own, beyond their form: each
+    /// version that is not a tombstone is given with its payload. The reason refuses the
+    /// whole pack (`ContentInvalid`).
+    fn check_pack_rules(&self, _module_version: u64, _rules: &[ResolvedRule]) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// `l3.cartridge_api.determine_overlay_fact` (06 section 11): the fact an overlay finds
+    /// on each line. The host asks the overlay first; only the national module returns
+    /// components.
+    fn determine_overlay_fact(
+        &self,
+        _module_version: u64,
+        _facts: &TaxFacts,
+        _rules: &[LineRules],
+    ) -> Result<Vec<OverlayFact>, TaxError> {
+        Err(TaxError::UnsupportedTreatment)
+    }
+
+    /// The rule ids `check_party_identifier` reads; none for a cartridge that checks no
+    /// identifier.
+    fn identifier_needs(&self, _module_version: u64) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// `l3.cartridge_api.check_party_identifier` (06 section 7.1): the form of a contact's
+    /// tax identifier against pack data the host resolved (`rules`, in the order of
+    /// `identifier_needs`). Pure and offline.
+    fn check_party_identifier(
+        &self,
+        _module_version: u64,
+        _facts: &PartyIdentifierFacts,
+        _rules: &[ResolvedRule],
+    ) -> PartyIdentifierCheck {
+        PartyIdentifierCheck::Refused("this cartridge checks no tax identifier".to_owned())
     }
 
     /// The tax codes the cartridge offers (S10); none for a cartridge that

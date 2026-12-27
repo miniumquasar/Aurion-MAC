@@ -1,0 +1,24 @@
+{
+  "script": "s24-eu-pack-refusals",
+  "steps": [
+    {"step": "an eu pack whose standard rate of AT is 14.9 %, installed", "result": "ContentInvalid"},
+    {"step": "an eu pack whose standard rate of AT is 15 %, installed", "result": "ok"},
+    {"step": "an eu pack that names no national cartridge, installed", "result": "ManifestIncomplete"},
+    {"step": "variants a to m of the eu pack, installed", "result": {"a": "SignatureInvalid", "b": "SignatureInvalid", "c": "SignatureInvalid", "d": "HashMismatch", "e": "UnexpectedMember", "f": "UnexpectedMember", "g": "Unreadable", "h": "FormatNewer", "i": "UnknownModuleVersion", "j": "ContentInvalid", "k": "ContentInvalid", "l": "ContentInvalid", "m": "ContentInvalid"}},
+    {"step": "the eu pack installed in a uk vault", "result": "ok"},
+    {"step": "eu pinned beside uk in a uk vault", "result": "OverlayNotAllowed"},
+    {"step": "pin sets of the uk vault after the refusal", "result": 1},
+    {"step": "pin sets and audit rows the refusal wrote in the uk vault", "result": [0, 0]},
+    {"step": "the eu pack installed in a ae vault", "result": "ok"},
+    {"step": "eu pinned beside ae in a ae vault", "result": "OverlayNotAllowed"},
+    {"step": "pin sets of the ae vault after the refusal", "result": 1},
+    {"step": "pin sets and audit rows the refusal wrote in the ae vault", "result": [0, 0]},
+    {"step": "the eu pack installed in a de vault", "result": "ok"},
+    {"step": "eu pinned alone in a de vault", "result": "PackNotVerified"},
+    {"step": "a Preparer pins eu beside de", "result": "RedLine"},
+    {"step": "pin sets the two refusals wrote in the de vault", "result": 0},
+    {"step": "the Owner pins eu beside de", "result": "ok"},
+    {"step": "pin sets of the de vault", "result": 2},
+    {"step": "the eu pack installed and pinned beside fr in a fr vault", "result": ["ok", "ok"]}
+  ]
+}

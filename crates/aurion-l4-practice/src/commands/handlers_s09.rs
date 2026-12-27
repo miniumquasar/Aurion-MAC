@@ -389,7 +389,7 @@ fn load(
 }
 
 /// The pin set the vault is on now, if it has one.
-fn current_pin_set(session: &Session) -> Result<Option<i64>, CommandError> {
+pub(super) fn current_pin_set(session: &Session) -> Result<Option<i64>, CommandError> {
     session
         .connection()
         .sqlite()

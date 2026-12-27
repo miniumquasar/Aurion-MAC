@@ -1,0 +1,29 @@
+{
+  "script": "s24-eu-vat-prefix",
+  "steps": [
+    {"step": "no eu pack pinned: a French identifier", "result": "NoIdentifierCheck"},
+    {"step": "the eu pack installed and pinned beside de", "result": ["ok", "ok"]},
+    {"step": "EU-G04 the identifier \"FR12345678901\"", "result": {"check": "syntax_valid", "reason": null, "state": "syntax_valid", "saved": true}},
+    {"step": "EU-G04 the identifier \"EL123456789\"", "result": {"check": "syntax_valid", "reason": null, "state": "syntax_valid", "saved": true}},
+    {"step": "EU-G04 the identifier \"DE123456789\"", "result": {"check": "syntax_valid", "reason": null, "state": "syntax_valid", "saved": true}},
+    {"step": "EU-G04 the identifier \"XI123456789\"", "result": {"check": "refused", "reason": "the prefix XI is not supported by this pack", "state": "unchecked", "saved": false}},
+    {"step": "EU-G04 the identifier \"US123456789\"", "result": {"check": "refused", "reason": "US is not the prefix of a Member State", "state": "unchecked", "saved": false}},
+    {"step": "EU-G04 the identifier \"EL\"", "result": {"check": "refused", "reason": "nothing follows the prefix EL", "state": "unchecked", "saved": false}},
+    {"step": "EU-G04 the identifier \"GR123456789\"", "result": {"check": "refused", "reason": "GR is not the prefix of a Member State", "state": "unchecked", "saved": false}},
+    {"step": "EU-G04 the identifier \" AT U12345678 \"", "result": {"check": "syntax_valid", "reason": null, "state": "syntax_valid", "saved": true}},
+    {"step": "MASTER_DATA_CHANGED rows the eight checks wrote", "result": 4},
+    {"step": "MASTER_DATA_CHANGED rows the seven new contacts wrote", "result": 7},
+    {"step": "the French identifier, checked again", "result": {"check": "syntax_valid", "reason": null, "state": "syntax_valid", "saved": false}},
+    {"step": "a contact with no tax identifier", "result": {"check": "refused", "reason": "the contact has no tax identifier", "state": "unchecked", "saved": false}},
+    {"step": "an XI identifier a person recorded as validated", "result": {"check": "refused", "reason": "the prefix XI is not supported by this pack", "state": "validated:2030-01-15", "saved": false}},
+    {"step": "a French identifier a person recorded as validated", "result": {"check": "syntax_valid", "reason": null, "state": "validated:2030-01-15", "saved": false}},
+    {"step": "a US identifier a person recorded as syntax-valid", "result": {"check": "refused", "reason": "US is not the prefix of a Member State", "state": "unchecked", "saved": true}},
+    {"step": "a contact that does not exist", "result": "NotFound"},
+    {"step": "a contact id that is no id", "result": "ShapeInvalid"},
+    {"step": "eu pack 2, whose prefix list lacks FR, installed and pinned", "result": ["ok", "ok"]},
+    {"step": "under pack 2, the French identifier", "result": {"check": "refused", "reason": "FR is not the prefix of a Member State", "state": "unchecked", "saved": true}},
+    {"step": "under pack 2, the Greek identifier", "result": {"check": "syntax_valid", "reason": null, "state": "syntax_valid", "saved": false}},
+    {"step": "a Preparer checks the German identifier", "result": {"check": "syntax_valid", "reason": null, "state": "syntax_valid", "saved": false}},
+    {"step": "a Viewer checks the German identifier", "result": "RedLine"}
+  ]
+}

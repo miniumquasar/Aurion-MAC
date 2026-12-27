@@ -165,6 +165,7 @@ pub fn roles_of(command: CommandName) -> &'static [Role] {
         | C::PostManualJournal
         | C::ReverseManualJournal
         | C::SaveContact
+        | C::CheckPartyIdentifier
         | C::SaveTaxCode
         | C::RecordFxRate
         | C::PostFxRealisation

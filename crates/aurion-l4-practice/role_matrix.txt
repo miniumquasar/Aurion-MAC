@@ -78,6 +78,7 @@ list_packs: Owner Reviewer Preparer Viewer
 rule_in_force: Owner Reviewer Preparer Viewer
 list_rule_versions: Owner Reviewer Preparer Viewer
 statutory_calendar: Owner Reviewer Preparer Viewer
+check_party_identifier: Owner Reviewer Preparer
 pack_info: Owner Reviewer Preparer Viewer
 document_tax: Owner Reviewer Preparer Viewer
 reproduce_document: Owner Reviewer Preparer Viewer

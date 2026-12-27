@@ -112,6 +112,44 @@ export function ContactsScreen({ active, titleId }: ScreenProps) {
     done();
   };
 
+  // The check reads the saved contact, so it is offered only while the form
+  // shows that contact's saved identifier, and only when there is one.
+  const loaded = contacts.find((contact) => contact.contact_id === form.contactId);
+  const checkable = loaded !== undefined && form.taxIdentifier !== "" && loaded.tax_identifier === form.taxIdentifier;
+
+  const check = async () => {
+    if (inFlight.current || loaded === undefined) {
+      return;
+    }
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      const reply = await send(
+        { command: "check_party_identifier", args: { contact_id: loaded.contact_id } },
+        "party_identifier",
+      );
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      const answer = reply.value;
+      const verdict =
+        answer.check === "syntax_valid"
+          ? "it looks right. Only how it is written was checked, offline."
+          : `refused, ${answer.reason ?? "no reason given"}.`;
+      const saved = answer.saved ? " A new version of the contact was saved with the new identifier state." : "";
+      setNotice({ kind: "done", text: `Checked the tax identifier of contact ${loaded.name}: ${verdict}${saved}` });
+      await reload();
+      // Only the state moves: other unsaved edits in the form stay.
+      setForm((current) =>
+        current.contactId === loaded.contact_id ? { ...current, identifierState: answer.tax_identifier_state } : current,
+      );
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     void save();
@@ -156,7 +194,8 @@ export function ContactsScreen({ active, titleId }: ScreenProps) {
         <span className="status status-pending">{contacts.length} contacts</span>
       </header>
       <p className="summary">
-        Enter on a row loads the contact into the form. Ctrl+S saves, Ctrl+N starts a new contact. A contact
+        Enter on a row loads the contact into the form. Ctrl+S saves, Ctrl+N starts a new contact. Check tax
+        identifier checks how the saved identifier is written, offline; save a changed identifier first. A contact
         is archived, never deleted.
       </p>
       <Notices notice={notice} />
@@ -267,6 +306,9 @@ export function ContactsScreen({ active, titleId }: ScreenProps) {
           </button>
           <button type="button" onClick={startNew}>
             New contact <kbd>Ctrl+N</kbd>
+          </button>
+          <button type="button" onClick={() => void check()} disabled={busy || !checkable}>
+            Check tax identifier
           </button>
         </div>
       </form>

@@ -1,0 +1,5 @@
+{"entries": [
+  {"date": "2027-01-01", "description": "Distance sales are refused from this day: the outline's refusal version of eu.fact.ds. The text of 2027-01-01 was read: the EUR 10 000 threshold stays, and a seller registered in the Union scheme taxes at destination from the first sale. Whether the refusal is replaced by that rule is the Owner's decision D7.", "source": "[research EU-U11] Directive 2006/112/EC art. 59c(3), consolidated 2027-01-01; Council Directive (EU) 2025/516"},
+  {"date": "2028-07-01", "description": "The rest of the 2025 package starts to apply. The rules for distance sales and the Union scheme from this day were not researched; no rule version in this pack covers them.", "source": "[research EU-U11, EU-U14] Council Implementing Regulation (EU) 2025/518: \"It shall apply from 1 July 2028\""},
+  {"date": "2030-07-01", "description": "Digital reporting replaces the recapitulative statement. It changes no rule value in this pack.", "source": "[01 §6.7 #8 Arts 5(5), 5(18), 6(5)][research EU-U04] CIBS art. L216-46 ends on that day"}
+]}

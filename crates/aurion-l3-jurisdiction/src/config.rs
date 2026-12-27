@@ -3,7 +3,7 @@
 //! setting (06 section 7.7). It reads the pinned pack's configuration schema
 //! from the vault and asks the compiled cartridge to check the value.
 
-use aurion_cartridge_api::{Cartridge, ConfigurationValues};
+use aurion_cartridge_api::{Cartridge, ConfigurationValues, VerifiedPack};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
@@ -94,6 +94,28 @@ pub fn check_cartridge_configuration(
     Ok(())
 }
 
+/// The creation guard of a cartridge (S33): the `answers` given for the keys of `pack`,
+/// checked together by its compiled cartridge before a vault is created with the pack or
+/// pins the cartridge for the first time. The cartridge refuses the business it does not
+/// serve, and the answer it needs and did not get.
+///
+/// # Errors
+/// `UnknownCartridge` and `ConfigurationInvalid`.
+pub fn check_creation_answers(
+    cartridges: &[&dyn Cartridge],
+    pack: &VerifiedPack,
+    answers: &ConfigurationValues,
+) -> Result<(), ConfigError> {
+    let cartridge = cartridges
+        .iter()
+        .find(|cartridge| cartridge.id() == pack.cartridge_id)
+        .ok_or(ConfigError::UnknownCartridge)?;
+    match cartridge.check_configuration(&pack.configuration_schema, answers).first() {
+        Some(issue) => Err(ConfigError::ConfigurationInvalid(format!("{}: {}", issue.key, issue.reason))),
+        None => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,6 +150,19 @@ mod tests {
             base_currency: aurion_money::currency("GBP").expect("GBP"),
         };
         let book = create_book(&mut ledger, &spec, &actor).expect("a book");
+        pin_pack_set(
+            &mut ledger,
+            book,
+            &[loaded_pack()],
+            &actor,
+            "2030-01-02T09:00:00Z".parse().expect("a timestamp"),
+        )
+        .expect("pinned");
+        ledger
+    }
+
+    /// The test pack with a yes-or-no key and a choice key.
+    fn loaded_pack() -> crate::LoadedPack {
         let dir = tempfile::tempdir().expect("a directory");
         let file = PackBuilder::new(TP_ID, "national", 1)
             .field(
@@ -137,17 +172,34 @@ mod tests {
                     {"key": "period", "kind": "choice", "choices": ["monthly", "stagger_1"], "default": "monthly"}]}),
             )
             .write(dir.path(), "tp.aurpack");
-        let loaded = verify_pack_with_keys(&file, &trusted_for_tests(), &compiled_cartridges())
-            .expect("valid");
-        pin_pack_set(
-            &mut ledger,
-            book,
-            &[loaded],
-            &actor,
-            "2030-01-02T09:00:00Z".parse().expect("a timestamp"),
-        )
-        .expect("pinned");
-        ledger
+        verify_pack_with_keys(&file, &trusted_for_tests(), &compiled_cartridges()).expect("valid")
+    }
+
+    #[test]
+    fn the_creation_guard_checks_the_answers_together_before_a_vault_exists() {
+        let pack = loaded_pack().pack;
+        let answers = |pairs: &[(&str, &str)]| {
+            ConfigurationValues(
+                pairs
+                    .iter()
+                    .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+                    .collect(),
+            )
+        };
+        let guard = |pairs: &[(&str, &str)]| check_creation_answers(&compiled_cartridges(), &pack, &answers(pairs));
+        assert_eq!(guard(&[]), Ok(()));
+        assert_eq!(guard(&[("cash", "true"), ("period", "stagger_1")]), Ok(()));
+        // The first issue is reported with its key.
+        assert_eq!(
+            guard(&[("cash", "true"), ("period", "weekly")]),
+            Err(ConfigError::ConfigurationInvalid("period: weekly is not an allowed value".to_owned()))
+        );
+        assert_eq!(
+            guard(&[("undeclared", "x")]),
+            Err(ConfigError::ConfigurationInvalid("undeclared: the pack declares no such key".to_owned()))
+        );
+        // A pack of a cartridge this build does not compile has no guard to ask.
+        assert_eq!(check_creation_answers(&[], &pack, &answers(&[])), Err(ConfigError::UnknownCartridge));
     }
 
     fn check(ledger: &LedgerConnection, key: &str, value: &str) -> Result<(), ConfigError> {

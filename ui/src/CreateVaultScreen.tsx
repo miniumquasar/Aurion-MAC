@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import type { ScreenProps } from "./App";
 import { send } from "./channel";
+import type { ConfigKeyView } from "./generated/ConfigKeyView";
 import type { NewVaultSession } from "./generated/NewVaultSession";
 import type { PackView } from "./generated/PackView";
 import { NO_NOTICE, Notices } from "./Notices";
@@ -14,7 +15,8 @@ import { setOpenPath, setSession } from "./session";
 const CURRENCIES = ["GBP", "USD", "EUR", "AED", "INR", "BDT", "JPY", "KWD", "BHD", "CLF", "UYW"];
 
 // The Create vault screen: the path, the name, the base currency, the
-// Owner's name, the two setup questions and the passphrase. When the vault
+// Owner's name, the cartridge with the questions its pack asks, the two setup
+// questions and the passphrase. When the vault
 // is made, the recovery key is shown once with the warning that losing every
 // key loses the books, and the vault is entered only after the person
 // confirms that it is written down.
@@ -50,6 +52,37 @@ export function CreateVaultScreen({ active, titleId }: ScreenProps) {
   // A vault is created with a national cartridge; the other kinds are pinned beside it later.
   const cartridges = [...new Set(packs.filter((pack) => pack.kind === "national").map((pack) => pack.cartridge_id))].sort();
 
+  // The keys the chosen cartridge's pack declares, and the answers given so far, by key.
+  const [questions, setQuestions] = useState<ConfigKeyView[]>([]);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  // The kernel creates the vault from the cartridge's latest installed pack, so the questions are that pack's.
+  const latestVersion = packs
+    .filter((pack) => pack.cartridge_id === cartridge)
+    .reduce<number | undefined>((best, pack) => (best === undefined || pack.pack_version > best ? pack.pack_version : best), undefined);
+  useEffect(() => {
+    // The answers go with the list: another cartridge, or a newer pack of the same one, starts unanswered.
+    setQuestions([]);
+    setAnswers({});
+    if (latestVersion === undefined) {
+      return;
+    }
+    // A reply for a cartridge that is no longer the chosen one is dropped.
+    let chosen = true;
+    void send({ command: "pack_info", args: { cartridge_id: cartridge, pack_version: latestVersion } }, "pack_info").then((reply) => {
+      if (!chosen) {
+        return;
+      }
+      if (!reply.ok) {
+        setNotice({ kind: "refused", code: reply.code, detail: reply.detail });
+        return;
+      }
+      setQuestions(reply.value.configuration);
+    });
+    return () => {
+      chosen = false;
+    };
+  }, [cartridge, latestVersion]);
+
   const refuse = (code: string, detail?: string) => setNotice({ kind: "refused", code, detail });
 
   const onSubmit = async (event: FormEvent) => {
@@ -82,6 +115,13 @@ export function CreateVaultScreen({ active, titleId }: ScreenProps) {
           setup_answers: { multi_country: multiCountry, multi_currency: multiCurrency },
           passphrase,
           cartridge_id: cartridge === "" ? null : cartridge,
+          // Only an answer that differs from the pack's default is sent: the cartridge reads the default for the rest.
+          cartridge_settings: Object.fromEntries(
+            questions.flatMap((question) => {
+              const answer = answers[question.key];
+              return answer === undefined || answer === question.default ? [] : [[question.key, answer]];
+            }),
+          ),
         },
       },
       "new_vault_session",
@@ -167,6 +207,45 @@ export function CreateVaultScreen({ active, titleId }: ScreenProps) {
               Packs and rates screen first (Alt+N).
             </p>
           </div>
+          {questions.length > 0 && (
+            <fieldset>
+              <legend>Cartridge settings</legend>
+              <div className="fields">
+                {questions.map((question) => {
+                  const value = answers[question.key] ?? question.default;
+                  const answer = (next: string) => setAnswers((current) => ({ ...current, [question.key]: next }));
+                  return (
+                    <label key={question.key}>
+                      {question.key}
+                      {question.kind === "text" ? (
+                        <input value={value} onChange={(event) => answer(event.target.value)} autoComplete="off" />
+                      ) : (
+                        <select value={value} onChange={(event) => answer(event.target.value)}>
+                          {question.default === "" && <option value="">Choose an answer</option>}
+                          {question.kind === "bool" ? (
+                            <>
+                              <option value="true">Yes</option>
+                              <option value="false">No</option>
+                            </>
+                          ) : (
+                            question.choices.map((choice) => (
+                              <option key={choice} value={choice}>
+                                {choice}
+                              </option>
+                            ))
+                          )}
+                        </select>
+                      )}
+                    </label>
+                  );
+                })}
+                <p className="summary">
+                  These are the settings the cartridge&apos;s pack declares, shown by their keys. The cartridge checks the
+                  answers before the vault is made, and it makes no vault for a business it does not serve.
+                </p>
+              </div>
+            </fieldset>
+          )}
           <fieldset>
             <legend>Two questions</legend>
             <label className="check">

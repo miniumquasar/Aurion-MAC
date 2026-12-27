@@ -4,7 +4,7 @@ import type { SetupAnswers } from "./SetupAnswers";
 /**
  * `create_vault` (the `NewVaultSpec` of the blueprint): the path, the name,
  * the book's base currency, the Owner's name and passphrase, and the two
- * setup answers. There is no `cartridge_id`: tax codes are manual.
+ * setup answers; with a cartridge, its id and the answers to its pack's keys.
  */
 export type CreateVaultArgs = { 
 /**
@@ -36,4 +36,10 @@ passphrase: string,
  * template, its ledger policy, its numbering scheme and its pin set (S09).
  * Absent: the manual-tax book of Horizon 1.
  */
-cartridge_id: string | null, };
+cartridge_id: string | null, 
+/**
+ * The answers to the configuration keys of the cartridge's pack, by key. The cartridge
+ * checks them before anything is made on disk (its creation guard, S33), and each
+ * becomes the first version of its setting.
+ */
+cartridge_settings: { [key in string]: string }, };

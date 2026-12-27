@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 17] = [
+pub(super) const NAMES: [&str; 20] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -24,6 +24,9 @@ pub(super) const NAMES: [&str; 17] = [
     "s27-us-dated-rules",
     "s30-in-dated-rules",
     "s30-in-hsn-rule",
+    "s33-bd-dated-rules",
+    "s33-bd-calendar",
+    "s33-bd-creation-guard",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -46,6 +49,9 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s27-us-dated-rules" => Some(super::compare(GOLDEN_S27, s27_us)),
         "s30-in-dated-rules" => Some(super::compare(GOLDEN_S30, |actual| s30_in(actual, "s30-in-dated-rules"))),
         "s30-in-hsn-rule" => Some(super::compare(GOLDEN_S30_HSN, |actual| s30_in(actual, "s30-in-hsn-rule"))),
+        "s33-bd-dated-rules" => Some(super::compare(GOLDEN_S33, |actual| s33_bd(actual, "s33-bd-dated-rules"))),
+        "s33-bd-calendar" => Some(super::compare(GOLDEN_S33_CALENDAR, |actual| s33_bd(actual, "s33-bd-calendar"))),
+        "s33-bd-creation-guard" => Some(super::compare(GOLDEN_S33_GUARD, |actual| s33_bd(actual, "s33-bd-creation-guard"))),
         _ => None,
     }
 }
@@ -329,5 +335,29 @@ pub(super) fn s30_in(actual: &mut Map<String, Value>, name: &str) -> Result<(), 
 /// Without the test fixtures there is no test pack to sign.
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s30_in(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+/// The golden files of the Bangladesh scripts, worked by hand from BD-G01 to BD-G05 as
+/// docs/research/BD.md corrects them and from the Acts the pack cites.
+pub(super) const GOLDEN_S33: &str = include_str!("../../golden/s33-bd-dated-rules.json");
+pub(super) const GOLDEN_S33_CALENDAR: &str = include_str!("../../golden/s33-bd-calendar.json");
+pub(super) const GOLDEN_S33_GUARD: &str = include_str!("../../golden/s33-bd-creation-guard.json");
+
+/// The scripts of the Bangladesh pack (S33).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s33_bd(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s33-bd-dated-rules" => crate::bd_checks::dated_rules()?,
+        "s33-bd-calendar" => crate::bd_checks::calendar_steps()?,
+        _ => crate::bd_checks::creation_guard()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s33_bd(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
     Err(format!("{name} needs a build with the test-fixtures feature"))
 }

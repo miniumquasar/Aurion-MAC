@@ -200,7 +200,8 @@ pub fn inv_c01(_slice: Slice) -> Result<(), String> {
     crate::fr_checks::c01_c08_fr()?;
     crate::eu_checks::c01_c08_eu()?;
     crate::us_checks::c01_c08_us()?;
-    crate::in_checks::c01_c08_in()
+    crate::in_checks::c01_c08_in()?;
+    crate::bd_checks::c01_c08_bd()
 }
 
 /// What a refused pack leaves behind: the code it is refused with.
@@ -294,7 +295,8 @@ pub fn inv_c02(_slice: Slice) -> Result<(), String> {
     crate::fr_checks::c02_fr()?;
     crate::eu_checks::c02_eu()?;
     crate::us_checks::c02_us()?;
-    crate::in_checks::c02_in()
+    crate::in_checks::c02_in()?;
+    crate::bd_checks::c02_bd()
 }
 
 /// INV-C03 pack_update_mutates_no_posting, at L3 and L4: a Preparer's upgrade is
@@ -393,7 +395,8 @@ pub fn inv_c03(_slice: Slice) -> Result<(), String> {
     crate::fr_checks::c03_fr()?;
     crate::eu_checks::c03_eu()?;
     crate::us_checks::c03_us()?;
-    crate::in_checks::c03_in()
+    crate::in_checks::c03_in()?;
+    crate::bd_checks::c03_bd()
 }
 
 /// The accounts of a vault, by code.
@@ -487,7 +490,8 @@ pub fn inv_c07(_slice: Slice) -> Result<(), String> {
     crate::de_checks::c07_de()?;
     crate::fr_checks::c07_fr()?;
     crate::us_checks::c07_us()?;
-    crate::in_checks::c07_in()
+    crate::in_checks::c07_in()?;
+    crate::bd_checks::c07_bd()
 }
 
 /// INV-C08 no_rule_in_force_fails_closed: `rate.reduced` resolves to nothing before its
@@ -638,7 +642,8 @@ pub fn l15_pack_cases() -> Result<(), String> {
     crate::de_checks::l15_de()?;
     crate::fr_checks::l15_fr()?;
     crate::us_checks::l15_us()?;
-    crate::in_checks::l15_in()
+    crate::in_checks::l15_in()?;
+    crate::bd_checks::l15_bd()
 }
 
 /// The three cases of `s09-configuration`: the outcomes, in order.

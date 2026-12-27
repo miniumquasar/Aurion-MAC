@@ -344,7 +344,23 @@ pub struct PackInfoView {
     pub pack_version: u64,
     pub obligations: Vec<String>,
     pub configuration_keys: Vec<String>,
+    /// Each configuration key with its kind, choices and default, for the screen that asks
+    /// the cartridge's questions when a vault is created (S33).
+    pub configuration: Vec<ConfigKeyView>,
     pub watch_list: Vec<WatchEntryView>,
+}
+
+/// One configuration key a pack declares.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ConfigKeyView {
+    pub key: String,
+    /// `bool` (the values `true` and `false`), `choice` or `text`.
+    pub kind: String,
+    /// The values of a `choice` key; empty for the other kinds.
+    pub choices: Vec<String>,
+    /// The value the cartridge reads when none is saved; empty where an answer is asked for.
+    pub default: String,
 }
 
 fn pack_failure(error: &PackError) -> CommandError {
@@ -474,6 +490,17 @@ fn pin_set(
     let names_national = loaded.iter().any(|pack| pack.pack.kind.as_str() == "national");
     let pinned = aurion_l3_jurisdiction::pin::pinned_packs(session.connection())
         .map_err(|_| CommandError::Other("Store".to_owned()))?;
+    // A cartridge the vault pins for the first time passes its creation guard on the answers
+    // saved for it: one that asks for an answer is set up when a vault is created (S33).
+    for first in loaded.iter().filter(|pack| !pinned.iter().any(|(id, _)| *id == pack.pack.cartridge_id)) {
+        // A session with no vault has no settings store, so it holds no answers.
+        let saved = match session.vault() {
+            Some(_) => super::cartridge_tax::configuration_of(session.connection().sqlite(), &first.pack.cartridge_id)
+                .map_err(|_| CommandError::Other("Store".to_owned()))?,
+            None => aurion_cartridge_api::ConfigurationValues::default(),
+        };
+        super::cartridge_tax::creation_guard(&first.pack, &saved)?;
+    }
     for (cartridge_id, pack_version) in pinned {
         if arguments.packs.iter().any(|named| named.cartridge_id == cartridge_id) {
             continue;
@@ -787,6 +814,25 @@ fn pack_info(
             .keys
             .iter()
             .map(|key| key.key.clone())
+            .collect(),
+        configuration: loaded
+            .pack
+            .configuration_schema
+            .keys
+            .iter()
+            .map(|key| {
+                let (kind, choices) = match &key.kind {
+                    aurion_cartridge_api::ConfigKind::Bool => ("bool", Vec::new()),
+                    aurion_cartridge_api::ConfigKind::Choice(choices) => ("choice", choices.clone()),
+                    aurion_cartridge_api::ConfigKind::Text => ("text", Vec::new()),
+                };
+                ConfigKeyView {
+                    key: key.key.clone(),
+                    kind: kind.to_owned(),
+                    choices,
+                    default: key.default.clone(),
+                }
+            })
             .collect(),
         watch_list,
     })

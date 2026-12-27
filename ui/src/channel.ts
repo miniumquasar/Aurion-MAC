@@ -234,7 +234,7 @@ const MESSAGES: Record<string, string> = {
   NoPinSet: "No pack is pinned in this vault yet. Pin one on the Packs and rates screen first.",
   NoIdentifierCheck: "No pinned pack checks tax identifiers. Nothing was checked.",
   NoRuleInForce: "No rule version is in force on this date. Nothing was substituted: the rule has not started yet, or it has been withdrawn.",
-  ConfigurationInvalid: "The pinned pack does not accept this setting: the key is not one it declares, or the value is not of its kind.",
+  ConfigurationInvalid: "The cartridge does not accept this setting (its reason is in brackets).",
   LongYearExceptionNotAllowed: "The pinned pack's ledger policy does not list this kind of longer year.",
   FinancingMix: "The financing mix must add up to 100.00% (it adds up to the percent in brackets).",
   BridgeUnbalanced: "The bridge does not add up to the movement, so it is not shown.",

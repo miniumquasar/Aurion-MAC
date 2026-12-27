@@ -1,0 +1,52 @@
+{"rules": [
+  {"rule_id": "bd.vat.rate.standard", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"rate": "0.15"}, "source": "[01 §5.7 #19 s.15(3)][research BD] Value Added Tax and Supplementary Duty Act, 2012, s.15(3), substituted by the Finance Act, 2019, s.62: the rate of VAT on a taxable import or taxable supply is 15 percent. The Act came into force on 1 July 2019 (S.R.O. No. 168-Law/2019/25-Mushak of 13 June 2019)"}
+  ]},
+  {"rule_id": "bd.vat.rate.zero", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"rate": "0.00"}, "source": "[01 §5.7 #19 s.21(1)][research BD] VAT and SD Act, 2012, s.21(1): the VAT rate is zero for a supply specified in sections 22, 23 and 24"}
+  ]},
+  {"rule_id": "bd.vat.exempt", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"in_force": true}, "source": "[01 §5.7 #19 s.26][research BD] VAT and SD Act, 2012, s.26(a): a supply or import specified in the First Schedule is exempted from VAT"}
+  ]},
+  {"rule_id": "bd.vat.rate.reduced.5", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"rate": "0.05"}, "source": "[research BD-U01] VAT and SD Act, 2012, Third Schedule, Table-1, as set by the Finance Act, 2019, s.108 (Gazette p.19234): 5 percent. The pack lists no goods or services: the human chooses the band (research decision D3, provisional)"}
+  ]},
+  {"rule_id": "bd.vat.rate.reduced.7_5", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"rate": "0.075"}, "source": "[research BD-U01] VAT and SD Act, 2012, Third Schedule, Table-2, as set by the Finance Act, 2019 (Gazette p.19235): 7.5 percent. The pack lists no goods or services: the human chooses the band (research decision D3, provisional)"}
+  ]},
+  {"rule_id": "bd.vat.rate.reduced.10", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"rate": "0.10"}, "source": "[research BD-U01] VAT and SD Act, 2012, Third Schedule, Table-3, as set by the Finance Act, 2019 (Gazette p.19236): 10 percent. The pack lists no goods or services: the human chooses the band (research decision D3, provisional)"}
+  ]},
+  {"rule_id": "bd.vat.tax_fraction", "versions": [
+    {"version": 1, "valid_from": "2024-07-01", "payload": {"numerator": 15, "denominator": 115, "basis": "R/(100+R), R the rate of s.15(3)"}, "source": "[01 §5.7 #19 s.2(29)][research BD] VAT and SD Act, 2012, s.2(29), as worded by the Finance Act, 2024, s.4(kha), from 1 July 2024. The earlier wording is evidenced only by an unofficial translation and is not shipped (research decision D12)"}
+  ]},
+  {"rule_id": "bd.vat.itc.bank_threshold", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"value_above": "100000.00", "measured_on": "value_without_vat", "channels": ["banking"], "same_owner_excepted": false}, "source": "[research BD-U07] VAT and SD Act, 2012, s.46(1)(ka), as set by the Finance Act, 2019, s.74: no input credit where the value of a supply is above Tk 1,00,000 and the whole price is paid outside the banking channel"},
+    {"version": 2, "valid_from": "2022-07-01", "payload": {"value_above": "100000.00", "measured_on": "value_without_vat", "channels": ["banking", "mobile_banking"], "same_owner_excepted": true}, "source": "[01 §5.7 #19 s.46(1)(ka)][research BD-U07] the same clause as amended by the Finance Act, 2022, s.64(ka)(a), from 1 July 2022: banking or mobile banking channel; trades between concerns of the same owner excepted"}
+  ]},
+  {"rule_id": "bd.vat.itc.window", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"tax_periods": 2}, "source": "[research BD-U06] VAT and SD Act, 2012, s.46(1)(ga), as set by the Finance Act, 2019, s.74: the purchase period or the next two tax periods"},
+    {"version": 2, "valid_from": "2020-07-01", "payload": {"tax_periods": 4}, "source": "[research BD-U06] the same clause as amended by the Finance Act, 2020, s.61(ka)(a), in force 1 July 2020 (s.1(3)): the next four tax periods"},
+    {"version": 3, "valid_from": "2025-07-01", "payload": {"tax_periods": 6}, "source": "[01 §5.7 #19 s.46(1)(ga)][research BD-U06] the same clause as amended by the Finance Ordinance, 2025 (Ordinance 28 of 2025), s.5(ka)(a), in force 1 July 2025 (s.1(2)); re-enacted by the Finance (Financial Year 2025-2026) Act, 2026 (Act 89 of 2026, 10 April 2026), s.5(ka)(a): the next six tax periods. A tax period is a calendar month"}
+  ]},
+  {"rule_id": "bd.vat.itc.mixed_use", "versions": [
+    {"version": 1, "valid_from": "2025-07-01", "payload": {"credit_for": ["zero_rated", "standard_rated"], "rest": "increasing_adjustment", "formula": "none"}, "source": "[01 §5.7 #19 s.47][research BD-U19] VAT and SD Act, 2012, s.47, substituted by the Finance Ordinance, 2025, s.6, from 1 July 2025; re-enacted by Act 89 of 2026, s.6: credit only for inputs of zero-rated and standard-rated supplies, the rest reversed by an increasing adjustment; the section gives no formula. The same rule stood beside an older formula from 1 July 2022 (Finance Act, 2022, s.65); that version is not shipped (research decision D8)"}
+  ]},
+  {"rule_id": "bd.vat.cn.recipient", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"vat_effect_above": "5000.00", "name_and_address": "required", "bin": "required"}, "source": "[research] VAT and SD Act, 2012, s.52(1)(cha) and its amendment footnote: where the VAT effect of a credit or debit note is above Tk 5,000 it shows the recipient's name, address and BIN"},
+    {"version": 2, "valid_from": "2022-07-01", "payload": {"vat_effect_above": "5000.00", "name_and_address": "required", "bin": "where_applicable"}, "source": "[01 §5.7 #19 s.52(1)(cha)][research] the same clause as amended by the Finance Act, 2022, s.68, from 1 July 2022: the BIN where applicable"}
+  ]},
+  {"rule_id": "bd.vat.cn.window", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"tax_periods_after": 2}, "source": "[01 §5.7 #22 r.27(4)(b)][research] Value Added Tax and Supplementary Duty Rules, 2016, r.27(4)(b), Authorized English Text of 5 November 2025, with no amendment footnote on the clause: the tax period of the note or one of the next two"}
+  ]},
+  {"rule_id": "bd.vat.period", "versions": [
+    {"version": 1, "valid_from": "2019-07-01", "payload": {"months": 1}, "source": "[01 §5.7 #19 s.2(30)][research BD-U05] VAT and SD Act, 2012, s.2(30)(a): one month of the Gregorian calendar; one definition for every person again from 1 July 2026 (Finance Act, 2026, s.2(kha)). The half-year period some trades had from 1 July 2025 to 30 June 2026 (Finance Ordinance, 2025, s.2(ga)) is not shipped"}
+  ]},
+  {"rule_id": "bd.vat.return.due", "versions": [
+    {"version": 1, "valid_from": "2026-07-01", "payload": {"tax_periods": 3, "days": 15, "days_named_class": 20, "roll": "15th day only, to the next working day; not applied (BD-U11)"}, "source": "[01 §5.7 #1 s.11][research BD-U05] Finance Act, 2026 (Act 96 of 2026, 30 June 2026), s.11, new s.64 of the VAT and SD Act, from 1 July 2026: the return within 15 days after every three tax periods; within 20 days for a government, semi-government or autonomous body, a bank, an insurer and a person filing a nil return. Returns before this day are not generated (research decision D8)"},
+    {"version": 2, "valid_from": "2026-10-01", "payload": {"tax_periods": 1, "days": 15, "days_named_class": 20, "roll": "15th day only, to the next working day; not applied (BD-U11)"}, "source": "[01 §5.7 #21 s.1(2), s.2][research BD-U14] VAT and SD (Amendment) Act, 2026 (Act 113 of 2026, 22 November 2026), s.1(2), s.2, deemed in force 1 October 2026: the return for each tax period within 15 days after it ends, 20 days for the named class. First made by the VAT and SD (Amendment) Ordinance, 2026 (Ordinance 38 of 2026, 14 October 2026), which the Act repeals and replaces with the same text"}
+  ]},
+  {"rule_id": "bd.ct.return.due", "versions": [
+    {"version": 1, "valid_from": "2026-07-01", "payload": {"month_after_year_end": 9, "day": 15, "not_before_month": 9, "not_before_day": 15, "early_filing_months": 2}, "source": "[01 §5.7 #1 s.97][research BD] Income Tax Act, 2023, s.170(2), substituted by the Finance Act, 2026, s.97, from 1 July 2026: for a taxpayer other than a natural person or a Hindu undivided family, the 15th day of the ninth month after the income year ends, or the 15 September after the income year ends where that day falls earlier. A return filed two months before the deadline earns a rebate. Display only; the earlier rule was not read (BD-U17)"}
+  ]}
+]}

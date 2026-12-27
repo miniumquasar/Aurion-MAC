@@ -49,7 +49,7 @@ impl From<CredentialArg> for Credential {
 
 /// `create_vault` (the `NewVaultSpec` of the blueprint): the path, the name,
 /// the book's base currency, the Owner's name and passphrase, and the two
-/// setup answers. There is no `cartridge_id`: tax codes are manual.
+/// setup answers; with a cartridge, its id and the answers to its pack's keys.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CreateVaultArgs {
@@ -76,6 +76,11 @@ pub struct CreateVaultArgs {
     /// Absent: the manual-tax book of Horizon 1.
     #[serde(default)]
     pub cartridge_id: Option<String>,
+    /// The answers to the configuration keys of the cartridge's pack, by key. The cartridge
+    /// checks them before anything is made on disk (its creation guard, S33), and each
+    /// becomes the first version of its setting.
+    #[serde(default)]
+    pub cartridge_settings: std::collections::BTreeMap<String, String>,
 }
 
 /// `create_vault`'s result: the session, and the recovery key, shown once.
@@ -656,6 +661,15 @@ impl Commands {
             Some(id) => Some(super::handlers_s09::latest_installed(&self.pack_config, id)?),
             None => None,
         };
+        // The cartridge's creation guard: a business it does not serve gets no vault (S33).
+        match &pack {
+            Some(loaded) => super::cartridge_tax::creation_guard(
+                &loaded.pack,
+                &aurion_cartridge_api::ConfigurationValues(args.cartridge_settings.clone()),
+            )?,
+            None if args.cartridge_settings.is_empty() => {}
+            None => return Err(CommandError::ShapeInvalid),
+        }
         let created = vault_container::create(VaultCreateSpec {
             path: path.clone(),
             name: args.name.clone(),
@@ -771,7 +785,19 @@ impl Commands {
             }),
             utc,
         )?;
-        permissions::authenticate_vault(ledger, keep)
+        let mut session = permissions::authenticate_vault(ledger, keep)?;
+        // The answers the vault is created on: the first version of each setting, as the Owner.
+        if let Some(cartridge_id) = &args.cartridge_id {
+            for (key, value) in &args.cartridge_settings {
+                permissions::write_vault_setting(
+                    &mut session,
+                    format!("cartridge.{cartridge_id}.{key}"),
+                    value.clone(),
+                    utc,
+                )?;
+            }
+        }
+        Ok(session)
     }
 
     // ---- open --------------------------------------------------------------

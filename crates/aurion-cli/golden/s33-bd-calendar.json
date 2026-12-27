@@ -1,0 +1,26 @@
+{
+  "script": "s33-bd-calendar",
+  "steps": [
+    {"step": "the return period that holds 2026-06-30", "result": "none"},
+    {"step": "the return period that holds 2026-07-01", "result": "2026-09"},
+    {"step": "the return period that holds 2026-09-30", "result": "2026-09"},
+    {"step": "the return period that holds 2026-10-01", "result": "2026-10"},
+    {"step": "periods of 2026, the 20-day class not answered", "result": [{"obligation": "bd.vat", "code": "2026-09", "start": "2026-07-01", "end": "2026-09-30", "due": "2026-10-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2026-10", "start": "2026-10-01", "end": "2026-10-31", "due": "2026-11-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2026-11", "start": "2026-11-01", "end": "2026-11-30", "due": "2026-12-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2026-12", "start": "2026-12-01", "end": "2026-12-31", "due": "2027-01-15", "holidays_applied": false}]},
+    {"step": "periods of 2025", "result": []},
+    {"step": "Owner sets bd.return_20_day_class = yes", "result": "ConfigurationInvalid"},
+    {"step": "Owner sets bd.return_20_day_class = true", "result": "ok"},
+    {"step": "periods of 2026, in the 20-day class", "result": [{"obligation": "bd.vat", "code": "2026-09", "start": "2026-07-01", "end": "2026-09-30", "due": "2026-10-20", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2026-10", "start": "2026-10-01", "end": "2026-10-31", "due": "2026-11-20", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2026-11", "start": "2026-11-01", "end": "2026-11-30", "due": "2026-12-20", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2026-12", "start": "2026-12-01", "end": "2026-12-31", "due": "2027-01-20", "holidays_applied": false}]},
+    {"step": "Owner sets bd.return_20_day_class = false", "result": "ok"},
+    {"step": "periods of 2027, outside the 20-day class", "result": [{"obligation": "bd.vat", "code": "2027-01", "start": "2027-01-01", "end": "2027-01-31", "due": "2027-02-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-02", "start": "2027-02-01", "end": "2027-02-28", "due": "2027-03-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-03", "start": "2027-03-01", "end": "2027-03-31", "due": "2027-04-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-04", "start": "2027-04-01", "end": "2027-04-30", "due": "2027-05-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-05", "start": "2027-05-01", "end": "2027-05-31", "due": "2027-06-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-06", "start": "2027-06-01", "end": "2027-06-30", "due": "2027-07-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-07", "start": "2027-07-01", "end": "2027-07-31", "due": "2027-08-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-08", "start": "2027-08-01", "end": "2027-08-31", "due": "2027-09-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-09", "start": "2027-09-01", "end": "2027-09-30", "due": "2027-10-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-10", "start": "2027-10-01", "end": "2027-10-31", "due": "2027-11-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-11", "start": "2027-11-01", "end": "2027-11-30", "due": "2027-12-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2027-12", "start": "2027-12-01", "end": "2027-12-31", "due": "2028-01-15", "holidays_applied": false}]},
+    {"step": "the company return for the income year to 2025-06-30", "result": "NoRuleInForce"},
+    {"step": "the company return for the income year to 2026-06-30", "result": {"due": "2027-03-15", "early_filing_by": "2027-01-15"}},
+    {"step": "the company return for the income year to 2026-12-31", "result": {"due": "2027-09-15", "early_filing_by": "2027-07-15"}},
+    {"step": "the company return for the income year to 2026-11-30", "result": {"due": "2027-09-15", "early_filing_by": "2027-07-15"}},
+    {"step": "Owner sets bd.income_year_end = 12-31", "result": "ok"},
+    {"step": "Owner sets bd.income_year_end = 02-29", "result": "ConfigurationInvalid"},
+    {"step": "Owner sets bd.income_year_end = 30 June", "result": "ConfigurationInvalid"},
+    {"step": "Owner sets bd.income_year_end = 06-30", "result": "ok"},
+    {"step": "a Viewer reads the periods of 2026", "result": [{"obligation": "bd.vat", "code": "2026-09", "start": "2026-07-01", "end": "2026-09-30", "due": "2026-10-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2026-10", "start": "2026-10-01", "end": "2026-10-31", "due": "2026-11-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2026-11", "start": "2026-11-01", "end": "2026-11-30", "due": "2026-12-15", "holidays_applied": false}, {"obligation": "bd.vat", "code": "2026-12", "start": "2026-12-01", "end": "2026-12-31", "due": "2027-01-15", "holidays_applied": false}]},
+    {"step": "a Viewer sets bd.return_20_day_class = true", "result": "RedLine"}
+  ]
+}

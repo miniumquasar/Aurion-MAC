@@ -268,7 +268,7 @@ impl FreshLedger {
         start: UtcTimestamp,
         policy_source: Option<aurion_l1_ledger::period::PolicySource>,
     ) -> Result<Self, String> {
-        Self::build(start, policy_source, &[], None, false)
+        Self::build(start, policy_source, &[], None, false, &[])
     }
 
     /// Composes a new vault created with the cartridge `cartridge_id`. The packs in
@@ -280,7 +280,20 @@ impl FreshLedger {
         packs: &[&Path],
         cartridge_id: &str,
     ) -> Result<Self, String> {
-        Self::build(start, None, packs, Some(cartridge_id), false)
+        Self::build(start, None, packs, Some(cartridge_id), false, &[])
+    }
+
+    /// Like `new_with_cartridge`, with `settings` as the answers to the cartridge's
+    /// configuration keys (its creation guard, S33) and the setup answers as given.
+    #[cfg(feature = "test-fixtures")]
+    pub fn new_with_cartridge_settings(
+        start: UtcTimestamp,
+        packs: &[&Path],
+        cartridge_id: &str,
+        unified_answers: bool,
+        settings: &[(&str, &str)],
+    ) -> Result<Self, String> {
+        Self::build(start, None, packs, Some(cartridge_id), unified_answers, settings)
     }
 
     /// Like `new_with_cartridge`, with both setup answers yes (INV-C07).
@@ -290,14 +303,14 @@ impl FreshLedger {
         packs: &[&Path],
         cartridge_id: &str,
     ) -> Result<Self, String> {
-        Self::build(start, None, packs, Some(cartridge_id), true)
+        Self::build(start, None, packs, Some(cartridge_id), true, &[])
     }
 
     /// Composes a new vault with no cartridge, in a pack folder of its own that
     /// trusts the public test key, with `packs` installed (S09).
     #[cfg(feature = "test-fixtures")]
     pub fn new_with_installed(start: UtcTimestamp, packs: &[&Path]) -> Result<Self, String> {
-        Self::build(start, None, packs, None, false)
+        Self::build(start, None, packs, None, false, &[])
     }
 
     fn build(
@@ -306,6 +319,7 @@ impl FreshLedger {
         packs: &[&Path],
         cartridge_id: Option<&str>,
         unified_answers: bool,
+        settings: &[(&str, &str)],
     ) -> Result<Self, String> {
         let directory = tempfile::tempdir()
             .map_err(|error| format!("no temporary directory for a vault: {error}"))?;
@@ -370,6 +384,10 @@ impl FreshLedger {
             passphrase: TEST_PASSPHRASE.to_owned(),
             policy_source,
             cartridge_id: cartridge_id.map(str::to_owned),
+            cartridge_settings: settings
+                .iter()
+                .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+                .collect(),
         };
         let response = commands.dispatch(CommandRequest {
             session_id: None,
@@ -379,7 +397,11 @@ impl FreshLedger {
         let created: NewVaultSession = response
             .result
             .and_then(|outcome| outcome.read())
-            .map_err(|error| format!("the test vault cannot be created: {error}"))?;
+            .map_err(|error| {
+                // A refused creation leaves no vault folder (S33).
+                let left = if directory.path().join(Self::VAULT).exists() { " (the vault folder was left behind)" } else { "" };
+                format!("the test vault cannot be created: {error}{left}")
+            })?;
         Ok(FreshLedger {
             commands,
             session: created.session,
@@ -532,6 +554,14 @@ mod tests {
                     .get::<_, i64>(0))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn answers_for_a_cartridge_are_refused_where_no_cartridge_is_named() {
+        // The answers belong to a cartridge's pack: with none named there is nothing to check
+        // them against, and nothing is made on disk.
+        let refused = FreshLedger::build(at("2030-01-01T09:00:00Z"), None, &[], None, false, &[("cash", "true")]);
+        assert_eq!(refused.err().as_deref(), Some("the test vault cannot be created: ShapeInvalid"));
     }
 
     #[test]

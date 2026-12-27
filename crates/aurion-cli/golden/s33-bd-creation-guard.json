@@ -1,0 +1,31 @@
+{
+  "script": "s33-bd-creation-guard",
+  "steps": [
+    {"step": "a vault created on no answer", "result": "bd.withholding_entity: answer whether the business is a withholding entity"},
+    {"step": "a vault created on the withholding answer only", "result": "bd.bin_registered: answer whether the business is registered for VAT and holds a BIN"},
+    {"step": "a vault created on a withholding entity", "result": "bd.withholding_entity: a withholding entity is not served by this version: a government entity, an approved NGO, a bank, an insurer or a similar financial institution, an educational institution of secondary level or above, any limited company, and any person with annual turnover above Tk 10 crore"},
+    {"step": "a vault created on no BIN", "result": "bd.bin_registered: this version serves a business registered for VAT only"},
+    {"step": "a vault created on a registered trader", "result": "bd.vat_profile: this version serves registered manufacturers and service providers, who file Mushak-9.1; a registered trader (Mushak-9.1.1) and an enlisted person (Mushak-9.2) are not served"},
+    {"step": "a vault created on an enlisted person", "result": "bd.vat_profile: this version serves registered manufacturers and service providers, who file Mushak-9.1; a registered trader (Mushak-9.1.1) and an enlisted person (Mushak-9.2) are not served"},
+    {"step": "a vault created on a profile the pack does not list", "result": "bd.vat_profile: other is not an allowed value"},
+    {"step": "a vault created on an answer that is not yes or no", "result": "bd.withholding_entity: no is not an allowed value"},
+    {"step": "a vault created on a key the pack does not declare", "result": "bd.unknown: the pack declares no such key"},
+    {"step": "a vault created on an income year that ends on 30 February", "result": "bd.income_year_end: the income year ends on the last day of a month, written MM-DD (02-28 for February)"},
+    {"step": "a vault created on the served answers", "result": "ok"},
+    {"step": "a vault created on the served answers with every key", "result": "ok"},
+    {"step": "the setting rows of the created vault", "result": {"versions": 2, "policy_changed": 2}},
+    {"step": "first versions of bd.withholding_entity holding false", "result": 1},
+    {"step": "first versions of bd.bin_registered holding true", "result": 1},
+    {"step": "Owner sets bd.withholding_entity = true", "result": "ConfigurationInvalid"},
+    {"step": "Owner sets bd.vat_profile = trader_911", "result": "ConfigurationInvalid"},
+    {"step": "Owner sets bd.bin_registered = false", "result": "ConfigurationInvalid"},
+    {"step": "the setting rows after the refused changes", "result": {"versions": 2, "policy_changed": 2}},
+    {"step": "Owner sets bd.return_20_day_class = true", "result": "ok"},
+    {"step": "Owner sets bd.vat_profile = registered_91", "result": "ok"},
+    {"step": "the setting rows after the accepted changes", "result": {"versions": 4, "policy_changed": 4}},
+    {"step": "a Preparer sets bd.return_20_day_class = false", "result": "RedLine"},
+    {"step": "a Viewer sets bd.return_20_day_class = false", "result": "RedLine"},
+    {"step": "a vault with no cartridge pins the bd pack", "result": "ConfigurationInvalid"},
+    {"step": "pin sets of that vault", "result": 0}
+  ]
+}

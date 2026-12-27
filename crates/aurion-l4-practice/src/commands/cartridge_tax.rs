@@ -83,6 +83,24 @@ pub(crate) fn configuration_of(
     Ok(values)
 }
 
+/// The creation guard of the cartridge of `pack` (S33): its compiled cartridge checks the
+/// `answers` before a vault is created with the pack or pins the cartridge for the first time.
+pub(crate) fn creation_guard(
+    pack: &aurion_cartridge_api::VerifiedPack,
+    answers: &ConfigurationValues,
+) -> Result<(), CommandError> {
+    use aurion_l3_jurisdiction::config::{ConfigError, check_creation_answers};
+    check_creation_answers(&aurion_l3_jurisdiction::registry::compiled_cartridges(), pack, answers).map_err(
+        |error| match &error {
+            ConfigError::ConfigurationInvalid(why) => CommandError::Vault {
+                code: error.code().to_owned(),
+                detail: why.clone(),
+            },
+            other => CommandError::Other(other.code().to_owned()),
+        },
+    )
+}
+
 /// The determiner of the vault `session` works in.
 ///
 /// # Errors

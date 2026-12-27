@@ -185,6 +185,7 @@ mod tests {
                 passphrase: "correct-pass-1".to_owned(),
                 policy_source: None,
                 cartridge_id: None,
+                cartridge_settings: std::collections::BTreeMap::new(),
             }),
             None,
         );

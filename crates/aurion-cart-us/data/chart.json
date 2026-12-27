@@ -1,0 +1,6 @@
+{"accounts": [
+  {"code": "2310", "name": "Sales tax payable: Texas, state", "type": "liability", "us.taxline": ""},
+  {"code": "2311", "name": "Sales tax payable: Texas, local", "type": "liability", "us.taxline": ""},
+  {"code": "2312", "name": "Use tax payable: Texas", "type": "liability", "us.taxline": ""},
+  {"code": "7990", "name": "Rounding difference", "type": "expense", "us.taxline": ""}
+]}

@@ -1,0 +1,5 @@
+{"entries": [
+  {"role": "output_tax", "account": "2310"},
+  {"role": "reverse_charge_output_tax", "account": "2312"},
+  {"role": "rounding_difference", "account": "7990"}
+]}

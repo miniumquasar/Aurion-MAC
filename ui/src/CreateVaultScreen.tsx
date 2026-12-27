@@ -47,7 +47,8 @@ export function CreateVaultScreen({ active, titleId }: ScreenProps) {
       });
     }
   }, [active]);
-  const cartridges = [...new Set(packs.map((pack) => pack.cartridge_id))].sort();
+  // A vault is created with a national cartridge; the other kinds are pinned beside it later.
+  const cartridges = [...new Set(packs.filter((pack) => pack.kind === "national").map((pack) => pack.cartridge_id))].sort();
 
   const refuse = (code: string, detail?: string) => setNotice({ kind: "refused", code, detail });
 

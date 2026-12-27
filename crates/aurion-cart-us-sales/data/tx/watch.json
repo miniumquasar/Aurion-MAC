@@ -1,0 +1,4 @@
+{"entries": [
+  {"date": "2027-01-01", "description": "The rate file of the first quarter of 2027 was not posted when this pack was built. The local changes of 1 January 2027 in this pack come from the Comptroller's page of rate changes; any other change of that quarter is not in it.", "source": "[01 §2.7 #51][research US RF-Q4, CP-Q127] Texas Comptroller, sales tax rate files and Local Sales Tax Rate Changes effective January 1, 2027, read 2026-12-27"},
+  {"date": "2027-01-01", "description": "The single local use tax rate of remote sellers for 2027 was not published when this pack was built. This pack holds no rate from this day: an elected remote sale dated from it is refused until a pack update carries the certified rate.", "source": "[01 §2.7 #37][research US, decision D12] Tax Code s.151.0595(d); Texas Register issues of 2026-10-02 to 2026-12-25"}
+]}

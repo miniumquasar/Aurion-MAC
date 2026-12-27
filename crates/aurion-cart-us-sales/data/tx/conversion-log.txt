@@ -1,0 +1,25 @@
+source: taxrates.txt, quarter 20264, 241992 bytes, sha256 4a0cccdfb16d1c5c43a18515c3bdd3bf4f57c6da9e1beb7e586463a5da874508
+lines: 3723 (1 header, 16 due-date rows, 3706 rate rows)
+due-date row of quarter 20263 reads 10/20/2025: the year is a typo, the rule gives 2026-10-20; not used
+line 2613: malformed row, the last code and rate are empty; read as n/a and 0: ['Rosenberg/Fort Co No 12', '6079630', '0.02', 'Fort Bend ', 'n/a', '0', 'n/a', 'n/a', '0', 'n/a', '', '']
+7216 fields carried spaces at their ends; removed
+code 5043553 is spelled ['Melissa Crime CP Dis', 'Melissa Crime Control']; the first in file order is kept: 'Melissa Crime Control'
+code 5060506 is spelled ['Delta Co ESD', 'Delta Co Emerg Serv Dist']; the first in file order is kept: 'Delta Co ESD'
+code 5061747 is spelled ['Northlake Mun Dev Dist', 'Northlake Mun Dis']; the first in file order is kept: 'Northlake Mun Dev Dist'
+code 5199519 is spelled ['Fate Mun Dev Dist', 'Fate Muni Dev Dist']; the first in file order is kept: 'Fate Mun Dev Dist'
+code 5201542 is spelled ['RUSK CO ESD 1-B', 'Rusk Co ESD 1B']; the first in file order is kept: 'RUSK CO ESD 1-B'
+code 5220665 is spelled ['Blue Mound Crime Con', 'Blue Mound Crime Control']; the first in file order is kept: 'Blue Mound Crime Con'
+code 5227506 is spelled ['Westbank Library Dist', 'Westbank Library Distric']; the first in file order is kept: 'Westbank Library Dist'
+left out: 1555553 'Combined Error Tax-SLR' 0.00125 (a special code, not a local authority)
+left out: 1777779 'Remote Seller-SLR' 0.0175 (a special code, not a local authority)
+left out: 2254995 'Error Tax' 0.01 (names no taxing authority)
+left out: 2255002 'Unspecified' 0.01 (names no taxing authority)
+left out: 3999986 'Error Tax' 0.0025 (names no taxing authority)
+left out: 3999995 'Unspecified' 0.0025 (names no taxing authority)
+left out: 4999968 'Error Tax' 0.005 (names no taxing authority)
+left out: 4999977 'Unspecified' 0.005 (names no taxing authority)
+left out: 5888506 'Error SPD' 0.00125 (names no taxing authority)
+left out: 5999502 'Unspecified SPD' 0.00125 (names no taxing authority)
+authorities of the file shipped: 1933 {'city': 1175, 'combined_area': 111, 'county': 125, 'special_purpose_district': 512, 'transit': 10}
+changes of 2027-01-01: 2 rates changed, 5 new, 1 abolished
+rules written: 1943

@@ -17,6 +17,8 @@ aurion-cart-ae = { workspace = true }
 aurion-cart-de = { workspace = true }
 aurion-cart-fr = { workspace = true }
 aurion-cart-eu = { workspace = true }
+aurion-cart-us = { workspace = true }
+aurion-cart-us-sales = { workspace = true }
 aurion-cartridge-api = { workspace = true }
 aurion-l0-platform = { workspace = true }
 aurion-l1-ledger = { workspace = true }

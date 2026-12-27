@@ -14,11 +14,13 @@
     {"step": "pin sets of the ae vault after the refusal", "result": 1},
     {"step": "pin sets and audit rows the refusal wrote in the ae vault", "result": [0, 0]},
     {"step": "the eu pack installed in a de vault", "result": "ok"},
-    {"step": "eu pinned alone in a de vault", "result": "PackNotVerified"},
+    {"step": "a Preparer pins eu on its own", "result": "RedLine"},
     {"step": "a Preparer pins eu beside de", "result": "RedLine"},
     {"step": "pin sets the two refusals wrote in the de vault", "result": 0},
+    {"step": "the Owner pins eu on its own in a de vault", "result": "ok"},
+    {"step": "packs of the pin set that wrote", "result": 2},
     {"step": "the Owner pins eu beside de", "result": "ok"},
-    {"step": "pin sets of the de vault", "result": 2},
+    {"step": "pin sets of the de vault", "result": 3},
     {"step": "the eu pack installed and pinned beside fr in a fr vault", "result": ["ok", "ok"]}
   ]
 }

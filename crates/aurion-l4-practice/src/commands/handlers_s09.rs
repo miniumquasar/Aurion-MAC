@@ -468,6 +468,21 @@ fn pin_set(
     for reference in &arguments.packs {
         loaded.push(load(config, &dir, reference)?);
     }
+    // One pin per loaded cartridge (06 section 4.2): a pack named takes the place of the
+    // pinned pack of its cartridge, a national pack that of the pinned national one, and the
+    // vault's other pinned cartridges stay in the new set (S27).
+    let names_national = loaded.iter().any(|pack| pack.pack.kind.as_str() == "national");
+    let pinned = aurion_l3_jurisdiction::pin::pinned_packs(session.connection())
+        .map_err(|_| CommandError::Other("Store".to_owned()))?;
+    for (cartridge_id, pack_version) in pinned {
+        if arguments.packs.iter().any(|named| named.cartridge_id == cartridge_id) {
+            continue;
+        }
+        let kept = load(config, &dir, &PackRef { cartridge_id, pack_version })?;
+        if !(names_national && kept.pack.kind.as_str() == "national") {
+            loaded.push(kept);
+        }
+    }
     let book = session.book_id();
     let (ledger, actor) = session.parts();
     let receipt = pin_pack_set(ledger, book, &loaded, actor, clock.now()).map_err(pin_failure)?;

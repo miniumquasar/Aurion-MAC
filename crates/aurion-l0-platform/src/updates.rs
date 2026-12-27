@@ -272,10 +272,12 @@ pub fn install_pack(
             "the manifest has no cartridge_id or pack_version".to_owned(),
         ));
     };
+    // A hyphen parts the words of an id (06 section 1). The version is digits alone, so
+    // the last hyphen of the stored name still parts the id from the version.
     let plain = !cartridge_id.is_empty()
         && cartridge_id
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-');
     if !plain {
         return Err(InstallError::Store(
             "the cartridge_id is not a plain name".to_owned(),
@@ -723,5 +725,20 @@ mod tests {
             })
             .collect();
         assert_eq!(names, vec!["tp-1.aurpack".to_owned()]);
+    }
+
+    #[test]
+    fn an_id_of_several_words_is_stored_and_an_id_with_a_path_in_it_is_not() {
+        let store = tempfile::tempdir().expect("a directory");
+        for (id, stored) in [("tp-part-two", Some("tp-part-two-1.aurpack")), ("tp/two", None), ("", None)] {
+            let mut manifest = manifest_for(&data(), 1);
+            manifest["cartridge_id"] = json!(id);
+            let verified = verify(&Pack::valid().with_manifest(&manifest, TEST_SECRET)).expect("a valid pack");
+            let installed = install_pack(&verified, store.path());
+            match stored {
+                Some(name) => assert_eq!(installed.expect("installed").store_path, store.path().join(name)),
+                None => assert!(matches!(installed, Err(InstallError::Store(_))), "{id}: {installed:?}"),
+            }
+        }
     }
 }

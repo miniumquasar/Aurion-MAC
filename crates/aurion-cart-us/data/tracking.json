@@ -1,0 +1,4 @@
+{"categories": [
+  {"category_id": "us.sales.dest", "kind": "tax_fact", "values": []},
+  {"category_id": "us.sales.outlet", "kind": "tax_fact", "values": []}
+]}

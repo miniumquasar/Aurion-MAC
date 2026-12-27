@@ -264,6 +264,36 @@ pub fn pinned_tracking(
         .collect()
 }
 
+/// `l3.rate_tables.pinned_packs` (S27): the packs of the vault's newest pin set, as
+/// (cartridge, pack version), in cartridge order. Empty for a vault with no pin set. Writes
+/// nothing.
+///
+/// # Errors
+/// `Store` when the vault cannot be read.
+pub fn pinned_packs(
+    ledger: &(impl aurion_l1_ledger::LedgerRead + ?Sized),
+) -> Result<Vec<(String, u64)>, RateError> {
+    let store = |error: rusqlite::Error| RateError::Store(error.to_string());
+    let mut statement = ledger
+        .read_sql()
+        .prepare(
+            "SELECT cartridge_id, pack_version FROM l3_pin_set_pack \
+             WHERE pin_set_id = (SELECT MAX(pin_set_id) FROM l3_pin_set) ORDER BY cartridge_id",
+        )
+        .map_err(store)?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)))
+        .map_err(store)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(store)?;
+    rows.into_iter()
+        .map(|(cartridge, version)| {
+            let version = u64::try_from(version).map_err(|_| RateError::Store("a pack version below zero".to_owned()))?;
+            Ok((cartridge, version))
+        })
+        .collect()
+}
+
 /// The one national pack of a set; a set with none, several, or a cartridge
 /// named twice is not a valid pin set.
 fn single_national(packs: &[LoadedPack]) -> Result<&LoadedPack, PinError> {

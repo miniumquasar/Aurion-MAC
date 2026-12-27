@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 14] = [
+pub(super) const NAMES: [&str; 15] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -21,6 +21,7 @@ pub(super) const NAMES: [&str; 14] = [
     "s24-eu-dated-rules",
     "s24-eu-pack-refusals",
     "s24-eu-vat-prefix",
+    "s27-us-dated-rules",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -40,6 +41,7 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s24-eu-dated-rules" => Some(super::compare(GOLDEN_S24, |actual| s24_eu(actual, "s24-eu-dated-rules"))),
         "s24-eu-pack-refusals" => Some(super::compare(GOLDEN_S24_REFUSALS, |actual| s24_eu(actual, "s24-eu-pack-refusals"))),
         "s24-eu-vat-prefix" => Some(super::compare(GOLDEN_S24_PREFIX, |actual| s24_eu(actual, "s24-eu-vat-prefix"))),
+        "s27-us-dated-rules" => Some(super::compare(GOLDEN_S27, s27_us)),
         _ => None,
     }
 }
@@ -285,4 +287,21 @@ pub(super) fn s24_eu(actual: &mut Map<String, Value>, name: &str) -> Result<(), 
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s24_eu(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
     Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+/// The golden file of `s27-us-dated-rules`, worked by hand from US-G10, US-G14 and US-G15,
+/// the rows of the Texas rate file and the changes of 1 January 2027 (docs/research/US.md).
+pub(super) const GOLDEN_S27: &str = include_str!("../../golden/s27-us-dated-rules.json");
+
+/// The script of the United States packs (S27).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s27_us(actual: &mut Map<String, Value>) -> Result<(), String> {
+    insert_steps(actual, "s27-us-dated-rules", crate::us_checks::dated_rules()?);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s27_us(_actual: &mut Map<String, Value>) -> Result<(), String> {
+    Err("s27-us-dated-rules needs a build with the test-fixtures feature".to_owned())
 }

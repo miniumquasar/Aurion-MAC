@@ -1,0 +1,21 @@
+{"rules": [
+  {"rule_id": "us.ir.nec", "versions": [
+    {"version": 1, "valid_from": "2025-01-01", "payload": {"threshold": "600"}, "source": "[01 §2.7 #14][research US IRS-1099-25] Instructions for Forms 1099-MISC and 1099-NEC (Rev. April 2025): at least 600 dollars paid during the year for services performed by someone who is not your employee. The first day is the first one this pack has evidence for."},
+    {"version": 2, "valid_from": "2026-01-01", "payload": {"threshold": "2000"}, "source": "[01 §2.7 #18 s.70433][01 §2.7 #19][research US IRS-1099] Instructions for Forms 1099-MISC and 1099-NEC (12/2026): paid at least 2,000 dollars. The instructions word the change as for tax years beginning after 2025; the public law that keys it to the payment date was not re-read."}
+  ]},
+  {"rule_id": "us.ir.misc.box10", "versions": [
+    {"version": 1, "valid_from": "2024-01-01", "payload": {"threshold": "600"}, "source": "[01 §2.7 #20][research US IRS-1099] Instructions for Forms 1099-MISC and 1099-NEC (12/2026): at least 600 dollars in gross proceeds paid to an attorney (box 10). The first day is the pack floor."}
+  ]},
+  {"rule_id": "us.ir.misc.royalty", "versions": [
+    {"version": 1, "valid_from": "2024-01-01", "payload": {"threshold": "10"}, "source": "[01 §2.7 #20][research US IRS-1099] Instructions for Forms 1099-MISC and 1099-NEC (12/2026): at least 10 dollars in royalties. The first day is the pack floor."}
+  ]},
+  {"rule_id": "us.ir.k", "versions": [
+    {"version": 1, "valid_from": "2024-01-01", "payload": {"amount_over": "20000", "transactions_over": "200"}, "source": "[01 §2.7 #18 s.70432][01 §2.7 #23][research US IRS-K] Form 1099-K, third party network transactions: over 20,000 dollars and over 200 transactions. The first day is the pack floor."}
+  ]},
+  {"rule_id": "us.ir.efile", "versions": [
+    {"version": 1, "valid_from": "2024-01-01", "payload": {"returns": "10"}, "source": "[01 §2.7 #21][research US IRS-1099] The e-file threshold is 10 information returns, for information returns required to be filed on or after 2024-01-01."}
+  ]},
+  {"rule_id": "us.due.1120.june30", "versions": [
+    {"version": 1, "valid_from": "2026-01-01", "payload": {"day": "15", "month_after_year_end": "4"}, "source": "[01 §2.7 #17] Form 1120 of a corporation whose tax year ends on June 30: the 15th day of the 4th month after the year ends, for tax years that begin on or after 2026-01-01. Shown only; not re-read in the research session of 2026-12-27."}
+  ]}
+]}

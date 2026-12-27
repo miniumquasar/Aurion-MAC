@@ -198,7 +198,8 @@ pub fn inv_c01(_slice: Slice) -> Result<(), String> {
     // The parameter cases for `de` and `fr`, each with its INV-C08 half.
     crate::de_checks::c01_c08_de()?;
     crate::fr_checks::c01_c08_fr()?;
-    crate::eu_checks::c01_c08_eu()
+    crate::eu_checks::c01_c08_eu()?;
+    crate::us_checks::c01_c08_us()
 }
 
 /// What a refused pack leaves behind: the code it is refused with.
@@ -290,7 +291,8 @@ pub fn inv_c02(_slice: Slice) -> Result<(), String> {
     // The parameter cases for `de` and `fr`.
     crate::de_checks::c02_de()?;
     crate::fr_checks::c02_fr()?;
-    crate::eu_checks::c02_eu()
+    crate::eu_checks::c02_eu()?;
+    crate::us_checks::c02_us()
 }
 
 /// INV-C03 pack_update_mutates_no_posting, at L3 and L4: a Preparer's upgrade is
@@ -387,7 +389,8 @@ pub fn inv_c03(_slice: Slice) -> Result<(), String> {
     // The parameter cases for `de` and `fr`.
     crate::de_checks::c03_de()?;
     crate::fr_checks::c03_fr()?;
-    crate::eu_checks::c03_eu()
+    crate::eu_checks::c03_eu()?;
+    crate::us_checks::c03_us()
 }
 
 /// The accounts of a vault, by code.
@@ -479,7 +482,8 @@ pub fn inv_c07(_slice: Slice) -> Result<(), String> {
     // The parameter cases for `ae` and `de`.
     crate::ae_checks::c07_ae()?;
     crate::de_checks::c07_de()?;
-    crate::fr_checks::c07_fr()
+    crate::fr_checks::c07_fr()?;
+    crate::us_checks::c07_us()
 }
 
 /// INV-C08 no_rule_in_force_fails_closed: `rate.reduced` resolves to nothing before its
@@ -628,7 +632,8 @@ pub fn l15_pack_cases() -> Result<(), String> {
     );
     // The long-year cases under the `de` policy, and every refusal of the strict `fr` policy.
     crate::de_checks::l15_de()?;
-    crate::fr_checks::l15_fr()
+    crate::fr_checks::l15_fr()?;
+    crate::us_checks::l15_us()
 }
 
 /// The three cases of `s09-configuration`: the outcomes, in order.

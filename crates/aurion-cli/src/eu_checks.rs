@@ -215,18 +215,22 @@ pub fn pack_refusals() -> Result<Steps, String> {
     let (mut ae, _keep_ae) = ae_lab("2030-01-02T09:00:00Z")?;
     foreign_vault(&mut steps, &mut ae, "ae")?;
 
-    // In a German vault: not alone, not by a Preparer, then beside `de` by the Owner.
+    // In a German vault: not by a Preparer; by the Owner, named on its own (the `de` pin stays
+    // in the new set, S27) and named beside `de`.
     steps.push(("the eu pack installed in a de vault".to_owned(), json!(install(&mut lab, &eu_pack(1))?)));
     let before = pin_state(&lab)?;
     let alone = PinPackSetArgs { packs: vec![PackRef { cartridge_id: ID.to_owned(), pack_version: 1 }] };
-    steps.push(("eu pinned alone in a de vault".to_owned(), json!(lab.outcome(CommandName::PinPackSet, &alone))));
     let both = beside("de", 1);
     lab.add_users()?;
     lab.switch("P")?;
+    steps.push(("a Preparer pins eu on its own".to_owned(), json!(lab.outcome(CommandName::PinPackSet, &alone))));
     steps.push(("a Preparer pins eu beside de".to_owned(), json!(lab.outcome(CommandName::PinPackSet, &both))));
     lab.switch("O")?;
     let refused = pin_state(&lab)?;
     steps.push(("pin sets the two refusals wrote in the de vault".to_owned(), json!(refused.0 - before.0)));
+    steps.push(("the Owner pins eu on its own in a de vault".to_owned(), json!(lab.outcome(CommandName::PinPackSet, &alone))));
+    let held = "SELECT COUNT(*) FROM l3_pin_set_pack WHERE pin_set_id = (SELECT MAX(pin_set_id) FROM l3_pin_set)";
+    steps.push(("packs of the pin set that wrote".to_owned(), json!(lab.count(held)?)));
     steps.push(("the Owner pins eu beside de".to_owned(), json!(lab.outcome(CommandName::PinPackSet, &both))));
     steps.push(("pin sets of the de vault".to_owned(), json!(pin_state(&lab)?.0)));
     let (mut fr, _keep_fr) = crate::fr_checks::fr_lab("2030-01-02T09:00:00Z")?;

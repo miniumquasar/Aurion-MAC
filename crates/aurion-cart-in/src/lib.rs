@@ -2,24 +2,28 @@
 //! obligation with its monthly calendar and due day, the length check of a classification
 //! code, and the data of its pack.
 //!
-//! S30 ships data and the calendar: the module decides no tax yet (S31), so every tax
-//! function keeps the trait's refusal. The crate does no input or output (INV-C09).
+//! Module version 1 (S31) decides GST on invoices, bills and credit notes and assigns each
+//! component to its GSTR-3B period. The crate does no input or output (INV-C09).
 #![forbid(unsafe_code)]
 
-mod calendar;
+pub mod golden;
+pub mod modules;
+use modules::v1 as tax;
+use modules::v1::calendar;
 
 use aurion_cartridge_api::tax::{date_from_days, days_from_date};
 use aurion_cartridge_api::{
-    CartDueDate, CartPeriod, Cartridge, CartridgeKind, ConfigIssue, ConfigKey, ConfigKind,
-    ConfigurationSchema, ConfigurationValues, ObligationId, ResolvedRule, TaxError,
-    check_against_schema,
+    CartDates, CartDocumentKind, CartDueDate, CartPeriod, CartTaxCode, Cartridge, CartridgeKind,
+    ComputedComponent, ConfigIssue, ConfigKey, ConfigKind, ConfigurationSchema,
+    ConfigurationValues, LineRules, ObligationId, PeriodAssignment, PeriodFacts, ResolvedRule,
+    RuleNeeds, TaxError, TaxFacts, TaxTreatment, check_against_schema,
 };
 
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "in";
 
-/// The one module version of S30.
-pub const MODULE_VERSION: u64 = 1;
+/// The one module version: the return calendar (S30) and tax on documents (S31).
+pub const MODULE_VERSION: u64 = tax::MODULE_VERSION;
 
 /// `covers_from` of the pack: the day Notification 09/2025-Central Tax (Rate) and its
 /// integrated, Union territory and Delhi twins came into force (research IN-U04).
@@ -50,6 +54,10 @@ pub const TRACKING: &str = include_str!("../data/tracking.json");
 
 /// Changes this pack tells the reader about (`watch_list`).
 pub const WATCH_LIST: &str = include_str!("../data/watch.json");
+
+/// The close-checklist items the cartridge declares (`checklist_rules`): a bill unpaid past
+/// the days of `in.gst.unpaid_days`, and the note on a receipt with no invoice.
+pub const CHECKLIST: &str = include_str!("../data/checklist.json");
 
 /// The GSTR-3B return obligation.
 pub const GSTR3B: &str = "in.gstr3b";
@@ -242,6 +250,50 @@ impl Cartridge for InCartridge {
         obligations()
     }
 
+    fn tax_codes(&self) -> Vec<CartTaxCode> {
+        tax::tax_codes()
+    }
+
+    fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
+        tax::rule_needs(module_version, facts)
+    }
+
+    fn refuses_straddle(&self, module_version: u64) -> bool {
+        module_version == MODULE_VERSION
+    }
+
+    fn determine_tax(
+        &self,
+        module_version: u64,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<TaxTreatment, TaxError> {
+        tax::determine_tax(module_version, facts, rules)
+    }
+
+    fn compute_tax(
+        &self,
+        module_version: u64,
+        treatment: &TaxTreatment,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<Vec<ComputedComponent>, TaxError> {
+        tax::compute_tax(module_version, treatment, facts, rules)
+    }
+
+    fn period_date(&self, module_version: u64, kind: CartDocumentKind, dates: &CartDates) -> Option<String> {
+        tax::period_date(module_version, kind, dates)
+    }
+
+    fn statutory_period_of(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        facts: &PeriodFacts,
+    ) -> Result<PeriodAssignment, TaxError> {
+        tax::statutory_period_of(module_version, obligation, facts)
+    }
+
     fn statutory_calendar(
         &self,
         module_version: u64,
@@ -375,10 +427,13 @@ mod tests {
     }
 
     #[test]
-    fn the_cartridge_declares_the_gstr3b_and_decides_no_tax_yet() {
+    fn the_cartridge_declares_the_gstr3b_and_its_tax_codes() {
         assert_eq!(obligations(), [ObligationId("in.gstr3b".to_owned())]);
         assert_eq!(IN.module_versions(), &[1]);
-        assert!(IN.tax_codes().is_empty());
+        let codes = IN.tax_codes();
+        // 9 sales bands and 3 untaxed sales; 6 purchase families of 9 bands, 2 imports, 1 untaxed.
+        assert_eq!(codes.len(), 9 + 3 + 6 * 9 + 2 + 1);
+        assert_eq!(codes.iter().filter(|code| code.sales).count(), 12);
         assert_eq!(IN.deadline_needs(1, &ObligationId(GSTR3B.to_owned())), ["in.gst.3b.due"]);
         assert!(IN.deadline_needs(1, &ObligationId("in.gstr1".to_owned())).is_empty());
     }
@@ -406,8 +461,14 @@ mod tests {
         assert_eq!(RULES.matches("\"tombstone\": true").count(), 3);
         assert_eq!(RULES.matches("\"valid_from\": \"2026-02-01\", \"tombstone\": true").count(), 3);
         assert_eq!(RULES.matches("\"rule_id\": \"in.sgst.").count(), 7);
-        assert_eq!(RULES.matches("\"rule_id\"").count(), 43);
-        assert_eq!(RULES.matches("\"valid_from\"").count(), 49);
+        for (band, central, whole) in [("5", "0.025", "0.05"), ("18", "0.09", "0.18")] {
+            for head in ["cgst", "utgst", "sgst.07"] {
+                assert_eq!(rate(&format!("in.srv.{head}.{band}")), central, "{head} {band}");
+            }
+            assert_eq!(rate(&format!("in.srv.igst.{band}")), whole);
+        }
+        assert_eq!(RULES.matches("\"rule_id\"").count(), 51);
+        assert_eq!(RULES.matches("\"valid_from\"").count(), 57);
         // Not shipped: a fixed day for the GSTR-2B and the GSTR-3B map (S32).
         assert!(!RULES.contains("in.gst.2b.day") && !RULES.contains("\"in.gstr3b\""));
     }
@@ -418,7 +479,7 @@ mod tests {
         // before 2025-09-22 resolves to nothing (INV-C08).
         let starts: Vec<&str> = RULES.split("\"valid_from\": \"").skip(1).map(|version| &version[..10]).collect();
         assert!(starts.iter().all(|date| *date >= COVERS_FROM), "{starts:?}");
-        assert_eq!(starts.iter().filter(|date| **date == COVERS_FROM).count(), 41);
+        assert_eq!(starts.iter().filter(|date| **date == COVERS_FROM).count(), 49);
     }
 
     #[test]
@@ -445,7 +506,7 @@ mod tests {
     #[test]
     fn every_role_names_an_account_of_the_chart_and_the_policy_is_the_default() {
         assert_eq!(CHART.matches("\"code\"").count(), 17);
-        assert_eq!(ROLES.matches("\"role\"").count(), 19);
+        assert_eq!(ROLES.matches("\"role\"").count(), 21);
         for role in ROLES.split("\"account\": \"").skip(1) {
             let code = role.split('"').next().unwrap_or_default();
             assert!(CHART.contains(&format!("\"code\": \"{code}\"")), "{code}");

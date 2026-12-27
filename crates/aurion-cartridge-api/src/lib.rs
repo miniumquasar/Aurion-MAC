@@ -21,6 +21,7 @@ pub use crate::tax::{
     CartPartyKind, CartPriceMode, CartRole, CartTaxCode, ComputedComponent, LineNeed, LineRules,
     LineTreatment, ResolvedRule, RoundingSpec, RuleNeeds, TaxError, TaxFacts, TaxTreatment,
     TreatmentPart,
+    line_fact_key,
 };
 
 /// The kind of a cartridge (06 section 2.2).
@@ -193,6 +194,13 @@ pub trait Cartridge {
     /// each line and the rule ids it needs, at `module_version`.
     fn rule_needs(&self, _module_version: u64, _facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
         Err(TaxError::UnsupportedTreatment)
+    }
+
+    /// Whether a line is refused, unless a human overrides its reference date, when a rule
+    /// it needs resolves another version on another of its dates (supply, invoice, the
+    /// original of a credit note): a rate change the module does not decide (S31).
+    fn refuses_straddle(&self, _module_version: u64) -> bool {
+        false
     }
 
     /// `l3.cartridge_api.determine_tax`: the treatment of each line, given the

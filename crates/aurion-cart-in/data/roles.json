@@ -17,5 +17,7 @@
   {"role": "reverse_charge_input_tax", "component": "sgst.rc", "account": "1221"},
   {"role": "reverse_charge_input_tax", "component": "utgst.rc", "account": "1231"},
   {"role": "reverse_charge_input_tax", "component": "igst.rc", "account": "1241"},
+  {"role": "output_tax", "account": "2240"},
+  {"role": "input_tax", "account": "1240"},
   {"role": "rounding_difference", "account": "7990"}
 ]}

@@ -104,6 +104,23 @@ pub struct TaxFacts {
     pub configuration: ConfigurationValues,
 }
 
+impl TaxFacts {
+    /// The value of the line tracking category `category` on line `line`, if the line
+    /// carries one (S31).
+    #[must_use]
+    pub fn line_fact(&self, line: usize, category: &str) -> Option<&str> {
+        self.configuration.0.get(&line_fact_key(line, category)).map(String::as_str)
+    }
+}
+
+/// The key under which the host hands a line's tracking value to the cartridge, among the
+/// configuration values: a line is not part of the vault's configuration, so no setting
+/// of a cartridge starts with `line.`.
+#[must_use]
+pub fn line_fact_key(line: usize, category: &str) -> String {
+    format!("line.{line}.{category}")
+}
+
 /// The rules one line needs and the date they are looked up on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LineNeed {

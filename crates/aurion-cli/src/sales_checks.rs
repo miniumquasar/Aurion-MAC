@@ -1600,8 +1600,7 @@ fn bill_sweep() -> Result<(), String> {
                     recoverable_percent: recoverable,
                     retired: false,
                 };
-                let ask = |price_mode: PriceMode,
-                           amounts: &[Money]|
+                let ask = |price_mode: PriceMode, amounts: &[Money]|
                  -> Result<Vec<BillLine>, String> {
                     let request = TaxRequest {
                         document_type: DocumentType::PurchaseBill,
@@ -1614,6 +1613,7 @@ fn bill_sweep() -> Result<(), String> {
                                 cartridge_code: None,
                                 original_reference_date: None,
                                 reference_date_override: None,
+                                tracking: Vec::new(),
                             })
                             .collect(),
                         dates: DocumentDates::on(date("2030-02-03").map_err(|e| e.to_string())?),

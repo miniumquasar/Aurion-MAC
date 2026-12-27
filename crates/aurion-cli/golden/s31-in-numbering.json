@@ -1,0 +1,14 @@
+{
+  "script": "s31-in-numbering",
+  "steps": [
+    {"step": "the financial year 2025-04-01 to 2026-03-31", "result": "ok"},
+    {"step": "the financial year 2026-04-01 to 2027-03-31", "result": "ok"},
+    {"step": "an invoice dated 2026-03-30", "result": "SJ/2025/1"},
+    {"step": "an invoice dated 2026-03-31", "result": "SJ/2025/2"},
+    {"step": "an invoice dated 2026-04-01", "result": "SJ/2026/1"},
+    {"step": "a refused invoice between", "result": "NoRuleInForce"},
+    {"step": "an invoice dated 2026-04-02", "result": "SJ/2026/2"},
+    {"step": "an invoice dated 2026-03-29", "result": "SJ/2025/3"},
+    {"step": "distinct numbers, and no more than 16 characters", "result": [5, true]}
+  ]
+}

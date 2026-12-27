@@ -95,6 +95,30 @@
   {"rule_id": "in.sgst.07.sch7", "versions": [
     {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.14"}, "source": "[01 §4.7 #64][research IN-U02] Delhi, Notification No. 09/2025-State Tax (Rate), 22 September 2025, No. F.3(21)/Fin.(Exp-I)/2025-26/DS-I/924, in force 22 September 2025 (an image-only scan, read by eye): Schedule VII"}
   ]},
+  {"rule_id": "in.srv.cgst.5", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.025"}, "source": "[research IN-N1] Notification 11/2017-Central Tax (Rate) as amended by 15/2025-Central Tax (Rate) with effect from 22 September 2025: the central rate 2.5 per cent is written into service entries. A band a person chooses for a service line (owner decision D10, provisional); in force on covers_from"}
+  ]},
+  {"rule_id": "in.srv.cgst.18", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.09"}, "source": "[research IN-N1] Notification 11/2017-Central Tax (Rate) as amended by 15/2025-Central Tax (Rate) with effect from 22 September 2025: the central rate 9 per cent is written into service entries. A band a person chooses for a service line (owner decision D10, provisional); in force on covers_from"}
+  ]},
+  {"rule_id": "in.srv.utgst.5", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.025"}, "source": "[research IN-N1] The Union territory tax twin of Notification 11/2017-Central Tax (Rate) was not read: the Union territory tax rate of band 5 is taken from the central one under owner decision D10, provisional. In force on covers_from"}
+  ]},
+  {"rule_id": "in.srv.utgst.18", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.09"}, "source": "[research IN-N1] The Union territory tax twin of Notification 11/2017-Central Tax (Rate) was not read: the Union territory tax rate of band 18 is taken from the central one under owner decision D10, provisional. In force on covers_from"}
+  ]},
+  {"rule_id": "in.srv.sgst.07.5", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.025"}, "source": "[research IN-N1] The Delhi State tax twin of Notification 11/2017-Central Tax (Rate) was not read: the Delhi State tax rate of band 5 is taken from the central one under owner decision D10, provisional. In force on covers_from"}
+  ]},
+  {"rule_id": "in.srv.sgst.07.18", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.09"}, "source": "[research IN-N1] The Delhi State tax twin of Notification 11/2017-Central Tax (Rate) was not read: the Delhi State tax rate of band 18 is taken from the central one under owner decision D10, provisional. In force on covers_from"}
+  ]},
+  {"rule_id": "in.srv.igst.5", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.05"}, "source": "[research IN-N1] The integrated tax twin of Notification 11/2017-Central Tax (Rate) was not read: the integrated tax rate of band 5 is taken from the central one under owner decision D10, provisional. In force on covers_from"}
+  ]},
+  {"rule_id": "in.srv.igst.18", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.18"}, "source": "[research IN-N1] The integrated tax twin of Notification 11/2017-Central Tax (Rate) was not read: the integrated tax rate of band 18 is taken from the central one under owner decision D10, provisional. In force on covers_from"}
+  ]},
   {"rule_id": "in.state_codes", "versions": [
     {"version": 1, "valid_from": "2025-09-22", "payload": {"codes": [{"code": "01", "name": "Jammu and Kashmir", "tax": "sgst"}, {"code": "02", "name": "Himachal Pradesh", "tax": "sgst"}, {"code": "03", "name": "Punjab", "tax": "sgst"}, {"code": "04", "name": "Chandigarh", "tax": "utgst"}, {"code": "05", "name": "Uttarakhand", "tax": "sgst"}, {"code": "06", "name": "Haryana", "tax": "sgst"}, {"code": "07", "name": "Delhi", "tax": "sgst"}, {"code": "08", "name": "Rajasthan", "tax": "sgst"}, {"code": "09", "name": "Uttar Pradesh", "tax": "sgst"}, {"code": "10", "name": "Bihar", "tax": "sgst"}, {"code": "11", "name": "Sikkim", "tax": "sgst"}, {"code": "12", "name": "Arunachal Pradesh", "tax": "sgst"}, {"code": "13", "name": "Nagaland", "tax": "sgst"}, {"code": "14", "name": "Manipur", "tax": "sgst"}, {"code": "15", "name": "Mizoram", "tax": "sgst"}, {"code": "16", "name": "Tripura", "tax": "sgst"}, {"code": "17", "name": "Meghalaya", "tax": "sgst"}, {"code": "18", "name": "Assam", "tax": "sgst"}, {"code": "19", "name": "West Bengal", "tax": "sgst"}, {"code": "20", "name": "Jharkhand", "tax": "sgst"}, {"code": "21", "name": "Odisha", "tax": "sgst"}, {"code": "22", "name": "Chhattisgarh", "tax": "sgst"}, {"code": "23", "name": "Madhya Pradesh", "tax": "sgst"}, {"code": "24", "name": "Gujarat", "tax": "sgst"}, {"code": "26", "name": "Dadra and Nagar Haveli and Daman and Diu", "tax": "utgst"}, {"code": "27", "name": "Maharashtra", "tax": "sgst"}, {"code": "29", "name": "Karnataka", "tax": "sgst"}, {"code": "30", "name": "Goa", "tax": "sgst"}, {"code": "31", "name": "Lakshadweep", "tax": "utgst"}, {"code": "32", "name": "Kerala", "tax": "sgst"}, {"code": "33", "name": "Tamil Nadu", "tax": "sgst"}, {"code": "34", "name": "Puducherry", "tax": "sgst"}, {"code": "35", "name": "Andaman and Nicobar Islands", "tax": "utgst"}, {"code": "36", "name": "Telangana", "tax": "sgst"}, {"code": "37", "name": "Andhra Pradesh", "tax": "sgst"}, {"code": "38", "name": "Ladakh", "tax": "utgst"}, {"code": "97", "name": "Other Territory", "tax": "utgst"}]}, "source": "[research IN-U01] Code numbers: GSTN, GST collections for October 2025, Table 3 (a statistics table, not the master list; owner decision D1); two characters: CGST Rules r.10(1)(a). Union territory tax: CGST Act s.2(114), UTGST Act s.1(2), s.7(1); State tax otherwise: CGST Act s.2(103). Codes 25, 28 and 99 are not shipped. In force on covers_from"}
   ]},

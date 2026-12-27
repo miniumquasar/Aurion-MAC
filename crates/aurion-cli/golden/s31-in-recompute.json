@@ -1,0 +1,14 @@
+{
+  "script": "s31-in-recompute",
+  "steps": [
+    {"step": "pack 1: an invoice dated 2026-04-02", "result": {"components": ["0 Output 100.00 9.00 in/1/in.cgst.sch2/V1", "0 Output 100.00 9.00 in/1/in.sgst.07.sch2/V1"], "booked": ["1100 11800", "2210 -900", "2220 -900", "4000 -10000"]}},
+    {"step": "the customer is renamed", "result": ["1 Acme Ltd", "2 Acme Ltd", "3 Acme India Pvt Ltd"]},
+    {"step": "pack 2 is installed", "result": "ok"},
+    {"step": "the Owner pins pack 2", "result": "ok"},
+    {"step": "the April 2026 trial balance is the same after the upgrade (INV-C03)", "result": true},
+    {"step": "after the upgrade, documents of the month that do not reproduce", "result": {"of": 18, "differing": []}},
+    {"step": "after the upgrade the invoice reproduces", "result": {"equals_stored": true, "components": ["0 Output 100.00 9.00 in/1/in.cgst.sch2/V1", "0 Output 100.00 9.00 in/1/in.sgst.07.sch2/V1"]}},
+    {"step": "pack 2: supplied before the change, invoiced after it", "result": "UnsupportedTreatment"},
+    {"step": "pack 2: an invoice dated 2026-05-06", "result": {"components": ["0 Output 100.00 10.00 in/2/in.cgst.sch2/V2", "0 Output 100.00 9.00 in/2/in.sgst.07.sch2/V1"], "booked": ["1100 11900", "2210 -1000", "2220 -900", "4000 -10000"]}}
+  ]
+}

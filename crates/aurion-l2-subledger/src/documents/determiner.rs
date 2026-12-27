@@ -5,7 +5,7 @@
 //! user-defined flat-rate codes of the vault.
 
 use aurion_l1_ledger::Date;
-use aurion_l1_ledger::chart::AccountId;
+use aurion_l1_ledger::chart::{AccountId, TrackingValueId};
 use aurion_l1_ledger::posting::{
     DocumentDates, DocumentType, ObligationPeriod, TaxComponent, TaxRole,
 };
@@ -48,6 +48,8 @@ pub struct TaxRequestLine {
     pub original_reference_date: Option<Date>,
     /// A human's override of the computed tax reference date (S10).
     pub reference_date_override: Option<Date>,
+    /// The tracking values the line carries; only a cartridge interprets them (S31).
+    pub tracking: Vec<TrackingValueId>,
 }
 
 /// What the determiner is asked.

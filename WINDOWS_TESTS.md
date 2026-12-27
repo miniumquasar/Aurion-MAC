@@ -3,7 +3,7 @@
 Status on 2026-12-27. The Mac is built and tested first; Windows shares the same code.
 
 - **Builds:** the Windows app compiles on a GitHub Windows runner (workflow `windows-build`, last green run 2026-12-25).
-- **Tests:** none has run on Windows yet. On the Mac the same gate passes with 1,748 tests.
+- **Tests:** none has run on Windows yet. On the Mac the same gate passes with 1,752 tests.
 - **Hand checks:** nothing has been tried by a person on a Windows PC.
 
 ## 1. Getting a Windows app without building it
@@ -43,8 +43,8 @@ What step 5 runs, with the Mac counts:
 | `aurion-l4-practice` | 216 | commands, sessions, roles, vault lifecycle |
 | `aurion-l5-review` | 386 | close checklist, proposals, the analysis modules |
 | `aurion-l6-readmodels` | 80 | reports |
-| `aurion-money`, `aurion-cartridge-api`, `aurion-cart-uk`, `aurion-cart-ae`, `aurion-cart-de`, `aurion-cart-fr`, `aurion-cart-eu`, `aurion-cart-us`, `aurion-cart-us-sales`, `aurion-cart-in`, `aurion-cart-bd`, `aurion-sys-volume` | 184 | exact decimals, the UK, UAE, German and French tax modules, the EU overlay's pack checks, the US settings and the Texas rate rules, the India rates and settings, the Bangladesh rates, return calendar and creation guard, the German, French and India return calendars, the drive-type call |
-| `aurion-cli` | 157 | every scripted scenario against its golden file; the self-check binary |
+| `aurion-money`, `aurion-cartridge-api`, `aurion-cart-uk`, `aurion-cart-ae`, `aurion-cart-de`, `aurion-cart-fr`, `aurion-cart-eu`, `aurion-cart-us`, `aurion-cart-us-sales`, `aurion-cart-in`, `aurion-cart-bd`, `aurion-sys-volume` | 185 | exact decimals, the UK, UAE, German and French tax modules, the EU overlay's pack checks, the US settings and the Texas rate rules, the India rates and settings, the Bangladesh rates, return calendar and creation guard, the German, French and India return calendars, the drive-type call |
+| `aurion-cli` | 160 | every scripted scenario against its golden file; the self-check binary |
 | `aurion-app` | 173 | the wire types the screens use |
 | `xtask` | 124 | the static checks themselves |
 

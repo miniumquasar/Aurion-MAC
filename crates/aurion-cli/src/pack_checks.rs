@@ -952,7 +952,9 @@ pub fn inv_c04(_slice: Slice) -> Result<(), String> {
     // From S19: the documents of a German fixture month reproduce.
     crate::de_doc_checks::c04_de()?;
     // From S22: the documents of a French fixture month reproduce.
-    crate::fr_doc_checks::c04_fr()
+    crate::fr_doc_checks::c04_fr()?;
+    // From S31: and those of an Indian one.
+    crate::in_doc_checks::c04_in()
 }
 
 /// INV-C12 reference_date_override_is_human_only_and_audited.
@@ -966,7 +968,9 @@ pub fn inv_c12(_slice: Slice) -> Result<(), String> {
     // From S19: the same override rule on a German invoice.
     crate::de_doc_checks::c12_de()?;
     // From S22: and on a French one.
-    crate::fr_doc_checks::c12_fr()
+    crate::fr_doc_checks::c12_fr()?;
+    // From S31: and on an Indian one.
+    crate::in_doc_checks::c12_in()
 }
 
 /// Two tests that run the same rows must not run at once: both open the vault of the same name.
@@ -1084,5 +1088,14 @@ fn inv_c10(_slice: Slice) -> Result<(), String> {
     let failed: Vec<_> = aurion_cart_fr::golden::run_all().into_iter().filter(|r| !r.passed).collect();
     ensure!(failed.is_empty(), "French golden cases fail: {failed:?}");
     ensure!(!cited("CONSTRUCTED from memory"), "an uncited French source was accepted");
+    // The parameter case for `in` (from S31).
+    let cited = aurion_cart_in::golden::source_is_cited;
+    for case in aurion_cart_in::golden::cases() {
+        ensure!(seen.insert(case.id), "{} is listed twice", case.id);
+        ensure!(cited(case.source), "{} cites no research source: {:?}", case.id, case.source);
+    }
+    let failed: Vec<_> = aurion_cart_in::golden::run_all().into_iter().filter(|r| !r.passed).collect();
+    ensure!(failed.is_empty(), "Indian golden cases fail: {failed:?}");
+    ensure!(!cited("CONSTRUCTED from memory"), "an uncited Indian source was accepted");
     Ok(())
 }

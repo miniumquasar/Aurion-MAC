@@ -19,14 +19,14 @@ use aurion_cartridge_api::{
     CartDates, CartDocumentKind, CartIdentifierState, CartLine, CartPartyFacts, CartPartyKind,
     CartPeriod, CartPeriodState, CartPriceMode, CartRole, Cartridge, ComputedComponent,
     ConfigurationValues, LineRules, PeriodEvent, PeriodFacts, ResolvedRule,
-    TaxError as CartTaxError, TaxFacts,
+    TaxError as CartTaxError, TaxFacts, line_fact_key,
 };
 use aurion_l1_ledger::audit::HumanActor;
 use aurion_l1_ledger::period::{
     StatutoryPeriodFilter, StatutoryPeriodSpec, StatutoryPeriodState, StatutoryPeriodView,
     define_statutory_period, list_statutory_periods,
 };
-use aurion_l1_ledger::chart::{self, AccountId, ChartFilter};
+use aurion_l1_ledger::chart::{self, AccountId, ChartFilter, TrackingValueId};
 use aurion_l1_ledger::posting::{
     DocumentFilter, DocumentId, DocumentType, ObligationPeriod, TaxComponent, TaxRole,
     list_documents,
@@ -291,6 +291,9 @@ pub struct PinnedTaxDeterminer {
     /// and whether every component is a reverse-charge one. The recipient's tax follows
     /// its own date, so `statutory_period_for` asks the module with that role.
     line_sides: std::cell::RefCell<Vec<(Date, bool)>>,
+    /// The category and name of each tracking value of the book: the line facts a
+    /// cartridge is handed (S31).
+    tracking: std::collections::HashMap<TrackingValueId, (String, String)>,
 }
 
 impl PinnedTaxDeterminer {
@@ -341,6 +344,7 @@ impl PinnedTaxDeterminer {
             configuration,
             periods,
             line_sides: std::cell::RefCell::new(Vec::new()),
+            tracking: tracking_names(ledger)?,
         }))
     }
 
@@ -549,6 +553,12 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                 original_reference_date: line.original_reference_date.map(|date| date.to_string()),
             });
         }
+        let mut configuration = self.configuration.clone();
+        for (index, line) in request.lines.iter().enumerate() {
+            for (category, value) in line.tracking.iter().filter_map(|id| self.tracking.get(id)) {
+                configuration.0.insert(line_fact_key(index, category), value.clone());
+            }
+        }
         let facts = TaxFacts {
             kind,
             dates: dates_of(&request.dates),
@@ -558,7 +568,7 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                 PriceMode::Exclusive => CartPriceMode::Exclusive,
                 PriceMode::Inclusive => CartPriceMode::Inclusive,
             },
-            configuration: self.configuration.clone(),
+            configuration,
         };
         let needs = pinned
             .cartridge
@@ -580,6 +590,18 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                         .resolve(rule_id, &applied.to_string())
                         .ok_or(DeterminerError::NoRuleInForce)?,
                 );
+            }
+            let cartridge = &pinned.cartridge;
+            if line.reference_date_override.is_none() && cartridge.refuses_straddle(pinned.module_version) {
+                let others = [request.dates.document_date, request.dates.supply_date, line.original_reference_date];
+                let straddles = others.into_iter().flatten().any(|other| {
+                    need.rule_ids.iter().zip(&resolved).any(|(rule_id, applied_rule)| {
+                        pinned.resolve(rule_id, &other.to_string()).is_none_or(|there| there.version_id != applied_rule.version_id)
+                    })
+                });
+                if straddles {
+                    return Err(DeterminerError::UnsupportedTreatment);
+                }
             }
             computed_dates.push(computed);
             applied_dates.push(applied);
@@ -788,6 +810,21 @@ impl TaxDeterminer for PinnedTaxDeterminer {
         }
         Ok(assigned)
     }
+}
+
+/// The category and name of every tracking value of the book, by id.
+fn tracking_names(
+    ledger: &(impl LedgerRead + ?Sized),
+) -> Result<std::collections::HashMap<TrackingValueId, (String, String)>, LedgerError> {
+    Ok(chart::list_tracking(ledger)?
+        .into_iter()
+        .flat_map(|category| {
+            category
+                .values
+                .into_iter()
+                .map(move |value| (value.value_id, (category.name.clone(), value.name)))
+        })
+        .collect())
 }
 
 /// What `reproduce` recomputed for one document.

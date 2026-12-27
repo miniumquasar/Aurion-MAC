@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 20] = [
+pub(super) const NAMES: [&str; 23] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -24,6 +24,9 @@ pub(super) const NAMES: [&str; 20] = [
     "s27-us-dated-rules",
     "s30-in-dated-rules",
     "s30-in-hsn-rule",
+    "s31-in-treatments",
+    "s31-in-numbering",
+    "s31-in-recompute",
     "s33-bd-dated-rules",
     "s33-bd-calendar",
     "s33-bd-creation-guard",
@@ -49,6 +52,9 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s27-us-dated-rules" => Some(super::compare(GOLDEN_S27, s27_us)),
         "s30-in-dated-rules" => Some(super::compare(GOLDEN_S30, |actual| s30_in(actual, "s30-in-dated-rules"))),
         "s30-in-hsn-rule" => Some(super::compare(GOLDEN_S30_HSN, |actual| s30_in(actual, "s30-in-hsn-rule"))),
+        "s31-in-treatments" => Some(super::compare(GOLDEN_S31, |actual| s31_in(actual, "s31-in-treatments"))),
+        "s31-in-numbering" => Some(super::compare(GOLDEN_S31_NUMBERING, |actual| s31_in(actual, "s31-in-numbering"))),
+        "s31-in-recompute" => Some(super::compare(GOLDEN_S31_RECOMPUTE, |actual| s31_in(actual, "s31-in-recompute"))),
         "s33-bd-dated-rules" => Some(super::compare(GOLDEN_S33, |actual| s33_bd(actual, "s33-bd-dated-rules"))),
         "s33-bd-calendar" => Some(super::compare(GOLDEN_S33_CALENDAR, |actual| s33_bd(actual, "s33-bd-calendar"))),
         "s33-bd-creation-guard" => Some(super::compare(GOLDEN_S33_GUARD, |actual| s33_bd(actual, "s33-bd-creation-guard"))),
@@ -335,6 +341,30 @@ pub(super) fn s30_in(actual: &mut Map<String, Value>, name: &str) -> Result<(), 
 /// Without the test fixtures there is no test pack to sign.
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s30_in(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+/// The golden files of the S31 India scripts, worked by hand from IN-G05 to IN-G16, IN-G23,
+/// IN-G24 and IN-G26 as docs/research/IN.md corrects them, at the rates the pack holds.
+pub(super) const GOLDEN_S31: &str = include_str!("../../golden/s31-in-treatments.json");
+pub(super) const GOLDEN_S31_NUMBERING: &str = include_str!("../../golden/s31-in-numbering.json");
+pub(super) const GOLDEN_S31_RECOMPUTE: &str = include_str!("../../golden/s31-in-recompute.json");
+
+/// The scripts of GST on documents (S31).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s31_in(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s31-in-treatments" => crate::in_doc_checks::treatments()?,
+        "s31-in-numbering" => crate::in_doc_checks::numbering()?,
+        _ => crate::in_doc_checks::recompute()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s31_in(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
     Err(format!("{name} needs a build with the test-fixtures feature"))
 }
 

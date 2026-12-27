@@ -5,7 +5,7 @@
 //! program's output.
 
 use aurion_cart_in::{
-    CHART, COVERS_FROM, GSTR3B, HSN_DIGITS, ID, NUMBERING, POLICY, ROLES, RULES, TRACKING, WATCH_LIST,
+    CHART, CHECKLIST, COVERS_FROM, GSTR3B, HSN_DIGITS, ID, NUMBERING, POLICY, ROLES, RULES, TRACKING, WATCH_LIST,
 };
 use aurion_cartridge_api::ConfigurationValues;
 use aurion_l0_platform::updates::testing::PackBuilder;
@@ -39,6 +39,11 @@ type Steps = Vec<(String, Value)>;
 /// map, as `pack_tool::variant_of` expects; the tracking file is not `data/tracking.json`,
 /// the name tampered variant m adds.
 pub(crate) fn in_pack(version: u64) -> PackBuilder {
+    in_pack_with(version, RULES)
+}
+
+/// [`in_pack`] with `rules` as its rules (S31: the pack-set upgrade).
+pub(crate) fn in_pack_with(version: u64, rules: &str) -> PackBuilder {
     PackBuilder::new(ID, "national", version)
         .field("covers_from", json!(COVERS_FROM))
         .field("obligations", json!([GSTR3B]))
@@ -46,10 +51,11 @@ pub(crate) fn in_pack(version: u64) -> PackBuilder {
         .file("data/chart.json", "chart_template", CHART.as_bytes())
         .file("data/roles.json", "account_roles", ROLES.as_bytes())
         .file("data/policy.json", "ledger_policy", POLICY.as_bytes())
-        .file("data/rules.json", "rules", RULES.as_bytes())
+        .file("data/rules.json", "rules", rules.as_bytes())
         .file("data/watch.json", "watch_list", WATCH_LIST.as_bytes())
         .file("data/numbering.json", "numbering", NUMBERING.as_bytes())
         .file("data/line_tracking.json", "tracking_categories", TRACKING.as_bytes())
+        .file("data/checklist.json", "checklist_rules", CHECKLIST.as_bytes())
 }
 
 /// An Indian vault: created with `in` pack 1 pinned, the clock at `now`. `keep` holds the

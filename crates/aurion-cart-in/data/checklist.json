@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "item_id": "in.unpaid_bill",
+      "kind": "UnpaidBillWindow",
+      "label_key": "A bill unpaid 180 days after the supplier's invoice: its input tax is paid back with interest until the bill is paid (CGST Act s.16(2), rule 37). Not for reverse-charge bills. The age here runs from the due date where one is entered.",
+      "parameters": {"days": 180}
+    },
+    {
+      "item_id": "in.advance_receipt",
+      "kind": "UnallocatedPayment",
+      "label_key": "A payment received before the invoice can fix the time of supply of a service (CGST Act s.13(2)): override the line's reference date with the payment date and a reason. For goods it does not (Notification 66/2017-Central Tax)."
+    }
+  ]
+}

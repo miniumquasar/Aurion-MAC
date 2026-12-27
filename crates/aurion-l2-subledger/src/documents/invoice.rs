@@ -967,6 +967,7 @@ pub(crate) fn build_intent_with(
             cartridge_code: cartridge_code_of(ledger, code_id)?,
             original_reference_date,
             reference_date_override,
+            tracking: line.tracking.clone(),
         });
     }
     let party = match contact {

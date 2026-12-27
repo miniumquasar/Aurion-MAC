@@ -911,7 +911,8 @@ fn from_s10(slice: crate::harness::Slice) -> bool {
 }
 
 /// From S10, the rows that name credit notes also run the credit-note gates; from S19 they
-/// run with German documents too, from S22 with French ones (INV-S02, S03, S10 and L16).
+/// run with German documents too, from S22 with French ones, from S31 with Indian ones
+/// (INV-S02, S03, S10 and L16).
 pub fn credit_note_gate_from_s10(slice: crate::harness::Slice) -> Result<(), String> {
     if from_s10(slice) {
         credit_note_gates()?;
@@ -921,6 +922,9 @@ pub fn credit_note_gate_from_s10(slice: crate::harness::Slice) -> Result<(), Str
     }
     if crate::harness::Slice::parse("S22").is_some_and(|first| slice >= first) {
         crate::fr_doc_checks::gates_fr()?;
+    }
+    if crate::harness::Slice::parse("S31").is_some_and(|first| slice >= first) {
+        crate::in_doc_checks::gates_in()?;
     }
     Ok(())
 }
@@ -939,6 +943,9 @@ pub fn uk_sweep_from_s10(slice: crate::harness::Slice) -> Result<(), String> {
     }
     if crate::harness::Slice::parse("S22").is_some_and(|first| slice >= first) {
         crate::fr_doc_checks::inv_s01_fr(150)?;
+    }
+    if crate::harness::Slice::parse("S31").is_some_and(|first| slice >= first) {
+        crate::in_doc_checks::inv_s01_in(30)?;
     }
     Ok(())
 }

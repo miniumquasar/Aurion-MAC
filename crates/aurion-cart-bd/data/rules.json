@@ -36,6 +36,9 @@
     {"version": 1, "valid_from": "2019-07-01", "payload": {"vat_effect_above": "5000.00", "name_and_address": "required", "bin": "required"}, "source": "[research] VAT and SD Act, 2012, s.52(1)(cha) and its amendment footnote: where the VAT effect of a credit or debit note is above Tk 5,000 it shows the recipient's name, address and BIN"},
     {"version": 2, "valid_from": "2022-07-01", "payload": {"vat_effect_above": "5000.00", "name_and_address": "required", "bin": "where_applicable"}, "source": "[01 §5.7 #19 s.52(1)(cha)][research] the same clause as amended by the Finance Act, 2022, s.68, from 1 July 2022: the BIN where applicable"}
   ]},
+  {"rule_id": "bd.vat.invoice.recipient", "versions": [
+    {"version": 1, "valid_from": "2024-05-27", "payload": {"value_above": "25000.00", "measured_on": "value_without_vat", "bin": "where_applicable"}, "source": "[01 §5.7 #22 r.40(1)(c)(iv)][research BD-U03] Value Added Tax and Supplementary Duty Rules, 2016, r.40(1)(c)(iv), substituted by S.R.O. No. 135-Law/2024/241-VAT of 27 May 2024 with effect from that day: name, address and BIN of the purchaser (where applicable) where the value of the supply exceeds Tk 25,000. The earlier wording was not read"}
+  ]},
   {"rule_id": "bd.vat.cn.window", "versions": [
     {"version": 1, "valid_from": "2019-07-01", "payload": {"tax_periods_after": 2}, "source": "[01 §5.7 #22 r.27(4)(b)][research] Value Added Tax and Supplementary Duty Rules, 2016, r.27(4)(b), Authorized English Text of 5 November 2025, with no amendment footnote on the clause: the tax period of the note or one of the next two"}
   ]},

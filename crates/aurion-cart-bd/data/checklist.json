@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"item_id": "bd.unallocated_receipt", "kind": "UnallocatedPayment", "label_key": "A payment received before the invoice can be the tax point (VAT and SD Act s.33(1)): override the line's reference date with the receipt date and a reason."},
+    {"item_id": "bd.tax_journals", "kind": "ManualJournalOnTaxAccount", "label_key": "Credit is kept only for inputs of zero-rated and standard-rated supplies: show credit taken for reduced-rate, specific-tax or exempt supplies as an increasing adjustment (s.47). From 2026-07-01, input tax above the output tax of a supply sold below its input value is not creditable (s.46(1)(na))."}
+  ]
+}

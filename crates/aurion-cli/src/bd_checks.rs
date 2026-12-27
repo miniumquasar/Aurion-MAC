@@ -6,7 +6,9 @@
 
 use std::path::Path;
 
-use aurion_cart_bd::{CHART, COVERS_FROM, CT_RETURN_DUE, ID, POLICY, ROLES, RULES, VAT};
+use aurion_cart_bd::{
+    CHART, CHECKLIST, COVERS_FROM, CT_RETURN_DUE, ID, NUMBERING, POLICY, ROLES, RULES, TRACKING, VAT,
+};
 use aurion_l0_platform::updates::testing::PackBuilder;
 use aurion_l1_ledger::period::LongYearKind;
 use aurion_l4_practice::commands::args::ListAccountsArgs;
@@ -35,8 +37,14 @@ type Steps = Vec<(String, Value)>;
 const SERVED: [(&str, &str); 2] = [("bd.bin_registered", "true"), ("bd.withholding_entity", "false")];
 
 /// The `bd` pack `version`, signed with the public test key. Its second file is the role
-/// map, as `pack_tool::variant_of` expects.
+/// map, as `pack_tool::variant_of` expects; the tracking file is not `data/tracking.json`,
+/// which the tamper variants add themselves.
 pub(crate) fn bd_pack(version: u64) -> PackBuilder {
+    bd_pack_with(version, RULES)
+}
+
+/// [`bd_pack`] with `rules` as its rules file.
+pub(crate) fn bd_pack_with(version: u64, rules: &str) -> PackBuilder {
     PackBuilder::new(ID, "national", version)
         .field("covers_from", json!(COVERS_FROM))
         .field("obligations", json!([VAT]))
@@ -44,7 +52,17 @@ pub(crate) fn bd_pack(version: u64) -> PackBuilder {
         .file("data/chart.json", "chart_template", CHART.as_bytes())
         .file("data/roles.json", "account_roles", ROLES.as_bytes())
         .file("data/policy.json", "ledger_policy", POLICY.as_bytes())
-        .file("data/rules.json", "rules", RULES.as_bytes())
+        .file("data/rules.json", "rules", rules.as_bytes())
+        .file("data/numbering.json", "numbering", NUMBERING.as_bytes())
+        .file("data/line_tracking.json", "tracking_categories", TRACKING.as_bytes())
+        .file("data/checklist.json", "checklist_rules", CHECKLIST.as_bytes())
+}
+
+/// A ledger created with `bd` pack 1, written in `folder`, on the served answers, at `now`.
+pub(crate) fn served_vault(folder: &Path, now: &str) -> Result<FreshLedger, String> {
+    let pack = bd_pack(1).write(folder, "bd.aurpack").0;
+    let start = now.parse().map_err(|error| format!("a start time: {error:?}"))?;
+    FreshLedger::new_with_cartridge_settings(start, &[pack.as_path()], ID, false, &SERVED)
 }
 
 fn start() -> Result<aurion_l1_ledger::UtcTimestamp, String> {

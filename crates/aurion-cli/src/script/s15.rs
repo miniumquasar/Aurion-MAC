@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 27] = [
+pub(super) const NAMES: [&str; 29] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -34,6 +34,8 @@ pub(super) const NAMES: [&str; 27] = [
     "s33-bd-dated-rules",
     "s33-bd-calendar",
     "s33-bd-creation-guard",
+    "s34-bd-treatments",
+    "s34-bd-recompute",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -59,6 +61,8 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s31-in-treatments" => Some(super::compare(GOLDEN_S31, |actual| s31_in(actual, "s31-in-treatments"))),
         "s31-in-numbering" => Some(super::compare(GOLDEN_S31_NUMBERING, |actual| s31_in(actual, "s31-in-numbering"))),
         "s31-in-recompute" => Some(super::compare(GOLDEN_S31_RECOMPUTE, |actual| s31_in(actual, "s31-in-recompute"))),
+        "s34-bd-treatments" => Some(super::compare(GOLDEN_S34, |actual| s34_bd(actual, "s34-bd-treatments"))),
+        "s34-bd-recompute" => Some(super::compare(GOLDEN_S34_RECOMPUTE, |actual| s34_bd(actual, "s34-bd-recompute"))),
         "s32-in-gstr3b" => Some(super::compare(GOLDEN_S32, |actual| s32_in(actual, "s32-in-gstr3b"))),
         "s32-in-finalised" => Some(super::compare(GOLDEN_S32_FINALISED, |actual| s32_in(actual, "s32-in-finalised"))),
         "s32-other-vaults-unmoved" => Some(super::compare(GOLDEN_S32_UNMOVED, |actual| s32_in(actual, "s32-other-vaults-unmoved"))),
@@ -376,6 +380,28 @@ pub(super) fn s31_in(_actual: &mut Map<String, Value>, name: &str) -> Result<(),
     Err(format!("{name} needs a build with the test-fixtures feature"))
 }
 
+/// The golden files of the S34 Bangladesh scripts, worked by hand from BD-G06 to BD-G14 as
+/// docs/research/BD.md corrects them, at the rates the pack holds.
+pub(super) const GOLDEN_S34: &str = include_str!("../../golden/s34-bd-treatments.json");
+pub(super) const GOLDEN_S34_RECOMPUTE: &str = include_str!("../../golden/s34-bd-recompute.json");
+
+/// The scripts of VAT on documents in Bangladesh (S34).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s34_bd(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s34-bd-treatments" => crate::bd_doc_checks::treatments()?,
+        _ => crate::bd_doc_checks::recompute()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s34_bd(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
 /// The golden files of the S32 India scripts, worked by hand from IN-G17, IN-G19, IN-G22 and
 /// IN-G25 as docs/research/IN.md corrects them.
 pub(super) const GOLDEN_S32: &str = include_str!("../../golden/s32-in-gstr3b.json");
@@ -448,4 +474,13 @@ pub(super) fn s33_bd(actual: &mut Map<String, Value>, name: &str) -> Result<(), 
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s33_bd(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
     Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+#[cfg(all(test, feature = "test-fixtures"))]
+mod tests {
+    #[test]
+    fn the_s34_scripts_match_their_golden_files() {
+        assert_eq!(super::run("s34-bd-treatments"), Some(Vec::new()));
+        assert_eq!(super::run("s34-bd-recompute"), Some(Vec::new()));
+    }
 }

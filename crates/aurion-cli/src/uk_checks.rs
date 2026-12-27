@@ -926,6 +926,9 @@ pub fn credit_note_gate_from_s10(slice: crate::harness::Slice) -> Result<(), Str
     if crate::harness::Slice::parse("S31").is_some_and(|first| slice >= first) {
         crate::in_doc_checks::gates_in()?;
     }
+    if crate::harness::Slice::parse("S34").is_some_and(|first| slice >= first) {
+        crate::bd_doc_checks::gates_bd()?;
+    }
     Ok(())
 }
 
@@ -946,6 +949,9 @@ pub fn uk_sweep_from_s10(slice: crate::harness::Slice) -> Result<(), String> {
     }
     if crate::harness::Slice::parse("S31").is_some_and(|first| slice >= first) {
         crate::in_doc_checks::inv_s01_in(30)?;
+    }
+    if crate::harness::Slice::parse("S34").is_some_and(|first| slice >= first) {
+        crate::bd_doc_checks::inv_s01_bd(30)?;
     }
     Ok(())
 }

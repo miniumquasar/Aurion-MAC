@@ -1,0 +1,14 @@
+{
+  "script": "s34-bd-recompute",
+  "steps": [
+    {"step": "pack 1: an invoice dated 2026-10-20", "result": {"components": ["0 Output 100.00 15.00 bd/1/bd.vat.rate.standard/V1"], "booked": ["1100 11500", "2210 -1500", "4000 -10000"]}},
+    {"step": "the customer is renamed", "result": ["1 Acme Ltd", "2 Acme Ltd", "3 Acme Bangladesh Ltd"]},
+    {"step": "pack 2 is installed", "result": "ok"},
+    {"step": "the Owner pins pack 2", "result": "ok"},
+    {"step": "the October 2026 trial balance is the same after the upgrade (INV-C03)", "result": true},
+    {"step": "after the upgrade, documents that do not reproduce", "result": {"of": 24, "differing": []}},
+    {"step": "after the upgrade the invoice reproduces", "result": {"equals_stored": true, "components": ["0 Output 100.00 15.00 bd/1/bd.vat.rate.standard/V1"]}},
+    {"step": "pack 2: supplied 2026-10-28, invoiced 2026-11-05, takes the old rate", "result": {"components": ["0 Output 100.00 15.00 bd/2/bd.vat.rate.standard/V1"], "booked": ["1100 11500", "2210 -1500", "4000 -10000"]}},
+    {"step": "pack 2: an invoice dated 2026-11-05", "result": {"components": ["0 Output 100.00 10.00 bd/2/bd.vat.rate.standard/V2"], "booked": ["1100 11000", "2210 -1000", "4000 -10000"]}}
+  ]
+}

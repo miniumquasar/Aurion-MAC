@@ -1,0 +1,6 @@
+{"categories": [
+  {"category_id": "bd.invoice_complete", "kind": "tax_fact", "values": ["yes", "no"]},
+  {"category_id": "bd.purchase_book", "kind": "tax_fact", "values": ["yes", "no"]},
+  {"category_id": "bd.bank_paid", "kind": "tax_fact", "values": ["yes", "same_owner", "no"]},
+  {"category_id": "bd.no_bin", "kind": "tax_fact", "values": ["yes", "no"]}
+]}

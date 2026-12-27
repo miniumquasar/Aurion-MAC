@@ -2,24 +2,29 @@
 //! answers a vault is created on, the VAT return obligation with its calendar and due day,
 //! the company return date, and the data of its pack.
 //!
-//! S33 ships data and the calendar: the module decides no tax yet (S34), so every tax
-//! function keeps the trait's refusal. The crate does no input or output (INV-C09).
+//! Module version 1 decides VAT on invoices, bills and credit notes and assigns each
+//! component to its return period (S34). The crate does no input or output (INV-C09).
 #![forbid(unsafe_code)]
 
-mod calendar;
+pub mod golden;
+pub mod modules;
+
+use modules::v1 as tax;
+use modules::v1::calendar;
 
 use aurion_cartridge_api::tax::{date_from_days, days_from_date};
 use aurion_cartridge_api::{
-    CartDueDate, CartPeriod, Cartridge, CartridgeKind, ConfigIssue, ConfigKey, ConfigKind,
-    ConfigurationSchema, ConfigurationValues, ObligationId, ResolvedRule, TaxError,
-    check_against_schema,
+    CartDates, CartDocumentKind, CartDueDate, CartPeriod, CartTaxCode, Cartridge, CartridgeKind,
+    ComputedComponent, ConfigIssue, ConfigKey, ConfigKind, ConfigurationSchema, ConfigurationValues,
+    LineRules, ObligationId, PeriodAssignment, PeriodFacts, ResolvedRule, RuleNeeds, TaxError,
+    TaxFacts, TaxTreatment, check_against_schema,
 };
 
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "bd";
 
-/// The one module version of S33.
-pub const MODULE_VERSION: u64 = 1;
+/// The one module version: the return calendar (S33) and tax on documents (S34).
+pub const MODULE_VERSION: u64 = tax::MODULE_VERSION;
 
 /// `covers_from` of the pack: the day the Value Added Tax and Supplementary Duty Act, 2012
 /// came into force (S.R.O. No. 168-Law/2019/25-Mushak).
@@ -38,6 +43,16 @@ pub const ROLES: &str = include_str!("../data/roles.json");
 /// The default ledger policy with a financial year of fifteen months at most
 /// (`ledger_policy`; 06, Bangladesh, Ledger policy: [01 §5.7 #9 s.183(4)]).
 pub const POLICY: &str = include_str!("../data/policy.json");
+
+/// The numbering scheme (`numbering`): numbers restart each financial year (VAT Rules
+/// r.40(1)(c)(x)); the series per place of supply of clause (xi) is not built.
+pub const NUMBERING: &str = include_str!("../data/numbering.json");
+
+/// The line tracking categories (`tracking_categories`): what a person attests on a line.
+pub const TRACKING: &str = include_str!("../data/tracking.json");
+
+/// The close-checklist notes (`checklist_rules`).
+pub const CHECKLIST: &str = include_str!("../data/checklist.json");
 
 /// The VAT return obligation (Mushak-9.1).
 pub const VAT: &str = "bd.vat";
@@ -197,6 +212,46 @@ impl Cartridge for BdCartridge {
         obligations()
     }
 
+    fn tax_codes(&self) -> Vec<CartTaxCode> {
+        tax::tax_codes()
+    }
+
+    fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
+        tax::rule_needs(module_version, facts)
+    }
+
+    fn determine_tax(
+        &self,
+        module_version: u64,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<TaxTreatment, TaxError> {
+        tax::determine_tax(module_version, facts, rules)
+    }
+
+    fn compute_tax(
+        &self,
+        module_version: u64,
+        treatment: &TaxTreatment,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<Vec<ComputedComponent>, TaxError> {
+        tax::compute_tax(module_version, treatment, facts, rules)
+    }
+
+    fn period_date(&self, module_version: u64, kind: CartDocumentKind, dates: &CartDates) -> Option<String> {
+        tax::period_date(module_version, kind, dates)
+    }
+
+    fn statutory_period_of(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        facts: &PeriodFacts,
+    ) -> Result<PeriodAssignment, TaxError> {
+        tax::statutory_period_of(module_version, obligation, facts)
+    }
+
     fn statutory_calendar(
         &self,
         module_version: u64,
@@ -323,20 +378,22 @@ mod tests {
     }
 
     #[test]
-    fn the_cartridge_declares_the_vat_return_and_decides_no_tax_yet() {
+    fn the_cartridge_declares_the_vat_return_and_its_tax_codes() {
         assert_eq!((BD.id(), BD.kind(), BD.module_versions()), (ID, CartridgeKind::National, &[1][..]));
         assert_eq!(BD.obligations(), vec![ObligationId(VAT.to_owned())]);
         let vat = ObligationId(VAT.to_owned());
         assert_eq!(BD.deadline_needs(MODULE_VERSION, &vat), [VAT_RETURN_DUE]);
         assert!(BD.deadline_needs(2, &vat).is_empty());
-        assert!(BD.tax_codes().is_empty());
+        // 6 sales codes and 8 purchase codes.
+        let codes = BD.tax_codes();
+        assert_eq!((codes.len(), codes.iter().filter(|code| code.sales).count()), (14, 6));
     }
 
     #[test]
     fn the_rules_are_those_of_the_research_and_none_starts_before_covers_from() {
-        assert_eq!(RULES.matches("\"rule_id\"").count(), 15);
+        assert_eq!(RULES.matches("\"rule_id\"").count(), 16);
         let starts: Vec<&str> = RULES.split("\"valid_from\": \"").skip(1).map(|version| &version[..10]).collect();
-        assert_eq!(starts.len(), 20);
+        assert_eq!(starts.len(), 21);
         assert!(starts.iter().all(|date| *date >= COVERS_FROM), "{starts:?}");
         for (rule, payload) in [
             ("bd.vat.rate.standard", r#""payload": {"rate": "0.15"}"#),

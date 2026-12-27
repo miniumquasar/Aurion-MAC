@@ -7,3 +7,4 @@ publish = false
 
 [dependencies]
 aurion-cartridge-api = { workspace = true }
+aurion-money = { workspace = true }

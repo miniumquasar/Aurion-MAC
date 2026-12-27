@@ -1,0 +1,19 @@
+{
+  "script": "s22-fr-recompute",
+  "steps": [
+    {"step": "an invoice dated 2014-01-15", "result": ["0 Output 100.00 20.00 fr/1/fr.vat.rate.normal/V1"]},
+    {"step": "the customer is renamed", "result": {"master_data_rows": 1, "versions": ["1 Acme Ltd", "2 Acme France SAS"]}},
+    {"step": "the invoice of 2014 reproduces", "result": {"equals_stored": true, "components": ["0 Output 100.00 20.00 fr/1/fr.vat.rate.normal/V1"]}},
+    {"step": "a credit note of 2027-01-10 against the invoice of 2014", "result": {"components": ["0 Output -100.00 -20.00 fr/1/fr.vat.rate.normal/V1"], "return": ["2027-01"]}},
+    {"step": "pack 1: an invoice dated 2027-01-11", "result": ["0 Output 100.00 20.00 fr/1/fr.vat.rate.normal/V2", "1 Output 100.00 10.00 fr/1/fr.vat.rate.r10/V2"]},
+    {"step": "pack 1: a bill dated 2027-01-12", "result": ["0 InputRecoverable 4000.00 800.00 fr/1/fr.vat.rate.normal/V2", "1 ReverseChargeOutput 1000.00 200.00 fr/1/fr.vat.rate.normal/V2", "1 ReverseChargeInput 1000.00 200.00 fr/1/fr.vat.rate.normal/V2"]},
+    {"step": "pack 2 is installed", "result": "ok"},
+    {"step": "the Owner pins pack 2", "result": "ok"},
+    {"step": "the January 2027 trial balance is the same after the upgrade (INV-C03)", "result": true},
+    {"step": "after the upgrade the invoice of 2014 reproduces", "result": {"equals_stored": true, "components": ["0 Output 100.00 20.00 fr/1/fr.vat.rate.normal/V1"]}},
+    {"step": "after the upgrade the invoice reproduces", "result": {"equals_stored": true, "components": ["0 Output 100.00 20.00 fr/1/fr.vat.rate.normal/V2", "1 Output 100.00 10.00 fr/1/fr.vat.rate.r10/V2"]}},
+    {"step": "after the upgrade the bill reproduces", "result": {"equals_stored": true, "components": ["0 InputRecoverable 4000.00 800.00 fr/1/fr.vat.rate.normal/V2", "1 ReverseChargeOutput 1000.00 200.00 fr/1/fr.vat.rate.normal/V2", "1 ReverseChargeInput 1000.00 200.00 fr/1/fr.vat.rate.normal/V2"]}},
+    {"step": "pack 2: the same invoice entered again", "result": ["0 Output 100.00 25.00 fr/2/fr.vat.rate.normal/V3", "1 Output 100.00 10.00 fr/2/fr.vat.rate.r10/V2"]},
+    {"step": "the pin set each invoice names", "result": ["1", "2"]}
+  ]
+}

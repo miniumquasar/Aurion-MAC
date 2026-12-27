@@ -33,6 +33,11 @@ type Steps = Vec<(String, Value)>;
 /// The `fr` pack `version`, signed with the public test key. Its second file is the role
 /// map, as `pack_tool::variant_of` expects.
 pub(crate) fn fr_pack(version: u64) -> PackBuilder {
+    fr_pack_with(version, RULES)
+}
+
+/// The `fr` pack `version` with `rules` in place of the shipped rules.
+pub(crate) fn fr_pack_with(version: u64, rules: &str) -> PackBuilder {
     PackBuilder::new(ID, "national", version)
         .field("covers_from", json!(COVERS_FROM))
         .field("obligations", json!([CA3]))
@@ -40,7 +45,7 @@ pub(crate) fn fr_pack(version: u64) -> PackBuilder {
         .file("data/chart.json", "chart_template", CHART.as_bytes())
         .file("data/roles.json", "account_roles", ROLES.as_bytes())
         .file("data/policy.json", "ledger_policy", POLICY.as_bytes())
-        .file("data/rules.json", "rules", RULES.as_bytes())
+        .file("data/rules.json", "rules", rules.as_bytes())
         .file("data/watch.json", "watch_list", WATCH_LIST.as_bytes())
         .file("data/numbering.json", "numbering", NUMBERING.as_bytes())
 }
@@ -275,9 +280,13 @@ pub(crate) fn c07_fr() -> Result<(), String> {
             lab.send(CommandName::ListAccounts, &ListAccountsArgs::default())?;
         let mut codes: Vec<String> = accounts.into_iter().map(|account| account.code).collect();
         codes.sort();
-        // The nine accounts of data/chart.json.
+        // The thirteen accounts of data/chart.json: nine of the plan, four the product opens.
+        let chart = [
+            "4452", "44551", "44562", "44566", "445669", "44567", "44571", "445719", "44583", "44586", "44587",
+            "445891", "445892",
+        ];
         ensure!(
-            codes == ["4452", "44551", "44562", "44566", "44567", "44571", "44583", "44586", "44587"],
+            codes == chart,
             "the French chart (unified answers {unified}) is {codes:?}"
         );
     }

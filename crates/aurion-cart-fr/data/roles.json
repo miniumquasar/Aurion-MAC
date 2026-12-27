@@ -1,4 +1,12 @@
 {"entries": [
   {"role": "output_tax", "account": "44571"},
-  {"role": "input_tax", "account": "44566"}
+  {"role": "input_tax", "account": "44566"},
+  {"role": "input_tax", "component": "in.immo.20", "account": "44562"},
+  {"role": "input_tax", "component": "in.immo.10", "account": "44562"},
+  {"role": "input_tax", "component": "in.immo.5_5", "account": "44562"},
+  {"role": "input_tax", "component": "in.immo.2_1", "account": "44562"},
+  {"role": "reverse_charge_output_tax", "account": "445719"},
+  {"role": "reverse_charge_input_tax", "account": "445669"},
+  {"role": "deferred_output_tax", "account": "445891"},
+  {"role": "deferred_input_tax", "account": "445892"}
 ]}

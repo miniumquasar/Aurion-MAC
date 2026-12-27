@@ -198,6 +198,12 @@ pub(crate) fn posted(ae: &mut UkLab, args: &SaveDocumentDraftArgs, what: &str) -
 
 /// The trial balance of a range: `code balance` per account in minor units, and the total.
 pub(crate) fn trial_balance(ae: &mut UkLab, start: &str, end: &str) -> Result<Value, String> {
+    let codes = ["1000", "1100", "1210", "1211", "2000", "2210", "2211", "2220", "4000", "5000", "7990"];
+    trial_balance_of(ae, start, end, &codes)
+}
+
+/// The trial balance of a range, naming the accounts of `codes`.
+pub(crate) fn trial_balance_of(ae: &mut UkLab, start: &str, end: &str, codes: &[&str]) -> Result<Value, String> {
     let balance: TrialBalance = ae.lab.send(
         CommandName::TrialBalance,
         &TrialBalanceArgs {
@@ -207,7 +213,6 @@ pub(crate) fn trial_balance(ae: &mut UkLab, start: &str, end: &str) -> Result<Va
             }),
         },
     )?;
-    let codes = ["1000", "1100", "1210", "1211", "2000", "2210", "2211", "2220", "4000", "5000", "7990"];
     let rows: Vec<String> = balance
         .rows
         .iter()

@@ -1,23 +1,27 @@
 //! The France cartridge (S21): identity, module version, configuration schema, the CA3
 //! obligation with its calendar and due day, and the data of its pack.
 //!
-//! S21 ships data and the calendar: the module decides no tax yet (S22), so every tax
-//! function keeps the trait's refusal. The crate does no input or output (INV-C09).
+//! Module version 1 (S22) decides VAT on invoices, bills and credit notes and assigns each
+//! component to its CA3 period. The crate does no input or output (INV-C09).
 #![forbid(unsafe_code)]
 
-mod calendar;
-
 use aurion_cartridge_api::{
-    CartDueDate, CartPeriod, Cartridge, CartridgeKind, ConfigIssue, ConfigKey, ConfigKind,
-    ConfigurationSchema, ConfigurationValues, ObligationId, ResolvedRule, TaxError,
-    check_against_schema,
+    CartDates, CartDocumentKind, CartDueDate, CartPeriod, CartTaxCode, Cartridge, CartridgeKind,
+    ComputedComponent, ConfigIssue, ConfigKey, ConfigKind, ConfigurationSchema,
+    ConfigurationValues, LineRules, ObligationId, PeriodAssignment, PeriodFacts, ResolvedRule,
+    RuleNeeds, TaxError, TaxFacts, TaxTreatment, check_against_schema,
 };
+
+pub mod golden;
+pub mod modules;
+use modules::v1 as tax;
+use modules::v1::calendar;
 
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "fr";
 
-/// The one module version of S21.
-pub const MODULE_VERSION: u64 = 1;
+/// The one module version: the return calendar (S21) and tax on documents (S22).
+pub const MODULE_VERSION: u64 = tax::MODULE_VERSION;
 
 /// `covers_from` of the pack: the 20% and 10% rates from 1 January 2014 [01 §8.7 #31].
 pub const COVERS_FROM: &str = "2014-01-01";
@@ -27,11 +31,14 @@ pub const RULES: &str = include_str!("../data/rules.json");
 
 /// The VAT accounts of a French vault (`chart_template`): numbers and labels as the plan de
 /// comptes of règlement ANC n° 2014-03 prints them, with its source line (research FR-U01,
-/// FR-U02). The reverse-charge, deferred-VAT and rounding accounts are not in that plan and
-/// wait for the Owner's numbers.
+/// FR-U02). That plan names no account for tax the buyer owes or for tax that waits for a
+/// payment: the four accounts marked `product` are subdivisions this product opens under
+/// the plan's own accounts, with numbers that stand until the Owner decides (decision D2).
+/// The rounding difference still has no account.
 pub const CHART: &str = include_str!("../data/chart.json");
 
-/// The account-role map (`account_roles`): the two roles the plan names an account for.
+/// The account-role map (`account_roles`): output and input tax on the plan's accounts,
+/// input tax on fixed assets on its own account, and the four subdivisions of the product.
 pub const ROLES: &str = include_str!("../data/roles.json");
 
 /// The strict ledger policy (`ledger_policy`): no reopened year, no adjustment period, no
@@ -124,6 +131,55 @@ impl Cartridge for FrCartridge {
         obligations()
     }
 
+    fn tax_codes(&self) -> Vec<CartTaxCode> {
+        tax::tax_codes()
+    }
+
+    fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
+        tax::rule_needs(module_version, facts)
+    }
+
+    fn determine_tax(
+        &self,
+        module_version: u64,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<TaxTreatment, TaxError> {
+        tax::determine_tax(module_version, facts, rules)
+    }
+
+    fn compute_tax(
+        &self,
+        module_version: u64,
+        treatment: &TaxTreatment,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<Vec<ComputedComponent>, TaxError> {
+        tax::compute_tax(module_version, treatment, facts, rules)
+    }
+
+    fn component_name(&self, module_version: u64, tax_code: &str) -> Option<String> {
+        tax::component_name(module_version, tax_code)
+    }
+
+    fn period_date(
+        &self,
+        module_version: u64,
+        kind: CartDocumentKind,
+        dates: &CartDates,
+    ) -> Option<String> {
+        tax::period_date(module_version, kind, dates)
+    }
+
+    fn statutory_period_of(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        facts: &PeriodFacts,
+    ) -> Result<PeriodAssignment, TaxError> {
+        tax::statutory_period_of(module_version, obligation, facts)
+    }
+
     fn statutory_calendar(
         &self,
         module_version: u64,
@@ -198,10 +254,15 @@ mod tests {
     }
 
     #[test]
-    fn the_cartridge_declares_the_ca3_and_decides_no_tax_yet() {
+    fn the_cartridge_declares_the_ca3_and_its_codes_name_their_components() {
         assert_eq!(obligations(), [ObligationId("fr.ca3".to_owned())]);
         assert_eq!(FR.module_versions(), &[1]);
-        assert!(FR.tax_codes().is_empty());
+        let codes = FR.tax_codes();
+        assert_eq!(codes.len(), 34);
+        assert_eq!(codes.iter().filter(|code| code.sales).count(), 9);
+        assert_eq!(FR.component_name(1, "fr.p.immo.5_5").as_deref(), Some("in.immo.5_5"));
+        assert_eq!(FR.component_name(1, "fr.p.diesel").as_deref(), Some("in.20"));
+        assert_eq!(FR.component_name(2, "fr.s.goods.20"), None);
         assert_eq!(FR.deadline_needs(1, &ObligationId(CA3.to_owned())), ["fr.ca3.due"]);
         assert!(FR.deadline_needs(1, &ObligationId("recap".to_owned())).is_empty());
     }
@@ -219,7 +280,10 @@ mod tests {
     #[test]
     fn the_chart_is_the_published_plan_with_its_source_and_the_policy_is_strict() {
         assert!(CHART.contains("Autorité des normes comptables") && CHART.contains("Licence Ouverte 2.0"));
-        assert_eq!(CHART.matches("\"code\"").count(), 9);
+        assert_eq!(CHART.matches("\"code\"").count(), 13);
+        // What the plan does not print is marked as the product's own.
+        assert_eq!(CHART.matches("\"origin\": \"product\"").count(), 4);
+        assert_eq!(CHART.matches("subdivision ouverte par le produit").count(), 4);
         for role in ROLES.split("\"account\": \"").skip(1) {
             let code = role.split('"').next().unwrap_or_default();
             assert!(CHART.contains(&format!("\"code\": \"{code}\"")), "{code}");

@@ -11,7 +11,8 @@ use aurion_cartridge_api::{
     TaxError,
 };
 
-use crate::{CA3, CA3_DUE, MODULE_VERSION};
+use super::MODULE_VERSION;
+use crate::{CA3, CA3_DUE};
 
 /// The first day of the month `index` (`year * 12 + month - 1`).
 fn first_day(index: i64) -> String {

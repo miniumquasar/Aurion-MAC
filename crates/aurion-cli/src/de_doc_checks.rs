@@ -63,7 +63,7 @@ fn monthly(now: &str) -> Result<UkLab, String> {
 
 /// The dates of a document: its own, and the invoice date, the supply date and the day the
 /// bill was held when they are given.
-fn dated(date: &str, issued: Option<&str>, supplied: Option<&str>, held: Option<&str>) -> Result<DocumentDates, String> {
+pub(crate) fn dated(date: &str, issued: Option<&str>, supplied: Option<&str>, held: Option<&str>) -> Result<DocumentDates, String> {
     let mut dates = on(date)?;
     dates.document_date = issued.map(day).transpose()?;
     dates.supply_date = supplied.map(day).transpose()?;
@@ -72,7 +72,7 @@ fn dated(date: &str, issued: Option<&str>, supplied: Option<&str>, held: Option<
 }
 
 /// The codes of the advance-return periods the components of `document` belong to.
-fn periods(de: &mut UkLab, document: DocumentId) -> Result<Value, String> {
+pub(crate) fn periods(de: &mut UkLab, document: DocumentId) -> Result<Value, String> {
     let codes: String = de
         .lab
         .fresh
@@ -93,7 +93,7 @@ fn periods(de: &mut UkLab, document: DocumentId) -> Result<Value, String> {
 }
 
 /// The tax reference date of each line of `document`.
-fn reference_dates(de: &mut UkLab, document: DocumentId) -> Result<Value, String> {
+pub(crate) fn reference_dates(de: &mut UkLab, document: DocumentId) -> Result<Value, String> {
     let view = de.tax_of(document)?;
     Ok(json!(view
         .reference_dates
@@ -103,20 +103,20 @@ fn reference_dates(de: &mut UkLab, document: DocumentId) -> Result<Value, String
 }
 
 /// The totals of a draft as the preview shows them.
-fn totals(de: &mut UkLab, kind: DocumentType, mode: PriceMode, dates: DocumentDates, lines: &[Line]) -> Result<Value, String> {
+pub(crate) fn totals(de: &mut UkLab, kind: DocumentType, mode: PriceMode, dates: DocumentDates, lines: &[Line]) -> Result<Value, String> {
     let args = de.draft(kind, mode, dates, lines)?;
     let (_, preview) = de.preview(&args)?;
     Ok(json!({"net": preview.net_total.text, "tax": preview.tax_total.text, "gross": preview.gross_total.text}))
 }
 
 /// Posts a document of `kind`; a refusal is an error naming `what`.
-fn post(de: &mut UkLab, kind: DocumentType, dates: DocumentDates, lines: &[Line], what: &str) -> Result<DocumentId, String> {
+pub(crate) fn post(de: &mut UkLab, kind: DocumentType, dates: DocumentDates, lines: &[Line], what: &str) -> Result<DocumentId, String> {
     let args = de.draft(kind, PriceMode::Exclusive, dates, lines)?;
     Ok(posted(de, &args, what)?.document_id)
 }
 
 /// The code a document of `kind` is refused with, or `posted`.
-fn refusal(de: &mut UkLab, kind: DocumentType, mode: PriceMode, dates: DocumentDates, lines: &[Line]) -> Result<Value, String> {
+pub(crate) fn refusal(de: &mut UkLab, kind: DocumentType, mode: PriceMode, dates: DocumentDates, lines: &[Line]) -> Result<Value, String> {
     let args = de.draft(kind, mode, dates, lines)?;
     Ok(json!(de.try_post(&args)?.err().unwrap_or_else(|| "posted".to_owned())))
 }
@@ -227,9 +227,14 @@ pub fn treatments() -> Result<Steps, String> {
 /// S.4): supply and invoice of 2026-04-07, payment of 2026-03-27. The human overrides the
 /// line's reference date with a reason; without one the commit is refused (INV-C12).
 fn advance_override(de: &mut UkLab) -> Result<Steps, String> {
+    advance_override_of(de, "de.s.19", "payment received 2026-03-27 before the supply (UStG s.13(1) Nr.1(a) S.4)")
+}
+
+/// The same case for a sales `code` of any cartridge, with the human's `reason`.
+pub(crate) fn advance_override_of(de: &mut UkLab, code: &str, reason: &str) -> Result<Steps, String> {
     let mut steps = Vec::new();
     let dates = dated("2026-04-07", Some("2026-04-07"), Some("2026-04-07"), None)?;
-    let mut args = de.draft(DocumentType::SalesInvoice, PriceMode::Exclusive, dates, &[("4000", "100.00", "de.s.19")])?;
+    let mut args = de.draft(DocumentType::SalesInvoice, PriceMode::Exclusive, dates, &[("4000", "100.00", code)])?;
     args.draft.lines[0].reference_date_override = Some(ReferenceDateOverrideInput {
         date: day("2026-03-27")?,
         reason: String::new(),
@@ -242,7 +247,7 @@ fn advance_override(de: &mut UkLab) -> Result<Steps, String> {
         json!({"refused": unreasoned, "ledger_unchanged": unchanged}),
     ));
     if let Some(over) = args.draft.lines[0].reference_date_override.as_mut() {
-        over.reason = "payment received 2026-03-27 before the supply (UStG s.13(1) Nr.1(a) S.4)".to_owned();
+        over.reason = reason.to_owned();
     }
     let advance = posted(de, &args, "the overridden invoice")?.document_id;
     let view = de.tax_of(advance)?;
@@ -418,7 +423,7 @@ fn small_business() -> Result<Steps, String> {
 }
 
 /// A credit note of `kind` for net 100.00 against line 0 of `original`, dated `date`.
-fn credit_note(de: &mut UkLab, kind: DocumentType, account: &str, code: &str, original: DocumentId, date: &str) -> Result<DocumentId, String> {
+pub(crate) fn credit_note(de: &mut UkLab, kind: DocumentType, account: &str, code: &str, original: DocumentId, date: &str) -> Result<DocumentId, String> {
     let mut note = de.draft(kind, PriceMode::Exclusive, on(date)?, &[(account, "100.00", code)])?;
     note.draft.lines[0].original_line = Some(OriginalLineRef {
         document_id: original,
@@ -448,7 +453,7 @@ fn credit_notes() -> Result<Steps, String> {
 }
 
 /// The versions of a contact as `version name`, oldest first.
-fn contact_versions(de: &mut UkLab) -> Result<Value, String> {
+pub(crate) fn contact_versions(de: &mut UkLab) -> Result<Value, String> {
     let names: String = de
         .lab
         .fresh
@@ -464,7 +469,7 @@ fn contact_versions(de: &mut UkLab) -> Result<Value, String> {
 }
 
 /// Renames the customer: a new version of the contact, with a master-data audit row.
-fn rename_customer(de: &mut UkLab, name: &str) -> Result<i64, String> {
+pub(crate) fn rename_customer(de: &mut UkLab, name: &str) -> Result<i64, String> {
     let rows = "SELECT COUNT(*) FROM l1_audit_event WHERE action = 'MASTER_DATA_CHANGED'";
     let before = de.lab.count(rows)?;
     let _: MasterDataReceipt = de.lab.send(
@@ -485,7 +490,7 @@ fn rename_customer(de: &mut UkLab, name: &str) -> Result<i64, String> {
 }
 
 /// One reproduction as a golden step.
-fn reproduced(de: &mut UkLab, document: DocumentId) -> Result<Value, String> {
+pub(crate) fn reproduced(de: &mut UkLab, document: DocumentId) -> Result<Value, String> {
     let again = de.reproduce(document)?;
     let shown: Vec<String> = again
         .components
@@ -591,34 +596,39 @@ pub(crate) fn c12_de() -> Result<(), String> {
 /// manual journal on a control account is refused; renaming the customer writes a version
 /// and one master-data row.
 pub(crate) fn gates_de() -> Result<(), String> {
-    let mut de = monthly(NOW)?;
+    gates_of(&mut monthly(NOW)?, "de.s.19", "de.p.19", 8_330, 5_712, "Birch Handel GmbH")
+}
+
+/// The same documents with the codes of any cartridge: `receivable` and `payable` are the
+/// control balances its rate gives, `renamed` the customer's new name.
+pub(crate) fn gates_of(de: &mut UkLab, sale: &str, bought: &str, receivable: i64, payable: i64, renamed: &str) -> Result<(), String> {
     let sales: [(&str, &str); 2] = [("2026-03-02", "100.00"), ("2026-03-20", "10.00")];
     let mut control = 0;
     let mut first = None;
     for (date, net) in sales {
-        let args = de.draft(DocumentType::SalesInvoice, PriceMode::Exclusive, on(date)?, &[("4000", net, "de.s.19")])?;
-        let receipt = posted(&mut de, &args, "an invoice")?;
+        let args = de.draft(DocumentType::SalesInvoice, PriceMode::Exclusive, on(date)?, &[("4000", net, sale)])?;
+        let receipt = posted(de, &args, "an invoice")?;
         control += de.lab.posting_of(&receipt, "1100")?;
         first.get_or_insert(receipt.document_id);
     }
     let invoice = first.ok_or("no invoice was posted")?;
-    let mut note = de.draft(DocumentType::SalesCreditNote, PriceMode::Exclusive, on("2026-03-15")?, &[("4000", "40.00", "de.s.19")])?;
+    let mut note = de.draft(DocumentType::SalesCreditNote, PriceMode::Exclusive, on("2026-03-15")?, &[("4000", "40.00", sale)])?;
     note.draft.lines[0].original_line = Some(OriginalLineRef { document_id: invoice, line_index: 0 });
-    let credit = posted(&mut de, &note, "the credit note")?;
+    let credit = posted(de, &note, "the credit note")?;
     control += de.lab.posting_of(&credit, "1100")?;
-    ensure!(control == 8_330, "the receivable control is {control}, not 8330");
-    let open = open_sum(&mut de, OpenItemSide::Receivable)?;
-    ensure!(open == 8_330, "the receivable open items are {open}, not 8330");
-    let args = de.draft(DocumentType::PurchaseBill, PriceMode::Exclusive, on("2026-03-05")?, &[("5000", "60.00", "de.p.19")])?;
-    let bill = posted(&mut de, &args, "the bill")?;
-    let mut note = de.draft(DocumentType::PurchaseCreditNote, PriceMode::Exclusive, on("2026-03-18")?, &[("5000", "12.00", "de.p.19")])?;
+    ensure!(control == receivable, "the receivable control is {control}, not {receivable}");
+    let open = open_sum(de, OpenItemSide::Receivable)?;
+    ensure!(open == receivable, "the receivable open items are {open}, not {receivable}");
+    let args = de.draft(DocumentType::PurchaseBill, PriceMode::Exclusive, on("2026-03-05")?, &[("5000", "60.00", bought)])?;
+    let bill = posted(de, &args, "the bill")?;
+    let mut note = de.draft(DocumentType::PurchaseCreditNote, PriceMode::Exclusive, on("2026-03-18")?, &[("5000", "12.00", bought)])?;
     note.draft.lines[0].original_line = Some(OriginalLineRef { document_id: bill.document_id, line_index: 0 });
-    let credit = posted(&mut de, &note, "the purchase credit note")?;
+    let credit = posted(de, &note, "the purchase credit note")?;
     let control = de.lab.posting_of(&bill, "2000")? + de.lab.posting_of(&credit, "2000")?;
-    ensure!(control == -5_712, "the payable control is {control}, not -5712");
-    let open = open_sum(&mut de, OpenItemSide::Payable)?;
-    ensure!(open == 5_712, "the payable open items are {open}, not 5712");
-    // INV-S10: the control accounts of a German vault take no manual journal.
+    ensure!(control == -payable, "the payable control is {control}, not -{payable}");
+    let open = open_sum(de, OpenItemSide::Payable)?;
+    ensure!(open == payable, "the payable open items are {open}, not {payable}");
+    // INV-S10: the control accounts of a cartridge vault take no manual journal.
     for (debit, credit) in [("1100", "4000"), ("5000", "2000")] {
         let refused = de.lab.journal("2026-03-25", debit, credit, "100.00", false)?.err();
         ensure!(
@@ -627,11 +637,11 @@ pub(crate) fn gates_de() -> Result<(), String> {
         );
     }
     // INV-L16: the rename is a second version and one master-data row; the first stays.
-    let rows = rename_customer(&mut de, "Birch Handel GmbH")?;
+    let rows = rename_customer(de, renamed)?;
     ensure!(rows == 1, "renaming the customer wrote {rows} master-data rows");
-    let versions = contact_versions(&mut de)?;
+    let versions = contact_versions(de)?;
     ensure!(
-        versions == json!(["1 Acme Ltd", "2 Birch Handel GmbH"]),
+        versions == json!(["1 Acme Ltd", format!("2 {renamed}")]),
         "the customer's versions are {versions}"
     );
     Ok(())
@@ -655,34 +665,40 @@ pub fn inv_s01_de(nets: i64) -> Result<(), String> {
             if small != (code.code == "de.s.ku") {
                 continue;
             }
-            let (kind, account) = if code.sales {
-                (DocumentType::SalesInvoice, "4000")
-            } else {
-                (DocumentType::PurchaseBill, "5000")
-            };
             let date = if code.code == "de.s.7gh" { "2023-03-01" } else { "2026-03-02" };
-            let code = code.code.as_str();
-            for net in 1..=nets {
-                let amount = format!("{}.{:02}", net / 100, net % 100);
-                let args = de.draft(kind, PriceMode::Exclusive, on(date)?, &[(account, &amount, code), (account, &amount, code)])?;
-                let (_, exclusive) = de.preview(&args)?;
-                let grosses: Vec<String> = exclusive.lines.iter().map(|line| line.gross.text.clone()).collect();
-                let args = de.draft(kind, PriceMode::Inclusive, on(date)?, &[(account, &grosses[0], code), (account, &grosses[1], code)])?;
-                let (_, inclusive) = de.preview(&args)?;
-                ensure!(
-                    exclusive.net_total == inclusive.net_total
-                        && exclusive.tax_total == inclusive.tax_total
-                        && exclusive.gross_total == inclusive.gross_total,
-                    "{code} N={amount}: exclusive {}+{}={} but inclusive {}+{}={}",
-                    exclusive.net_total.text,
-                    exclusive.tax_total.text,
-                    exclusive.gross_total.text,
-                    inclusive.net_total.text,
-                    inclusive.tax_total.text,
-                    inclusive.gross_total.text
-                );
-            }
+            sweep_code(&mut de, code.sales, &code.code, date, nets)?;
         }
+    }
+    Ok(())
+}
+
+/// INV-S01 for one code: for each net of `1..=nets` cents, a two-line document entered net
+/// and the same document entered at the grosses the first one shows have equal totals.
+pub(crate) fn sweep_code(de: &mut UkLab, sales: bool, code: &str, date: &str, nets: i64) -> Result<(), String> {
+    let (kind, account) = if sales {
+        (DocumentType::SalesInvoice, "4000")
+    } else {
+        (DocumentType::PurchaseBill, "5000")
+    };
+    for net in 1..=nets {
+        let amount = format!("{}.{:02}", net / 100, net % 100);
+        let args = de.draft(kind, PriceMode::Exclusive, on(date)?, &[(account, &amount, code), (account, &amount, code)])?;
+        let (_, exclusive) = de.preview(&args)?;
+        let grosses: Vec<String> = exclusive.lines.iter().map(|line| line.gross.text.clone()).collect();
+        let args = de.draft(kind, PriceMode::Inclusive, on(date)?, &[(account, &grosses[0], code), (account, &grosses[1], code)])?;
+        let (_, inclusive) = de.preview(&args)?;
+        ensure!(
+            exclusive.net_total == inclusive.net_total
+                && exclusive.tax_total == inclusive.tax_total
+                && exclusive.gross_total == inclusive.gross_total,
+            "{code} N={amount}: exclusive {}+{}={} but inclusive {}+{}={}",
+            exclusive.net_total.text,
+            exclusive.tax_total.text,
+            exclusive.gross_total.text,
+            inclusive.net_total.text,
+            inclusive.tax_total.text,
+            inclusive.gross_total.text
+        );
     }
     Ok(())
 }

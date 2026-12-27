@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 9] = [
+pub(super) const NAMES: [&str; 11] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -16,6 +16,8 @@ pub(super) const NAMES: [&str; 9] = [
     "s19-de-recompute",
     "s21-fr-dated-rules",
     "s21-fr-ledger-policy",
+    "s22-fr-treatments",
+    "s22-fr-recompute",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -30,6 +32,8 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s19-de-recompute" => Some(super::compare(GOLDEN_S19_RECOMPUTE, s19_de_recompute)),
         "s21-fr-dated-rules" => Some(super::compare(GOLDEN_S21, s21_fr_dated_rules)),
         "s21-fr-ledger-policy" => Some(super::compare(GOLDEN_S21_POLICY, s21_fr_ledger_policy)),
+        "s22-fr-treatments" => Some(super::compare(GOLDEN_S22, s22_fr_treatments)),
+        "s22-fr-recompute" => Some(super::compare(GOLDEN_S22_RECOMPUTE, s22_fr_recompute)),
         _ => None,
     }
 }
@@ -212,4 +216,39 @@ pub(super) fn s21_fr_dated_rules(_actual: &mut Map<String, Value>) -> Result<(),
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s21_fr_ledger_policy(_actual: &mut Map<String, Value>) -> Result<(), String> {
     Err("s21-fr-ledger-policy needs a build with the test-fixtures feature".to_owned())
+}
+
+/// The golden file of `s22-fr-treatments`, worked by hand from FR-G07 to FR-G12 and FR-G15
+/// as corrected by the research session, at the rates the pack holds for 2026.
+pub(super) const GOLDEN_S22: &str = include_str!("../../golden/s22-fr-treatments.json");
+
+/// The golden file of `s22-fr-recompute`, worked by hand: version 1 of the normal rate on
+/// 2014-01-15, version 2 in January 2027 under pack 1, 25% under the test pack 2, and the
+/// stored amounts unchanged by the upgrade.
+pub(super) const GOLDEN_S22_RECOMPUTE: &str = include_str!("../../golden/s22-fr-recompute.json");
+
+/// `s22-fr-treatments`.
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s22_fr_treatments(actual: &mut Map<String, Value>) -> Result<(), String> {
+    insert_steps(actual, "s22-fr-treatments", crate::fr_doc_checks::treatments()?);
+    Ok(())
+}
+
+/// `s22-fr-recompute`.
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s22_fr_recompute(actual: &mut Map<String, Value>) -> Result<(), String> {
+    insert_steps(actual, "s22-fr-recompute", crate::fr_doc_checks::recompute()?);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s22_fr_treatments(_actual: &mut Map<String, Value>) -> Result<(), String> {
+    Err("s22-fr-treatments needs a build with the test-fixtures feature".to_owned())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s22_fr_recompute(_actual: &mut Map<String, Value>) -> Result<(), String> {
+    Err("s22-fr-recompute needs a build with the test-fixtures feature".to_owned())
 }

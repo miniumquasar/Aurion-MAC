@@ -19,7 +19,8 @@ use aurion_l1_ledger::period::{
     list_statutory_periods,
 };
 use aurion_l1_ledger::posting::{
-    DocumentFilter, DocumentId, DocumentType, LayerTag, TaxRole, list_documents, with_unit,
+    DocumentFilter, DocumentId, DocumentType, LayerTag, TaxComponent, TaxRole, list_documents,
+    with_unit,
 };
 use aurion_l1_ledger::{LedgerConnection, LedgerError, LedgerRead, UtcTimestamp, chart};
 use aurion_l2_subledger::documents::posted_draft;
@@ -109,6 +110,9 @@ struct BoxSpec {
     definition: Definition,
     /// The layout presents the box in whole units, the minor units left out (AC22).
     whole_units: bool,
+    /// A tracking category: the box is one line per value the components' lines carry
+    /// (06 section 7.4, "Group by").
+    group_by: Option<String>,
 }
 
 /// A compiled layout.
@@ -116,6 +120,8 @@ struct BoxSpec {
 pub struct Layout {
     valid_from: String,
     boxes: Vec<BoxSpec>,
+    /// The layout's own notes on a draft; with none, the notes on whole units apply.
+    notes: Vec<String>,
 }
 
 fn role_of(name: &str) -> Option<TaxRole> {
@@ -213,6 +219,7 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
                 checked,
                 definition,
                 whole_units,
+                group_by: entry["group_by"].as_str().map(str::to_owned),
             });
         }
         // Every referenced box exists and comes earlier: no cycle is possible.
@@ -228,7 +235,11 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
                 }
             }
         }
-        out.push(Layout { valid_from, boxes });
+        let notes = layout["notes"]
+            .as_array()
+            .map(|notes| notes.iter().filter_map(|note| note.as_str().map(str::to_owned)).collect())
+            .unwrap_or_default();
+        out.push(Layout { valid_from, boxes, notes });
     }
     out.sort_by(|a, b| a.valid_from.cmp(&b.valid_from));
     Ok(out)
@@ -298,6 +309,8 @@ struct Fact {
     component_id: i64,
     role: TaxRole,
     name: Option<String>,
+    /// The `(category, value)` tracking of the component's line.
+    tracking: Vec<(String, String)>,
     base: i64,
     tax: i64,
     /// The date that placed the component: a release's reference date, else the later of its
@@ -342,23 +355,29 @@ fn facts_of(
         },
     )?;
     let codes = tax_code_names(ledger)?;
+    let values: BTreeMap<_, _> = chart::list_tracking(ledger)?
+        .into_iter()
+        .flat_map(|category| {
+            category.values.into_iter().map(move |value| (value.value_id, (category.name.clone(), value.name)))
+        })
+        .collect();
     let period_text = raw(period.statutory_period_id)?.to_string();
-    let name_of = |source: i64, original: Option<DocumentId>, line: i64| -> Result<Option<String>, ReturnError> {
-        let _ = source;
+    // The component's name and its line's tracking, from the draft of the line it came from.
+    type Named = (Option<String>, Vec<(String, String)>);
+    let name_of = |original: Option<DocumentId>, line: i64, component: &TaxComponent| -> Result<Named, ReturnError> {
         let Some(document) = original else {
-            return Ok(None);
+            return Ok(Named::default());
         };
         let draft = posted_draft(ledger, document).map_err(|_| ReturnError::NotFound)?;
         let Some(draft) = draft else {
-            return Ok(None);
+            return Ok(Named::default());
         };
         let Some(line) = usize::try_from(line).ok().and_then(|index| draft.lines.get(index)) else {
-            return Ok(None);
+            return Ok(Named::default());
         };
-        let Some(code) = line.tax_code_id.and_then(|id| raw(id).ok()).and_then(|id| codes.get(&id)) else {
-            return Ok(None);
-        };
-        Ok(determiner.component_name(code))
+        let tracking = line.tracking.iter().filter_map(|id| values.get(id).cloned()).collect();
+        let code = line.tax_code_id.and_then(|id| raw(id).ok()).and_then(|id| codes.get(&id));
+        Ok((code.and_then(|code| determiner.stored_component_name(code, component)), tracking))
     };
     let mut facts = Vec::new();
     for document in &documents {
@@ -395,20 +414,20 @@ fn facts_of(
                 .iter()
                 .position(|candidate| std::ptr::eq(*candidate, entry))
                 .unwrap_or(0);
-            let source_name = if document.intent.header.document_type == DocumentType::TaxRelease {
+            let (source_name, tracking) = if document.intent.header.document_type == DocumentType::TaxRelease {
                 match releases.get(position) {
                     Some((source, line, _)) => {
                         let source_document = documents
                             .iter()
                             .find(|candidate| raw(candidate.document_id).ok() == Some(*source))
                             .map(|candidate| candidate.document_id);
-                        name_of(*source, source_document, *line)?
+                        name_of(source_document, *line, &entry.component)?
                     }
-                    None => None,
+                    None => Named::default(),
                 }
             } else {
                 let original = document.intent.header.reverses_document_id.or(Some(document.document_id));
-                name_of(id, original, entry.line_index)?
+                name_of(original, entry.line_index, &entry.component)?
             };
             // A release stores its reference date. A document does not, so it counts as late
             // only when its date and its supply date both fall before the period.
@@ -424,6 +443,7 @@ fn facts_of(
                 component_id: entry.component.component_id,
                 role: entry.component.role,
                 name: source_name,
+                tracking,
                 base: entry.component.base_minor,
                 tax: entry.component.tax_minor,
             });
@@ -583,6 +603,8 @@ pub fn build_return_draft(
     for spec in &layout.boxes {
         let mut drill = Vec::new();
         let mut direction = None;
+        // A grouped box keeps the sum and the drill of each value of its category.
+        let mut groups: BTreeMap<String, (i64, Vec<DrillRef>)> = BTreeMap::new();
         let value = match &spec.definition {
             Definition::Terms(terms) => {
                 let mut sum = 0_i64;
@@ -592,14 +614,22 @@ pub fn build_return_draft(
                             fact.name.as_ref().is_some_and(|name| names.contains(name))
                         });
                         if term.roles.contains(&fact.role) && name_ok {
-                            sum += if term.tax { fact.tax } else { fact.base };
-                            drill.push(DrillRef {
+                            let amount = if term.tax { fact.tax } else { fact.base };
+                            sum += amount;
+                            let part = DrillRef {
                                 document_id: fact.document_id.to_string(),
                                 line_index: fact.line_index,
                                 component_id: fact.component_id,
                                 base_minor: fact.base,
                                 tax_minor: fact.tax,
-                            });
+                            };
+                            if let Some(category) = &spec.group_by {
+                                let value = fact.tracking.iter().find(|(name, _)| name == category);
+                                let group = groups.entry(value.map_or("not entered", |(_, value)| value).to_owned()).or_default();
+                                group.0 += amount;
+                                group.1.push(part.clone());
+                            }
+                            drill.push(part);
                         }
                     }
                 }
@@ -612,7 +642,16 @@ pub fn build_return_draft(
             }
         };
         values.insert(spec.id.clone(), value);
-        if spec.checked {
+        if spec.checked && spec.group_by.is_some() {
+            shown.extend(groups.into_iter().map(|(group, (value_minor, drill))| BoxValue {
+                box_id: format!("{}/{group}", spec.id),
+                label: format!("{}: {group}", spec.label),
+                value_minor,
+                whole_units: spec.whole_units,
+                direction: None,
+                drill,
+            }));
+        } else if spec.checked {
             shown.push(BoxValue {
                 box_id: spec.id.clone(),
                 label: spec.label.clone(),
@@ -669,16 +708,21 @@ pub fn build_return_draft(
     if facts.is_empty() {
         notes.push("No VAT component falls in this period: an empty return, not a nil one.".to_owned());
     }
-    notes.push(
-        if layout.boxes.iter().any(|spec| spec.whole_units) {
-            "Boxes 6 to 9 are shown in whole pounds, the pence left out, as the cartridge's module \
-             presents them; the drill keeps the exact amounts."
-        } else {
-            "Boxes 6 to 9 are shown to the penny; the whole-pound rule is not confirmed (UK-U16)."
-        }
-        .to_owned(),
-    );
-    notes.push("Box 7 holds the recoverable-input bases of the layout only; exempt, irrecoverable and blocked purchases are not added to it (UK-U06).".to_owned());
+    if layout.notes.is_empty() {
+        notes.push(
+            if layout.boxes.iter().any(|spec| spec.whole_units) {
+                "Boxes 6 to 9 are shown in whole pounds, the pence left out, as the cartridge's module \
+                 presents them; the drill keeps the exact amounts."
+            } else {
+                "Boxes 6 to 9 are shown to the penny; the whole-pound rule is not confirmed (UK-U16)."
+            }
+            .to_owned(),
+        );
+        notes.push("Box 7 holds the recoverable-input bases of the layout only; exempt, irrecoverable and blocked purchases are not added to it (UK-U06).".to_owned());
+    } else {
+        // The layout's notes lead: they say what the draft is.
+        notes.splice(0..0, layout.notes.iter().cloned());
+    }
     Ok(ReturnDraft {
         obligation,
         statutory_period_id: view.statutory_period_id.to_string(),

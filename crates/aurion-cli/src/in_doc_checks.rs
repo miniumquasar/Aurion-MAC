@@ -5,9 +5,10 @@
 //! Test vaults keep the test base currency; the Indian amounts are entered in it unchanged
 //! (both currencies have two minor units).
 
-use aurion_cart_in::{ID, RULES};
+use aurion_cart_in::{GSTR3B, ID, RULES};
 use aurion_l1_ledger::audit::MasterDataReceipt;
 use aurion_l1_ledger::chart::{TrackingCategory, TrackingInput, TrackingValueId};
+use aurion_l1_ledger::period::{StatutoryPeriodState, StatutoryPeriodView};
 use aurion_l1_ledger::posting::{CommitReceipt, DocumentDates, DocumentId, DocumentType};
 use aurion_l2_subledger::documents::{
     ContactInput, ContactState, ContactView, OriginalLineRef, PriceMode, ReferenceDateOverrideInput,
@@ -15,19 +16,27 @@ use aurion_l2_subledger::documents::{
 use aurion_l2_subledger::ids::ContactId;
 use aurion_l2_subledger::open_items::OpenItemSide;
 use aurion_l4_practice::commands::args::{
-    ListContactsArgs, ListTrackingArgs, SaveContactArgs, SaveDocumentDraftArgs, SaveTrackingArgs,
+    ListContactsArgs, ListStatutoryPeriodsArgs, ListTrackingArgs, SaveContactArgs, SaveDocumentDraftArgs,
+    SaveTrackingArgs, TransitionStatutoryPeriodArgs,
 };
 use aurion_l4_practice::commands::{
-    CommandName, InstallPackArgs, ListRuleVersionsArgs, PackRef, PinPackSetArgs, RuleVersionListView,
+    CommandName, InstallPackArgs, ListRuleVersionsArgs, PackRef, PinPackSetArgs, ReturnArgs, ReturnDraftView,
+    RuleVersionListView,
 };
 use serde_json::{Value, json};
 
-use crate::ae_checks::{checklist, components, item, posted, trial_balance_of};
+use crate::ae_checks::{ae_lab, checklist, components, item, posted, trial_balance_of};
 use crate::compose::FreshLedger;
 use crate::de_checks::set_of;
+use crate::de_doc_checks;
+use crate::eu_checks::{eu_lab, eu_pack, install_and_pin};
+use crate::fr_checks::fr_lab;
+use crate::fr_doc_checks;
+use crate::period_checks::Lab;
 use crate::de_doc_checks::{contact_versions, dated, periods, reference_dates, rename_customer, reproduced};
 use crate::in_checks::{in_pack, in_pack_with};
-use crate::s11_checks::settlement;
+use crate::s11_checks::{bill as uk_bill, draft_of, module_two_lab, period_of, sale, settlement};
+use crate::us_checks::us_lab;
 use crate::uk_checks::{UkLab, on, open_sum};
 
 macro_rules! ensure {
@@ -103,9 +112,9 @@ fn contact(
 /// An Indian vault created at `now` with the signed `in` pack pinned, the test accounts, a
 /// registered buyer and supplier in Delhi, a consumer and a supplier abroad. No setting is
 /// set.
-fn in_vault(now: &str) -> Result<Parties, String> {
+fn in_vault(now: &str, module: u64) -> Result<Parties, String> {
     let pack_dir = tempfile::tempdir().map_err(|error| format!("no pack folder: {error}"))?;
-    let pack = in_pack(1).write(pack_dir.path(), "in.aurpack").0;
+    let pack = in_pack(1).field("module_version", json!(module)).write(pack_dir.path(), "in.aurpack").0;
     let start = now.parse().map_err(|error| format!("a start time: {error:?}"))?;
     let fresh = FreshLedger::new_with_cartridge(start, &[pack.as_path()], ID)?;
     let mut lab = UkLab::from_fresh(fresh, Box::new(pack_dir), now)?;
@@ -127,7 +136,12 @@ const YEARS: [(&str, &str); 2] = [("2025-04-01", "2026-03-31"), ("2026-04-01", "
 
 /// The fixture vault: registered in Delhi since 2017, up to five crore, both years open.
 fn settled(now: &str) -> Result<Parties, String> {
-    let mut vault = registered(now)?;
+    settled_of(now, 1)
+}
+
+/// [`settled`] on the given module version.
+fn settled_of(now: &str, module: u64) -> Result<Parties, String> {
+    let mut vault = registered_of(now, module)?;
     for (start, end) in YEARS {
         let outcome = vault.lab.lab.create_year(start, end, false)?;
         ensure!(outcome == "ok", "the year {start} is refused: {outcome}");
@@ -137,7 +151,11 @@ fn settled(now: &str) -> Result<Parties, String> {
 
 /// [`settled`] with no fiscal year yet.
 fn registered(now: &str) -> Result<Parties, String> {
-    let mut vault = in_vault(now)?;
+    registered_of(now, 1)
+}
+
+fn registered_of(now: &str, module: u64) -> Result<Parties, String> {
+    let mut vault = in_vault(now, module)?;
     for (key, value) in [
         ("in.reg_state", "07"),
         ("in.aato_band", "2025-26=le_5cr;2026-27=le_5cr"),
@@ -350,7 +368,7 @@ fn totals(vault: &mut Parties, mode: PriceMode, row: Row) -> Result<Value, Strin
 
 /// The steps of `s31-in-treatments`, as `(step, result)`.
 pub fn treatments() -> Result<Steps, String> {
-    let mut vault = in_vault(NOW)?;
+    let mut vault = in_vault(NOW, 1)?;
     for (start, end) in YEARS {
         vault.lab.lab.create_year(start, end, false)?;
     }
@@ -807,6 +825,245 @@ pub fn inv_s01_in(nets: i64) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+// The GSTR-3B draft (S32), on module version 2.
+
+/// The return period of `code` (`2026-04`).
+fn gstr3b_period(vault: &mut Parties, code: &str) -> Result<ReturnArgs, String> {
+    let views: Vec<StatutoryPeriodView> = vault.lab.lab.send(
+        CommandName::ListStatutoryPeriods,
+        &ListStatutoryPeriodsArgs {
+            obligation: Some(GSTR3B.to_owned()),
+            containing: Some(format!("{code}-15").parse().map_err(|error| format!("a date: {error}"))?),
+            state: None,
+        },
+    )?;
+    let view = views.first().ok_or_else(|| format!("no return period {code}"))?;
+    Ok(ReturnArgs { statutory_period_id: view.statutory_period_id.to_string() })
+}
+
+fn return_draft(vault: &mut Parties, code: &str) -> Result<ReturnDraftView, String> {
+    let args = gstr3b_period(vault, code)?;
+    vault.lab.lab.send(CommandName::GetReturnDraft, &args)
+}
+
+/// `box amount` of every box shown.
+fn boxes(draft: &ReturnDraftView, rows: &[&str]) -> Vec<String> {
+    draft
+        .boxes
+        .iter()
+        .filter(|entry| rows.is_empty() || rows.iter().any(|row| entry.box_id.starts_with(row)))
+        .map(|entry| format!("{} {}", entry.box_id, entry.value))
+        .collect()
+}
+
+/// The boxes whose amount is not the sum of their components: a `.value` box sums bases,
+/// every other box sums tax.
+fn unsummed(draft: &ReturnDraftView) -> Result<Vec<String>, String> {
+    let minor = |text: &str| text.replace('.', "").parse::<i64>().map_err(|_| format!("{text} is not an amount"));
+    let mut wrong = Vec::new();
+    for entry in &draft.boxes {
+        let base = entry.box_id.split('/').next().is_some_and(|id| id.ends_with(".value"));
+        let mut sum = 0;
+        for part in &entry.drill {
+            sum += minor(if base { &part.base } else { &part.tax })?;
+        }
+        if sum != minor(&entry.value)? {
+            wrong.push(entry.box_id.clone());
+        }
+    }
+    Ok(wrong)
+}
+
+/// IN-G17: April 2026 of a Delhi vault, without the import of goods, which is not built.
+fn return_month(vault: &mut Parties) -> Result<(), String> {
+    let (buyer, consumer, supplier, abroad) = (vault.buyer, vault.consumer, vault.supplier, vault.abroad);
+    const PLACE_06: Facts = &[("in.recip_state", "06"), ("in.pos", "06"), ("in.hsn", "8471")];
+    let sales: [(ContactId, Row); 8] = [
+        (buyer, ("4000", "10000.00", "in.s.sch2", HOME)),
+        (consumer, ("4000", "2010.00", "in.s.sch1", HOME)),
+        (buyer, ("4000", "20000.00", "in.s.sch2", &[("in.recip_state", "27"), ("in.hsn", "8471")])),
+        (consumer, ("4000", "1000.00", "in.s.sch2", PLACE_06)),
+        (consumer, ("4000", "510.00", "in.s.sch1", &[("in.recip_state", "09"), ("in.pos", "09"), ("in.hsn", "8471")])),
+        (abroad, ("4000", "30000.00", "in.s.zero", HOME)),
+        (buyer, ("4000", "700.00", "in.s.nil", HOME)),
+        (buyer, ("4000", "300.00", "in.s.ex", HOME)),
+    ];
+    let mut posted_sales = Vec::new();
+    for (who, row) in sales {
+        posted_sales.push(post(vault, SALE, who, "2026-04-02", &[row])?.document_id);
+    }
+    let note_row: [Row; 1] = [("4000", "100.00", "in.s.sch2", PLACE_06)];
+    let args = note(vault, DocumentType::SalesCreditNote, consumer, "2026-04-10", posted_sales.get(3).copied(), &note_row)?;
+    posted(&mut vault.lab, &args, "the credit note")?;
+    let bills: [(ContactId, Row); 7] = [
+        (supplier, ("5000", "4000.00", "in.p.intra.sch2", SEEN)),
+        (supplier, ("5000", "6000.00", "in.p.inter.sch2", SEEN)),
+        (supplier, ("5000", "5000.00", "in.p.blk.intra.srv.18", &[])),
+        (abroad, ("5000", "8000.00", "in.p.rc.imp.srv.18", &[])),
+        (supplier, ("5000", "3000.00", "in.p.rc.dom.intra.srv.18", &[])),
+        (supplier, ("5000", "1510.00", "in.p.rc.dom.inter.srv.5", &[])),
+        (supplier, ("5000", "900.00", "in.p.nil", &[])),
+    ];
+    for (who, row) in bills {
+        post(vault, BILL, who, "2026-04-03", &[row])?;
+    }
+    Ok(())
+}
+
+/// The steps of `s32-in-gstr3b` (IN-G17, IN-G25).
+pub fn gstr3b() -> Result<Steps, String> {
+    let mut vault = settled_of(NOW, 2)?;
+    vault.lab.lab.engage()?;
+    let mut steps = Vec::new();
+    return_month(&mut vault)?;
+    let april = return_draft(&mut vault, "2026-04")?;
+    steps.push(("IN-G17 April 2026: the draft, box by box".to_owned(), json!(boxes(&april, &[]))));
+    steps.push(("the boxes not built are listed, not shown".to_owned(), json!(april.omitted)));
+    steps.push(("the layout of April 2026".to_owned(), json!([april.layout_valid_from, april.notes.first()])));
+    steps.push(("boxes that are not the sum of their components".to_owned(), json!(unsummed(&april)?)));
+
+    let (buyer, consumer) = (vault.buyer, vault.consumer);
+    let may: [(ContactId, &str, Facts); 3] = [
+        (consumer, "1000.00", &[("in.recip_state", "29"), ("in.pos", "29")]),
+        (consumer, "500.00", &[("in.recip_state", "33"), ("in.pos", "33")]),
+        (buyer, "2000.00", &[("in.recip_state", "29"), ("in.hsn", "8471")]),
+    ];
+    let mut documents = Vec::new();
+    for (who, net, facts) in may {
+        documents.push(post(&mut vault, SALE, who, "2026-05-04", &[("4000", net, "in.s.sch2", facts)])?.document_id);
+    }
+    let draft = return_draft(&mut vault, "2026-05")?;
+    let shown = boxes(&draft, &["3.1(a).value", "3.1(a).igst", "3.2.unregistered"]);
+    steps.push(("IN-G25 May 2026: rows 3.1(a) and 3.2".to_owned(), json!(shown)));
+    contact(&mut vault.lab, Some(consumer), "Consumer", "IN", Some("29CCCCC0000C1Z5"))?;
+    let after = return_draft(&mut vault, "2026-05")?;
+    steps.push(("the consumer registers: the May draft is unchanged".to_owned(), json!(after.boxes == draft.boxes)));
+    let mut differing = 0;
+    for document in documents {
+        differing += usize::from(!vault.lab.reproduce(document)?.equals_stored);
+    }
+    steps.push(("May documents that do not reproduce after that".to_owned(), json!(differing)));
+
+    let args = gstr3b_period(&mut vault, "2026-04")?;
+    steps.push(("April 2026 is prepared".to_owned(), json!(vault.lab.lab.outcome(CommandName::PrepareReturn, &args))));
+    let november = return_draft(&mut vault, "2026-11")?;
+    steps.push(("the layout of November 2026".to_owned(), json!([november.layout_valid_from, november.notes.first()])));
+
+    let mut old = settled(NOW)?;
+    let buyer = old.buyer;
+    post(&mut old, SALE, buyer, "2026-04-02", &[("4000", "100.00", "in.s.sch2", HOME)])?;
+    let args = gstr3b_period(&mut old, "2026-04")?;
+    steps.push((
+        "a vault on module version 1 has no return map".to_owned(),
+        json!(old.lab.lab.outcome(CommandName::GetReturnDraft, &args)),
+    ));
+    Ok(steps)
+}
+
+/// The steps of `s32-in-finalised` (IN-G19).
+pub fn finalised() -> Result<Steps, String> {
+    let mut vault = settled_of(NOW, 2)?;
+    vault.lab.lab.engage()?;
+    let mut steps = Vec::new();
+    let (buyer, supplier) = (vault.buyer, vault.supplier);
+    post(&mut vault, SALE, buyer, "2026-04-02", &[("4000", "1000.00", "in.s.sch2", HOME)])?;
+    let args = gstr3b_period(&mut vault, "2026-04")?;
+    steps.push(("April 2026 is prepared".to_owned(), json!(vault.lab.lab.outcome(CommandName::PrepareReturn, &args))));
+    let finalise = TransitionStatutoryPeriodArgs {
+        statutory_period_id: args.statutory_period_id.parse().map_err(|_| "a period id".to_owned())?,
+        to: StatutoryPeriodState::Finalised,
+        reason: None,
+    };
+    let outcome = vault.lab.lab.outcome(CommandName::TransitionStatutoryPeriod, &finalise);
+    steps.push(("the Owner finalises April 2026".to_owned(), json!(outcome)));
+    let before = vault.lab.lab.digest()?;
+    let late = dated("2026-05-04", Some("2026-05-04"), Some("2026-04-28"), None)?;
+    for (name, kind, who, dates, row) in [
+        ("IN-G19 a sale dated 2026-04-20", SALE, buyer, on("2026-04-20")?, ("4000", "100.00", "in.s.sch2", HOME)),
+        ("IN-G19 a nil-rated sale dated 2026-04-20", SALE, buyer, on("2026-04-20")?, ("4000", "100.00", "in.s.nil", HOME)),
+        ("IN-G19 a bill dated 2026-04-20", BILL, supplier, on("2026-04-20")?, ("5000", "100.00", "in.p.intra.sch2", SEEN)),
+        ("IN-G19 a sale of 2026-05-04 of goods supplied 2026-04-28", SALE, buyer, late, ("4000", "100.00", "in.s.sch2", HOME)),
+    ] {
+        steps.push((name.to_owned(), refusal(&mut vault, kind, who, dates, &[row])?));
+    }
+    steps.push(("the refusals changed nothing".to_owned(), json!(vault.lab.lab.digest()? == before)));
+    let next = refusal(&mut vault, SALE, buyer, on("2026-05-04")?, &[("4000", "100.00", "in.s.sch2", HOME)])?;
+    steps.push(("a sale dated 2026-05-04".to_owned(), next));
+    let april = return_draft(&mut vault, "2026-04")?;
+    let still = april.boxes.iter().find(|entry| entry.box_id == "3.1(a).value").map(|entry| entry.value.clone());
+    steps.push(("row 3.1(a) of April 2026 is still".to_owned(), json!(still)));
+    Ok(steps)
+}
+
+/// Installs the `in` pack in another country's vault, then pins and runs an Indian month in
+/// a vault of its own: the other ledger's digest does not move (INV-C06).
+/// `[install outcome, the digest is unchanged]`.
+fn beside_india(lab: &mut Lab) -> Result<Value, String> {
+    let folder = tempfile::tempdir().map_err(|error| format!("no pack folder: {error}"))?;
+    let pack = in_pack(1).field("module_version", json!(2)).write(folder.path(), "in.aurpack").0;
+    let before = lab.digest()?;
+    let installed = lab.outcome(CommandName::InstallPack, &InstallPackArgs { path: pack.display().to_string() });
+    let mut india = settled_of(NOW, 2)?;
+    india.lab.lab.engage()?;
+    return_month(&mut india)?;
+    let args = gstr3b_period(&mut india, "2026-04")?;
+    let prepared = india.lab.lab.outcome(CommandName::PrepareReturn, &args);
+    ensure!(prepared == "ok", "the Indian month is not prepared: {prepared}");
+    Ok(json!([installed, lab.digest()? == before]))
+}
+
+/// The vault with the test accounts added and one journal of 100.00 posted.
+fn with_a_journal((lab, keep): (Lab, Box<dyn std::any::Any>), now: &str) -> Result<UkLab, String> {
+    let mut vault = UkLab::from_fresh(lab.fresh, keep, now)?;
+    vault.lab.journal("2030-01-02", "5000", "4000", "100.00", false)?.map_err(|code| format!("a journal: {code}"))?;
+    Ok(vault)
+}
+
+/// The steps of `s32-other-vaults-unmoved` (IN-G22).
+pub fn other_vaults() -> Result<Steps, String> {
+    const DAY: &str = "2030-01-02T09:00:00Z";
+    let mut steps = Vec::new();
+    let mut add = |vault: &str, result: Value| {
+        steps.push((
+            format!("{vault}: in is installed; after an Indian month the ledger and the draft are as before"),
+            result,
+        ));
+    };
+
+    let mut uk = module_two_lab()?;
+    sale(&mut uk, "2030-02-01", "1000.00")?;
+    uk_bill(&mut uk, "2030-02-20", "100.00")?;
+    let period = period_of(&mut uk, "2030-02-15")?;
+    let draft = draft_of(&mut uk, &period)?;
+    let result = beside_india(&mut uk.lab)?;
+    ensure!(draft_of(&mut uk, &period)? == draft, "the UK draft moved");
+    add("uk", result);
+
+    let mut ae = with_a_journal(ae_lab(DAY)?, DAY)?;
+    add("ae", beside_india(&mut ae.lab)?);
+
+    let mut de = de_doc_checks::monthly(NOW)?;
+    de_doc_checks::fixture_month(&mut de, &mut Vec::new())?;
+    add("de", beside_india(&mut de.lab)?);
+
+    let mut fr = fr_doc_checks::monthly(NOW)?;
+    fr_doc_checks::fixture_month(&mut fr, &mut Vec::new())?;
+    add("fr", beside_india(&mut fr.lab)?);
+
+    let mut german = with_a_journal(eu_lab(DAY)?, DAY)?;
+    add("de+eu", beside_india(&mut german.lab)?);
+
+    let (mut french, keep) = fr_lab(DAY)?;
+    let pinned = install_and_pin(&mut french, "fr", &eu_pack(1), 1)?;
+    ensure!(pinned == ("ok".to_owned(), "ok".to_owned()), "the eu pack in a French vault: {pinned:?}");
+    let mut french = with_a_journal((french, keep), DAY)?;
+    add("fr+eu", beside_india(&mut french.lab)?);
+
+    let mut us = with_a_journal(us_lab(DAY)?, DAY)?;
+    add("us+us-sales-tx", beside_india(&mut us.lab)?);
+    Ok(steps)
 }
 
 #[cfg(test)]

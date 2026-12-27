@@ -396,6 +396,23 @@ fn to_the_paisa(v: u64) {
     assert_eq!(shown(v, &Doc { minor: 100_500, ..SALE }), ["cgst 100500 9045", "sgst 100500 9045"]);
 }
 
+fn untaxed_sales(v: u64) {
+    assert_eq!(shown(v, &Doc { code: "in.s.nil", minor: 70_000, ..SALE }), ["nil 70000 0"]);
+    assert_eq!(shown(v, &Doc { code: "in.s.ex", minor: 30_000, ..SALE }), ["ex 30000 0"]);
+}
+
+fn unregistered_marker(v: u64) {
+    let away = Doc {
+        registered: false,
+        facts: &[("in.recip_state", "04"), ("in.pos", "04"), ("in.hsn", "8471")],
+        ..SALE
+    };
+    let (_, components) = run(v, &away).expect("accepted");
+    assert_eq!(components[0].rule_version_ids, ["in/1/in.igst.sch2/V1", "in/1/in.gstr3b.ur/V1"]);
+    let (_, components) = run(v, &Doc { registered: true, ..away }).expect("accepted");
+    assert_eq!(components[0].rule_version_ids, ["in/1/in.igst.sch2/V1"]);
+}
+
 fn months(v: u64) {
     let month = |code: &str, start: &str, end: &str, state| CartPeriod {
         code: code.to_owned(),
@@ -440,6 +457,8 @@ static CASES: &[GoldenCase] = &[
     GoldenCase { id: "IN-G14", source: "CONSTRUCTED from [01 §4.7 #32] s.16(4)", introduced: 1, run: bill_cutoff },
     GoldenCase { id: "IN-G15", source: "CONSTRUCTED from [01 §4.7 #28] s.12(2), s.13(2)", introduced: 1, run: reference_dates },
     GoldenCase { id: "IN-G23", source: "CONSTRUCTED from [01 §4.7 #66] and decision D3 (paise per component)", introduced: 1, run: to_the_paisa },
+    GoldenCase { id: "IN-G17", source: "CONSTRUCTED from [01 §4.7 #66] rows 3.1(c)", introduced: 2, run: untaxed_sales },
+    GoldenCase { id: "IN-G25", source: "CONSTRUCTED from [01 §4.7 #66] p.6, Table 3.2", introduced: 2, run: unregistered_marker },
     GoldenCase { id: "IN-G24", source: "CONSTRUCTED from [01 §4.7 #28] s.13(2) and IGST month assignment", introduced: 1, run: months },
 ];
 

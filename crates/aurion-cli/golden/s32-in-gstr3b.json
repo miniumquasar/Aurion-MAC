@@ -1,0 +1,15 @@
+{
+  "script": "s32-in-gstr3b",
+  "steps": [
+    {"step": "IN-G17 April 2026: the draft, box by box", "result": ["3.1(a).value 33420.00", "3.1(a).igst 3787.50", "3.1(a).cgst 950.25", "3.1(a).sgst 950.25", "3.1(b).value 30000.00", "3.1(b).igst 0.00", "3.1(c).value 1000.00", "3.1(d).value 12510.00", "3.1(d).igst 1515.50", "3.1(d).cgst 270.00", "3.1(d).sgst 270.00", "3.2.unregistered.value/06 900.00", "3.2.unregistered.value/09 510.00", "3.2.unregistered.igst/06 162.00", "3.2.unregistered.igst/09 25.50", "3.2.composition.value 0.00", "3.2.composition.igst 0.00", "3.2.uin.value 0.00", "3.2.uin.igst 0.00", "4(A)(2).igst 1440.00", "4(A)(2).cgst 0.00", "4(A)(2).sgst 0.00", "4(A)(3).igst 75.50", "4(A)(3).cgst 270.00", "4(A)(3).sgst 270.00", "4(A)(5).igst 1080.00", "4(A)(5).cgst 810.00", "4(A)(5).sgst 810.00", "4(B)(1).igst 0.00", "4(B)(1).cgst 450.00", "4(B)(1).sgst 450.00", "4(C).igst 2595.50", "4(C).cgst 630.00", "4(C).sgst 630.00"]},
+    {"step": "the boxes not built are listed, not shown", "result": ["3.1(e)", "3.1.1", "4(A)(1)", "4(A)(4)", "4(B)(2)", "4(D)(1)", "4(D)(2)", "5", "6.1"]},
+    {"step": "the layout of April 2026", "result": ["2025-09-22", "FORM GSTR-3B [See Rule 61(5)]. A draft, not for submission: AURION sends nothing."]},
+    {"step": "boxes that are not the sum of their components", "result": []},
+    {"step": "IN-G25 May 2026: rows 3.1(a) and 3.2", "result": ["3.1(a).value 3500.00", "3.1(a).igst 630.00", "3.2.unregistered.value/29 1000.00", "3.2.unregistered.value/33 500.00", "3.2.unregistered.igst/29 180.00", "3.2.unregistered.igst/33 90.00"]},
+    {"step": "the consumer registers: the May draft is unchanged", "result": true},
+    {"step": "May documents that do not reproduce after that", "result": 0},
+    {"step": "April 2026 is prepared", "result": "ok"},
+    {"step": "the layout of November 2026", "result": ["2026-11-01", "FORM GSTR-3B [See rule 61(1)]. A draft, not for submission: AURION sends nothing."]},
+    {"step": "a vault on module version 1 has no return map", "result": "NotFound"}
+  ]
+}

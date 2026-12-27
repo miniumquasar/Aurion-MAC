@@ -157,5 +157,8 @@
   ]},
   {"rule_id": "in.gst.discount_cn", "versions": [
     {"version": 1, "valid_from": "2026-11-01", "payload": {"note": "a discount given after the supply reduces the value when the supplier issues a credit note and the recipient reverses the input tax credit attributable to it"}, "source": "[research watch list] CGST Act s.15(3)(b), s.34(1), as substituted by the Finance Act 2026 ss.153, 154; Notification 03/2026-Central Tax, 26 October 2026, appoints 1 November 2026. A note only: no computation reads it"}
+  ]},
+  {"rule_id": "in.gstr3b.ur", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"table": "3.2"}, "source": "[research IN-U17] FORM GSTR-3B Table 3.2: inter-State supplies made to unregistered persons. A marker only: its version is stored on such a sale; no computation reads a value"}
   ]}
 ]}

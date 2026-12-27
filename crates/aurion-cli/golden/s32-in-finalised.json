@@ -1,0 +1,14 @@
+{
+  "script": "s32-in-finalised",
+  "steps": [
+    {"step": "April 2026 is prepared", "result": "ok"},
+    {"step": "the Owner finalises April 2026", "result": "ok"},
+    {"step": "IN-G19 a sale dated 2026-04-20", "result": "NoStatutoryPeriod"},
+    {"step": "IN-G19 a nil-rated sale dated 2026-04-20", "result": "NoStatutoryPeriod"},
+    {"step": "IN-G19 a bill dated 2026-04-20", "result": "NoStatutoryPeriod"},
+    {"step": "IN-G19 a sale of 2026-05-04 of goods supplied 2026-04-28", "result": "NoStatutoryPeriod"},
+    {"step": "the refusals changed nothing", "result": true},
+    {"step": "a sale dated 2026-05-04", "result": "posted"},
+    {"step": "row 3.1(a) of April 2026 is still", "result": "1000.00"}
+  ]
+}

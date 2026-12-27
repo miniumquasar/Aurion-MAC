@@ -436,6 +436,27 @@ impl PinnedTaxDeterminer {
             .component_name(self.pinned.module_version, tax_code)
     }
 
+    /// The name of one stored component of a line with that code (S32).
+    #[must_use]
+    pub fn stored_component_name(&self, tax_code: &str, component: &TaxComponent) -> Option<String> {
+        use aurion_l1_ledger::posting::TaxRole;
+        let role = match component.role {
+            TaxRole::Output => CartRole::Output,
+            TaxRole::InputRecoverable => CartRole::InputRecoverable,
+            TaxRole::InputIrrecoverable => CartRole::InputIrrecoverable,
+            TaxRole::ReverseChargeOutput => CartRole::ReverseChargeOutput,
+            TaxRole::ReverseChargeInput => CartRole::ReverseChargeInput,
+            TaxRole::DeferredOutput => CartRole::DeferredOutput,
+            TaxRole::DeferredInput => CartRole::DeferredInput,
+        };
+        self.pinned.cartridge.stored_component_name(
+            self.pinned.module_version,
+            tax_code,
+            role,
+            &component.rule_version_ids,
+        )
+    }
+
     /// The pinned cartridge's turnover watch for this vault, with the limit its rule holds
     /// on `date` as the rule writes it (`None` when no version is in force or the key is
     /// missing).

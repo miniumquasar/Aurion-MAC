@@ -30,7 +30,7 @@ Workflow `windows-tests`, started by hand: Actions tab, `windows-tests`, "Run wo
 | 2 | UI money check | `cargo xtask check-ui-money` | no arithmetic on money in the UI | pass | pending |
 | 3 | Clippy | `cargo clippy --all-targets -- -D warnings` | the Windows-only code compiles with no warning | pass | pending |
 | 4 | Static checks | `cargo xtask check-all` | frozen files match `FROZEN.lock`; layer, network and float rules | pass | pending |
-| 5 | Tests | `cargo test --workspace --no-fail-fast` | every test below | 1,748 pass | pending |
+| 5 | Tests | `cargo test --workspace --no-fail-fast` | every test below | 1,752 pass | pending |
 
 What step 5 runs, with the Mac counts:
 

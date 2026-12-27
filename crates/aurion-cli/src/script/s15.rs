@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 23] = [
+pub(super) const NAMES: [&str; 27] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -27,6 +27,10 @@ pub(super) const NAMES: [&str; 23] = [
     "s31-in-treatments",
     "s31-in-numbering",
     "s31-in-recompute",
+    "s32-in-gstr3b",
+    "s32-in-finalised",
+    "s32-other-vaults-unmoved",
+    "conformance-in",
     "s33-bd-dated-rules",
     "s33-bd-calendar",
     "s33-bd-creation-guard",
@@ -55,6 +59,10 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s31-in-treatments" => Some(super::compare(GOLDEN_S31, |actual| s31_in(actual, "s31-in-treatments"))),
         "s31-in-numbering" => Some(super::compare(GOLDEN_S31_NUMBERING, |actual| s31_in(actual, "s31-in-numbering"))),
         "s31-in-recompute" => Some(super::compare(GOLDEN_S31_RECOMPUTE, |actual| s31_in(actual, "s31-in-recompute"))),
+        "s32-in-gstr3b" => Some(super::compare(GOLDEN_S32, |actual| s32_in(actual, "s32-in-gstr3b"))),
+        "s32-in-finalised" => Some(super::compare(GOLDEN_S32_FINALISED, |actual| s32_in(actual, "s32-in-finalised"))),
+        "s32-other-vaults-unmoved" => Some(super::compare(GOLDEN_S32_UNMOVED, |actual| s32_in(actual, "s32-other-vaults-unmoved"))),
+        "conformance-in" => Some(super::compare(GOLDEN_CONFORMANCE_IN, conformance_in)),
         "s33-bd-dated-rules" => Some(super::compare(GOLDEN_S33, |actual| s33_bd(actual, "s33-bd-dated-rules"))),
         "s33-bd-calendar" => Some(super::compare(GOLDEN_S33_CALENDAR, |actual| s33_bd(actual, "s33-bd-calendar"))),
         "s33-bd-creation-guard" => Some(super::compare(GOLDEN_S33_GUARD, |actual| s33_bd(actual, "s33-bd-creation-guard"))),
@@ -366,6 +374,56 @@ pub(super) fn s31_in(actual: &mut Map<String, Value>, name: &str) -> Result<(), 
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s31_in(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
     Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+/// The golden files of the S32 India scripts, worked by hand from IN-G17, IN-G19, IN-G22 and
+/// IN-G25 as docs/research/IN.md corrects them.
+pub(super) const GOLDEN_S32: &str = include_str!("../../golden/s32-in-gstr3b.json");
+pub(super) const GOLDEN_S32_FINALISED: &str = include_str!("../../golden/s32-in-finalised.json");
+pub(super) const GOLDEN_S32_UNMOVED: &str = include_str!("../../golden/s32-other-vaults-unmoved.json");
+pub(super) const GOLDEN_CONFORMANCE_IN: &str = include_str!("../../golden/conformance-in.json");
+
+/// The scripts of the GSTR-3B draft (S32).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s32_in(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s32-in-gstr3b" => crate::in_doc_checks::gstr3b()?,
+        "s32-in-finalised" => crate::in_doc_checks::finalised()?,
+        _ => crate::in_doc_checks::other_vaults()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s32_in(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+/// `conformance-in`: every India golden case on every released module version.
+fn conformance_in(actual: &mut Map<String, Value>) -> Result<(), String> {
+    use aurion_cart_in::golden::{cases, run_all, source_is_cited};
+    let results = run_all();
+    let failed: Vec<String> = results
+        .iter()
+        .filter(|result| !result.passed)
+        .map(|result| format!("{} on module {}: {}", result.id, result.module_version, result.detail))
+        .collect();
+    let latest = results.iter().map(|result| result.module_version).max().unwrap_or(0);
+    let on_latest = results.iter().filter(|result| result.module_version == latest).count();
+    let report = json!({
+        "script": "conformance-in",
+        "note": "Fourteen golden cases on both released module versions and two more on version 2: 30 runs.",
+        "cases": cases().len(),
+        "runs": results.len(),
+        "failed": failed,
+        "latest_module_version": latest,
+        "latest_runs_every_case": on_latest == cases().len(),
+        "every_case_cites_a_source": cases().iter().all(|case| source_is_cited(case.source)),
+    });
+    actual.extend(report.as_object().cloned().unwrap_or_default());
+    Ok(())
 }
 
 /// The golden files of the Bangladesh scripts, worked by hand from BD-G01 to BD-G05 as

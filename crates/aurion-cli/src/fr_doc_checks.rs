@@ -66,7 +66,7 @@ fn set(fr: &mut UkLab, key: &str, value: &str) -> String {
 }
 
 /// A French vault whose CA3 is monthly: a document with tax needs a return period.
-fn monthly(now: &str) -> Result<UkLab, String> {
+pub(crate) fn monthly(now: &str) -> Result<UkLab, String> {
     let mut fr = fr_lab(now)?;
     let answer = set(&mut fr, "fr.ca3_periodicity", "monthly");
     ensure!(answer == "ok", "the periodicity is refused: {answer}");
@@ -79,7 +79,7 @@ fn balance(fr: &mut UkLab, start: &str, end: &str) -> Result<Value, String> {
 
 /// The French fixture month, March 2026, in the normal regime: an invoice at the four
 /// rates and five bills. Each document is returned with the name its steps use.
-fn fixture_month(fr: &mut UkLab, steps: &mut Steps) -> Result<Vec<(&'static str, DocumentId)>, String> {
+pub(crate) fn fixture_month(fr: &mut UkLab, steps: &mut Steps) -> Result<Vec<(&'static str, DocumentId)>, String> {
     let mut documents = Vec::new();
     let bill = DocumentType::PurchaseBill;
     let lines = [

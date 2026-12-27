@@ -54,7 +54,7 @@ fn set(de: &mut UkLab, key: &str, value: &str) -> String {
 }
 
 /// A German vault whose advance return is monthly: a document needs a return period.
-fn monthly(now: &str) -> Result<UkLab, String> {
+pub(crate) fn monthly(now: &str) -> Result<UkLab, String> {
     let mut de = de_lab(now)?;
     let answer = set(&mut de, "de.ustva_frequency", "monthly");
     ensure!(answer == "ok", "the return frequency is refused: {answer}");
@@ -123,7 +123,7 @@ pub(crate) fn refusal(de: &mut UkLab, kind: DocumentType, mode: PriceMode, dates
 
 /// The German fixture month, March 2026, on the agreed basis: two invoices, a bill and the
 /// import VAT of a customs notice. Each document is returned with the name its steps use.
-fn fixture_month(de: &mut UkLab, steps: &mut Steps) -> Result<Vec<(&'static str, DocumentId)>, String> {
+pub(crate) fn fixture_month(de: &mut UkLab, steps: &mut Steps) -> Result<Vec<(&'static str, DocumentId)>, String> {
     let mut documents = Vec::new();
     let sale = DocumentType::SalesInvoice;
     let bill = DocumentType::PurchaseBill;

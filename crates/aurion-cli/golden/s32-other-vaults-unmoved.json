@@ -1,0 +1,12 @@
+{
+  "script": "s32-other-vaults-unmoved",
+  "steps": [
+    {"step": "uk: in is installed; after an Indian month the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "ae: in is installed; after an Indian month the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "de: in is installed; after an Indian month the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "fr: in is installed; after an Indian month the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "de+eu: in is installed; after an Indian month the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "fr+eu: in is installed; after an Indian month the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "us+us-sales-tx: in is installed; after an Indian month the ledger and the draft are as before", "result": ["ok", true]}
+  ]
+}

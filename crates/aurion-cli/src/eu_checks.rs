@@ -74,7 +74,7 @@ fn beside(national: &str, version: u64) -> PinPackSetArgs {
 
 /// Installs `pack` and pins it beside pack 1 of the vault's national cartridge: the outcome
 /// of the install and of the pin.
-fn install_and_pin(lab: &mut Lab, national: &str, pack: &PackBuilder, version: u64) -> Result<(String, String), String> {
+pub(crate) fn install_and_pin(lab: &mut Lab, national: &str, pack: &PackBuilder, version: u64) -> Result<(String, String), String> {
     let installed = install(lab, pack)?;
     Ok((installed, lab.outcome(CommandName::PinPackSet, &beside(national, version))))
 }

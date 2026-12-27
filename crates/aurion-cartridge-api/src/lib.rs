@@ -220,6 +220,18 @@ pub trait Cartridge {
         None
     }
 
+    /// The name of one stored component of a line, for a tax code that gives its line more
+    /// than one (S32): the default is the name of the code.
+    fn stored_component_name(
+        &self,
+        module_version: u64,
+        tax_code: &str,
+        _role: CartRole,
+        _rule_version_ids: &[String],
+    ) -> Option<String> {
+        self.component_name(module_version, tax_code)
+    }
+
     /// The text of the dated return layouts of the cartridge at `module_version` (06 section
     /// 7.8); none for a cartridge that has no return.
     fn report_map(&self, _module_version: u64) -> Option<&'static str> {

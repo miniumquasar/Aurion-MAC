@@ -3,18 +3,20 @@
 //! code, and the data of its pack.
 //!
 //! Module version 1 (S31) decides GST on invoices, bills and credit notes and assigns each
-//! component to its GSTR-3B period. The crate does no input or output (INV-C09).
+//! component to its GSTR-3B period. Module version 2 (S32) adds what the GSTR-3B draft needs
+//! and carries its return map. The crate does no input or output (INV-C09).
 #![forbid(unsafe_code)]
 
 pub mod golden;
 pub mod modules;
 use modules::v1 as tax;
+use modules::v2;
 use modules::v1::calendar;
 
 use aurion_cartridge_api::tax::{date_from_days, days_from_date};
 use aurion_cartridge_api::{
     CartDates, CartDocumentKind, CartDueDate, CartPeriod, CartTaxCode, Cartridge, CartridgeKind,
-    ComputedComponent, ConfigIssue, ConfigKey, ConfigKind, ConfigurationSchema,
+    CartRole, ComputedComponent, ConfigIssue, ConfigKey, ConfigKind, ConfigurationSchema,
     ConfigurationValues, LineRules, ObligationId, PeriodAssignment, PeriodFacts, ResolvedRule,
     RuleNeeds, TaxError, TaxFacts, TaxTreatment, check_against_schema,
 };
@@ -22,8 +24,14 @@ use aurion_cartridge_api::{
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "in";
 
-/// The one module version: the return calendar (S30) and tax on documents (S31).
+/// The first module version: the return calendar (S30) and tax on documents (S31). Version 2
+/// (S32) shares its calendar and its arithmetic.
 pub const MODULE_VERSION: u64 = tax::MODULE_VERSION;
+
+/// The version 1 behaviour a module version shares.
+fn shared(module_version: u64) -> u64 {
+    if module_version == v2::MODULE_VERSION { MODULE_VERSION } else { module_version }
+}
 
 /// `covers_from` of the pack: the day Notification 09/2025-Central Tax (Rate) and its
 /// integrated, Union territory and Delhi twins came into force (research IN-U04).
@@ -200,7 +208,7 @@ impl Cartridge for InCartridge {
     }
 
     fn module_versions(&self) -> &[u64] {
-        &[MODULE_VERSION]
+        &[MODULE_VERSION, v2::MODULE_VERSION]
     }
 
     /// The generic schema check (a scheme other than `regular` is refused there), plus the
@@ -255,11 +263,14 @@ impl Cartridge for InCartridge {
     }
 
     fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
-        tax::rule_needs(module_version, facts)
+        match module_version {
+            v2::MODULE_VERSION => v2::rule_needs(module_version, facts),
+            _ => tax::rule_needs(module_version, facts),
+        }
     }
 
     fn refuses_straddle(&self, module_version: u64) -> bool {
-        module_version == MODULE_VERSION
+        shared(module_version) == MODULE_VERSION
     }
 
     fn determine_tax(
@@ -268,7 +279,10 @@ impl Cartridge for InCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<TaxTreatment, TaxError> {
-        tax::determine_tax(module_version, facts, rules)
+        match module_version {
+            v2::MODULE_VERSION => v2::determine_tax(module_version, facts, rules),
+            _ => tax::determine_tax(module_version, facts, rules),
+        }
     }
 
     fn compute_tax(
@@ -278,11 +292,14 @@ impl Cartridge for InCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<Vec<ComputedComponent>, TaxError> {
-        tax::compute_tax(module_version, treatment, facts, rules)
+        match module_version {
+            v2::MODULE_VERSION => v2::compute_tax(module_version, treatment, facts, rules),
+            _ => tax::compute_tax(module_version, treatment, facts, rules),
+        }
     }
 
     fn period_date(&self, module_version: u64, kind: CartDocumentKind, dates: &CartDates) -> Option<String> {
-        tax::period_date(module_version, kind, dates)
+        tax::period_date(shared(module_version), kind, dates)
     }
 
     fn statutory_period_of(
@@ -291,7 +308,7 @@ impl Cartridge for InCartridge {
         obligation: &ObligationId,
         facts: &PeriodFacts,
     ) -> Result<PeriodAssignment, TaxError> {
-        tax::statutory_period_of(module_version, obligation, facts)
+        tax::statutory_period_of(shared(module_version), obligation, facts)
     }
 
     fn statutory_calendar(
@@ -301,11 +318,11 @@ impl Cartridge for InCartridge {
         configuration: &ConfigurationValues,
         date: &str,
     ) -> Result<Vec<CartPeriod>, TaxError> {
-        calendar::periods(module_version, obligation, configuration, date)
+        calendar::periods(shared(module_version), obligation, configuration, date)
     }
 
     fn deadline_needs(&self, module_version: u64, obligation: &ObligationId) -> Vec<String> {
-        if module_version == MODULE_VERSION && obligation.0 == GSTR3B {
+        if shared(module_version) == MODULE_VERSION && obligation.0 == GSTR3B {
             vec![GSTR3B_DUE.to_owned()]
         } else {
             Vec::new()
@@ -320,7 +337,22 @@ impl Cartridge for InCartridge {
         period: &CartPeriod,
         rules: &[ResolvedRule],
     ) -> Option<CartDueDate> {
-        calendar::due_date(module_version, obligation, period, rules)
+        calendar::due_date(shared(module_version), obligation, period, rules)
+    }
+
+    // Version 1 stores no component for a nil-rated or exempt sale, so it has no return map.
+    fn report_map(&self, module_version: u64) -> Option<&'static str> {
+        (module_version == v2::MODULE_VERSION).then_some(v2::RETURNS)
+    }
+
+    fn stored_component_name(
+        &self,
+        module_version: u64,
+        tax_code: &str,
+        role: CartRole,
+        rule_version_ids: &[String],
+    ) -> Option<String> {
+        v2::component_name(tax_code, role, rule_version_ids).filter(|_| module_version == v2::MODULE_VERSION)
     }
 }
 
@@ -429,7 +461,7 @@ mod tests {
     #[test]
     fn the_cartridge_declares_the_gstr3b_and_its_tax_codes() {
         assert_eq!(obligations(), [ObligationId("in.gstr3b".to_owned())]);
-        assert_eq!(IN.module_versions(), &[1]);
+        assert_eq!(IN.module_versions(), &[1, 2]);
         let codes = IN.tax_codes();
         // 9 sales bands and 3 untaxed sales; 6 purchase families of 9 bands, 2 imports, 1 untaxed.
         assert_eq!(codes.len(), 9 + 3 + 6 * 9 + 2 + 1);
@@ -467,9 +499,9 @@ mod tests {
             }
             assert_eq!(rate(&format!("in.srv.igst.{band}")), whole);
         }
-        assert_eq!(RULES.matches("\"rule_id\"").count(), 51);
-        assert_eq!(RULES.matches("\"valid_from\"").count(), 57);
-        // Not shipped: a fixed day for the GSTR-2B and the GSTR-3B map (S32).
+        assert_eq!(RULES.matches("\"rule_id\"").count(), 52);
+        assert_eq!(RULES.matches("\"valid_from\"").count(), 58);
+        // Not shipped: a fixed day for the GSTR-2B. The GSTR-3B map is module version 2's.
         assert!(!RULES.contains("in.gst.2b.day") && !RULES.contains("\"in.gstr3b\""));
     }
 
@@ -479,7 +511,7 @@ mod tests {
         // before 2025-09-22 resolves to nothing (INV-C08).
         let starts: Vec<&str> = RULES.split("\"valid_from\": \"").skip(1).map(|version| &version[..10]).collect();
         assert!(starts.iter().all(|date| *date >= COVERS_FROM), "{starts:?}");
-        assert_eq!(starts.iter().filter(|date| **date == COVERS_FROM).count(), 49);
+        assert_eq!(starts.iter().filter(|date| **date == COVERS_FROM).count(), 50);
     }
 
     #[test]

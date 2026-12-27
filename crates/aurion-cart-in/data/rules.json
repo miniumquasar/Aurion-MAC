@@ -1,0 +1,137 @@
+{"rules": [
+  {"rule_id": "in.gst.band.5", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.05"}, "source": "[01 §4.7 #61][research IN-U03] Notification 09/2025-Integrated Tax (Rate), 17 September 2025, G.S.R. 642(E), in force 22 September 2025: the integrated rate of Schedule I, equal to the central rate plus the State or Union territory rate. A total used as a check only"}
+  ]},
+  {"rule_id": "in.gst.band.18", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.18"}, "source": "[01 §4.7 #61][research IN-U03] Notification 09/2025-Integrated Tax (Rate), 17 September 2025, G.S.R. 642(E), in force 22 September 2025: the integrated rate of Schedule II, equal to the central rate plus the State or Union territory rate. A total used as a check only"}
+  ]},
+  {"rule_id": "in.gst.band.40", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.40"}, "source": "[01 §4.7 #61][research IN-U03] Notification 09/2025-Integrated Tax (Rate), 17 September 2025, G.S.R. 642(E), in force 22 September 2025: the integrated rate of Schedule III, equal to the central rate plus the State or Union territory rate. A total used as a check only"}
+  ]},
+  {"rule_id": "in.cgst.sch1", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.025"}, "source": "[01 §4.7 #64][research IN-U04] Notification 09/2025-Central Tax (Rate), 17 September 2025, G.S.R. 641(E), in force 22 September 2025: Schedule I"}
+  ]},
+  {"rule_id": "in.cgst.sch2", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.09"}, "source": "[01 §4.7 #64][research IN-U04] Notification 09/2025-Central Tax (Rate), 17 September 2025, G.S.R. 641(E), in force 22 September 2025: Schedule II"}
+  ]},
+  {"rule_id": "in.cgst.sch3", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.20"}, "source": "[01 §4.7 #64][research IN-U04] Notification 09/2025-Central Tax (Rate), 17 September 2025, G.S.R. 641(E), in force 22 September 2025: Schedule III"}
+  ]},
+  {"rule_id": "in.cgst.sch4", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.015"}, "source": "[01 §4.7 #64][research IN-U04] Notification 09/2025-Central Tax (Rate), 17 September 2025, G.S.R. 641(E), in force 22 September 2025: Schedule IV"}
+  ]},
+  {"rule_id": "in.cgst.sch5", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.00125"}, "source": "[01 §4.7 #64][research IN-U04] Notification 09/2025-Central Tax (Rate), 17 September 2025, G.S.R. 641(E), in force 22 September 2025: Schedule V"}
+  ]},
+  {"rule_id": "in.cgst.sch6", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.0075"}, "source": "[01 §4.7 #64][research IN-U04] Notification 09/2025-Central Tax (Rate), 17 September 2025, G.S.R. 641(E), in force 22 September 2025: Schedule VI"}
+  ]},
+  {"rule_id": "in.cgst.sch7", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.14"}, "source": "[01 §4.7 #64][research IN-U04] Notification 09/2025-Central Tax (Rate), 17 September 2025, G.S.R. 641(E), in force 22 September 2025: Schedule VII"},
+    {"version": 2, "valid_from": "2026-02-01", "tombstone": true, "source": "[01 §4.7 #66][research IN-U04] Notification 19/2025-Central Tax (Rate), 31 December 2025: Schedule VII and its entries omitted, in force 1 February 2026"}
+  ]},
+  {"rule_id": "in.utgst.sch1", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.025"}, "source": "[01 §4.7 #64][research IN-U02] Notification 09/2025-Union Territory Tax (Rate), 17 September 2025, G.S.R. 646(E), in force 22 September 2025: Schedule I"}
+  ]},
+  {"rule_id": "in.utgst.sch2", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.09"}, "source": "[01 §4.7 #64][research IN-U02] Notification 09/2025-Union Territory Tax (Rate), 17 September 2025, G.S.R. 646(E), in force 22 September 2025: Schedule II"}
+  ]},
+  {"rule_id": "in.utgst.sch3", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.20"}, "source": "[01 §4.7 #64][research IN-U02] Notification 09/2025-Union Territory Tax (Rate), 17 September 2025, G.S.R. 646(E), in force 22 September 2025: Schedule III"}
+  ]},
+  {"rule_id": "in.utgst.sch4", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.015"}, "source": "[01 §4.7 #64][research IN-U02] Notification 09/2025-Union Territory Tax (Rate), 17 September 2025, G.S.R. 646(E), in force 22 September 2025: Schedule IV"}
+  ]},
+  {"rule_id": "in.utgst.sch5", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.00125"}, "source": "[01 §4.7 #64][research IN-U02] Notification 09/2025-Union Territory Tax (Rate), 17 September 2025, G.S.R. 646(E), in force 22 September 2025: Schedule V"}
+  ]},
+  {"rule_id": "in.utgst.sch6", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.0075"}, "source": "[01 §4.7 #64][research IN-U02] Notification 09/2025-Union Territory Tax (Rate), 17 September 2025, G.S.R. 646(E), in force 22 September 2025: Schedule VI"}
+  ]},
+  {"rule_id": "in.utgst.sch7", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.14"}, "source": "[01 §4.7 #64][research IN-U02] Notification 09/2025-Union Territory Tax (Rate), 17 September 2025, G.S.R. 646(E), in force 22 September 2025: Schedule VII"},
+    {"version": 2, "valid_from": "2026-02-01", "tombstone": true, "source": "[01 §4.7 #66][research IN-U02] Notification 19/2025-Union Territory Tax (Rate), 31 December 2025: Schedule VII and its entries omitted, in force 1 February 2026"}
+  ]},
+  {"rule_id": "in.igst.sch1", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.05"}, "source": "[01 §4.7 #64][research IN-U03] Notification 09/2025-Integrated Tax (Rate), 17 September 2025, G.S.R. 642(E), in force 22 September 2025: Schedule I"}
+  ]},
+  {"rule_id": "in.igst.sch2", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.18"}, "source": "[01 §4.7 #64][research IN-U03] Notification 09/2025-Integrated Tax (Rate), 17 September 2025, G.S.R. 642(E), in force 22 September 2025: Schedule II"}
+  ]},
+  {"rule_id": "in.igst.sch3", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.40"}, "source": "[01 §4.7 #64][research IN-U03] Notification 09/2025-Integrated Tax (Rate), 17 September 2025, G.S.R. 642(E), in force 22 September 2025: Schedule III"}
+  ]},
+  {"rule_id": "in.igst.sch4", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.03"}, "source": "[01 §4.7 #64][research IN-U03] Notification 09/2025-Integrated Tax (Rate), 17 September 2025, G.S.R. 642(E), in force 22 September 2025: Schedule IV"}
+  ]},
+  {"rule_id": "in.igst.sch5", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.0025"}, "source": "[01 §4.7 #64][research IN-U03] Notification 09/2025-Integrated Tax (Rate), 17 September 2025, G.S.R. 642(E), in force 22 September 2025: Schedule V"}
+  ]},
+  {"rule_id": "in.igst.sch6", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.015"}, "source": "[01 §4.7 #64][research IN-U03] Notification 09/2025-Integrated Tax (Rate), 17 September 2025, G.S.R. 642(E), in force 22 September 2025: Schedule VI"}
+  ]},
+  {"rule_id": "in.igst.sch7", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.28"}, "source": "[01 §4.7 #64][research IN-U03] Notification 09/2025-Integrated Tax (Rate), 17 September 2025, G.S.R. 642(E), in force 22 September 2025: Schedule VII"},
+    {"version": 2, "valid_from": "2026-02-01", "tombstone": true, "source": "[01 §4.7 #66][research IN-U03] Notification 19/2025-Integrated Tax (Rate), 31 December 2025: Schedule VII and its entries omitted, in force 1 February 2026"}
+  ]},
+  {"rule_id": "in.sgst.07.sch1", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.025"}, "source": "[01 §4.7 #64][research IN-U02] Delhi, Notification No. 09/2025-State Tax (Rate), 22 September 2025, No. F.3(21)/Fin.(Exp-I)/2025-26/DS-I/924, in force 22 September 2025 (an image-only scan, read by eye): Schedule I"}
+  ]},
+  {"rule_id": "in.sgst.07.sch2", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.09"}, "source": "[01 §4.7 #64][research IN-U02] Delhi, Notification No. 09/2025-State Tax (Rate), 22 September 2025, No. F.3(21)/Fin.(Exp-I)/2025-26/DS-I/924, in force 22 September 2025 (an image-only scan, read by eye): Schedule II"}
+  ]},
+  {"rule_id": "in.sgst.07.sch3", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.20"}, "source": "[01 §4.7 #64][research IN-U02] Delhi, Notification No. 09/2025-State Tax (Rate), 22 September 2025, No. F.3(21)/Fin.(Exp-I)/2025-26/DS-I/924, in force 22 September 2025 (an image-only scan, read by eye): Schedule III"}
+  ]},
+  {"rule_id": "in.sgst.07.sch4", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.015"}, "source": "[01 §4.7 #64][research IN-U02] Delhi, Notification No. 09/2025-State Tax (Rate), 22 September 2025, No. F.3(21)/Fin.(Exp-I)/2025-26/DS-I/924, in force 22 September 2025 (an image-only scan, read by eye): Schedule IV"}
+  ]},
+  {"rule_id": "in.sgst.07.sch5", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.00125"}, "source": "[01 §4.7 #64][research IN-U02] Delhi, Notification No. 09/2025-State Tax (Rate), 22 September 2025, No. F.3(21)/Fin.(Exp-I)/2025-26/DS-I/924, in force 22 September 2025 (an image-only scan, read by eye): Schedule V"}
+  ]},
+  {"rule_id": "in.sgst.07.sch6", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.0075"}, "source": "[01 §4.7 #64][research IN-U02] Delhi, Notification No. 09/2025-State Tax (Rate), 22 September 2025, No. F.3(21)/Fin.(Exp-I)/2025-26/DS-I/924, in force 22 September 2025 (an image-only scan, read by eye): Schedule VI"}
+  ]},
+  {"rule_id": "in.sgst.07.sch7", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"rate": "0.14"}, "source": "[01 §4.7 #64][research IN-U02] Delhi, Notification No. 09/2025-State Tax (Rate), 22 September 2025, No. F.3(21)/Fin.(Exp-I)/2025-26/DS-I/924, in force 22 September 2025 (an image-only scan, read by eye): Schedule VII"}
+  ]},
+  {"rule_id": "in.state_codes", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"codes": [{"code": "01", "name": "Jammu and Kashmir", "tax": "sgst"}, {"code": "02", "name": "Himachal Pradesh", "tax": "sgst"}, {"code": "03", "name": "Punjab", "tax": "sgst"}, {"code": "04", "name": "Chandigarh", "tax": "utgst"}, {"code": "05", "name": "Uttarakhand", "tax": "sgst"}, {"code": "06", "name": "Haryana", "tax": "sgst"}, {"code": "07", "name": "Delhi", "tax": "sgst"}, {"code": "08", "name": "Rajasthan", "tax": "sgst"}, {"code": "09", "name": "Uttar Pradesh", "tax": "sgst"}, {"code": "10", "name": "Bihar", "tax": "sgst"}, {"code": "11", "name": "Sikkim", "tax": "sgst"}, {"code": "12", "name": "Arunachal Pradesh", "tax": "sgst"}, {"code": "13", "name": "Nagaland", "tax": "sgst"}, {"code": "14", "name": "Manipur", "tax": "sgst"}, {"code": "15", "name": "Mizoram", "tax": "sgst"}, {"code": "16", "name": "Tripura", "tax": "sgst"}, {"code": "17", "name": "Meghalaya", "tax": "sgst"}, {"code": "18", "name": "Assam", "tax": "sgst"}, {"code": "19", "name": "West Bengal", "tax": "sgst"}, {"code": "20", "name": "Jharkhand", "tax": "sgst"}, {"code": "21", "name": "Odisha", "tax": "sgst"}, {"code": "22", "name": "Chhattisgarh", "tax": "sgst"}, {"code": "23", "name": "Madhya Pradesh", "tax": "sgst"}, {"code": "24", "name": "Gujarat", "tax": "sgst"}, {"code": "26", "name": "Dadra and Nagar Haveli and Daman and Diu", "tax": "utgst"}, {"code": "27", "name": "Maharashtra", "tax": "sgst"}, {"code": "29", "name": "Karnataka", "tax": "sgst"}, {"code": "30", "name": "Goa", "tax": "sgst"}, {"code": "31", "name": "Lakshadweep", "tax": "utgst"}, {"code": "32", "name": "Kerala", "tax": "sgst"}, {"code": "33", "name": "Tamil Nadu", "tax": "sgst"}, {"code": "34", "name": "Puducherry", "tax": "sgst"}, {"code": "35", "name": "Andaman and Nicobar Islands", "tax": "utgst"}, {"code": "36", "name": "Telangana", "tax": "sgst"}, {"code": "37", "name": "Andhra Pradesh", "tax": "sgst"}, {"code": "38", "name": "Ladakh", "tax": "utgst"}, {"code": "97", "name": "Other Territory", "tax": "utgst"}]}, "source": "[research IN-U01] Code numbers: GSTN, GST collections for October 2025, Table 3 (a statistics table, not the master list; owner decision D1); two characters: CGST Rules r.10(1)(a). Union territory tax: CGST Act s.2(114), UTGST Act s.1(2), s.7(1); State tax otherwise: CGST Act s.2(103). Codes 25, 28 and 99 are not shipped. In force on covers_from"}
+  ]},
+  {"rule_id": "in.hsn.digits", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"le_5cr": 4, "gt_5cr": 6, "le_5cr_optional_to_unregistered": true}, "source": "[01 §4.7 #68][research] Notification 78/2020-Central Tax, 15 October 2020, under the first proviso to rule 46 CGST Rules, with effect from 1 April 2021: 4 digits up to five crore rupees of turnover, 6 above; up to five crore the code may be left out on invoices to unregistered persons. In force on covers_from"}
+  ]},
+  {"rule_id": "in.gst.cutoff", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"month": 11, "day": 30, "after": "financial_year_end", "earlier_of": "annual_return_date"}, "source": "[01 §4.7 #32][01 §4.7 #36][research] CGST Act s.16(4), s.34(2): the thirtieth day of November following the end of the financial year, or the furnishing of the relevant annual return, whichever is earlier; words in force from 1 October 2022 (Finance Act 2022; Notification 18/2022-Central Tax, seen only as a portal record). In force on covers_from"}
+  ]},
+  {"rule_id": "in.gst.cn_rev", "versions": [
+    {"version": 1, "valid_from": "2025-10-01", "payload": {"registered_recipient_reversal": "required"}, "source": "[01 §4.7 #36][research] CGST Act s.34(2) proviso (i), substituted by the Finance Act 2025 s.126; Notification 16/2025-Central Tax, 17 September 2025, appoints 1 October 2025"}
+  ]},
+  {"rule_id": "in.gst.unpaid_days", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"days": 180, "from": "supplier_invoice_date", "reverse_charge_supplies": "excluded", "reversal": "proportionate"}, "source": "[01 §4.7 #48][research] CGST Act s.16(2) second proviso; CGST Rules r.37(1), text substituted with effect from 1 October 2022; the 180 days are older and their first day was not re-checked. In force on covers_from"}
+  ]},
+  {"rule_id": "in.gst.rcm.selfinv_days", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"days": 30, "from": "receipt_of_supply"}, "source": "[01 §4.7 #54][research] CGST Rules r.47A, inserted with effect from 1 November 2024 (Notification 20/2024-Central Tax). In force on covers_from"}
+  ]},
+  {"rule_id": "in.gst.svc_invoice_days", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"days": 30, "days_insurer_bank_financial_institution": 45, "from": "supply_of_service"}, "source": "[01 §4.7 #53][research] CGST Rules r.47: thirty days from the supply of the service; forty-five for an insurer, a banking company or a financial institution, including a non-banking financial company. In force on covers_from"}
+  ]},
+  {"rule_id": "in.gst.3b.due", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"day_of_next_month": 25}, "source": "[research IN dated rules] Notification 17/2025-Central Tax, 18 October 2025: the return for September 2025 till the twenty-fifth day of October, 2025. One period, the first the pack covers. The version is chosen by the last day of the return period"},
+    {"version": 2, "valid_from": "2025-10-01", "payload": {"day_of_next_month": 20}, "source": "[01 §4.7 #56][research] CGST Rules r.61(1)(i): on or before the twentieth day of the month succeeding the month; substituted with effect from 1 January 2021 (Notification 82/2020-Central Tax). From the October 2025 period. The version is chosen by the last day of the return period"},
+    {"version": 3, "valid_from": "2026-03-01", "payload": {"day_of_next_month": 21}, "source": "[research IN dated rules] Notification 01/2026-Central Tax, 21 April 2026: the return for March 2026 till the twenty-first day of April, 2026. One period. The version is chosen by the last day of the return period"},
+    {"version": 4, "valid_from": "2026-04-01", "payload": {"day_of_next_month": 20}, "source": "[01 §4.7 #56][research] CGST Rules r.61(1)(i): on or before the twentieth day of the month succeeding the month, again from the April 2026 period. The version is chosen by the last day of the return period"}
+  ]},
+  {"rule_id": "in.rupee", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"unit": "rupee", "mode": "half_up"}, "source": "[01 §4.7 #40][research IN-U05] CGST Act s.170 (enforced 1 July 2017): rounded off to the nearest rupee, fifty paise or more increased to one rupee. In force on covers_from. The level it applies at is owner decision D3; no computation uses it yet"}
+  ]},
+  {"rule_id": "in.pos.ur_goods", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"place": "state_of_invoice_address", "otherwise": "supplier_state"}, "source": "[research IN-U10] IGST Act s.10(1)(ca), inserted by the IGST (Amendment) Act 2023 s.4; Notification 02/2023-Integrated Tax, 29 September 2023, appoints 1 October 2023. Goods supplied to a person other than a registered person. In force on covers_from"}
+  ]},
+  {"rule_id": "in.gst.rcm.tos_days", "versions": [
+    {"version": 1, "valid_from": "2025-09-22", "payload": {"goods_days": 30, "services_days": 60, "from": "supplier_invoice_date"}, "source": "[research IN-U08] CGST Act s.12(3)(c), s.13(3)(b): the date immediately following thirty days (goods) or sixty days (services) from the supplier's invoice; services text from 16 August 2024 (Finance (No. 2) Act 2024 s.117). In force on covers_from"}
+  ]},
+  {"rule_id": "in.gst.discount_cn", "versions": [
+    {"version": 1, "valid_from": "2026-11-01", "payload": {"note": "a discount given after the supply reduces the value when the supplier issues a credit note and the recipient reverses the input tax credit attributable to it"}, "source": "[research watch list] CGST Act s.15(3)(b), s.34(1), as substituted by the Finance Act 2026 ss.153, 154; Notification 03/2026-Central Tax, 26 October 2026, appoints 1 November 2026. A note only: no computation reads it"}
+  ]}
+]}

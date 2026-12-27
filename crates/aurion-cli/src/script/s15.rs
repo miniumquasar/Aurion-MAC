@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 15] = [
+pub(super) const NAMES: [&str; 17] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -22,6 +22,8 @@ pub(super) const NAMES: [&str; 15] = [
     "s24-eu-pack-refusals",
     "s24-eu-vat-prefix",
     "s27-us-dated-rules",
+    "s30-in-dated-rules",
+    "s30-in-hsn-rule",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -42,6 +44,8 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s24-eu-pack-refusals" => Some(super::compare(GOLDEN_S24_REFUSALS, |actual| s24_eu(actual, "s24-eu-pack-refusals"))),
         "s24-eu-vat-prefix" => Some(super::compare(GOLDEN_S24_PREFIX, |actual| s24_eu(actual, "s24-eu-vat-prefix"))),
         "s27-us-dated-rules" => Some(super::compare(GOLDEN_S27, s27_us)),
+        "s30-in-dated-rules" => Some(super::compare(GOLDEN_S30, |actual| s30_in(actual, "s30-in-dated-rules"))),
+        "s30-in-hsn-rule" => Some(super::compare(GOLDEN_S30_HSN, |actual| s30_in(actual, "s30-in-hsn-rule"))),
         _ => None,
     }
 }
@@ -304,4 +308,26 @@ pub(super) fn s27_us(actual: &mut Map<String, Value>) -> Result<(), String> {
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s27_us(_actual: &mut Map<String, Value>) -> Result<(), String> {
     Err("s27-us-dated-rules needs a build with the test-fixtures feature".to_owned())
+}
+
+/// The golden files of the India scripts, worked by hand from IN-G01 to IN-G04 as
+/// docs/research/IN.md corrects them and from the notifications the pack cites.
+pub(super) const GOLDEN_S30: &str = include_str!("../../golden/s30-in-dated-rules.json");
+pub(super) const GOLDEN_S30_HSN: &str = include_str!("../../golden/s30-in-hsn-rule.json");
+
+/// The scripts of the India pack (S30).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s30_in(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s30-in-dated-rules" => crate::in_checks::dated_rules()?,
+        _ => crate::in_checks::hsn_rule()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s30_in(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
 }

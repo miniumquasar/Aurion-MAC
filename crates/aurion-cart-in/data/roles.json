@@ -1,0 +1,21 @@
+{"entries": [
+  {"role": "output_tax", "component": "cgst", "account": "2210"},
+  {"role": "output_tax", "component": "sgst", "account": "2220"},
+  {"role": "output_tax", "component": "utgst", "account": "2230"},
+  {"role": "output_tax", "component": "igst", "account": "2240"},
+  {"role": "output_tax", "component": "igst.ur", "account": "2240"},
+  {"role": "input_tax", "component": "cgst.in", "account": "1210"},
+  {"role": "input_tax", "component": "sgst.in", "account": "1220"},
+  {"role": "input_tax", "component": "utgst.in", "account": "1230"},
+  {"role": "input_tax", "component": "igst.in", "account": "1240"},
+  {"role": "input_tax", "component": "igst.imp", "account": "1240"},
+  {"role": "reverse_charge_output_tax", "component": "cgst.rc", "account": "2211"},
+  {"role": "reverse_charge_output_tax", "component": "sgst.rc", "account": "2221"},
+  {"role": "reverse_charge_output_tax", "component": "utgst.rc", "account": "2231"},
+  {"role": "reverse_charge_output_tax", "component": "igst.rc", "account": "2241"},
+  {"role": "reverse_charge_input_tax", "component": "cgst.rc", "account": "1211"},
+  {"role": "reverse_charge_input_tax", "component": "sgst.rc", "account": "1221"},
+  {"role": "reverse_charge_input_tax", "component": "utgst.rc", "account": "1231"},
+  {"role": "reverse_charge_input_tax", "component": "igst.rc", "account": "1241"},
+  {"role": "rounding_difference", "account": "7990"}
+]}

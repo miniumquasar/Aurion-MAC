@@ -1,0 +1,19 @@
+{"accounts": [
+  {"code": "1210", "name": "Central tax (CGST): input tax credit", "type": "asset"},
+  {"code": "1211", "name": "Central tax (CGST): reverse charge input tax credit", "type": "asset"},
+  {"code": "1220", "name": "State tax (SGST): input tax credit", "type": "asset"},
+  {"code": "1221", "name": "State tax (SGST): reverse charge input tax credit", "type": "asset"},
+  {"code": "1230", "name": "Union territory tax (UTGST): input tax credit", "type": "asset"},
+  {"code": "1231", "name": "Union territory tax (UTGST): reverse charge input tax credit", "type": "asset"},
+  {"code": "1240", "name": "Integrated tax (IGST): input tax credit", "type": "asset"},
+  {"code": "1241", "name": "Integrated tax (IGST): reverse charge input tax credit", "type": "asset"},
+  {"code": "2210", "name": "Central tax (CGST): output tax", "type": "liability"},
+  {"code": "2211", "name": "Central tax (CGST): reverse charge output tax", "type": "liability"},
+  {"code": "2220", "name": "State tax (SGST): output tax", "type": "liability"},
+  {"code": "2221", "name": "State tax (SGST): reverse charge output tax", "type": "liability"},
+  {"code": "2230", "name": "Union territory tax (UTGST): output tax", "type": "liability"},
+  {"code": "2231", "name": "Union territory tax (UTGST): reverse charge output tax", "type": "liability"},
+  {"code": "2240", "name": "Integrated tax (IGST): output tax", "type": "liability"},
+  {"code": "2241", "name": "Integrated tax (IGST): reverse charge output tax", "type": "liability"},
+  {"code": "7990", "name": "Rounding difference", "type": "expense"}
+]}

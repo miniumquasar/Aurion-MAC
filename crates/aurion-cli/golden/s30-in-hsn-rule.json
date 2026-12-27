@@ -1,0 +1,19 @@
+{
+  "script": "s30-in-hsn-rule",
+  "steps": [
+    {"step": "in.hsn.digits on 2025-09-21", "result": "NoRuleInForce"},
+    {"step": "in.hsn.digits on 2025-09-22", "result": {"version": 1, "valid_from": "2025-09-22", "payload": {"le_5cr": 4, "gt_5cr": 6, "le_5cr_optional_to_unregistered": true}}},
+    {"step": "Owner sets in.aato_band = 2026-27=10cr", "result": "ConfigurationInvalid"},
+    {"step": "Owner sets in.aato_band = 2025-26=le_5cr;2026-27=gt_5cr", "result": "ok"},
+    {"step": "IN-G03 le_5cr, 4 digits, invoice of 2026-03-31", "result": "ok"},
+    {"step": "IN-G03 gt_5cr, 4 digits, invoice of 2026-04-01", "result": "the classification code has 4 digits; at least 6 are required"},
+    {"step": "gt_5cr, 6 digits, invoice of 2026-04-01", "result": "ok"},
+    {"step": "le_5cr, 8 digits, invoice of 2026-03-31", "result": "ok"},
+    {"step": "le_5cr, 2 digits, invoice of 2026-03-31", "result": "the classification code has 2 digits; at least 4 are required"},
+    {"step": "le_5cr, a letter in the code, invoice of 2026-03-31", "result": "a classification code is digits only"},
+    {"step": "le_5cr, unregistered buyer, no code, invoice of 2026-03-31", "result": "ok"},
+    {"step": "le_5cr, registered buyer, no code, invoice of 2026-03-31", "result": "a classification code of at least 4 digits is required"},
+    {"step": "gt_5cr, unregistered buyer, no code, invoice of 2026-04-01", "result": "a classification code of at least 6 digits is required"},
+    {"step": "no band attested, 4 digits, invoice of 2027-04-01", "result": "no band attested for the financial year"}
+  ]
+}

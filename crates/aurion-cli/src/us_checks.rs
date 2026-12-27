@@ -114,7 +114,7 @@ fn local(code: &str) -> String {
 }
 
 /// The versions of `rule`, each with its first day and its source.
-fn versions(lab: &mut Lab, rule: &str) -> Result<Value, String> {
+pub(crate) fn versions(lab: &mut Lab, rule: &str) -> Result<Value, String> {
     let list: RuleVersionListView =
         lab.send(CommandName::ListRuleVersions, &ListRuleVersionsArgs { rule_id: rule.to_owned() })?;
     Ok(list

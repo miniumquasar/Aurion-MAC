@@ -195,8 +195,9 @@ pub fn inv_c01(_slice: Slice) -> Result<(), String> {
         copies == 4,
         "the vault holds {copies} rule versions of the pinned pack, not 4"
     );
-    // The parameter case for `de`, with its INV-C08 half.
-    crate::de_checks::c01_c08_de()
+    // The parameter cases for `de` and `fr`, each with its INV-C08 half.
+    crate::de_checks::c01_c08_de()?;
+    crate::fr_checks::c01_c08_fr()
 }
 
 /// What a refused pack leaves behind: the code it is refused with.
@@ -285,8 +286,9 @@ pub fn inv_c02(_slice: Slice) -> Result<(), String> {
         install(&mut lab, &again) == "PackVersionExists",
         "installing a version twice is not refused"
     );
-    // The parameter case for `de`.
-    crate::de_checks::c02_de()
+    // The parameter cases for `de` and `fr`.
+    crate::de_checks::c02_de()?;
+    crate::fr_checks::c02_fr()
 }
 
 /// INV-C03 pack_update_mutates_no_posting, at L3 and L4: a Preparer's upgrade is
@@ -380,8 +382,9 @@ pub fn inv_c03(_slice: Slice) -> Result<(), String> {
         drift.documents.is_empty(),
         "the drift report names documents before S10"
     );
-    // The parameter case for `de`.
-    crate::de_checks::c03_de()
+    // The parameter cases for `de` and `fr`.
+    crate::de_checks::c03_de()?;
+    crate::fr_checks::c03_fr()
 }
 
 /// The accounts of a vault, by code.
@@ -472,7 +475,8 @@ pub fn inv_c07(_slice: Slice) -> Result<(), String> {
     );
     // The parameter cases for `ae` and `de`.
     crate::ae_checks::c07_ae()?;
-    crate::de_checks::c07_de()
+    crate::de_checks::c07_de()?;
+    crate::fr_checks::c07_fr()
 }
 
 /// INV-C08 no_rule_in_force_fails_closed: `rate.reduced` resolves to nothing before its
@@ -619,8 +623,9 @@ pub fn l15_pack_cases() -> Result<(), String> {
         in_force_policy(&mut lab)? == before_refusal,
         "the refused upgrade changed the policy"
     );
-    // The long-year cases under the `de` policy.
-    crate::de_checks::l15_de()
+    // The long-year cases under the `de` policy, and every refusal of the strict `fr` policy.
+    crate::de_checks::l15_de()?;
+    crate::fr_checks::l15_fr()
 }
 
 /// The three cases of `s09-configuration`: the outcomes, in order.

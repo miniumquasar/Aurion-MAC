@@ -11,6 +11,7 @@ members = [
     "crates/aurion-cart-uk",
     "crates/aurion-cart-ae",
     "crates/aurion-cart-de",
+    "crates/aurion-cart-fr",
     "crates/aurion-l4-practice",
     "crates/aurion-l5-review",
     "crates/aurion-l6-readmodels",
@@ -33,6 +34,7 @@ aurion-l3-jurisdiction = { path = "crates/aurion-l3-jurisdiction" }
 aurion-cart-uk = { path = "crates/aurion-cart-uk" }
 aurion-cart-ae = { path = "crates/aurion-cart-ae" }
 aurion-cart-de = { path = "crates/aurion-cart-de" }
+aurion-cart-fr = { path = "crates/aurion-cart-fr" }
 aurion-sys-volume = { path = "crates/aurion-sys-volume" }
 aurion-l4-practice = { path = "crates/aurion-l4-practice" }
 aurion-l5-review = { path = "crates/aurion-l5-review" }

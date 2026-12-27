@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 7] = [
+pub(super) const NAMES: [&str; 9] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -14,6 +14,8 @@ pub(super) const NAMES: [&str; 7] = [
     "s18-de-fiscal-year",
     "s19-de-treatments",
     "s19-de-recompute",
+    "s21-fr-dated-rules",
+    "s21-fr-ledger-policy",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -26,6 +28,8 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s18-de-fiscal-year" => Some(super::compare(GOLDEN_S18_YEAR, s18_de_fiscal_year)),
         "s19-de-treatments" => Some(super::compare(GOLDEN_S19, s19_de_treatments)),
         "s19-de-recompute" => Some(super::compare(GOLDEN_S19_RECOMPUTE, s19_de_recompute)),
+        "s21-fr-dated-rules" => Some(super::compare(GOLDEN_S21, s21_fr_dated_rules)),
+        "s21-fr-ledger-policy" => Some(super::compare(GOLDEN_S21_POLICY, s21_fr_ledger_policy)),
         _ => None,
     }
 }
@@ -174,4 +178,38 @@ pub(super) fn s19_de_treatments(_actual: &mut Map<String, Value>) -> Result<(), 
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s19_de_recompute(_actual: &mut Map<String, Value>) -> Result<(), String> {
     Err("s19-de-recompute needs a build with the test-fixtures feature".to_owned())
+}
+
+/// The golden file of `s21-fr-dated-rules`, worked by hand from FR-G01 to FR-G03 as corrected
+/// by the research session, and the refusal codes of INV-C02.
+pub(super) const GOLDEN_S21: &str = include_str!("../../golden/s21-fr-dated-rules.json");
+
+/// The golden file of `s21-fr-ledger-policy`, worked by hand: FR-G04 with the current date
+/// fixed, and the days shown from the fifteenth-day rule and the 2025 and 2027 calendars.
+pub(super) const GOLDEN_S21_POLICY: &str = include_str!("../../golden/s21-fr-ledger-policy.json");
+
+/// `s21-fr-dated-rules`.
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s21_fr_dated_rules(actual: &mut Map<String, Value>) -> Result<(), String> {
+    insert_steps(actual, "s21-fr-dated-rules", crate::fr_checks::dated_rules()?);
+    Ok(())
+}
+
+/// `s21-fr-ledger-policy`.
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s21_fr_ledger_policy(actual: &mut Map<String, Value>) -> Result<(), String> {
+    insert_steps(actual, "s21-fr-ledger-policy", crate::fr_checks::ledger_policy()?);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s21_fr_dated_rules(_actual: &mut Map<String, Value>) -> Result<(), String> {
+    Err("s21-fr-dated-rules needs a build with the test-fixtures feature".to_owned())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s21_fr_ledger_policy(_actual: &mut Map<String, Value>) -> Result<(), String> {
+    Err("s21-fr-ledger-policy needs a build with the test-fixtures feature".to_owned())
 }

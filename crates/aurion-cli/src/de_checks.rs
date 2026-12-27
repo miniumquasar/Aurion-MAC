@@ -67,11 +67,16 @@ pub(crate) fn de_lab(now: &str) -> Result<(Lab, Box<dyn std::any::Any>), String>
 
 /// Saves one cartridge setting as the session's user; `ok` or the refusal code.
 pub(crate) fn set(lab: &mut Lab, key: &str, value: &str) -> String {
+    set_of(lab, ID, key, value)
+}
+
+/// Saves one setting of the cartridge `id` as the session's user; `ok` or the refusal code.
+pub(crate) fn set_of(lab: &mut Lab, id: &str, key: &str, value: &str) -> String {
     lab.outcome(
         CommandName::SaveVaultSetting,
         &SaveVaultSettingArgs {
             change: VaultSettingChange::CartridgeSetting {
-                cartridge_id: ID.to_owned(),
+                cartridge_id: id.to_owned(),
                 key: key.to_owned(),
                 value: value.to_owned(),
             },
@@ -80,7 +85,7 @@ pub(crate) fn set(lab: &mut Lab, key: &str, value: &str) -> String {
 }
 
 /// The return periods that end in the year of `date`, or the refusal code.
-fn calendar(lab: &mut Lab, date: &str) -> Value {
+pub(crate) fn calendar(lab: &mut Lab, date: &str) -> Value {
     let args = StatutoryCalendarArgs { date: date.to_owned() };
     match lab.send::<_, Vec<CalendarPeriodView>>(CommandName::StatutoryCalendar, &args) {
         Ok(periods) => periods
@@ -103,15 +108,21 @@ fn calendar(lab: &mut Lab, date: &str) -> Value {
 /// Installs each variant (a) to (m) of INV-C02 of the `de` pack in a German vault and returns
 /// the refusal codes, after checking that each refusal left the vault as it was.
 fn tampered() -> Result<Vec<(char, String)>, String> {
-    let (mut lab, _keep) = de_lab("2030-01-02T09:00:00Z")?;
+    let (lab, _keep) = de_lab("2030-01-02T09:00:00Z")?;
+    tampered_in(lab, &de_pack(1))
+}
+
+/// Installs each variant (a) to (m) of the pack `base` in the vault of `lab` and returns the
+/// refusal codes, after checking that each refusal left the vault as it was.
+pub(crate) fn tampered_in(mut lab: Lab, base: &PackBuilder) -> Result<Vec<(char, String)>, String> {
     let incoming = Incoming::new()?;
     let audit_before = lab.audit_actions()?;
     let stored = "SELECT COUNT(*) FROM l3_pack_version";
     let stored_before = lab.count(stored)?;
     let mut refusals = Vec::new();
     for (letter, _) in VARIANTS {
-        let bytes = variant_of(de_pack(1), letter).ok_or_else(|| format!("no variant {letter}"))?;
-        let path = incoming.write(&format!("de-variant-{letter}.aurpack"), &bytes)?;
+        let bytes = variant_of(base.clone(), letter).ok_or_else(|| format!("no variant {letter}"))?;
+        let path = incoming.write(&format!("variant-{letter}.aurpack"), &bytes)?;
         let args = InstallPackArgs { path: path.display().to_string() };
         refusals.push((letter, lab.outcome(CommandName::InstallPack, &args)));
         ensure!(lab.audit_actions()? == audit_before, "variant {letter}: the refusal wrote an audit row");
@@ -175,7 +186,7 @@ pub fn dated_rules() -> Result<Steps, String> {
     Ok(steps)
 }
 
-fn year(lab: &mut Lab, start: &str, end: &str, kind: Option<LongYearKind>) -> Result<String, String> {
+pub(crate) fn year(lab: &mut Lab, start: &str, end: &str, kind: Option<LongYearKind>) -> Result<String, String> {
     let day = |text: &str| text.parse().map_err(|error| format!("{text}: {error}"));
     let args = CreateFiscalYearArgs {
         start: day(start)?,

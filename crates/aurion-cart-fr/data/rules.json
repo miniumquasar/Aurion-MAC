@@ -1,0 +1,40 @@
+{"rules": [
+  {"rule_id": "fr.vat.rate.normal", "versions": [
+    {"version": 1, "valid_from": "2014-01-01", "payload": {"rate": "0.20"}, "source": "[01 §8.7 #31][research FR-U03] CGI art. 278, version in force 2014-01-01 to 2026-12-31; loi n° 2012-1510 art. 68"},
+    {"version": 2, "valid_from": "2027-01-01", "payload": {"rate": "0.20"}, "source": "[research FR-U13] CIBS art. L213-150, L213-151 (taux normal, métropole), version in force from 2027-01-01; ordonnance n° 2025-1247 art. 49"}
+  ]},
+  {"rule_id": "fr.vat.rate.r10", "versions": [
+    {"version": 1, "valid_from": "2014-01-01", "payload": {"rate": "0.10"}, "source": "[01 §8.7 #31][research FR-U03] CGI art. 278 bis, 279, versions in force 2014-01-01 to 2026-12-31; loi n° 2012-1510 art. 68"},
+    {"version": 2, "valid_from": "2027-01-01", "payload": {"rate": "0.10"}, "source": "[research FR-U13] CIBS art. L213-150, L213-151 (taux intermédiaire, métropole), version in force from 2027-01-01; ordonnance n° 2025-1247 art. 49"}
+  ]},
+  {"rule_id": "fr.vat.rate.r5_5", "versions": [
+    {"version": 1, "valid_from": "2014-01-01", "payload": {"rate": "0.055"}, "source": "[01 §8.7 #30][research FR-U03] CGI art. 278-0 bis, in force since 2012-01-01 (loi n° 2011-1978 art. 13); the pack covers from 2014-01-01"},
+    {"version": 2, "valid_from": "2027-01-01", "payload": {"rate": "0.055"}, "source": "[research FR-U13] CIBS art. L213-150, L213-151 (taux réduit), version in force from 2027-01-01; ordonnance n° 2025-1247 art. 49"}
+  ]},
+  {"rule_id": "fr.vat.rate.p2_1", "versions": [
+    {"version": 1, "valid_from": "2014-01-01", "payload": {"rate": "0.021"}, "source": "[01 §8.7 #30][research FR-U03] CGI art. 281 quater, 281 sexies, 281 octies, unchanged from 2012 to 2026; the pack covers from 2014-01-01"},
+    {"version": 2, "valid_from": "2027-01-01", "payload": {"rate": "0.021"}, "source": "[research FR-U13] CIBS art. L213-150, L213-151 (taux très réduit), version in force from 2027-01-01; ordonnance n° 2025-1247 art. 49"}
+  ]},
+  {"rule_id": "fr.vat.rate.energy_sub", "versions": [
+    {"version": 1, "valid_from": "2014-01-01", "payload": {"rate": "0.055"}, "source": "[01 §8.7 #30][research FR-U03] CGI art. 278-0 bis B, in force since 2012-01-01; the pack covers from 2014-01-01"},
+    {"version": 2, "valid_from": "2025-08-01", "payload": {"rate": "0.20", "applies_to": ["electricity", "natural_gas"], "heat_networks": "fr.vat.rate.r5_5", "selected_by": "subscription_period_start"}, "source": "[01 §8.7 #30][research FR-U03] loi n° 2025-127 art. 20 XI: subscriptions for periods that start on or after 2025-08-01; heat-network subscriptions keep 5,5 % (CGI art. 278-0 bis B)"}
+  ]},
+  {"rule_id": "fr.import.on_return", "versions": [
+    {"version": 1, "valid_from": "2022-01-01", "payload": {"in_force": true}, "source": "[01 §8.7 #40][research FR-U13] CGI art. 293 A; its CIBS successor from 2027-01-01 was not located"}
+  ]},
+  {"rule_id": "fr.franchise.thresholds", "versions": [
+    {"version": 1, "valid_from": "2025-01-01", "payload": {"total_prior_year": "85000.00", "total_current_year": "93500.00", "services_prior_year": "37500.00", "services_current_year": "41250.00"}, "source": "[01 §8.7 #32 293 B I][research FR-U03] CGI art. 293 B; loi n° 2023-1322 art. 82 (in force 2025-01-01); loi n° 2025-1044 art. 1"},
+    {"version": 2, "valid_from": "2027-01-01", "payload": {"total_prior_year": "85000.00", "total_current_year": "93500.00", "services_prior_year": "37500.00", "services_current_year": "41250.00"}, "source": "[research FR-U13] CIBS art. L233-9, version in force from 2027-01-01; ordonnance n° 2025-1247 art. 49"}
+  ]},
+  {"rule_id": "fr.deduct.diesel", "versions": [
+    {"version": 1, "valid_from": "2014-01-01", "payload": {"deductible_share": "0.80"}, "source": "[01 §8.7 #47 s.150][research FR-U03] CGI art. 298, 4-1° b, in force since 2001-06-01; the pack covers from 2014-01-01"},
+    {"version": 2, "valid_from": "2027-01-01", "payload": {"deductible_share": "0.80"}, "source": "[research FR-U13] CIBS art. L221-38 (share not deductible 20 %), version in force from 2027-01-01; ordonnance n° 2025-1247 art. 49"}
+  ]},
+  {"rule_id": "fr.ca3.periodicity_test", "versions": [
+    {"version": 1, "valid_from": "2025-01-01", "payload": {"quarterly_on_option_below_prior_year_tax": "4000.00"}, "source": "[01 §8.7 #45 287-2][research FR-U05] CGI art. 287-2, version in force from 2025-01-01; CIBS art. D161-26; earlier versions not read"},
+    {"version": 2, "valid_from": "2027-01-01", "payload": {"quarterly_up_to_prior_year": "1000000.00", "quarterly_up_to_current_year": "1100000.00", "measure": "turnover_plus_taxable_acquisitions"}, "source": "[01 §8.7 #43][research FR-U05] CGI art. 287-3, version in force from 2027-01-01 (loi n° 2025-127 art. 38)"}
+  ]},
+  {"rule_id": "fr.ca3.due", "versions": [
+    {"version": 1, "valid_from": "2025-01-01", "payload": {"earliest_day": 15, "latest_day": 24, "import_day": 24, "shown": "earliest_day", "moves_off": ["saturday", "sunday"], "public_holidays": "not_in_pack"}, "source": "[research FR-U05] CIBS art. A161-28 to A161-30, A161-7, in force from 2025-01-01; the exact day depends on the place of filing, the legal form and the surname or SIREN, which the vault does not hold"}
+  ]}
+]}

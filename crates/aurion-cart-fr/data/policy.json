@@ -1,0 +1,2 @@
+{"year_reopen_allowed": false, "adjustment_period_allowed": false, "lock_move_back_allowed": false,
+ "back_posting_limit": "refused_after_following_period_ends", "max_year_months": 12, "long_year_exceptions": []}

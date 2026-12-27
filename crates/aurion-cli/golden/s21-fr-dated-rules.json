@@ -1,0 +1,51 @@
+{
+  "script": "s21-fr-dated-rules",
+  "steps": [
+    {"step": "versions of fr.vat.rate.normal", "result": [
+      {"version": 1, "valid_from": "2014-01-01", "source": "[01 §8.7 #31][research FR-U03] CGI art. 278, version in force 2014-01-01 to 2026-12-31; loi n° 2012-1510 art. 68"},
+      {"version": 2, "valid_from": "2027-01-01", "source": "[research FR-U13] CIBS art. L213-150, L213-151 (taux normal, métropole), version in force from 2027-01-01; ordonnance n° 2025-1247 art. 49"}
+    ]},
+    {"step": "FR-G01 fr.vat.rate.normal on 2014-01-01", "result": {"version": 1, "valid_from": "2014-01-01", "payload": {"rate": "0.20"}}},
+    {"step": "FR-G01 fr.vat.rate.r10 on 2014-01-01", "result": {"version": 1, "valid_from": "2014-01-01", "payload": {"rate": "0.10"}}},
+    {"step": "FR-G02 fr.vat.rate.energy_sub on 2025-07-31", "result": {"version": 1, "valid_from": "2014-01-01", "payload": {"rate": "0.055"}}},
+    {"step": "FR-G02 fr.vat.rate.energy_sub on 2025-08-01", "result": {"version": 2, "valid_from": "2025-08-01", "payload": {"rate": "0.20", "applies_to": ["electricity", "natural_gas"], "heat_networks": "fr.vat.rate.r5_5", "selected_by": "subscription_period_start"}}},
+    {"step": "FR-G03 fr.vat.rate.normal on 2013-12-31", "result": "NoRuleInForce"},
+    {"step": "FR-G03 fr.vat.rate.r5_5 on 2013-12-31", "result": "NoRuleInForce"},
+    {"step": "FR-G03 fr.deduct.diesel on 2013-12-31", "result": "NoRuleInForce"},
+    {"step": "FR-G03 fr.import.on_return on 2021-12-31", "result": "NoRuleInForce"},
+    {"step": "FR-G03 fr.import.on_return on 2022-01-01", "result": {"version": 1, "valid_from": "2022-01-01", "payload": {"in_force": true}}},
+    {"step": "FR-U13 fr.vat.rate.normal on 2026-12-31", "result": {"version": 1, "valid_from": "2014-01-01", "payload": {"rate": "0.20"}}},
+    {"step": "FR-U13 fr.vat.rate.normal on 2027-01-01", "result": {"version": 2, "valid_from": "2027-01-01", "payload": {"rate": "0.20"}}},
+    {"step": "FR-U13 fr.vat.rate.r5_5 on 2027-01-01", "result": {"version": 2, "valid_from": "2027-01-01", "payload": {"rate": "0.055"}}},
+    {"step": "FR-U03 fr.franchise.thresholds on 2024-12-31", "result": "NoRuleInForce"},
+    {"step": "FR-U03 fr.franchise.thresholds on 2025-01-01", "result": {"version": 1, "valid_from": "2025-01-01", "payload": {"total_prior_year": "85000.00", "total_current_year": "93500.00", "services_prior_year": "37500.00", "services_current_year": "41250.00"}}},
+    {"step": "FR-U03 fr.franchise.thresholds on 2027-01-01", "result": {"version": 2, "valid_from": "2027-01-01", "payload": {"total_prior_year": "85000.00", "total_current_year": "93500.00", "services_prior_year": "37500.00", "services_current_year": "41250.00"}}},
+    {"step": "FR-U05 fr.ca3.periodicity_test on 2024-12-31", "result": "NoRuleInForce"},
+    {"step": "FR-U05 fr.ca3.periodicity_test on 2026-12-31", "result": {"version": 1, "valid_from": "2025-01-01", "payload": {"quarterly_on_option_below_prior_year_tax": "4000.00"}}},
+    {"step": "FR-U05 fr.ca3.periodicity_test on 2027-01-01", "result": {"version": 2, "valid_from": "2027-01-01", "payload": {"quarterly_up_to_prior_year": "1000000.00", "quarterly_up_to_current_year": "1100000.00", "measure": "turnover_plus_taxable_acquisitions"}}},
+    {"step": "due day fr.ca3.due on 2024-12-31", "result": "NoRuleInForce"},
+    {"step": "due day fr.ca3.due on 2025-01-01", "result": {"version": 1, "valid_from": "2025-01-01", "payload": {"earliest_day": 15, "latest_day": 24, "import_day": 24, "shown": "earliest_day", "moves_off": ["saturday", "sunday"], "public_holidays": "not_in_pack"}}},
+    {"step": "Owner sets fr.regime = franchise", "result": "ok"},
+    {"step": "Owner sets fr.regime = simplified", "result": "ConfigurationInvalid"},
+    {"step": "Owner sets fr.debit_option = yes", "result": "ConfigurationInvalid"},
+    {"step": "Owner sets fr.debit_option = true", "result": "ok"},
+    {"step": "Owner sets fr.ca3_periodicity = yearly", "result": "ConfigurationInvalid"},
+    {"step": "Owner sets fr.ca3_periodicity = quarterly", "result": "ok"},
+    {"step": "Owner sets fr.siren = 123456789", "result": "ConfigurationInvalid"},
+    {"step": "variants a to m of the fr pack, installed", "result": {
+      "a": "SignatureInvalid",
+      "b": "SignatureInvalid",
+      "c": "SignatureInvalid",
+      "d": "HashMismatch",
+      "e": "UnexpectedMember",
+      "f": "UnexpectedMember",
+      "g": "Unreadable",
+      "h": "FormatNewer",
+      "i": "UnknownModuleVersion",
+      "j": "ContentInvalid",
+      "k": "ContentInvalid",
+      "l": "ContentInvalid",
+      "m": "ContentInvalid"
+    }}
+  ]
+}

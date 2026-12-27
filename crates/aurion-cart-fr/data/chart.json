@@ -1,0 +1,12 @@
+{"source": "Autorité des normes comptables, www.anc.gouv.fr, règlement ANC n° 2014-03 relatif au plan comptable général, plan de comptes de l'article 1121-1, version au 1er janvier 2026 (Licence Ouverte 2.0). Numbers and labels as printed.",
+ "accounts": [
+  {"code": "4452", "name": "TVA due intracommunautaire", "type": "liability"},
+  {"code": "44551", "name": "TVA à décaisser", "type": "liability"},
+  {"code": "44562", "name": "TVA sur immobilisations", "type": "asset"},
+  {"code": "44566", "name": "TVA sur autres biens et services", "type": "asset"},
+  {"code": "44567", "name": "Crédit de TVA à reporter", "type": "asset"},
+  {"code": "44571", "name": "TVA collectée", "type": "liability"},
+  {"code": "44583", "name": "Remboursement de taxes sur le chiffre d'affaires demandé", "type": "asset"},
+  {"code": "44586", "name": "Taxes sur le chiffre d’affaires sur factures non parvenues", "type": "asset"},
+  {"code": "44587", "name": "Taxes sur le chiffre d’affaires sur factures à établir", "type": "liability"}
+]}

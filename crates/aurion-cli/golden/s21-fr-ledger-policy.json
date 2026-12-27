@@ -1,0 +1,72 @@
+{
+  "script": "s21-fr-ledger-policy",
+  "steps": [
+    {"step": "the ledger policy of the fr pack", "result": {
+      "max_year_months": 12,
+      "first_year_max_months": null,
+      "cessation_max_months": null,
+      "adjustment_period_allowed": false,
+      "year_reopen_allowed": false,
+      "lock_move_back_allowed": false,
+      "back_posting_limit": "refused_after_following_period_ends"
+    }},
+    {"step": "the year 2030-01-01 to 2030-12-31 with an adjustment period", "result": "AdjustmentPeriodNotAllowed"},
+    {"step": "a 13-month year 2030-01-01 to 2031-01-31", "result": "YearTooLong"},
+    {"step": "the same year as a first-year exception", "result": "LongYearExceptionNotAllowed"},
+    {"step": "the same year as a cessation exception", "result": "LongYearExceptionNotAllowed"},
+    {"step": "POLICY_CHANGED rows the four refusals wrote", "result": 0},
+    {"step": "the year 2030-01-01 to 2030-12-31", "result": "ok"},
+    {"step": "a journal dated 2030-12-31 with the adjustment flag", "result": "NoAdjustmentPeriod"},
+    {"step": "on 2030-03-05, a journal dated 2030-01-15", "result": "BackPostingRefused"},
+    {"step": "on 2030-03-05, a journal dated 2030-02-15", "result": "GJ 1"},
+    {"step": "on 2030-03-05, a journal dated 2030-03-01", "result": "GJ 2"},
+    {"step": "on 2030-03-05, a second journal dated 2030-02-15", "result": "GJ 3"},
+    {"step": "the lock date set to 2030-02-28", "result": "ok"},
+    {"step": "the lock date moved back to 2030-01-31", "result": "MoveBackNotAllowed"},
+    {"step": "a reopen of the year 2030", "result": "ReopenNotAllowed"},
+    {"step": "the Owner relaxes the policy: a year may be reopened", "result": "RelaxationRefused"},
+    {"step": "the policy is unchanged", "result": true},
+    {"step": "periods of 2027, no periodicity set", "result": []},
+    {"step": "Owner sets fr.ca3_periodicity = monthly", "result": "ok"},
+    {"step": "periods of 2027, monthly", "result": [
+      {"obligation": "fr.ca3", "code": "2027-01", "start": "2027-01-01", "end": "2027-01-31", "due": "2027-02-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-02", "start": "2027-02-01", "end": "2027-02-28", "due": "2027-03-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-03", "start": "2027-03-01", "end": "2027-03-31", "due": "2027-04-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-04", "start": "2027-04-01", "end": "2027-04-30", "due": "2027-05-17", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-05", "start": "2027-05-01", "end": "2027-05-31", "due": "2027-06-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-06", "start": "2027-06-01", "end": "2027-06-30", "due": "2027-07-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-07", "start": "2027-07-01", "end": "2027-07-31", "due": "2027-08-16", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-08", "start": "2027-08-01", "end": "2027-08-31", "due": "2027-09-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-09", "start": "2027-09-01", "end": "2027-09-30", "due": "2027-10-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-10", "start": "2027-10-01", "end": "2027-10-31", "due": "2027-11-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-11", "start": "2027-11-01", "end": "2027-11-30", "due": "2027-12-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-12", "start": "2027-12-01", "end": "2027-12-31", "due": "2028-01-17", "holidays_applied": false}
+    ]},
+    {"step": "Owner sets fr.ca3_periodicity = quarterly", "result": "ok"},
+    {"step": "periods of 2027, quarterly", "result": [
+      {"obligation": "fr.ca3", "code": "2027-03", "start": "2027-01-01", "end": "2027-03-31", "due": "2027-04-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-06", "start": "2027-04-01", "end": "2027-06-30", "due": "2027-07-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-09", "start": "2027-07-01", "end": "2027-09-30", "due": "2027-10-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-12", "start": "2027-10-01", "end": "2027-12-31", "due": "2028-01-17", "holidays_applied": false}
+    ]},
+    {"step": "periods of 2025, quarterly", "result": [
+      {"obligation": "fr.ca3", "code": "2025-03", "start": "2025-01-01", "end": "2025-03-31", "due": "2025-04-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2025-06", "start": "2025-04-01", "end": "2025-06-30", "due": "2025-07-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2025-09", "start": "2025-07-01", "end": "2025-09-30", "due": "2025-10-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2025-12", "start": "2025-10-01", "end": "2025-12-31", "due": "2026-01-15", "holidays_applied": false}
+    ]},
+    {"step": "periods of 2024, quarterly", "result": [
+      {"obligation": "fr.ca3", "code": "2024-03", "start": "2024-01-01", "end": "2024-03-31", "due": null, "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2024-06", "start": "2024-04-01", "end": "2024-06-30", "due": null, "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2024-09", "start": "2024-07-01", "end": "2024-09-30", "due": null, "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2024-12", "start": "2024-10-01", "end": "2024-12-31", "due": null, "holidays_applied": false}
+    ]},
+    {"step": "a Viewer reads the periods of 2027, quarterly", "result": [
+      {"obligation": "fr.ca3", "code": "2027-03", "start": "2027-01-01", "end": "2027-03-31", "due": "2027-04-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-06", "start": "2027-04-01", "end": "2027-06-30", "due": "2027-07-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-09", "start": "2027-07-01", "end": "2027-09-30", "due": "2027-10-15", "holidays_applied": false},
+      {"obligation": "fr.ca3", "code": "2027-12", "start": "2027-10-01", "end": "2027-12-31", "due": "2028-01-17", "holidays_applied": false}
+    ]},
+    {"step": "a Viewer sets fr.ca3_periodicity = monthly", "result": "RedLine"}
+  ]
+}

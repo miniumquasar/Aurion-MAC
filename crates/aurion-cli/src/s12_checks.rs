@@ -135,7 +135,8 @@ pub fn l09_per_fiscal_year(slice: Slice) -> Result<(), String> {
             ],
         "the stored SJ rows are {stored:?}"
     );
-    Ok(())
+    // From S21: the journals of a French vault under `Continuous`.
+    crate::fr_checks::l09_fr()
 }
 
 /// INV-L16 from S12: a tracking value is renamed through `l1.chart.save_tracking`: a new version

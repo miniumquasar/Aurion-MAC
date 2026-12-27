@@ -22,6 +22,7 @@ pub use crate::tax::{
     LineTreatment, ResolvedRule, RoundingSpec, RuleNeeds, TaxError, TaxFacts, TaxTreatment,
     TreatmentPart,
     line_fact_key,
+    REFERENCE_OVERRIDE_FACT,
 };
 
 /// The kind of a cartridge (06 section 2.2).

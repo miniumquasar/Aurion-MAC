@@ -19,7 +19,7 @@ use aurion_cartridge_api::{
     CartDates, CartDocumentKind, CartIdentifierState, CartLine, CartPartyFacts, CartPartyKind,
     CartPeriod, CartPeriodState, CartPriceMode, CartRole, Cartridge, ComputedComponent,
     ConfigurationValues, LineRules, PeriodEvent, PeriodFacts, ResolvedRule,
-    TaxError as CartTaxError, TaxFacts, line_fact_key,
+    TaxError as CartTaxError, TaxFacts, line_fact_key, CartridgeKind, REFERENCE_OVERRIDE_FACT,
 };
 use aurion_l1_ledger::audit::HumanActor;
 use aurion_l1_ledger::period::{
@@ -77,6 +77,9 @@ struct Pinned {
     cartridge_id: String,
     pack_version: u64,
     module_version: u64,
+    /// The pinned national cartridge and its module version: the settings are its own, and
+    /// it differs from the deciding cartridge when an adapter decides (S28).
+    national: (String, u64),
     versions: Vec<StoredVersion>,
     roles: AccountRoleMap,
     accounts: BTreeMap<String, AccountId>,
@@ -122,34 +125,45 @@ fn current_pin_set(ledger: &(impl LedgerRead + ?Sized)) -> Result<Option<i64>, L
         .map_err(store)
 }
 
-/// Reads the pinned national pack of `pin_set_id`, its rule versions, role map and the
-/// vault's accounts. `None` when the pin set has no pack whose cartridge decides tax.
+/// Reads the pack of `pin_set_id` that decides tax, its rule versions, and the role map and
+/// the vault's accounts: the national pack when its cartridge offers tax codes, else an
+/// adapter pinned beside it that does (the role map and chart stay the national pack's).
+/// `None` when the pin set has no pack whose cartridge decides tax.
 fn load_pinned(
     ledger: &(impl LedgerRead + ?Sized),
     pin_set_id: i64,
 ) -> Result<Option<Pinned>, LedgerError> {
     let connection = ledger.read_sql();
-    let row: Option<(String, i64, i64)> = connection
-        .query_row(
-            "SELECT p.cartridge_id, p.pack_version, v.module_version FROM l3_pin_set_pack p \
+    let mut statement = connection
+        .prepare(
+            "SELECT p.cartridge_id, p.pack_version, v.module_version, v.kind FROM l3_pin_set_pack p \
              JOIN l3_pack_version v ON v.cartridge_id = p.cartridge_id AND v.pack_version = p.pack_version \
-             WHERE p.pin_set_id = ?1 AND v.kind = 'national'",
-            [pin_set_id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+             WHERE p.pin_set_id = ?1 ORDER BY v.kind <> 'national', p.cartridge_id",
         )
-        .ok();
-    let Some((cartridge_id, pack_version, module_version)) = row else {
-        return Ok(None);
-    };
-    let Some(cartridge) = compiled_cartridges()
-        .into_iter()
-        .find(|candidate| candidate.id() == cartridge_id)
+        .map_err(store)?;
+    let packs = statement
+        .query_map([pin_set_id], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get::<_, i64>(2)?, row.get::<_, String>(3)?))
+        })
+        .map_err(store)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(store)?;
+    let Some((national_id, national_pack, national_module, _)) =
+        packs.iter().find(|pack| pack.3 == CartridgeKind::National.as_str()).cloned()
     else {
         return Ok(None);
     };
-    if cartridge.tax_codes().is_empty() {
+    let compiled = compiled_cartridges();
+    let deciding = packs.iter().find_map(|(id, pack_version, module_version, kind)| {
+        if kind == CartridgeKind::Overlay.as_str() {
+            return None;
+        }
+        let cartridge = *compiled.iter().find(|candidate| candidate.id() == id)?;
+        (!cartridge.tax_codes().is_empty()).then(|| (cartridge, id.clone(), *pack_version, *module_version))
+    });
+    let Some((cartridge, cartridge_id, pack_version, module_version)) = deciding else {
         return Ok(None);
-    }
+    };
     let mut statement = connection
         .prepare(
             "SELECT rule_id, version, valid_from, tombstone, payload FROM l3_rule_version \
@@ -171,7 +185,7 @@ fn load_pinned(
     let roles_text: Option<String> = connection
         .query_row(
             "SELECT roles_json FROM l3_pack_roles WHERE cartridge_id = ?1 AND pack_version = ?2",
-            rusqlite::params![cartridge_id, pack_version],
+            rusqlite::params![national_id, national_pack],
             |row| row.get(0),
         )
         .ok();
@@ -206,6 +220,7 @@ fn load_pinned(
         cartridge_id,
         pack_version: u64::try_from(pack_version).unwrap_or(0),
         module_version: u64::try_from(module_version).unwrap_or(0),
+        national: (national_id, u64::try_from(national_module).unwrap_or(0)),
         versions,
         roles,
         accounts,
@@ -310,7 +325,7 @@ impl PinnedTaxDeterminer {
     }
 
     /// Like [`PinnedTaxDeterminer::load`], taking the configuration values from
-    /// `configuration`, which is given the id of the pinned cartridge.
+    /// `configuration`, which is given the id of the pinned national cartridge.
     ///
     /// # Errors
     /// An L1 error when the vault cannot be read, or the one `configuration` returns.
@@ -324,7 +339,7 @@ impl PinnedTaxDeterminer {
         let Some(pinned) = load_pinned(ledger, pin_set_id)? else {
             return Ok(None);
         };
-        let configuration = configuration(&pinned.cartridge_id)?;
+        let configuration = configuration(&pinned.national.0)?;
         let mut periods = Vec::new();
         if let Some(book) = chart::book(ledger).ok().map(|book| book.book_id) {
             for obligation in pinned.cartridge.obligations() {
@@ -576,6 +591,9 @@ impl TaxDeterminer for PinnedTaxDeterminer {
         }
         let mut configuration = self.configuration.clone();
         for (index, line) in request.lines.iter().enumerate() {
+            if let Some(date) = line.reference_date_override {
+                configuration.0.insert(line_fact_key(index, REFERENCE_OVERRIDE_FACT), date.to_string());
+            }
             for (category, value) in line.tracking.iter().filter_map(|id| self.tracking.get(id)) {
                 configuration.0.insert(line_fact_key(index, category), value.clone());
             }
@@ -708,7 +726,11 @@ impl TaxDeterminer for PinnedTaxDeterminer {
         Ok(TaxResult {
             lines: results,
             pin_set_id: Some(pinned.pin_set_id.to_string()),
-            module_versions: vec![format!("{}:{}", pinned.cartridge_id, pinned.module_version)],
+            // The deciding module first: it is the one a recomputation runs.
+            module_versions: std::iter::once((&pinned.cartridge_id, pinned.module_version))
+                .chain((pinned.national.0 != pinned.cartridge_id).then_some((&pinned.national.0, pinned.national.1)))
+                .map(|(id, version)| format!("{id}:{version}"))
+                .collect(),
             reference_dates: applied_dates,
             computed_dates,
         })

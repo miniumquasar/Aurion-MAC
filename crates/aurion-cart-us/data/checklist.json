@@ -1,0 +1,3 @@
+{"items": [
+  {"item_id": "us.use_tax_review", "kind": "UntaggedLine", "label_key": "A purchase with no destination: if the vendor charged no tax and you use the item yourself, code the line ustx.p.use (use tax, 34 TAC §3.346).", "parameters": {"account_types": ["expense"]}}
+]}

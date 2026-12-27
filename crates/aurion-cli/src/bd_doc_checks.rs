@@ -171,10 +171,9 @@ fn earlier_tax_point(vault: &mut Parties, reason: &str) -> Result<SaveDocumentDr
 
 /// The journal lines of `document` as `account amount` in minor units, debits positive, by
 /// account code.
-fn booked(vault: &mut Parties, document: DocumentId) -> Result<Value, String> {
+pub(crate) fn booked(lab: &mut UkLab, document: DocumentId) -> Result<Value, String> {
     let id: i64 = document.to_string().parse().map_err(|_| "a document id".to_owned())?;
-    let lines: String = vault
-        .lab
+    let lines: String = lab
         .lab
         .fresh
         .raw()?
@@ -202,7 +201,7 @@ fn keep(
 ) -> Result<CommitReceipt, String> {
     let receipt = posted(&mut vault.lab, args, step)?;
     let document = receipt.document_id;
-    let record = json!({"components": components(&mut vault.lab, document)?, "booked": booked(vault, document)?});
+    let record = json!({"components": components(&mut vault.lab, document)?, "booked": booked(&mut vault.lab, document)?});
     steps.push((step.to_owned(), record));
     documents.push((step, document));
     Ok(receipt)

@@ -121,6 +121,11 @@ pub fn line_fact_key(line: usize, category: &str) -> String {
     format!("line.{line}.{category}")
 }
 
+/// The line fact under which the host hands a cartridge the date a human put in place of a
+/// line's computed tax reference date (S28): a cartridge whose answer depends on the date
+/// beyond the rules it looks up (a registration that starts) reads it in `rule_needs`.
+pub const REFERENCE_OVERRIDE_FACT: &str = "host.reference_date_override";
+
 /// The rules one line needs and the date they are looked up on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LineNeed {

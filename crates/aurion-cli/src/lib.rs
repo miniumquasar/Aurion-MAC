@@ -67,6 +67,8 @@ pub mod eu_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod us_checks;
 #[cfg(feature = "test-fixtures")]
+pub mod us_doc_checks;
+#[cfg(feature = "test-fixtures")]
 pub mod in_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod bd_doc_checks;

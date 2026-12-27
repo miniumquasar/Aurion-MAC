@@ -1,5 +1,8 @@
 {"entries": [
   {"role": "output_tax", "account": "2310"},
+  {"role": "output_tax", "component": "lc.sales", "account": "2311"},
+  {"role": "output_tax", "component": "lc.use", "account": "2311"},
+  {"role": "output_tax", "component": "lc.use.single", "account": "2311"},
   {"role": "reverse_charge_output_tax", "account": "2312"},
   {"role": "rounding_difference", "account": "7990"}
 ]}

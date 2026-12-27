@@ -5,7 +5,7 @@
 //! the rows of the Comptroller's rate file and from its page of the changes of 1 January
 //! 2027, never from the program's output.
 
-use aurion_cart_us::{CHART, COVERS_FROM, ID, POLICY, REGISTRATIONS, ROLES, RULES, TRACKING, WATCH_LIST};
+use aurion_cart_us::{CHART, CHECKLIST, COVERS_FROM, ID, POLICY, REGISTRATIONS, ROLES, RULES, TRACKING, WATCH_LIST};
 use aurion_cart_us_sales::{REQUIRES, tx};
 use aurion_cartridge_api::ConfigurationSchema;
 use aurion_l0_platform::updates::testing::PackBuilder;
@@ -49,6 +49,7 @@ pub(crate) fn us_pack(version: u64) -> PackBuilder {
         // Not data/tracking.json: variant m of the tampered packs adds a file of that name.
         .file("data/sales_tracking.json", "tracking_categories", TRACKING.as_bytes())
         .file("data/watch.json", "watch_list", WATCH_LIST.as_bytes())
+        .file("data/checklist.json", "checklist_rules", CHECKLIST.as_bytes())
 }
 
 /// The Texas pack `version`.
@@ -58,7 +59,7 @@ pub(crate) fn tx_pack(version: u64) -> PackBuilder {
 
 /// The Texas pack `version` with `rules` in place of the shipped rules. A state pack ships
 /// no chart, no role map and no setting.
-fn tx_pack_with(version: u64, rules: &str) -> PackBuilder {
+pub(crate) fn tx_pack_with(version: u64, rules: &str) -> PackBuilder {
     PackBuilder::new(tx::ID, "adapter", version)
         .field("covers_from", json!(tx::COVERS_FROM))
         .field("requires", json!(REQUIRES))

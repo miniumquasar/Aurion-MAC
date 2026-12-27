@@ -6,7 +6,8 @@
 //! The blueprint names the kinds and says a rule carries parameters; it does not fix their
 //! shape. This crate reads: `RequiredTrackingCategory` `{"category": "<name>"}` with an
 //! optional `"account_types": ["income" | "expense", ...]`, `UnpaidBillWindow`
-//! `{"months": <whole number>}` or `{"days": <whole number>}`, `UntaggedLine` none. A rule whose
+//! `{"months": <whole number>}` or `{"days": <whole number>}`, `UntaggedLine` the optional
+//! `account_types`. A rule whose
 //! parameters cannot be read fails its item rather than passing it by silence (D-106). A
 //! `"when"` parameter is L4's: it decides whether the rule reaches this crate at all.
 
@@ -233,8 +234,12 @@ fn untagged(
     last: Date,
     rule: &PackRule,
 ) -> Result<ChecklistItem, CloseError> {
+    let Some((income, expense)) = covered(rule) else {
+        return Ok(unreadable(rule, "names an account type that is not income or expense"));
+    };
     let rows = profit_lines(ledger, book, first, last)?
         .into_iter()
+        .filter(|line| if line.income { income } else { expense })
         .filter(|line| line.tracking.is_empty())
         .map(|line| {
             evidence(

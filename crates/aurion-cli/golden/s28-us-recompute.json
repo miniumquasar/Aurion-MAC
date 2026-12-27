@@ -1,0 +1,14 @@
+{
+  "script": "s28-us-recompute",
+  "steps": [
+    {"step": "the customer is renamed", "result": ["1 Acme Ltd", "2 Acme Texas Inc"]},
+    {"step": "Texas pack 2 is installed", "result": "ok"},
+    {"step": "the Owner pins it", "result": "ok"},
+    {"step": "the November 2026 trial balance is the same after the upgrade (INV-C03)", "result": true},
+    {"step": "after the upgrade, documents that do not reproduce", "result": {"of": 21, "differing": []}},
+    {"step": "after the upgrade the own-use bill reproduces", "result": {"equals_stored": true, "components": ["0 ReverseChargeOutput 1000.00 62.50 us-sales-tx/1/ustx.rate.state/V1", "0 ReverseChargeOutput 1000.00 10.00 us-sales-tx/1/ustx.rate.local.2227016/V1,us-sales-tx/1/ustx.cap.local/V1", "0 ReverseChargeOutput 1000.00 10.00 us-sales-tx/1/ustx.rate.local.3227999/V1,us-sales-tx/1/ustx.cap.local/V1", "0 ReverseChargeInput 1000.00 62.50 us-sales-tx/1/ustx.rate.state/V1", "0 ReverseChargeInput 1000.00 10.00 us-sales-tx/1/ustx.rate.local.2227016/V1,us-sales-tx/1/ustx.cap.local/V1", "0 ReverseChargeInput 1000.00 10.00 us-sales-tx/1/ustx.rate.local.3227999/V1,us-sales-tx/1/ustx.cap.local/V1"]}},
+    {"step": "pack 2: a sale of 2026-11-30 keeps 6.25 percent", "result": {"components": ["0 Output 100.00 6.25 us-sales-tx/2/ustx.rate.state/V1", "0 Output 100.00 1.00 us-sales-tx/2/ustx.rate.local.2227016/V1,us-sales-tx/2/ustx.cap.local/V1", "0 Output 100.00 1.00 us-sales-tx/2/ustx.rate.local.3227999/V1,us-sales-tx/2/ustx.cap.local/V1"], "booked": ["1100 10825", "2310 -625", "2311 -200", "4000 -10000"]}},
+    {"step": "pack 2: a sale of 2026-12-01", "result": {"components": ["0 Output 100.00 7.00 us-sales-tx/2/ustx.rate.state/V2", "0 Output 100.00 1.00 us-sales-tx/2/ustx.rate.local.2227016/V1,us-sales-tx/2/ustx.cap.local/V1", "0 Output 100.00 1.00 us-sales-tx/2/ustx.rate.local.3227999/V1,us-sales-tx/2/ustx.cap.local/V1"], "booked": ["1100 10900", "2310 -700", "2311 -200", "4000 -10000"]}},
+    {"step": "pack 2: a credit note against US-G01 keeps its rates", "result": {"components": ["0 Output -100.00 -6.25 us-sales-tx/2/ustx.rate.state/V1", "0 Output -100.00 -1.00 us-sales-tx/2/ustx.rate.local.2227016/V1,us-sales-tx/2/ustx.cap.local/V1", "0 Output -100.00 -1.00 us-sales-tx/2/ustx.rate.local.3227999/V1,us-sales-tx/2/ustx.cap.local/V1"], "booked": ["1100 -10825", "2310 625", "2311 200", "4000 10000"]}}
+  ]
+}

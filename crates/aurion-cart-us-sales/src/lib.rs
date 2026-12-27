@@ -2,22 +2,28 @@
 //! `us-sales-<state>`, with a module for a state only where data cannot express a rule (06,
 //! "United States"). The first state is Texas, pack `us-sales-tx`.
 //!
-//! S27 holds the identity, the declared return obligation, the rule ids, the check of a
-//! pack's rates and the form of a destination key. It decides no tax: the tax on documents
-//! arrives in S28 and the return in S29. The crate does no input or output (INV-C09) and
-//! does not depend on the `us` crate.
+//! This file holds the identity, the declared return obligation, the check of a pack's rates
+//! and the form of a destination key. The tax on documents is module version 1
+//! (`modules/v1.rs`, S28); the return arrives in S29. The crate does no input or output
+//! (INV-C09) and does not depend on the `us` crate.
 #![forbid(unsafe_code)]
 
 use aurion_cartridge_api::{
-    Cartridge, CartridgeKind, ConfigIssue, ConfigurationSchema, ConfigurationValues, ObligationId,
-    ResolvedRule, check_against_schema,
+    CartDates, CartDocumentKind, CartPeriod, CartTaxCode, Cartridge, CartridgeKind,
+    ComputedComponent, ConfigIssue, ConfigurationSchema, ConfigurationValues, LineRules,
+    ObligationId, PeriodAssignment, PeriodFacts, ResolvedRule, RuleNeeds, TaxError, TaxFacts,
+    TaxTreatment, check_against_schema,
 };
 use aurion_money::Decimal;
 
+pub mod golden;
+pub mod modules;
 pub mod tx;
 
+use modules::v1;
+
 /// The one module version.
-pub const MODULE_VERSION: u64 = 1;
+pub const MODULE_VERSION: u64 = v1::MODULE_VERSION;
 
 /// The national cartridge the adapter loads with: the manifest `requires` list.
 pub const REQUIRES: [&str; 1] = ["us"];
@@ -151,6 +157,60 @@ impl Cartridge for UsSalesCartridge {
     fn obligations(&self) -> Vec<ObligationId> {
         vec![ObligationId(self.0.obligation.to_owned())]
     }
+
+    fn tax_codes(&self) -> Vec<CartTaxCode> {
+        v1::tax_codes()
+    }
+
+    fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
+        v1::rule_needs(self.0, module_version, facts)
+    }
+
+    fn determine_tax(
+        &self,
+        module_version: u64,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<TaxTreatment, TaxError> {
+        v1::determine_tax(self.0, module_version, facts, rules)
+    }
+
+    fn compute_tax(
+        &self,
+        module_version: u64,
+        treatment: &TaxTreatment,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<Vec<ComputedComponent>, TaxError> {
+        v1::compute_tax(self.0, module_version, treatment, facts, rules)
+    }
+
+    fn period_date(&self, module_version: u64, kind: CartDocumentKind, dates: &CartDates) -> Option<String> {
+        v1::period_date(module_version, kind, &dates.date)
+    }
+
+    fn period_applies(&self, module_version: u64, _obligation: &ObligationId, configuration: &ConfigurationValues) -> bool {
+        v1::period_applies(self.0, module_version, configuration)
+    }
+
+    fn statutory_calendar(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        configuration: &ConfigurationValues,
+        date: &str,
+    ) -> Result<Vec<CartPeriod>, TaxError> {
+        v1::calendar(self.0, module_version, obligation, configuration, date)
+    }
+
+    fn statutory_period_of(
+        &self,
+        module_version: u64,
+        obligation: &ObligationId,
+        facts: &PeriodFacts,
+    ) -> Result<PeriodAssignment, TaxError> {
+        v1::statutory_period_of(self.0, module_version, obligation, facts)
+    }
 }
 
 #[cfg(test)]
@@ -184,7 +244,7 @@ mod tests {
         assert_eq!(TX.kind(), CartridgeKind::Adapter);
         assert_eq!(TX.module_versions(), [1]);
         assert_eq!(TX.obligations(), [ObligationId("ustx.return".to_owned())]);
-        assert!(TX.tax_codes().is_empty());
+        assert_eq!(TX.tax_codes().len(), 12);
         assert_eq!(REQUIRES, ["us"]);
     }
 

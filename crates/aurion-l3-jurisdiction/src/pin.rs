@@ -28,6 +28,9 @@ pub enum PinError {
     PackNotVerified,
     /// An overlay whose `requires` list lacks the vault's national cartridge.
     OverlayNotAllowed,
+    /// The vault is pinned to another national cartridge. Its books were set up for that one,
+    /// so a pin set upgrades it and never replaces it.
+    NationalCartridgeFixed,
     /// A rule version could not be stored.
     Rate(RateError),
     /// An L1 refusal, such as `RelaxationRefused`.
@@ -40,6 +43,7 @@ impl PinError {
         match self {
             PinError::PackNotVerified => "PackNotVerified",
             PinError::OverlayNotAllowed => "OverlayNotAllowed",
+            PinError::NationalCartridgeFixed => "NationalCartridgeFixed",
             PinError::Rate(error) => error.code(),
             PinError::Ledger(error) => error.code(),
         }
@@ -82,7 +86,7 @@ pub fn drift_report(_previous_pin_set: i64, _current_pin_set: i64) -> DriftRepor
 /// `l3.rate_tables.pin_pack_set`: replaces the vault's pin set by `packs`.
 ///
 /// # Errors
-/// `PackNotVerified`, `OverlayNotAllowed`, `RelaxationRefused` and the other
+/// `PackNotVerified`, `OverlayNotAllowed`, `NationalCartridgeFixed`, `RelaxationRefused` and the other
 /// refusals of the units it runs; nothing is written on an error.
 pub fn pin_pack_set(
     ledger: &mut LedgerConnection,
@@ -98,6 +102,11 @@ pub fn pin_pack_set(
         {
             return Err(PinError::OverlayNotAllowed);
         }
+    }
+    // Every pin set holds the national cartridge of the one before it (its overlays require it).
+    let held = pinned_packs(&*ledger)?;
+    if !held.is_empty() && !held.iter().any(|(id, _)| *id == national.pack.cartridge_id) {
+        return Err(PinError::NationalCartridgeFixed);
     }
     let data = pack_book_data(&national.pack).map_err(|_| PinError::PackNotVerified)?;
 
@@ -621,6 +630,20 @@ mod tests {
             audit_rows(&b, "PACK_PINNED"),
         );
         assert_eq!(before, after);
+    }
+
+    #[test]
+    fn a_pinned_national_cartridge_is_upgraded_and_never_replaced() {
+        let mut b = bench();
+        let when = at("2030-01-02T09:00:00Z");
+        let first = loaded(TP_ID, "national", 1, RULES_1, POLICY_SAME);
+        pin_pack_set(&mut b.ledger, b.book, &[first], &b.actor, when).expect("pinned");
+        let other = loaded("uk", "national", 1, RULES_1, POLICY_SAME);
+        let error = pin_pack_set(&mut b.ledger, b.book, &[other], &b.actor, when).expect_err("refused");
+        assert_eq!(error.code(), "NationalCartridgeFixed");
+        assert_eq!(pinned_packs(&b.ledger).expect("reads"), [(TP_ID.to_owned(), 1)]);
+        let upgrade = loaded(TP_ID, "national", 2, RULES_2, POLICY_SAME);
+        pin_pack_set(&mut b.ledger, b.book, &[upgrade], &b.actor, when).expect("upgraded");
     }
 
     #[test]

@@ -348,8 +348,8 @@ fn crate_directory_faults(app: &Path, directory: &Path) -> Vec<String> {
         let label = file
             .strip_prefix(app)
             .unwrap_or(&file)
-            .display()
-            .to_string();
+            .to_string_lossy()
+            .replace('\\', "/");
         let bytes = match fs::read(&file) {
             Ok(bytes) => bytes,
             Err(error) => {
@@ -448,8 +448,8 @@ fn capability_file_faults(app: &Path) -> Vec<String> {
         let label = file
             .strip_prefix(app)
             .unwrap_or(&file)
-            .display()
-            .to_string();
+            .to_string_lossy()
+            .replace('\\', "/");
         let extension = file
             .extension()
             .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
@@ -662,8 +662,8 @@ fn build_input_faults(app: &Path) -> Vec<String> {
         let label = file
             .strip_prefix(app)
             .unwrap_or(&file)
-            .display()
-            .to_string();
+            .to_string_lossy()
+            .replace('\\', "/");
         if let Ok(text) = fs::read_to_string(&file) {
             faults.extend(context_faults(&label, &text));
         }

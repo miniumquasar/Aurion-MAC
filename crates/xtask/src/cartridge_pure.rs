@@ -167,8 +167,8 @@ fn tree_source_faults(app: &Path) -> Vec<String> {
             let label = file
                 .strip_prefix(app)
                 .unwrap_or(&file)
-                .display()
-                .to_string();
+                .to_string_lossy()
+                .replace('\\', "/");
             match fs::read_to_string(&file) {
                 Ok(text) => faults.extend(source_faults(&label, &text)),
                 Err(error) => faults.push(format!("{label}: {error}")),

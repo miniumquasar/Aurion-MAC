@@ -1,0 +1,14 @@
+{
+  "script": "s29-us-01114",
+  "steps": [
+    {"step": "US-G18 the draft of November 2026", "result": ["1 1700", "2 700", "3 1000", "4 1700", "5/2227016 1700", "5/3227999 1700", "5 1700", "7a 106.25", "8a 106.25", "7b 34.00", "8b 34.00", "8 140.25", "booked.state 106.26", "booked.local 34.00", "difference 0.01"]},
+    {"step": "what the items drill to", "result": ["1 5 bases 1700.00", "2 4 bases 700.00", "3 1 bases 1000.00", "5/2227016 5 bases 1700.00", "booked.state 5 taxes 106.26"]},
+    {"step": "not shown", "result": ["6", "9", "10", "11", "12", "13", "14", "15", "16"]},
+    {"step": "the draft says what it is", "result": "Texas Sales and Use Tax Return, Form 01-114 (Rev.8-25). A draft, not for submission: AURION sends nothing."},
+    {"step": "notes", "result": 5},
+    {"step": "November checklist: booked tax against the return", "result": {"status": "Review", "amounts": ["1"]}},
+    {"step": "the printed due days of November and December 2026", "result": ["2026-12-21", "2027-01-20"]},
+    {"step": "November 2026 is prepared", "result": "ok"},
+    {"step": "November 2026 is now", "result": "Prepared"}
+  ]
+}

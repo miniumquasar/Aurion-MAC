@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 31] = [
+pub(super) const NAMES: [&str; 36] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -38,6 +38,11 @@ pub(super) const NAMES: [&str; 31] = [
     "s34-bd-recompute",
     "s28-us-treatments",
     "s28-us-recompute",
+    "s29-us-01114",
+    "s29-us-late-document",
+    "s29-other-vaults-unmoved",
+    "conformance-us",
+    "conformance-us-sales-tx",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -74,6 +79,11 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s33-bd-creation-guard" => Some(super::compare(GOLDEN_S33_GUARD, |actual| s33_bd(actual, "s33-bd-creation-guard"))),
         "s28-us-treatments" => Some(super::compare(GOLDEN_S28, |actual| s28_us(actual, "s28-us-treatments"))),
         "s28-us-recompute" => Some(super::compare(GOLDEN_S28_RECOMPUTE, |actual| s28_us(actual, "s28-us-recompute"))),
+        "s29-us-01114" => Some(super::compare(GOLDEN_S29, |actual| s29_us(actual, "s29-us-01114"))),
+        "s29-us-late-document" => Some(super::compare(GOLDEN_S29_LATE, |actual| s29_us(actual, "s29-us-late-document"))),
+        "s29-other-vaults-unmoved" => Some(super::compare(GOLDEN_S29_UNMOVED, |actual| s29_us(actual, "s29-other-vaults-unmoved"))),
+        "conformance-us" => Some(super::compare(GOLDEN_CONFORMANCE_US, conformance_us)),
+        "conformance-us-sales-tx" => Some(super::compare(GOLDEN_CONFORMANCE_USTX, conformance_us_sales_tx)),
         _ => None,
     }
 }
@@ -406,6 +416,75 @@ pub(super) fn s28_us(_actual: &mut Map<String, Value>, name: &str) -> Result<(),
     Err(format!("{name} needs a build with the test-fixtures feature"))
 }
 
+/// The golden files of the S29 scripts, worked by hand from US-G18 and US-U18 in
+/// docs/research/US.md.
+pub(super) const GOLDEN_S29: &str = include_str!("../../golden/s29-us-01114.json");
+pub(super) const GOLDEN_S29_LATE: &str = include_str!("../../golden/s29-us-late-document.json");
+pub(super) const GOLDEN_S29_UNMOVED: &str = include_str!("../../golden/s29-other-vaults-unmoved.json");
+pub(super) const GOLDEN_CONFORMANCE_US: &str = include_str!("../../golden/conformance-us.json");
+pub(super) const GOLDEN_CONFORMANCE_USTX: &str = include_str!("../../golden/conformance-us-sales-tx.json");
+
+/// The scripts of the Form 01-114 draft (S29).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s29_us(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s29-us-01114" => crate::us_return_checks::form_01_114()?,
+        "s29-us-late-document" => crate::us_return_checks::late_document()?,
+        _ => crate::us_return_checks::other_vaults()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s29_us(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+/// `conformance-us`: the federal cartridge holds no tax module.
+fn conformance_us(actual: &mut Map<String, Value>) -> Result<(), String> {
+    use aurion_cartridge_api::Cartridge;
+    let us = &aurion_cart_us::US;
+    let failed = run("s27-us-dated-rules").ok_or("no script s27-us-dated-rules")?;
+    let report = json!({
+        "script": "conformance-us",
+        "note": "The us cartridge decides no tax and holds no tax golden case; its golden is s27-us-dated-rules.",
+        "module_versions": us.module_versions(),
+        "obligations": us.obligations().iter().map(|obligation| obligation.0.clone()).collect::<Vec<_>>(),
+        "tax_codes": us.tax_codes().len(),
+        "return_map": us.report_map(aurion_cart_us::MODULE_VERSION).is_some(),
+        "failed": failed,
+    });
+    actual.extend(report.as_object().cloned().unwrap_or_default());
+    Ok(())
+}
+
+/// `conformance-us-sales-tx`: every Texas golden case on every released module version.
+fn conformance_us_sales_tx(actual: &mut Map<String, Value>) -> Result<(), String> {
+    use aurion_cart_us_sales::golden::{cases, run_all, source_is_cited};
+    let results = run_all();
+    let failed: Vec<String> = results
+        .iter()
+        .filter(|result| !result.passed)
+        .map(|result| format!("{} on module {}", result.id, result.module_version))
+        .collect();
+    let latest = results.iter().map(|result| result.module_version).max().unwrap_or(0);
+    let on_latest = results.iter().filter(|result| result.module_version == latest).count();
+    let report = json!({
+        "script": "conformance-us-sales-tx",
+        "note": "Sixteen golden cases (US-G01 to G13, G16, G17, R01) on both released module versions: 32 runs.",
+        "cases": cases().len(),
+        "runs": results.len(),
+        "failed": failed,
+        "latest_module_version": latest,
+        "latest_runs_every_case": on_latest == cases().len(),
+        "every_case_cites_a_source": cases().iter().all(|case| source_is_cited(case.source)),
+    });
+    actual.extend(report.as_object().cloned().unwrap_or_default());
+    Ok(())
+}
+
 /// The golden files of the S34 Bangladesh scripts, worked by hand from BD-G06 to BD-G14 as
 /// docs/research/BD.md corrects them, at the rates the pack holds.
 pub(super) const GOLDEN_S34: &str = include_str!("../../golden/s34-bd-treatments.json");
@@ -508,6 +587,13 @@ mod tests {
     fn the_s28_scripts_match_their_golden_files() {
         assert_eq!(super::run("s28-us-treatments"), Some(Vec::new()));
         assert_eq!(super::run("s28-us-recompute"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn the_s29_scripts_match_their_golden_files() {
+        for name in ["s29-us-01114", "s29-us-late-document", "s29-other-vaults-unmoved", "conformance-us", "conformance-us-sales-tx"] {
+            assert_eq!(super::run(name), Some(Vec::new()), "{name}");
+        }
     }
 
     #[test]

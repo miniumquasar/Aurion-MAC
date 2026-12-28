@@ -1,0 +1,142 @@
+{
+ "layouts": [
+  {
+   "valid_from": "2026-10-01",
+   "return_id": "ustx.01-114",
+   "notes": [
+    "Texas Sales and Use Tax Return, Form 01-114 (Rev.8-25). A draft, not for submission: AURION sends nothing.",
+    "Items 1 to 5 are whole dollars, a half rounded up. The form does not say how to round: this is AURION's convention (research D7).",
+    "Items 7a and 7b are the amount subject to tax times the rate (Tax Code 151.410), not the sum of the tax on the documents; the difference is shown beside them.",
+    "One total for the whole business: AURION does not split the items by outlet. Item 1 is net of credit notes and holds only lines with a tax code.",
+    "Not drafted, so not shown: Item 6 (outlet), Items 9 to 16 (prepayment, discount, prior payments, penalty and interest, totals), the List Supplement (01-116-A) and cash-basis reporting."
+   ],
+   "boxes": [
+    {
+     "id": "1",
+     "label": "TOTAL TEXAS SALES (Whole dollars only)",
+     "checked": true,
+     "round": "half_up_whole",
+     "present": "whole_units",
+     "terms": [
+      {
+       "field": "base",
+       "roles": [
+        "Output"
+       ],
+       "components": [
+        "st",
+        "st.exempt"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "2",
+     "label": "TAXABLE SALES (Whole dollars only)",
+     "checked": true,
+     "round": "half_up_whole",
+     "present": "whole_units",
+     "terms": [
+      {
+       "field": "base",
+       "roles": [
+        "Output"
+       ],
+       "components": [
+        "st"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "3",
+     "label": "TAXABLE PURCHASES (Whole dollars only)",
+     "checked": true,
+     "round": "half_up_whole",
+     "present": "whole_units",
+     "terms": [
+      {
+       "field": "base",
+       "roles": [
+        "ReverseChargeOutput"
+       ],
+       "components": [
+        "st.self"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "4",
+     "label": "Amount subject to state tax (Item 2 plus Item 3)",
+     "checked": true,
+     "present": "whole_units",
+     "add": [
+      "2",
+      "3"
+     ]
+    },
+    {
+     "id": "local_and_tax",
+     "label": "Items 5, 7a, 7b and 8",
+     "checked": true,
+     "code": true
+    },
+    {
+     "id": "6",
+     "label": "not drafted",
+     "checked": false,
+     "terms": []
+    },
+    {
+     "id": "9",
+     "label": "not drafted",
+     "checked": false,
+     "terms": []
+    },
+    {
+     "id": "10",
+     "label": "not drafted",
+     "checked": false,
+     "terms": []
+    },
+    {
+     "id": "11",
+     "label": "not drafted",
+     "checked": false,
+     "terms": []
+    },
+    {
+     "id": "12",
+     "label": "not drafted",
+     "checked": false,
+     "terms": []
+    },
+    {
+     "id": "13",
+     "label": "not drafted",
+     "checked": false,
+     "terms": []
+    },
+    {
+     "id": "14",
+     "label": "not drafted",
+     "checked": false,
+     "terms": []
+    },
+    {
+     "id": "15",
+     "label": "not drafted",
+     "checked": false,
+     "terms": []
+    },
+    {
+     "id": "16",
+     "label": "not drafted",
+     "checked": false,
+     "terms": []
+    }
+   ]
+  }
+ ]
+}

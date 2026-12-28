@@ -80,3 +80,4 @@ f2cedeb4f35f92e668bf11a343edd12eebdf38aefa1255126d2b198d3ca6a331  crates/aurion-
 f84d6cfccfa4d7dd14c3caad1c3bd329cdbd9d1513baae3f36a1c3dbf7fc773c  crates/aurion-cart-bd/src/modules/v1/calendar.rs
 69986374df924209313c4fb406c75327e50f99f5a3b9ddf769fec1c7ec7e0bd7  crates/aurion-cart-us/src/modules/v1.rs
 a7725ec9fee751f796a8d4de83938448b0f0507f0c3cd10a8dc740b325f7a17f  crates/aurion-cart-us-sales/src/modules/v1.rs
+90d9d637b2081c4cc64bc6487b74d955bb9f996bdda7c9e3bac9524084e376c9  crates/aurion-cart-us-sales/src/modules/v2.rs

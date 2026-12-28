@@ -1,0 +1,11 @@
+{
+  "script": "conformance-us",
+  "note": "The us cartridge decides no tax and holds no tax golden case; its golden is s27-us-dated-rules.",
+  "module_versions": [
+    1
+  ],
+  "obligations": [],
+  "tax_codes": 0,
+  "return_map": false,
+  "failed": []
+}

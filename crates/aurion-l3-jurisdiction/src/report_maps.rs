@@ -13,6 +13,7 @@
 
 use std::collections::BTreeMap;
 
+use aurion_cartridge_api::{ReturnComponent, round_to_unit};
 use aurion_l1_ledger::audit::{AuditAction, AuditEventDraft, HumanActor};
 use aurion_l1_ledger::period::{
     ManagementSliceId, StatutoryPeriodFilter, StatutoryPeriodId, StatutoryPeriodView,
@@ -29,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::Digest;
 
-use crate::tax_module::PinnedTaxDeterminer;
+use crate::tax_module::{PinnedTaxDeterminer, cart_role_of};
 
 /// What a person (or a caller) names as the period of a return.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,6 +101,8 @@ enum Definition {
     Terms(Vec<Term>),
     Add(Vec<String>),
     AbsSub(String, String),
+    /// The cartridge computes the boxes (06 section 7.4, the marker `code`).
+    Code,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,6 +113,8 @@ struct BoxSpec {
     definition: Definition,
     /// The layout presents the box in whole units, the minor units left out (AC22).
     whole_units: bool,
+    /// The value is rounded to the nearest whole unit, a half away from zero.
+    round: bool,
     /// A tracking category: the box is one line per value the components' lines carry
     /// (06 section 7.4, "Group by").
     group_by: Option<String>,
@@ -168,7 +173,14 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
                 Some("whole_units") => true,
                 Some(_) => return Err(invalid("an unknown presentation")),
             };
-            let definition = if let Some(parts) = entry["add"].as_array() {
+            let round = match entry["round"].as_str() {
+                None => false,
+                Some("half_up_whole") => true,
+                Some(_) => return Err(invalid("an unknown rounding")),
+            };
+            let definition = if entry["code"].as_bool() == Some(true) {
+                Definition::Code
+            } else if let Some(parts) = entry["add"].as_array() {
                 Definition::Add(
                     parts
                         .iter()
@@ -219,6 +231,7 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
                 checked,
                 definition,
                 whole_units,
+                round,
                 group_by: entry["group_by"].as_str().map(str::to_owned),
             });
         }
@@ -227,7 +240,7 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
             let named: Vec<&String> = match &spec.definition {
                 Definition::Add(parts) => parts.iter().collect(),
                 Definition::AbsSub(a, b) => vec![a, b],
-                Definition::Terms(_) => Vec::new(),
+                Definition::Terms(_) | Definition::Code => Vec::new(),
             };
             for name in named {
                 if !boxes[..index].iter().any(|earlier| &earlier.id == name) {
@@ -301,6 +314,22 @@ pub struct ReturnDraft {
     pub omitted: Vec<String>,
     /// Notes that apply to the draft as a whole.
     pub notes: Vec<String>,
+    /// A figure the cartridge asks the month-end checklist to show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<Review>,
+}
+
+/// A figure of a draft for the month-end checklist.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Review {
+    /// The checklist item id.
+    pub item_id: String,
+    /// The words shown with the figure.
+    pub note: String,
+    /// The figure in minor units.
+    pub value_minor: i64,
+    /// Nothing to look at.
+    pub pass: bool,
 }
 
 struct Fact {
@@ -313,6 +342,7 @@ struct Fact {
     tracking: Vec<(String, String)>,
     base: i64,
     tax: i64,
+    rate: String,
     /// The date that placed the component: a release's reference date, else the later of its
     /// document's date and supply date. Before the period's start, the component came late (AC25).
     origin: aurion_l1_ledger::Date,
@@ -446,6 +476,7 @@ fn facts_of(
                 tracking,
                 base: entry.component.base_minor,
                 tax: entry.component.tax_minor,
+                rate: entry.component.rate.clone(),
             });
         }
     }
@@ -534,7 +565,7 @@ pub fn turnover_watch(
 fn derived(definition: &Definition, values: &BTreeMap<String, i64>) -> (i64, Option<String>) {
     let value = |id: &String| values.get(id).copied().unwrap_or(0);
     match definition {
-        Definition::Terms(_) => (0, None),
+        Definition::Terms(_) | Definition::Code => (0, None),
         Definition::Add(parts) => (parts.iter().map(value).sum(), None),
         Definition::AbsSub(first, second) => {
             let (a, b) = (value(first), value(second));
@@ -597,6 +628,17 @@ pub fn build_return_draft(
         .find(|layout| layout.valid_from <= end)
         .ok_or(ReturnError::NoLayoutInForce)?;
     let facts = facts_of(ledger, determiner, &view)?;
+    let unit = 10_i64.pow(u32::from(chart::book(ledger)?.base_currency.exponent()));
+    let rounded = |spec: &BoxSpec, value: i64| if spec.round { round_to_unit(value, unit) } else { value };
+    let drill_of = |fact: &Fact| DrillRef {
+        document_id: fact.document_id.to_string(),
+        line_index: fact.line_index,
+        component_id: fact.component_id,
+        base_minor: fact.base,
+        tax_minor: fact.tax,
+    };
+    let mut code_notes = Vec::new();
+    let mut review = None;
     let mut values: BTreeMap<String, i64> = BTreeMap::new();
     let mut shown = Vec::new();
     let mut omitted = Vec::new();
@@ -616,13 +658,7 @@ pub fn build_return_draft(
                         if term.roles.contains(&fact.role) && name_ok {
                             let amount = if term.tax { fact.tax } else { fact.base };
                             sum += amount;
-                            let part = DrillRef {
-                                document_id: fact.document_id.to_string(),
-                                line_index: fact.line_index,
-                                component_id: fact.component_id,
-                                base_minor: fact.base,
-                                tax_minor: fact.tax,
-                            };
+                            let part = drill_of(fact);
                             if let Some(category) = &spec.group_by {
                                 let value = fact.tracking.iter().find(|(name, _)| name == category);
                                 let group = groups.entry(value.map_or("not entered", |(_, value)| value).to_owned()).or_default();
@@ -633,7 +669,45 @@ pub fn build_return_draft(
                         }
                     }
                 }
-                sum
+                rounded(spec, sum)
+            }
+            Definition::Code => {
+                let components: Vec<ReturnComponent> = facts
+                    .iter()
+                    .map(|fact| ReturnComponent {
+                        name: fact.name.clone(),
+                        role: cart_role_of(fact.role),
+                        component_id: fact.component_id,
+                        base_minor: fact.base,
+                        tax_minor: fact.tax,
+                        rate: fact.rate.clone(),
+                    })
+                    .collect();
+                let made = determiner
+                    .code_boxes(&spec.id, unit, &values, &components)
+                    .map_err(|_| invalid("the cartridge computes no such box"))?;
+                for entry in made.boxes {
+                    values.insert(entry.box_id.clone(), entry.value_minor);
+                    if spec.checked {
+                        shown.push(BoxValue {
+                            drill: entry.parts.iter().filter_map(|at| facts.get(*at)).map(drill_of).collect(),
+                            box_id: entry.box_id,
+                            label: entry.label,
+                            value_minor: entry.value_minor,
+                            whole_units: entry.whole_units,
+                            direction: None,
+                        });
+                    }
+                }
+                omitted.extend(made.omitted);
+                code_notes.extend(made.notes);
+                review = made.review.map(|figure| Review {
+                    item_id: figure.item_id,
+                    note: figure.note,
+                    value_minor: figure.value_minor,
+                    pass: figure.pass,
+                });
+                continue;
             }
             made_of_boxes => {
                 let (value, way) = derived(made_of_boxes, &values);
@@ -708,6 +782,7 @@ pub fn build_return_draft(
     if facts.is_empty() {
         notes.push("No VAT component falls in this period: an empty return, not a nil one.".to_owned());
     }
+    notes.extend(code_notes);
     if layout.notes.is_empty() {
         notes.push(
             if layout.boxes.iter().any(|spec| spec.whole_units) {
@@ -733,7 +808,56 @@ pub fn build_return_draft(
         boxes: shown,
         omitted,
         notes,
+        review,
     })
+}
+
+/// The review figures of the drafts whose statutory period ends from `first` to `last`, for
+/// the month-end checklist. Only a layout with a box marked `code` gives any.
+///
+/// # Errors
+/// Those of `build_return_draft`, but a period before the first layout gives nothing.
+pub fn period_reviews(
+    ledger: &(impl LedgerRead + ?Sized),
+    determiner: &PinnedTaxDeterminer,
+    first: aurion_l1_ledger::Date,
+    last: aurion_l1_ledger::Date,
+) -> Result<Vec<Review>, ReturnError> {
+    let Some(text) = determiner.report_map() else {
+        return Ok(Vec::new());
+    };
+    // The text is checked here before any period is read.
+    let layouts: Value = serde_json::from_str(text).map_err(|_| invalid("not JSON"))?;
+    let computed = layouts["layouts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|layout| layout["boxes"].as_array().into_iter().flatten())
+        .any(|entry| entry["code"].as_bool() == Some(true));
+    if !computed {
+        return Ok(Vec::new());
+    }
+    let book = chart::book(ledger)?;
+    let mut reviews = Vec::new();
+    for obligation in determiner.obligations() {
+        let filter = StatutoryPeriodFilter {
+            book_id: book.book_id,
+            obligation: Some(obligation),
+            containing: None,
+            state: None,
+        };
+        for view in list_statutory_periods(ledger, &filter)? {
+            if view.end < first || view.end > last {
+                continue;
+            }
+            match build_return_draft(ledger, determiner, PeriodSelector::Statutory(view.statutory_period_id)) {
+                Ok(draft) => reviews.extend(draft.review),
+                Err(ReturnError::NoLayoutInForce) => {}
+                Err(error) => return Err(error),
+            }
+        }
+    }
+    Ok(reviews)
 }
 
 /// `l3.report_maps.prepare_return`: in one unit builds the draft, stores it, writes

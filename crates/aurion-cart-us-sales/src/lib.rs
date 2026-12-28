@@ -4,15 +4,17 @@
 //!
 //! This file holds the identity, the declared return obligation, the check of a pack's rates
 //! and the form of a destination key. The tax on documents is module version 1
-//! (`modules/v1.rs`, S28); the return arrives in S29. The crate does no input or output
-//! (INV-C09) and does not depend on the `us` crate.
+//! (`modules/v1.rs`, S28); module version 2 (`modules/v2.rs`, S29) adds the draft of Form
+//! 01-114. The crate does no input or output (INV-C09) and does not depend on the `us` crate.
 #![forbid(unsafe_code)]
 
+use std::collections::BTreeMap;
+
 use aurion_cartridge_api::{
-    CartDates, CartDocumentKind, CartPeriod, CartTaxCode, Cartridge, CartridgeKind,
-    ComputedComponent, ConfigIssue, ConfigurationSchema, ConfigurationValues, LineRules,
-    ObligationId, PeriodAssignment, PeriodFacts, ResolvedRule, RuleNeeds, TaxError, TaxFacts,
-    TaxTreatment, check_against_schema,
+    CartDates, CartDocumentKind, CartDueDate, CartPeriod, CartRole, CartTaxCode, Cartridge,
+    CartridgeKind, CodeBoxes, ComputedComponent, ConfigIssue, ConfigurationSchema,
+    ConfigurationValues, LineRules, ObligationId, PeriodAssignment, PeriodFacts, ResolvedRule,
+    ReturnComponent, RuleNeeds, TaxError, TaxFacts, TaxTreatment, check_against_schema,
 };
 use aurion_money::Decimal;
 
@@ -20,10 +22,15 @@ pub mod golden;
 pub mod modules;
 pub mod tx;
 
-use modules::v1;
+use modules::{v1, v2};
 
-/// The one module version.
+/// The first module version: tax on documents (S28). Version 2 (S29) shares its arithmetic.
 pub const MODULE_VERSION: u64 = v1::MODULE_VERSION;
+
+/// The version 1 behaviour a module version shares.
+fn shared(module_version: u64) -> u64 {
+    if module_version == v2::MODULE_VERSION { MODULE_VERSION } else { module_version }
+}
 
 /// The national cartridge the adapter loads with: the manifest `requires` list.
 pub const REQUIRES: [&str; 1] = ["us"];
@@ -105,7 +112,7 @@ impl Cartridge for UsSalesCartridge {
     }
 
     fn module_versions(&self) -> &[u64] {
-        &[MODULE_VERSION]
+        &[MODULE_VERSION, v2::MODULE_VERSION]
     }
 
     /// A state pack declares no setting: a registration is a setting of the `us` pack.
@@ -163,7 +170,7 @@ impl Cartridge for UsSalesCartridge {
     }
 
     fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
-        v1::rule_needs(self.0, module_version, facts)
+        v1::rule_needs(self.0, shared(module_version), facts)
     }
 
     fn determine_tax(
@@ -172,7 +179,7 @@ impl Cartridge for UsSalesCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<TaxTreatment, TaxError> {
-        v1::determine_tax(self.0, module_version, facts, rules)
+        v1::determine_tax(self.0, shared(module_version), facts, rules)
     }
 
     fn compute_tax(
@@ -182,15 +189,15 @@ impl Cartridge for UsSalesCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<Vec<ComputedComponent>, TaxError> {
-        v1::compute_tax(self.0, module_version, treatment, facts, rules)
+        v1::compute_tax(self.0, shared(module_version), treatment, facts, rules)
     }
 
     fn period_date(&self, module_version: u64, kind: CartDocumentKind, dates: &CartDates) -> Option<String> {
-        v1::period_date(module_version, kind, &dates.date)
+        v1::period_date(shared(module_version), kind, &dates.date)
     }
 
     fn period_applies(&self, module_version: u64, _obligation: &ObligationId, configuration: &ConfigurationValues) -> bool {
-        v1::period_applies(self.0, module_version, configuration)
+        v1::period_applies(self.0, shared(module_version), configuration)
     }
 
     fn statutory_calendar(
@@ -200,7 +207,7 @@ impl Cartridge for UsSalesCartridge {
         configuration: &ConfigurationValues,
         date: &str,
     ) -> Result<Vec<CartPeriod>, TaxError> {
-        v1::calendar(self.0, module_version, obligation, configuration, date)
+        v1::calendar(self.0, shared(module_version), obligation, configuration, date)
     }
 
     fn statutory_period_of(
@@ -209,7 +216,57 @@ impl Cartridge for UsSalesCartridge {
         obligation: &ObligationId,
         facts: &PeriodFacts,
     ) -> Result<PeriodAssignment, TaxError> {
-        v1::statutory_period_of(self.0, module_version, obligation, facts)
+        if module_version == v2::MODULE_VERSION {
+            v2::statutory_period_of(self.0, obligation, facts)
+        } else {
+            v1::statutory_period_of(self.0, module_version, obligation, facts)
+        }
+    }
+
+    fn deadline_needs(&self, module_version: u64, _obligation: &ObligationId) -> Vec<String> {
+        if module_version == v2::MODULE_VERSION { vec![tx::DUE.to_owned()] } else { Vec::new() }
+    }
+
+    fn due_date(
+        &self,
+        module_version: u64,
+        _obligation: &ObligationId,
+        _configuration: &ConfigurationValues,
+        period: &CartPeriod,
+        rules: &[ResolvedRule],
+    ) -> Option<CartDueDate> {
+        (module_version == v2::MODULE_VERSION).then(|| v2::due_date(period, rules)).flatten()
+    }
+
+    // Version 1 names no stored component, so it has no return map.
+    fn report_map(&self, module_version: u64) -> Option<&'static str> {
+        (module_version == v2::MODULE_VERSION).then_some(v2::RETURNS)
+    }
+
+    fn stored_component_name(
+        &self,
+        module_version: u64,
+        tax_code: &str,
+        role: CartRole,
+        rule_version_ids: &[String],
+    ) -> Option<String> {
+        (module_version == v2::MODULE_VERSION)
+            .then(|| v2::component_name(self.0, tax_code, role, rule_version_ids))
+            .flatten()
+    }
+
+    fn code_boxes(
+        &self,
+        module_version: u64,
+        box_id: &str,
+        unit_minor: i64,
+        earlier: &BTreeMap<String, i64>,
+        components: &[ReturnComponent],
+    ) -> Result<CodeBoxes, TaxError> {
+        if module_version != v2::MODULE_VERSION {
+            return Err(TaxError::UnsupportedTreatment);
+        }
+        v2::code_boxes(box_id, unit_minor, earlier, components)
     }
 }
 
@@ -242,7 +299,7 @@ mod tests {
     fn the_identity_is_that_of_an_adapter_with_one_return_obligation() {
         assert_eq!(TX.id(), "us-sales-tx");
         assert_eq!(TX.kind(), CartridgeKind::Adapter);
-        assert_eq!(TX.module_versions(), [1]);
+        assert_eq!(TX.module_versions(), [1, 2]);
         assert_eq!(TX.obligations(), [ObligationId("ustx.return".to_owned())]);
         assert_eq!(TX.tax_codes().len(), 12);
         assert_eq!(REQUIRES, ["us"]);

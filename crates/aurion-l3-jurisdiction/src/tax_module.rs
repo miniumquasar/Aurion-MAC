@@ -251,6 +251,18 @@ fn tax_role_of(role: CartRole) -> TaxRole {
     }
 }
 
+pub(crate) fn cart_role_of(role: TaxRole) -> CartRole {
+    match role {
+        TaxRole::Output => CartRole::Output,
+        TaxRole::InputRecoverable => CartRole::InputRecoverable,
+        TaxRole::InputIrrecoverable => CartRole::InputIrrecoverable,
+        TaxRole::ReverseChargeOutput => CartRole::ReverseChargeOutput,
+        TaxRole::ReverseChargeInput => CartRole::ReverseChargeInput,
+        TaxRole::DeferredOutput => CartRole::DeferredOutput,
+        TaxRole::DeferredInput => CartRole::DeferredInput,
+    }
+}
+
 fn error_of(error: CartTaxError) -> DeterminerError {
     match error {
         CartTaxError::UnsupportedTreatment => DeterminerError::UnsupportedTreatment,
@@ -451,23 +463,27 @@ impl PinnedTaxDeterminer {
             .component_name(self.pinned.module_version, tax_code)
     }
 
+    /// The boxes of a layout box marked `code` (S29).
+    ///
+    /// # Errors
+    /// The cartridge's refusal.
+    pub fn code_boxes(
+        &self,
+        box_id: &str,
+        unit_minor: i64,
+        earlier: &BTreeMap<String, i64>,
+        components: &[aurion_cartridge_api::ReturnComponent],
+    ) -> Result<aurion_cartridge_api::CodeBoxes, CartTaxError> {
+        self.pinned.cartridge.code_boxes(self.pinned.module_version, box_id, unit_minor, earlier, components)
+    }
+
     /// The name of one stored component of a line with that code (S32).
     #[must_use]
     pub fn stored_component_name(&self, tax_code: &str, component: &TaxComponent) -> Option<String> {
-        use aurion_l1_ledger::posting::TaxRole;
-        let role = match component.role {
-            TaxRole::Output => CartRole::Output,
-            TaxRole::InputRecoverable => CartRole::InputRecoverable,
-            TaxRole::InputIrrecoverable => CartRole::InputIrrecoverable,
-            TaxRole::ReverseChargeOutput => CartRole::ReverseChargeOutput,
-            TaxRole::ReverseChargeInput => CartRole::ReverseChargeInput,
-            TaxRole::DeferredOutput => CartRole::DeferredOutput,
-            TaxRole::DeferredInput => CartRole::DeferredInput,
-        };
         self.pinned.cartridge.stored_component_name(
             self.pinned.module_version,
             tax_code,
-            role,
+            cart_role_of(component.role),
             &component.rule_version_ids,
         )
     }

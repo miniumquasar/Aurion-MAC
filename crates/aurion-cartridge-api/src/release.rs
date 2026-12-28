@@ -137,6 +137,60 @@ pub struct RoutedAmount {
     pub net_tax_minor: i64,
 }
 
+/// One stored component of a statutory period, as a box marked `code` is given it (S29).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReturnComponent {
+    /// The cartridge's name of the component, as a box selector reads it.
+    pub name: Option<String>,
+    pub role: CartRole,
+    pub component_id: i64,
+    pub base_minor: i64,
+    pub tax_minor: i64,
+    /// The rate it was computed at, as decimal text.
+    pub rate: String,
+}
+
+/// One box a cartridge computes itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CodeBox {
+    pub box_id: String,
+    pub label: String,
+    pub value_minor: i64,
+    /// Presented in whole units.
+    pub whole_units: bool,
+    /// The components it is made of, as positions in the slice given.
+    pub parts: Vec<usize>,
+}
+
+/// A figure of a draft the month-end checklist shows for review.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReviewFigure {
+    /// The checklist item id.
+    pub item_id: String,
+    pub note: String,
+    pub value_minor: i64,
+    /// Nothing to look at.
+    pub pass: bool,
+}
+
+/// What a box marked `code` adds to a return draft: arithmetic a selector cannot say.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CodeBoxes {
+    pub boxes: Vec<CodeBox>,
+    /// Boxes this draft leaves out.
+    pub omitted: Vec<String>,
+    pub notes: Vec<String>,
+    pub review: Option<ReviewFigure>,
+}
+
+/// `value` to the nearest whole `unit`, a half away from zero; `unit` is above zero.
+#[must_use]
+pub fn round_to_unit(value: i64, unit: i64) -> i64 {
+    let rest = value % unit;
+    let whole = value - rest;
+    if rest.saturating_abs() >= unit - rest.saturating_abs() { whole.saturating_add(unit * rest.signum()) } else { whole }
+}
+
 /// The facts `return_lines` decides from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReturnFacts {
@@ -216,6 +270,13 @@ mod tests {
             released_to_date(100_000, 153_000, 340_000, HALF_UP),
             Ok(45_000)
         );
+    }
+
+    #[test]
+    fn a_half_unit_rounds_away_from_zero() {
+        for (value, rounded) in [(0, 0), (149, 100), (150, 200), (-149, -100), (-150, -200), (70_000, 70_000)] {
+            assert_eq!(round_to_unit(value, 100), rounded, "{value}");
+        }
     }
 
     #[test]

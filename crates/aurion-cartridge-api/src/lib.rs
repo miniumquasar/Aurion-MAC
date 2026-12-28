@@ -14,7 +14,8 @@ pub mod tax;
 pub use crate::overlay::{OverlayFact, PartyIdentifierCheck, PartyIdentifierFacts, ServiceSide};
 pub use crate::release::{
     CartDueDate, CartPeriod, CartPeriodState, PeriodAssignment, PeriodEvent, PeriodFacts, ReturnFacts,
-    ReturnLine, RoutedAmount, TurnoverWatch, release_step, released_to_date,
+    CodeBox, CodeBoxes, ReturnComponent, ReturnLine, ReviewFigure, RoutedAmount, TurnoverWatch,
+    release_step, released_to_date, round_to_unit,
 };
 pub use crate::tax::{
     CartDates, CartDocumentKind, CartIdentifierState, CartLevel, CartLine, CartPartyFacts,
@@ -330,6 +331,20 @@ pub trait Cartridge {
         _obligation: &ObligationId,
         _facts: &ReturnFacts,
     ) -> Result<Vec<ReturnLine>, TaxError> {
+        Err(TaxError::UnsupportedTreatment)
+    }
+
+    /// The boxes a layout box marked `code` adds to a draft (S29), from the stored components
+    /// of the period and the values of the boxes before it. `unit_minor` is one whole unit of
+    /// the book's currency.
+    fn code_boxes(
+        &self,
+        _module_version: u64,
+        _box_id: &str,
+        _unit_minor: i64,
+        _earlier: &BTreeMap<String, i64>,
+        _components: &[ReturnComponent],
+    ) -> Result<CodeBoxes, TaxError> {
         Err(TaxError::UnsupportedTreatment)
     }
 

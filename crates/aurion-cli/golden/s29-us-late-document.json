@@ -1,0 +1,18 @@
+{
+  "script": "s29-us-late-document",
+  "steps": [
+    {"step": "November 2026 is prepared", "result": "ok"},
+    {"step": "the Owner finalises November 2026", "result": "ok"},
+    {"step": "a sale dated 2026-11-20", "result": "StatutoryPeriodFinalised"},
+    {"step": "a sale under a certificate dated 2026-11-20", "result": "StatutoryPeriodFinalised"},
+    {"step": "an own-use bill dated 2026-11-20", "result": "StatutoryPeriodFinalised"},
+    {"step": "a credit note dated 2026-11-25 against the sale", "result": "StatutoryPeriodFinalised"},
+    {"step": "the refusals changed nothing", "result": true},
+    {"step": "a bill with no tax computed dated 2026-11-20", "result": "posted"},
+    {"step": "a credit note dated 2026-12-02 against the sale", "result": "posted"},
+    {"step": "Item 2 of November 2026 is still", "result": "250"},
+    {"step": "Item 2 of December 2026 takes the credit", "result": "-100"},
+    {"step": "the Owner reopens November 2026 with a reason", "result": "ok"},
+    {"step": "a sale dated 2026-11-20 after the reopening", "result": "posted"}
+  ]
+}

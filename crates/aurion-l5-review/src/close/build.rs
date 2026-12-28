@@ -183,6 +183,7 @@ pub fn build_checklist(
         inputs,
     )?);
     items.extend(turnover_watch(ledger, last, inputs)?);
+    items.extend(return_reviews(ledger, last, inputs)?);
     Ok(Checklist::new(month, items))
 }
 
@@ -227,6 +228,33 @@ fn turnover_watch(
         status,
         evidence,
     }))
+}
+
+/// What the cartridge asks to have reviewed on the return drafts of the periods that end in
+/// the month (S29: tax booked on documents against the tax of the return).
+fn return_reviews(
+    ledger: &LedgerConnection,
+    last: Date,
+    inputs: &CloseInputs,
+) -> Result<Vec<ChecklistItem>, CloseError> {
+    use aurion_l3_jurisdiction::report_maps::{ReturnError, period_reviews};
+    use aurion_l3_jurisdiction::tax_module::PinnedTaxDeterminer;
+    let Some(determiner) = PinnedTaxDeterminer::load(ledger, inputs.configuration.clone())? else {
+        return Ok(Vec::new());
+    };
+    let first = Date::from_ymd(last.year(), last.month(), 1).ok_or(LedgerError::ShapeInvalid)?;
+    let reviews = period_reviews(ledger, &determiner, first, last).map_err(|error| match error {
+        ReturnError::Ledger(error) => error,
+        _ => LedgerError::ShapeInvalid,
+    })?;
+    Ok(reviews
+        .into_iter()
+        .map(|figure| ChecklistItem {
+            status: if figure.pass { ItemStatus::Pass } else { ItemStatus::Review },
+            evidence: vec![row(format!("return:{}", figure.item_id), figure.note, Some(figure.value_minor))],
+            id: figure.item_id,
+        })
+        .collect())
 }
 
 fn bank_reconciled(

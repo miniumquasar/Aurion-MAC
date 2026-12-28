@@ -1,0 +1,10 @@
+{
+  "script": "conformance-us-sales-tx",
+  "note": "Sixteen golden cases (US-G01 to G13, G16, G17, R01) on both released module versions: 32 runs.",
+  "cases": 16,
+  "runs": 32,
+  "failed": [],
+  "latest_module_version": 2,
+  "latest_runs_every_case": true,
+  "every_case_cites_a_source": true
+}

@@ -1,0 +1,11 @@
+{
+  "script": "s29-other-vaults-unmoved",
+  "steps": [
+    {"step": "uk: us and us-sales-tx are installed; after a Texas month the ledger and the draft are as before", "result": ["ok", "ok", true]},
+    {"step": "ae: us and us-sales-tx are installed; after a Texas month the ledger and the draft are as before", "result": ["ok", "ok", true]},
+    {"step": "de: us and us-sales-tx are installed; after a Texas month the ledger and the draft are as before", "result": ["ok", "ok", true]},
+    {"step": "fr: us and us-sales-tx are installed; after a Texas month the ledger and the draft are as before", "result": ["ok", "ok", true]},
+    {"step": "de+eu: us and us-sales-tx are installed; after a Texas month the ledger and the draft are as before", "result": ["ok", "ok", true]},
+    {"step": "fr+eu: us and us-sales-tx are installed; after a Texas month the ledger and the draft are as before", "result": ["ok", "ok", true]}
+  ]
+}

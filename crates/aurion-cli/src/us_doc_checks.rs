@@ -32,17 +32,17 @@ macro_rules! ensure {
     };
 }
 
-type Steps = Vec<(String, Value)>;
+pub(crate) type Steps = Vec<(String, Value)>;
 type Documents = Vec<(&'static str, DocumentId)>;
 
 /// The line facts of one line: `(tracking category, value)`.
-type Facts = &'static [(&'static str, &'static str)];
+pub(crate) type Facts = &'static [(&'static str, &'static str)];
 
 /// `(account code, amount, pack tax code, line facts)`.
-type Row<'a> = (&'a str, &'a str, &'a str, Facts);
+pub(crate) type Row<'a> = (&'a str, &'a str, &'a str, Facts);
 
-const SALE: DocumentType = DocumentType::SalesInvoice;
-const BILL: DocumentType = DocumentType::PurchaseBill;
+pub(crate) const SALE: DocumentType = DocumentType::SalesInvoice;
+pub(crate) const BILL: DocumentType = DocumentType::PurchaseBill;
 
 const NOW: &str = "2027-01-15T09:00:00Z";
 
@@ -53,8 +53,9 @@ const AUSTIN_OUTLET: (&str, &str) = ("us.sales.outlet", "austin");
 const AUSTIN: (&str, &str) = ("us.sales.dest", "TX 2227016 3227999");
 const WAXAHACHIE: (&str, &str) = ("us.sales.dest", "TX 2070014");
 
-const AT_AUSTIN: Facts = &[AUSTIN_OUTLET];
-const TO_AUSTIN: Facts = &[AUSTIN];
+pub(crate) const AT_AUSTIN: Facts = &[AUSTIN_OUTLET];
+pub(crate) const CERTIFIED: Facts = &[AUSTIN_OUTLET, ("us.sales.attest", "certificate")];
+pub(crate) const TO_AUSTIN: Facts = &[AUSTIN];
 const INCLUDED: Facts = &[AUSTIN_OUTLET, ("us.sales.attest", "tax_included")];
 
 /// The tracking values the Owner or a Preparer saves for the places of the cases.
@@ -86,9 +87,14 @@ fn value_id(lab: &mut UkLab, category: &str, value: &str) -> Result<TrackingValu
 /// A US vault at [`NOW`] with both packs pinned, the monthly registration, the years 2026
 /// and 2027 and the places of the cases.
 fn settled() -> Result<UkLab, String> {
+    settled_of(1)
+}
+
+/// [`settled`] with the Texas pack at `module_version`.
+pub(crate) fn settled_of(module_version: u64) -> Result<UkLab, String> {
     let pack_dir = tempfile::tempdir().map_err(|error| format!("no pack folder: {error}"))?;
     let us = us_pack(1).write(pack_dir.path(), "us.aurpack").0;
-    let texas = tx_pack(1).write(pack_dir.path(), "us-sales-tx.aurpack").0;
+    let texas = tx_pack(1).field("module_version", json!(module_version)).write(pack_dir.path(), "us-sales-tx.aurpack").0;
     let start = "2026-10-01T09:00:00Z".parse().map_err(|error| format!("a start time: {error:?}"))?;
     let fresh = FreshLedger::new_with_cartridge(start, &[us.as_path(), texas.as_path()], ID)?;
     let mut first = Lab::around(fresh)?;
@@ -141,12 +147,12 @@ fn draft(lab: &mut UkLab, kind: DocumentType, mode: PriceMode, dates: DocumentDa
 }
 
 /// One document of `rows`, without tax in the price.
-fn plain(lab: &mut UkLab, kind: DocumentType, date: &str, rows: &[Row]) -> Result<SaveDocumentDraftArgs, String> {
+pub(crate) fn plain(lab: &mut UkLab, kind: DocumentType, date: &str, rows: &[Row]) -> Result<SaveDocumentDraftArgs, String> {
     draft(lab, kind, PriceMode::Exclusive, on(date)?, rows)
 }
 
 /// A credit note of 100.00 against line 0 of `original`.
-fn credit(lab: &mut UkLab, date: &str, original: DocumentId) -> Result<SaveDocumentDraftArgs, String> {
+pub(crate) fn credit(lab: &mut UkLab, date: &str, original: DocumentId) -> Result<SaveDocumentDraftArgs, String> {
     let rows: [Row; 1] = [("4000", "100.00", "ustx.s.origin", AT_AUSTIN)];
     let mut args = plain(lab, DocumentType::SalesCreditNote, date, &rows)?;
     if let Some(line) = args.draft.lines.first_mut() {
@@ -197,7 +203,6 @@ fn fixture(lab: &mut UkLab, steps: &mut Steps) -> Result<Documents, String> {
     const SPLIT_ENNIS: Facts = &[("us.sales.outlet", "navarro"), ("us.sales.dest", "TX 2070032 5070513")];
     const SPLIT_WAXAHACHIE: Facts = &[("us.sales.outlet", "navarro"), WAXAHACHIE];
     const SPLIT_BANDERA: Facts = &[("us.sales.outlet", "bandera"), ("us.sales.dest", "TX 2010017 4010008")];
-    const CERTIFIED: Facts = &[AUSTIN_OUTLET, ("us.sales.attest", "certificate")];
     const SHIPPED: Facts = &[("us.sales.dest", "WA"), ("us.sales.attest", "shipped_out")];
     const TO_WA: Facts = &[("us.sales.dest", "WA")];
     const SPLIT_WA: Facts = &[AUSTIN_OUTLET, ("us.sales.dest", "WA")];

@@ -6,10 +6,13 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 50] = [
+pub(super) const NAMES: [&str; 53] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
+    "s17-ae-vat201",
+    "s17-ae-late-document",
+    "s17-other-vaults-unmoved",
     "s18-de-dated-rules",
     "s18-de-fiscal-year",
     "s19-de-treatments",
@@ -65,6 +68,9 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s15-ae-dated-rules" => Some(super::compare(GOLDEN, s15_ae_dated_rules)),
         "s16-ae-treatments" => Some(super::compare(GOLDEN_S16, s16_ae_treatments)),
         "s16-ae-recompute" => Some(super::compare(GOLDEN_S16_RECOMPUTE, s16_ae_recompute)),
+        "s17-ae-vat201" => Some(super::compare(GOLDEN_S17, |actual| s17_ae(actual, "s17-ae-vat201"))),
+        "s17-ae-late-document" => Some(super::compare(GOLDEN_S17_LATE, |actual| s17_ae(actual, "s17-ae-late-document"))),
+        "s17-other-vaults-unmoved" => Some(super::compare(GOLDEN_S17_UNMOVED, |actual| s17_ae(actual, "s17-other-vaults-unmoved"))),
         "s18-de-dated-rules" => Some(super::compare(GOLDEN_S18, s18_de_dated_rules)),
         "s18-de-fiscal-year" => Some(super::compare(GOLDEN_S18_YEAR, s18_de_fiscal_year)),
         "s19-de-treatments" => Some(super::compare(GOLDEN_S19, s19_de_treatments)),
@@ -728,6 +734,29 @@ fn conformance_de(actual: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// The golden files of the S17 scripts, worked by hand from AE-G14 to AE-G17.
+pub(super) const GOLDEN_S17: &str = include_str!("../../golden/s17-ae-vat201.json");
+pub(super) const GOLDEN_S17_LATE: &str = include_str!("../../golden/s17-ae-late-document.json");
+pub(super) const GOLDEN_S17_UNMOVED: &str = include_str!("../../golden/s17-other-vaults-unmoved.json");
+
+/// The scripts of the VAT201 draft (S17).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s17_ae(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s17-ae-vat201" => crate::ae_return_checks::vat201()?,
+        "s17-ae-late-document" => crate::ae_return_checks::late_document()?,
+        _ => crate::ae_return_checks::other_vaults()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s17_ae(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
 /// `conformance-ae`: every golden case of the cartridge on every released module version.
 fn conformance_ae(actual: &mut Map<String, Value>) -> Result<(), String> {
     use aurion_cart_ae::golden::{cases, run_all, source_is_cited};
@@ -741,7 +770,7 @@ fn conformance_ae(actual: &mut Map<String, Value>) -> Result<(), String> {
     let on_latest = results.iter().filter(|result| result.module_version == latest).count();
     let report = json!({
         "script": "conformance-ae",
-        "note": "Nine golden cases on the one released module version: 9 runs.",
+        "note": "Ten golden cases on two released module versions, AE-G16 from version 2: 19 runs.",
         "cases": cases().len(),
         "runs": results.len(),
         "failed": failed,
@@ -808,6 +837,13 @@ mod tests {
     #[test]
     fn the_s23_scripts_match_their_golden_files() {
         for name in ["s23-fr-ca3", "s23-fr-finalised", "s23-other-vaults-unmoved", "conformance-fr"] {
+            assert_eq!(super::run(name), Some(Vec::new()), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_s17_scripts_match_their_golden_files() {
+        for name in ["s17-ae-vat201", "s17-ae-late-document", "s17-other-vaults-unmoved"] {
             assert_eq!(super::run(name), Some(Vec::new()), "{name}");
         }
     }

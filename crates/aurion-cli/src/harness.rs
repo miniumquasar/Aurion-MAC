@@ -13,9 +13,8 @@ use aurion_l4_practice::commands::{InvariantKind, InvariantRow};
 
 use crate::registry::{INVARIANT_IDS, REGISTRY};
 
-/// Whether a row first due at `first` is due when the build is at `slice`. The slices S15 to S35
-/// (the other countries' cartridges) are not built: the owner chose the United Kingdom cartridge
-/// only (2026-12-07), so a row first due in one of them stays pending until its cartridge exists.
+/// Whether a row first due at `first` is due when the build is at `slice`: its slice has been
+/// reached, or its later-horizon gate is one the owner has approved and built.
 #[must_use]
 pub fn is_due(first: &str, slice: Slice) -> bool {
     let Some(first) = Slice::parse(first) else {
@@ -23,8 +22,7 @@ pub fn is_due(first: &str, slice: Slice) -> bool {
             .iter()
             .any(|(gate, built)| *gate == first && *built <= slice);
     };
-    let skipped = first >= Slice(15) && first <= Slice(35);
-    first <= slice && !skipped
+    first <= slice
 }
 
 /// The later-horizon gates the owner has approved (G04), each with the slice its code

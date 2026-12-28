@@ -167,7 +167,7 @@ pub(crate) fn uk_checks_date(text: &str) -> Result<aurion_l1_ledger::Date, Strin
     text.parse().map_err(|error| format!("{text} is not a date: {error}"))
 }
 
-fn ae_setting(lab: &mut UkLab, key: &str, value: &str) -> String {
+pub(crate) fn ae_setting(lab: &mut UkLab, key: &str, value: &str) -> String {
     lab.lab.outcome(
         CommandName::SaveVaultSetting,
         &SaveVaultSettingArgs {
@@ -253,7 +253,7 @@ pub(crate) fn item(list: &Checklist, id: &str, names: &[(String, &str)]) -> Valu
 }
 
 /// The id of the value `value` of the book's tracking category `category`.
-fn tracking_value(ae: &mut UkLab, category: &str, value: &str) -> Result<aurion_l1_ledger::chart::TrackingValueId, String> {
+pub(crate) fn tracking_value(ae: &mut UkLab, category: &str, value: &str) -> Result<aurion_l1_ledger::chart::TrackingValueId, String> {
     let categories: Vec<TrackingCategory> = ae.lab.send(CommandName::ListTracking, &ListTrackingArgs {})?;
     categories
         .iter()

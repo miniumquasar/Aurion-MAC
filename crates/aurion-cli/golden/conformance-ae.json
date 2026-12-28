@@ -1,10 +1,10 @@
 {
   "script": "conformance-ae",
-  "note": "Nine golden cases on the one released module version: 9 runs.",
-  "cases": 9,
-  "runs": 9,
+  "note": "Ten golden cases on two released module versions, AE-G16 from version 2: 19 runs.",
+  "cases": 10,
+  "runs": 19,
   "failed": [],
-  "latest_module_version": 1,
+  "latest_module_version": 2,
   "latest_runs_every_case": true,
   "every_case_cites_a_source": true
 }

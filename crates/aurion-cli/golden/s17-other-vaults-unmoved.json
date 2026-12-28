@@ -1,0 +1,10 @@
+{
+  "script": "s17-other-vaults-unmoved",
+  "steps": [
+    {"step": "uk: ae is installed", "result": "ok"},
+    {"step": "uk: after ae is pinned and used elsewhere the ledger digest is as before", "result": true},
+    {"step": "uk: the trial balance is as before", "result": true},
+    {"step": "uk: receivables and payables are as before", "result": true},
+    {"step": "uk: the return draft is as before", "result": true}
+  ]
+}

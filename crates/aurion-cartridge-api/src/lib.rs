@@ -17,7 +17,7 @@ pub use crate::overlay::{
 };
 pub use crate::release::{
     CartDueDate, CartPeriod, CartPeriodState, PeriodAssignment, PeriodEvent, PeriodFacts, ReturnFacts,
-    CodeBox, CodeBoxes, DraftFacts, ReturnComponent, ReturnLine, ReviewFigure, RoutedAmount, TurnoverWatch,
+    CodeBox, CodeBoxes, DraftFacts, ReturnComponent, ReturnLine, ReviewFigure, RoutedAmount, RoutedWatch, TurnoverWatch,
     release_step, released_to_date, round_to_unit,
 };
 pub use crate::tax::{
@@ -349,6 +349,25 @@ pub trait Cartridge {
         _facts: &PeriodFacts,
     ) -> Result<PeriodAssignment, TaxError> {
         Err(TaxError::UnsupportedTreatment)
+    }
+
+    /// The date that chose the period of a stored component, so that a draft can tell one
+    /// routed from a Finalised period (S17). `None` leaves the host's rule, the later of the
+    /// document's date and supply date.
+    fn routed_from(
+        &self,
+        _module_version: u64,
+        _kind: CartDocumentKind,
+        _role: CartRole,
+        _dates: &CartDates,
+        _reference_override: Option<&str>,
+    ) -> Option<String> {
+        None
+    }
+
+    /// The flag on routed tax above a limit, when the module has one (S17).
+    fn routed_watch(&self, _module_version: u64) -> Option<RoutedWatch> {
+        None
     }
 
     /// `l3.cartridge_api.return_lines` (06 section 7.8): the lines a box marked

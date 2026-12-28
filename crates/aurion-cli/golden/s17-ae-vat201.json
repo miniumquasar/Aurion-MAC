@@ -1,0 +1,13 @@
+{
+  "script": "s17-ae-vat201",
+  "steps": [
+    {"step": "AE-G17: the VAT201 draft of the quarter ending 2030-03-31", "result": ["1a 100.00", "1b 700.00", "1c 200.00", "1d 0.00", "1e 0.00", "1f 0.00", "1g 0.00", "1a VAT 5.00", "1b VAT 35.00", "1c VAT 10.00", "1d VAT 0.00", "1e VAT 0.00", "1f VAT 0.00", "1g VAT 0.00", "3 1000000.00", "3 VAT 50000.00", "4 10000.00", "5 10000.00", "6 20000.00", "6 VAT 1000.00", "8 1041000.00", "8 VAT 51050.00", "9 10300.00", "9 VAT 515.00", "10 1020000.00", "10 VAT 51000.00", "11 1030300.00", "11 VAT 51515.00", "12 51050.00", "13 51515.00", "14 -465.00"]},
+    {"step": "the boxes drill to", "result": ["1a 1 100.00", "1b 2 700.00", "1c 1 200.00", "1a VAT 1 5.00", "1b VAT 2 35.00", "1c VAT 1 10.00", "3 1 1000000.00", "3 VAT 1 50000.00", "4 1 10000.00", "5 1 10000.00", "6 1 20000.00", "6 VAT 1 1000.00", "9 3 10300.00", "9 VAT 3 515.00", "10 2 1020000.00", "10 VAT 2 51000.00"]},
+    {"step": "layout in force and boxes not drafted", "result": ["2021-08-01", ["2", "7", "15"]]},
+    {"step": "the quarter is prepared", "result": "ok"},
+    {"step": "the quarter is now", "result": "Prepared"},
+    {"step": "preparing posted nothing", "result": true},
+    {"step": "the Owner finalises it", "result": "ok"},
+    {"step": "AE-G17: the unpaid-bill flag of August 2030", "result": "Review"}
+  ]
+}

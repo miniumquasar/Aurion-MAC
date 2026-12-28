@@ -157,5 +157,5 @@ fn an_ae_pack_signed_by_another_key_or_naming_an_unknown_module_is_refused() {
     let mut other_key = ae_pack();
     other_key.secret = [9; 32];
     assert_eq!(refused(&other_key), "SignatureInvalid");
-    assert_eq!(refused(&ae_pack().field("module_version", json!(2))), "UnknownModuleVersion");
+    assert_eq!(refused(&ae_pack().field("module_version", json!(3))), "UnknownModuleVersion");
 }

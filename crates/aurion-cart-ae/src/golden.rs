@@ -1,4 +1,4 @@
-//! The UAE golden cases (S16 onward): AE-G01, G03, G06 to G11 and G18 of
+//! The UAE golden cases (S16 onward): AE-G01, G03, G06 to G11, G16 (from module version 2) and G18 of
 //! `06_CARTRIDGE_CONTRACT.md`, as far as the module decides them. The parts the host decides
 //! (postings, the stored override, the close checklist) are checked by
 //! `aurion-cli script s16-ae-treatments`.
@@ -16,6 +16,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use aurion_cartridge_api::{
     CartDates, CartDocumentKind, CartIdentifierState, CartLine, CartPartyFacts, CartPartyKind,
+    CartPeriodState,
     CartPriceMode, CartRole, Cartridge, ComputedComponent, ConfigurationValues,
     LineRules, ObligationId, PeriodEvent, PeriodFacts, ResolvedRule, TaxFacts,
 };
@@ -200,6 +201,36 @@ fn period_of(version: u64, role: CartRole, reference: &str, received: Option<&st
         .statutory_period_of(version, &vat(), &facts)
         .expect("a period")
         .period_code
+}
+
+/// A component of a Finalised period goes to the earliest later period that is not, keeping
+/// its origin; input tax is placed by the day the bill was held.
+fn ae_g16(version: u64) {
+    let mut periods = AeCartridge
+        .statutory_calendar(version, &vat(), &configured("2026-03-31"), "2026-04-10")
+        .expect("periods");
+    for period in &mut periods {
+        if period.code == "2026-03" || period.code == "2026-06" {
+            period.state = CartPeriodState::Finalised;
+        }
+    }
+    for (role, reference, received, home, origin) in [
+        (CartRole::Output, "2026-03-30", None, "2026-09", Some("2026-03")),
+        (CartRole::Output, "2026-07-01", None, "2026-09", None),
+        (CartRole::InputRecoverable, "2026-01-05", Some("2026-04-02"), "2026-09", Some("2026-06")),
+        (CartRole::InputRecoverable, "2026-03-05", Some("2026-07-02"), "2026-09", None),
+    ] {
+        let facts = PeriodFacts {
+            event: PeriodEvent::Document,
+            date: "2026-07-10".to_owned(),
+            reference_date: reference.to_owned(),
+            received_date: received.map(str::to_owned),
+            role,
+            periods: periods.clone(),
+        };
+        let got = AeCartridge.statutory_period_of(version, &vat(), &facts).expect("a period");
+        assert_eq!((got.period_code.as_str(), got.origin_code.as_deref()), (home, origin), "{reference}");
+    }
 }
 
 /// A standard sale of 100 takes VAT of 5.
@@ -393,6 +424,12 @@ const CASES: &[GoldenCase] = &[
         run: ae_g11,
     },
     GoldenCase {
+        id: "AE-G16",
+        source: "CONSTRUCTED from [01 §3.7 #23 Art.10(1)(b)]",
+        introduced: 2,
+        run: ae_g16,
+    },
+    GoldenCase {
         id: "AE-G18",
         source: "CONSTRUCTED from [01 §3.7 #27 Art.25]",
         introduced: 1,
@@ -403,14 +440,15 @@ const CASES: &[GoldenCase] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aurion_cartridge_api::{CartPeriodState, TaxError};
+    use aurion_cartridge_api::TaxError;
 
     #[test]
     fn every_case_passes_on_every_released_module_version() {
         let results = run_all();
         let failed: Vec<&GoldenResult> = results.iter().filter(|r| !r.passed).collect();
         assert!(failed.is_empty(), "{failed:?}");
-        assert_eq!(results.len(), CASES.len() * AeCartridge.module_versions().len());
+        let runs: usize = CASES.iter().map(|case| AeCartridge.module_versions().iter().filter(|v| **v >= case.introduced).count()).sum();
+        assert_eq!(results.len(), runs);
     }
 
     #[test]

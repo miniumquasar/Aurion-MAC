@@ -3,11 +3,12 @@
 //! one cartridge (`ae.mode`), not two products.
 //!
 //! Module version 1 (S16) decides VAT on invoices, bills and credit notes and assigns each
-//! component to its quarterly VAT period. The crate does no input or output (INV-C09).
+//! component to its quarterly VAT period. Module version 2 (S17) adds the VAT201 draft and
+//! routes a component of a Finalised period. The crate does no input or output (INV-C09).
 #![forbid(unsafe_code)]
 
 use aurion_cartridge_api::{
-    CartPeriod, CartTaxCode, Cartridge, CartridgeKind, ComputedComponent, ConfigIssue, ConfigKey,
+    CartDates, CartDocumentKind, CartPeriod, CartRole, CartTaxCode, RoutedWatch, Cartridge, CartridgeKind, ComputedComponent, ConfigIssue, ConfigKey,
     ConfigKind, ConfigurationSchema, ConfigurationValues, LineRules, ObligationId,
     PeriodAssignment, PeriodFacts, RuleNeeds, TaxError, TaxFacts, TaxTreatment,
     check_against_schema, tax::days_from_date,
@@ -16,12 +17,21 @@ use aurion_cartridge_api::{
 pub mod golden;
 pub mod modules;
 use modules::v1 as tax;
+use modules::v2;
 
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "ae";
 
-/// The one module version: tax on documents (S16).
+/// The first module version: tax on documents (S16).
 pub const MODULE_VERSION: u64 = tax::MODULE_VERSION;
+
+/// Version 2 shares version 1's calendar and computation.
+fn shared(module_version: u64) -> u64 {
+    match module_version {
+        v2::MODULE_VERSION => MODULE_VERSION,
+        other => other,
+    }
+}
 
 /// `covers_from` of the pack: VAT at 5% from 1 January 2018 [01 §3.7 #27 Art.3].
 pub const COVERS_FROM: &str = "2018-01-01";
@@ -128,7 +138,7 @@ impl Cartridge for AeCartridge {
     }
 
     fn module_versions(&self) -> &[u64] {
-        &[MODULE_VERSION]
+        &[MODULE_VERSION, v2::MODULE_VERSION]
     }
 
     /// The generic schema check, plus: the first VAT period end, when set, is a real
@@ -160,7 +170,7 @@ impl Cartridge for AeCartridge {
     }
 
     fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
-        tax::rule_needs(module_version, facts)
+        tax::rule_needs(shared(module_version), facts)
     }
 
     fn determine_tax(
@@ -169,7 +179,7 @@ impl Cartridge for AeCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<TaxTreatment, TaxError> {
-        tax::determine_tax(module_version, facts, rules)
+        tax::determine_tax(shared(module_version), facts, rules)
     }
 
     fn compute_tax(
@@ -179,11 +189,11 @@ impl Cartridge for AeCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<Vec<ComputedComponent>, TaxError> {
-        tax::compute_tax(module_version, treatment, facts, rules)
+        tax::compute_tax(shared(module_version), treatment, facts, rules)
     }
 
     fn component_name(&self, module_version: u64, tax_code: &str) -> Option<String> {
-        tax::component_name(module_version, tax_code)
+        tax::component_name(shared(module_version), tax_code)
     }
 
     fn statutory_calendar(
@@ -193,7 +203,7 @@ impl Cartridge for AeCartridge {
         configuration: &ConfigurationValues,
         date: &str,
     ) -> Result<Vec<CartPeriod>, TaxError> {
-        tax::calendar(module_version, obligation, configuration, date)
+        tax::calendar(shared(module_version), obligation, configuration, date)
     }
 
     fn statutory_period_of(
@@ -202,7 +212,30 @@ impl Cartridge for AeCartridge {
         obligation: &ObligationId,
         facts: &PeriodFacts,
     ) -> Result<PeriodAssignment, TaxError> {
-        tax::statutory_period_of(module_version, obligation, facts)
+        match module_version {
+            v2::MODULE_VERSION => v2::statutory_period_of(module_version, obligation, facts),
+            _ => tax::statutory_period_of(module_version, obligation, facts),
+        }
+    }
+
+    fn report_map(&self, module_version: u64) -> Option<&'static str> {
+        (module_version == v2::MODULE_VERSION).then_some(v2::RETURNS)
+    }
+
+    fn routed_from(
+        &self,
+        module_version: u64,
+        kind: CartDocumentKind,
+        role: CartRole,
+        dates: &CartDates,
+        reference_override: Option<&str>,
+    ) -> Option<String> {
+        (module_version == v2::MODULE_VERSION)
+            .then(|| v2::routed_from(kind, role, dates, reference_override))
+    }
+
+    fn routed_watch(&self, module_version: u64) -> Option<RoutedWatch> {
+        (module_version == v2::MODULE_VERSION).then(v2::routed_watch)
     }
 }
 
@@ -268,7 +301,7 @@ mod tests {
     #[test]
     fn the_cartridge_declares_the_vat_obligation_and_its_thirteen_codes() {
         assert_eq!(obligations(), [ObligationId("ae.vat".to_owned())]);
-        assert_eq!(AE.module_versions(), &[1]);
+        assert_eq!(AE.module_versions(), &[1, 2]);
         assert_eq!(AE.tax_codes().len(), 13);
     }
 

@@ -51,6 +51,10 @@ pub const BINDINGS: &[Binding] = &[
         check: inv_c03_s10,
     },
     Binding {
+        id: "INV-C06",
+        check: inv_c06,
+    },
+    Binding {
         id: "INV-C07",
         check: inv_c07,
     },
@@ -1050,6 +1054,25 @@ mod tests {
 }
 
 // ---- S14 ---------------------------------------------------------------------------------
+
+/// INV-C06 second_cartridge_does_not_move_balances: one parameter case per group C slice, each
+/// the script that posts in a second cartridge's vault and compares the earlier ones.
+fn inv_c06(_slice: Slice) -> Result<(), String> {
+    for name in [
+        "s17-other-vaults-unmoved",
+        "s20-other-vaults-unmoved",
+        "s23-other-vaults-unmoved",
+        "s26-other-vaults-unmoved",
+        "s29-other-vaults-unmoved",
+        "s32-other-vaults-unmoved",
+    ] {
+        match crate::script::run(name) {
+            Some(differences) if differences.is_empty() => {}
+            outcome => return Err(format!("{name}: {outcome:?}")),
+        }
+    }
+    Ok(())
+}
 
 /// INV-C10 golden_tests_cite_a_research_source: every UK golden case names its source in the
 /// shape the check accepts, the ids are unique, and the check refuses a case that does not.

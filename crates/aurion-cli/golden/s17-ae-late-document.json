@@ -1,0 +1,17 @@
+{
+  "script": "s17-ae-late-document",
+  "steps": [
+    {"step": "the first quarter is prepared", "result": "ok"},
+    {"step": "the Owner finalises it", "result": "ok"},
+    {"step": "a sale dated 2030-03-20", "result": "StatutoryPeriodFinalised"},
+    {"step": "a sale supplied 2030-03-20 and dated 2030-04-05 belongs to", "result": ["2030-06"]},
+    {"step": "AE-G16: net VAT of 10000.00 routed", "result": {"boxes": ["1b 200000.00", "1b VAT 10000.00", "9 0.00", "9 VAT 0.00"], "routed": ["Unresolved 10000.00"], "checklist": null}},
+    {"step": "AE-G16: net VAT of 10000.01 routed", "result": {"boxes": ["1b 200000.20", "1b VAT 10000.01", "9 0.00", "9 VAT 0.00"], "routed": ["Voluntary 10000.01", "Unresolved 10000.01"], "checklist": {"status": "Review", "amounts": [1000001]}}},
+    {"step": "a bill held 2030-03-25 and entered 2030-04-06 belongs to", "result": ["2030-06"]},
+    {"step": "its input tax takes the routed net below the limit", "result": {"boxes": ["1b 200000.20", "1b VAT 10000.01", "9 100.00", "9 VAT 5.00"], "routed": ["Unresolved 9995.01"], "checklist": null}},
+    {"step": "a credit note of 2030-04-08 against the first sale belongs to", "result": ["2030-06"]},
+    {"step": "Box 1b of the first quarter is still", "result": ["1b 100.00", "1b VAT 5.00"]},
+    {"step": "the Owner reopens the first quarter with a reason", "result": "ok"},
+    {"step": "a sale dated 2030-03-20 after the reopening belongs to", "result": ["2030-03"]}
+  ]
+}

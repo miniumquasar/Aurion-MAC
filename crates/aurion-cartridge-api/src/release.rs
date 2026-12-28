@@ -113,6 +113,20 @@ pub struct TurnoverWatch {
     pub note: String,
 }
 
+/// The flag a cartridge puts on net tax routed from one Finalised period when it is above the
+/// limit a dated rule holds (S17).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoutedWatch {
+    /// The checklist item id.
+    pub item_id: String,
+    /// The rule that holds the limit.
+    pub rule_id: String,
+    /// The key of the limit in the rule's payload.
+    pub limit_key: String,
+    /// The words shown with the figure.
+    pub note: String,
+}
+
 /// The period a component belongs to, and the period it came from when it was routed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeriodAssignment {

@@ -102,6 +102,8 @@ struct Term {
 enum Definition {
     Terms(Vec<Term>),
     Add(Vec<String>),
+    /// The first box less the second, with its sign (06 section 7.4, `sub`).
+    Sub(String, String),
     AbsSub(String, String),
     /// The cartridge computes the boxes (06 section 7.4, the marker `code`).
     Code,
@@ -120,6 +122,11 @@ struct BoxSpec {
     /// A tracking category: the box is one line per value the components' lines carry
     /// (06 section 7.4, "Group by").
     group_by: Option<String>,
+    /// The lines of a grouped box, `(value, box id, label)`: each is shown, empty or not, and
+    /// a value the layout does not name follows them (S17).
+    lines: Vec<(String, String, String)>,
+    /// The setting whose value groups a component whose line carries none (S17).
+    group_default: Option<String>,
     /// Takes only components of credit notes (`true`) or of other documents (`false`);
     /// read by a statement grouped by contact (S26), as are the two fields below.
     credit_notes: Option<bool>,
@@ -164,6 +171,17 @@ fn role_of(name: &str) -> Option<TaxRole> {
 
 fn invalid(text: &str) -> ReturnError {
     ReturnError::LayoutInvalid(text.to_owned())
+}
+
+/// The two boxes of a difference.
+fn pair(parts: &[Value]) -> Result<(String, String), ReturnError> {
+    match parts {
+        [first, second] => Ok((
+            first.as_str().ok_or_else(|| invalid("a difference"))?.to_owned(),
+            second.as_str().ok_or_else(|| invalid("a difference"))?.to_owned(),
+        )),
+        _ => Err(invalid("a difference takes two boxes")),
+    }
 }
 
 /// `l3.report_maps.compile_map`: the layouts of a cartridge's text, each compiled and
@@ -219,14 +237,12 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
                         .filter_map(|part| part.as_str().map(str::to_owned))
                         .collect(),
                 )
+            } else if let Some(parts) = entry["sub"].as_array() {
+                let (first, second) = pair(parts)?;
+                Definition::Sub(first, second)
             } else if let Some(parts) = entry["abs_sub"].as_array() {
-                match parts.as_slice() {
-                    [first, second] => Definition::AbsSub(
-                        first.as_str().ok_or_else(|| invalid("abs_sub"))?.to_owned(),
-                        second.as_str().ok_or_else(|| invalid("abs_sub"))?.to_owned(),
-                    ),
-                    _ => return Err(invalid("abs_sub takes two boxes")),
-                }
+                let (first, second) = pair(parts)?;
+                Definition::AbsSub(first, second)
             } else {
                 let mut terms = Vec::new();
                 for term in entry["terms"].as_array().ok_or_else(|| invalid("no terms"))? {
@@ -265,6 +281,16 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
                 whole_units,
                 round,
                 group_by: entry["group_by"].as_str().map(str::to_owned),
+                lines: entry["lines"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|line| {
+                        let text = |key: &str| line[key].as_str().map(str::to_owned).ok_or_else(|| invalid("a group line"));
+                        Ok((text("group")?, text("id")?, text("label")?))
+                    })
+                    .collect::<Result<_, ReturnError>>()?,
+                group_default: entry["group_default"].as_str().map(str::to_owned),
                 credit_notes,
                 negate: entry["negate"].as_bool() == Some(true),
                 keep,
@@ -274,7 +300,7 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
         for (index, spec) in boxes.iter().enumerate() {
             let named: Vec<&String> = match &spec.definition {
                 Definition::Add(parts) => parts.iter().collect(),
-                Definition::AbsSub(a, b) => vec![a, b],
+                Definition::Sub(a, b) | Definition::AbsSub(a, b) => vec![a, b],
                 Definition::Terms(_) | Definition::Code => Vec::new(),
             };
             for name in named {
@@ -433,7 +459,7 @@ fn facts_of(
         .collect();
     let period_text = raw(period.statutory_period_id)?.to_string();
     // The component's name and its line's tracking, from the draft of the line it came from.
-    type Named = (Option<String>, Vec<(String, String)>);
+    type Named = (Option<String>, Vec<(String, String)>, Option<aurion_l1_ledger::Date>);
     let name_of = |original: Option<DocumentId>, line: i64, component: &TaxComponent| -> Result<Named, ReturnError> {
         let Some(document) = original else {
             return Ok(Named::default());
@@ -447,7 +473,8 @@ fn facts_of(
         };
         let tracking = line.tracking.iter().filter_map(|id| values.get(id).cloned()).collect();
         let code = line.tax_code_id.and_then(|id| raw(id).ok()).and_then(|id| codes.get(&id));
-        Ok((code.and_then(|code| determiner.stored_component_name(code, component)), tracking))
+        let overridden = line.reference_date_override.as_ref().map(|over| over.date);
+        Ok((code.and_then(|code| determiner.stored_component_name(code, component)), tracking, overridden))
     };
     let mut facts = Vec::new();
     for document in &documents {
@@ -484,7 +511,7 @@ fn facts_of(
                 .iter()
                 .position(|candidate| std::ptr::eq(*candidate, entry))
                 .unwrap_or(0);
-            let (source_name, tracking) = if document.intent.header.document_type == DocumentType::TaxRelease {
+            let (source_name, tracking, overridden) = if document.intent.header.document_type == DocumentType::TaxRelease {
                 match releases.get(position) {
                     Some((source, line, _)) => {
                         let source_document = documents
@@ -504,7 +531,16 @@ fn facts_of(
             let dates = &document.intent.header.dates;
             let origin = match releases.get(position) {
                 Some((_, _, reference)) => reference.parse().map_err(|_| ReturnError::Ledger(LedgerError::ShapeInvalid))?,
-                None => dates.supply_date.map_or(dates.date, |supply| supply.max(dates.date)),
+                // A reversal takes the period of its own date. Otherwise the module may name
+                // the date that placed the component (a routed one has it before the period).
+                None => document
+                    .intent
+                    .header
+                    .reverses_document_id
+                    .is_none()
+                    .then(|| determiner.routed_from(document.intent.header.document_type, entry.component.role, dates, overridden))
+                    .flatten()
+                    .unwrap_or_else(|| dates.supply_date.map_or(dates.date, |supply| supply.max(dates.date))),
             };
             let corrected = document.intent.header.reverses_document_id.unwrap_or(document.document_id);
             let credit_note = documents.iter().any(|candidate| {
@@ -617,6 +653,7 @@ fn derived(definition: &Definition, values: &BTreeMap<String, i64>) -> (i64, Opt
     match definition {
         Definition::Terms(_) | Definition::Code => (0, None),
         Definition::Add(parts) => (parts.iter().map(value).sum(), None),
+        Definition::Sub(first, second) => (value(first) - value(second), None),
         Definition::AbsSub(first, second) => {
             let (a, b) = (value(first), value(second));
             // AC20: activity that nets to zero is a nil return, never shown as a payment.
@@ -719,7 +756,10 @@ pub fn build_return_draft(
                             let part = drill_of(fact);
                             if let Some(category) = &spec.group_by {
                                 let value = fact.tracking.iter().find(|(name, _)| name == category);
-                                let group = groups.entry(value.map_or("not entered", |(_, value)| value).to_owned()).or_default();
+                                let value = value
+                                    .map(|(_, value)| value.as_str())
+                                    .or_else(|| spec.group_default.as_deref().and_then(|key| determiner.setting(key)));
+                                let group = groups.entry(value.unwrap_or("not entered").to_owned()).or_default();
                                 group.0 += amount;
                                 group.1.push(part.clone());
                             }
@@ -777,6 +817,17 @@ pub fn build_return_draft(
         };
         values.insert(spec.id.clone(), value);
         if spec.checked && spec.group_by.is_some() {
+            for (group, id, label) in &spec.lines {
+                let (value_minor, drill) = groups.remove(group).unwrap_or_default();
+                shown.push(BoxValue {
+                    box_id: id.clone(),
+                    label: label.clone(),
+                    value_minor,
+                    whole_units: spec.whole_units,
+                    direction: None,
+                    drill,
+                });
+            }
             shown.extend(groups.into_iter().map(|(group, (value_minor, drill))| BoxValue {
                 box_id: format!("{}/{group}", spec.id),
                 label: format!("{}: {group}", spec.label),
@@ -827,12 +878,31 @@ pub fn build_return_draft(
             *routed.entry(origin.end.to_string()).or_default() += sign * fact.tax;
         }
     }
+    // The module's flag on routed tax above its limit (S17). A limit that cannot be read
+    // flags every routed amount that is owed rather than passing by silence.
+    let watch = determiner.routed_watch(&end).map(|(watch, limit)| {
+        let limit = limit.and_then(|text| {
+            let text = aurion_money::MoneyText { text, currency: book.base_currency.alpha3().to_owned() };
+            aurion_money::parse(&text).ok().map(|money| money.minor)
+        });
+        (watch, limit.unwrap_or(0))
+    });
     for (origin_end, net) in routed {
         let amount = aurion_l2_subledger::documents::money_text(aurion_money::Money {
             minor: net,
             currency: book.base_currency,
         })
         .text;
+        if let Some((watch, _)) = watch.as_ref().filter(|(_, limit)| net > *limit) {
+            notes.push(format!("{} Period ending {origin_end}, net VAT {amount}.", watch.note));
+            let flag = review.get_or_insert_with(|| Review {
+                item_id: watch.item_id.clone(),
+                note: watch.note.clone(),
+                value_minor: 0,
+                pass: false,
+            });
+            flag.value_minor = flag.value_minor.saturating_add(net);
+        }
         notes.push(format!(
             "Unresolved: net VAT of {amount} from the period ending {origin_end} is in this \
              return. A person decides how it is corrected and records that decision; AURION \
@@ -873,7 +943,8 @@ pub fn build_return_draft(
 }
 
 /// The review figures of the drafts whose statutory period ends from `first` to `last`, for
-/// the month-end checklist. Only a layout with a box marked `code` gives any.
+/// the month-end checklist. Only a layout with a box marked `code`, or a module with a flag on
+/// routed tax (S17), gives any.
 ///
 /// # Errors
 /// Those of `build_return_draft`, but a period before the first layout gives nothing.
@@ -894,7 +965,7 @@ pub fn period_reviews(
         .flatten()
         .flat_map(|layout| layout["boxes"].as_array().into_iter().flatten())
         .any(|entry| entry["code"].as_bool() == Some(true));
-    if !computed {
+    if !computed && determiner.routed_watch(&last.to_string()).is_none() {
         return Ok(Vec::new());
     }
     let book = chart::book(ledger)?;
@@ -1104,5 +1175,17 @@ mod tests {
             {"id":"1","label":"x","checked":false,"terms":[]}]}]}"#;
         let layouts = compile_map(statutory(), text).expect("compiles");
         assert!(!layouts[0].boxes[0].checked);
+    }
+
+    #[test]
+    fn the_vat201_layout_compiles_with_its_difference_and_its_emirate_lines() {
+        let layouts = compile_map(statutory(), aurion_cart_ae::modules::v2::RETURNS).expect("compiles");
+        assert_eq!(layouts[0].valid_from, "2021-08-01");
+        let find = |id: &str| layouts[0].boxes.iter().find(|entry| entry.id == id).expect("a box");
+        assert_eq!(find("1").lines.len(), 7);
+        let omitted: Vec<&str> = layouts[0].boxes.iter().filter(|entry| !entry.checked).map(|entry| entry.id.as_str()).collect();
+        assert_eq!(omitted, ["2", "7", "15"]);
+        let values: BTreeMap<String, i64> = [("12", 5), ("13", 8)].map(|(id, minor)| (id.to_owned(), minor)).into();
+        assert_eq!(derived(&find("14").definition, &values).0, -3);
     }
 }

@@ -33,7 +33,7 @@ use aurion_l1_ledger::period::{
 };
 use aurion_l1_ledger::chart::{self, AccountId, ChartFilter, TrackingValueId};
 use aurion_l1_ledger::posting::{
-    DocumentFilter, DocumentId, DocumentType, ObligationPeriod, TaxComponent, TaxRole,
+    DocumentDates, DocumentFilter, DocumentId, DocumentType, ObligationPeriod, TaxComponent, TaxRole,
     list_documents,
 };
 use aurion_l1_ledger::{Date, LedgerConnection, LedgerError, LedgerRead, UtcTimestamp};
@@ -561,11 +561,53 @@ impl PinnedTaxDeterminer {
     pub fn turnover_watch(&self, date: &str) -> Option<(aurion_cartridge_api::TurnoverWatch, Option<String>)> {
         let pinned = &self.pinned;
         let watch = pinned.cartridge.turnover_watch(pinned.module_version, &self.configuration)?;
-        let limit = pinned
-            .resolve(&watch.rule_id, date)
-            .and_then(|rule| serde_json::from_str::<serde_json::Value>(&rule.payload).ok())
-            .and_then(|payload| payload.get(&watch.limit_key)?.as_str().map(str::to_owned));
+        let limit = self.rule_text(&watch.rule_id, date, &watch.limit_key);
         Some((watch, limit))
+    }
+
+    /// The text under `key` of the rule version in force on `date`.
+    fn rule_text(&self, rule_id: &str, date: &str, key: &str) -> Option<String> {
+        self.pinned
+            .resolve(rule_id, date)
+            .and_then(|rule| serde_json::from_str::<serde_json::Value>(&rule.payload).ok())
+            .and_then(|payload| payload.get(key)?.as_str().map(str::to_owned))
+    }
+
+    /// The pinned cartridge's flag on routed tax, with the limit its rule holds on `date`
+    /// (`None` when it cannot be read) (S17).
+    #[must_use]
+    pub fn routed_watch(&self, date: &str) -> Option<(aurion_cartridge_api::RoutedWatch, Option<String>)> {
+        let watch = self.pinned.cartridge.routed_watch(self.pinned.module_version)?;
+        let limit = self.rule_text(&watch.rule_id, date, &watch.limit_key);
+        Some((watch, limit))
+    }
+
+    /// The date that chose the period of a stored component, when the cartridge names it (S17).
+    #[must_use]
+    pub fn routed_from(
+        &self,
+        document_type: DocumentType,
+        role: TaxRole,
+        dates: &DocumentDates,
+        reference_override: Option<Date>,
+    ) -> Option<Date> {
+        self.pinned
+            .cartridge
+            .routed_from(
+                self.pinned.module_version,
+                kind_of(document_type)?,
+                cart_role_of(role),
+                &dates_of(dates),
+                reference_override.map(|date| date.to_string()).as_deref(),
+            )?
+            .parse()
+            .ok()
+    }
+
+    /// The vault's value of one cartridge setting, when the Owner has set it.
+    #[must_use]
+    pub fn setting(&self, key: &str) -> Option<&str> {
+        self.configuration.0.get(key).map(String::as_str).filter(|value| !value.is_empty())
     }
 
     /// The dated return layouts of the pinned cartridge at its module version (S11).

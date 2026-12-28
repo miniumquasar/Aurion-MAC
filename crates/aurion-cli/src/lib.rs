@@ -59,6 +59,8 @@ pub mod de_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod de_doc_checks;
 #[cfg(feature = "test-fixtures")]
+pub mod de_return_checks;
+#[cfg(feature = "test-fixtures")]
 pub mod fr_checks;
 #[cfg(feature = "test-fixtures")]
 pub mod fr_doc_checks;

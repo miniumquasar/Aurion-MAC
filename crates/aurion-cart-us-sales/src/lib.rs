@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 
 use aurion_cartridge_api::{
+    DraftFacts,
     CartDates, CartDocumentKind, CartDueDate, CartPeriod, CartRole, CartTaxCode, Cartridge,
     CartridgeKind, CodeBoxes, ComputedComponent, ConfigIssue, ConfigurationSchema,
     ConfigurationValues, LineRules, ObligationId, PeriodAssignment, PeriodFacts, ResolvedRule,
@@ -262,6 +263,7 @@ impl Cartridge for UsSalesCartridge {
         unit_minor: i64,
         earlier: &BTreeMap<String, i64>,
         components: &[ReturnComponent],
+        _draft: &DraftFacts<'_>,
     ) -> Result<CodeBoxes, TaxError> {
         if module_version != v2::MODULE_VERSION {
             return Err(TaxError::UnsupportedTreatment);

@@ -1,0 +1,16 @@
+{
+  "script": "s20-de-finalised-refused",
+  "steps": [
+    {"step": "March 2026 is prepared", "result": "ok"},
+    {"step": "March 2026 is finalised", "result": "ok"},
+    {"step": "a sale dated 2026-03-20", "result": "StatutoryPeriodFinalised"},
+    {"step": "a bill dated 2026-03-20", "result": "StatutoryPeriodFinalised"},
+    {"step": "the recipient's tax of a March invoice entered in April", "result": "NoStatutoryPeriod"},
+    {"step": "the refusals changed nothing", "result": true},
+    {"step": "ordinary input tax of a March supply held in April", "result": "posted"},
+    {"step": "a credit note of 2026-04-02 against the March sale belongs to", "result": ["2026-04"]},
+    {"step": "Kz 81 of March 2026 is still", "result": "1000"},
+    {"step": "the Owner reopens March 2026 with a reason", "result": "ok"},
+    {"step": "a sale dated 2026-03-20 after the reopening", "result": "posted"}
+  ]
+}

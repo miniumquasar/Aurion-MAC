@@ -173,6 +173,17 @@ pub struct ReviewFigure {
     pub pass: bool,
 }
 
+/// What a box marked `code` may read beside the components: the draft's period and the
+/// vault's cartridge settings.
+#[derive(Clone, Copy, Debug)]
+pub struct DraftFacts<'a> {
+    /// The first day of the statutory period.
+    pub start: &'a str,
+    /// Its last day.
+    pub end: &'a str,
+    pub configuration: &'a crate::ConfigurationValues,
+}
+
 /// What a box marked `code` adds to a return draft: arithmetic a selector cannot say.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CodeBoxes {

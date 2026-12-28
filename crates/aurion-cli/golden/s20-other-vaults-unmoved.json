@@ -1,0 +1,7 @@
+{
+  "script": "s20-other-vaults-unmoved",
+  "steps": [
+    {"step": "uk: de is installed; after a German month the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "ae: de is installed; after a German month the ledger and the draft are as before", "result": ["ok", true]}
+  ]
+}

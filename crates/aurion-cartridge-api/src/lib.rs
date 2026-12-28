@@ -14,7 +14,7 @@ pub mod tax;
 pub use crate::overlay::{OverlayFact, PartyIdentifierCheck, PartyIdentifierFacts, ServiceSide};
 pub use crate::release::{
     CartDueDate, CartPeriod, CartPeriodState, PeriodAssignment, PeriodEvent, PeriodFacts, ReturnFacts,
-    CodeBox, CodeBoxes, ReturnComponent, ReturnLine, ReviewFigure, RoutedAmount, TurnoverWatch,
+    CodeBox, CodeBoxes, DraftFacts, ReturnComponent, ReturnLine, ReviewFigure, RoutedAmount, TurnoverWatch,
     release_step, released_to_date, round_to_unit,
 };
 pub use crate::tax::{
@@ -344,6 +344,7 @@ pub trait Cartridge {
         _unit_minor: i64,
         _earlier: &BTreeMap<String, i64>,
         _components: &[ReturnComponent],
+        _draft: &DraftFacts<'_>,
     ) -> Result<CodeBoxes, TaxError> {
         Err(TaxError::UnsupportedTreatment)
     }

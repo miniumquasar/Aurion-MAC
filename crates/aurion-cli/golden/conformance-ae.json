@@ -1,0 +1,10 @@
+{
+  "script": "conformance-ae",
+  "note": "Nine golden cases on the one released module version: 9 runs.",
+  "cases": 9,
+  "runs": 9,
+  "failed": [],
+  "latest_module_version": 1,
+  "latest_runs_every_case": true,
+  "every_case_cites_a_source": true
+}

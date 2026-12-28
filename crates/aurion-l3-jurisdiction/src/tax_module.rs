@@ -473,8 +473,10 @@ impl PinnedTaxDeterminer {
         unit_minor: i64,
         earlier: &BTreeMap<String, i64>,
         components: &[aurion_cartridge_api::ReturnComponent],
+        (start, end): (&str, &str),
     ) -> Result<aurion_cartridge_api::CodeBoxes, CartTaxError> {
-        self.pinned.cartridge.code_boxes(self.pinned.module_version, box_id, unit_minor, earlier, components)
+        let draft = aurion_cartridge_api::DraftFacts { start, end, configuration: &self.configuration };
+        self.pinned.cartridge.code_boxes(self.pinned.module_version, box_id, unit_minor, earlier, components, &draft)
     }
 
     /// The name of one stored component of a line with that code (S32).

@@ -684,7 +684,7 @@ pub fn build_return_draft(
                     })
                     .collect();
                 let made = determiner
-                    .code_boxes(&spec.id, unit, &values, &components)
+                    .code_boxes(&spec.id, unit, &values, &components, (&view.start.to_string(), &end))
                     .map_err(|_| invalid("the cartridge computes no such box"))?;
                 for entry in made.boxes {
                     values.insert(entry.box_id.clone(), entry.value_minor);

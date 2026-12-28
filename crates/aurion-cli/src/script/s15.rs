@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 36] = [
+pub(super) const NAMES: [&str; 41] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -43,6 +43,11 @@ pub(super) const NAMES: [&str; 36] = [
     "s29-other-vaults-unmoved",
     "conformance-us",
     "conformance-us-sales-tx",
+    "s20-de-ustva",
+    "s20-de-finalised-refused",
+    "s20-other-vaults-unmoved",
+    "conformance-de",
+    "conformance-ae",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -84,6 +89,11 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s29-other-vaults-unmoved" => Some(super::compare(GOLDEN_S29_UNMOVED, |actual| s29_us(actual, "s29-other-vaults-unmoved"))),
         "conformance-us" => Some(super::compare(GOLDEN_CONFORMANCE_US, conformance_us)),
         "conformance-us-sales-tx" => Some(super::compare(GOLDEN_CONFORMANCE_USTX, conformance_us_sales_tx)),
+        "s20-de-ustva" => Some(super::compare(GOLDEN_S20, |actual| s20_de(actual, "s20-de-ustva"))),
+        "s20-de-finalised-refused" => Some(super::compare(GOLDEN_S20_FINALISED, |actual| s20_de(actual, "s20-de-finalised-refused"))),
+        "s20-other-vaults-unmoved" => Some(super::compare(GOLDEN_S20_UNMOVED, |actual| s20_de(actual, "s20-other-vaults-unmoved"))),
+        "conformance-de" => Some(super::compare(GOLDEN_CONFORMANCE_DE, conformance_de)),
+        "conformance-ae" => Some(super::compare(GOLDEN_CONFORMANCE_AE, conformance_ae)),
         _ => None,
     }
 }
@@ -581,8 +591,91 @@ pub(super) fn s33_bd(_actual: &mut Map<String, Value>, name: &str) -> Result<(),
     Err(format!("{name} needs a build with the test-fixtures feature"))
 }
 
+/// The golden files of the S20 Germany scripts, worked by hand from DE-G13, G14 and G18 and
+/// the rules of docs/research/DE.md.
+pub(super) const GOLDEN_S20: &str = include_str!("../../golden/s20-de-ustva.json");
+pub(super) const GOLDEN_S20_FINALISED: &str = include_str!("../../golden/s20-de-finalised-refused.json");
+pub(super) const GOLDEN_S20_UNMOVED: &str = include_str!("../../golden/s20-other-vaults-unmoved.json");
+pub(super) const GOLDEN_CONFORMANCE_DE: &str = include_str!("../../golden/conformance-de.json");
+pub(super) const GOLDEN_CONFORMANCE_AE: &str = include_str!("../../golden/conformance-ae.json");
+
+/// The scripts of the German advance return (S20).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s20_de(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s20-de-ustva" => crate::de_return_checks::advance_return()?,
+        "s20-de-finalised-refused" => crate::de_return_checks::finalised()?,
+        _ => crate::de_return_checks::other_vaults()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s20_de(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+/// `conformance-de`: every golden case of the cartridge on every released module version.
+fn conformance_de(actual: &mut Map<String, Value>) -> Result<(), String> {
+    use aurion_cart_de::golden::{cases, run_all, source_is_cited};
+    let results = run_all();
+    let failed: Vec<String> = results
+        .iter()
+        .filter(|result| !result.passed)
+        .map(|result| format!("{} on module {}: {}", result.id, result.module_version, result.detail))
+        .collect();
+    let latest = results.iter().map(|result| result.module_version).max().unwrap_or(0);
+    let on_latest = results.iter().filter(|result| result.module_version == latest).count();
+    let report = json!({
+        "script": "conformance-de",
+        "note": "Twelve golden cases on both released module versions: 24 runs.",
+        "cases": cases().len(),
+        "runs": results.len(),
+        "failed": failed,
+        "latest_module_version": latest,
+        "latest_runs_every_case": on_latest == cases().len(),
+        "every_case_cites_a_source": cases().iter().all(|case| source_is_cited(case.source)),
+    });
+    actual.extend(report.as_object().cloned().unwrap_or_default());
+    Ok(())
+}
+
+/// `conformance-ae`: every golden case of the cartridge on every released module version.
+fn conformance_ae(actual: &mut Map<String, Value>) -> Result<(), String> {
+    use aurion_cart_ae::golden::{cases, run_all, source_is_cited};
+    let results = run_all();
+    let failed: Vec<String> = results
+        .iter()
+        .filter(|result| !result.passed)
+        .map(|result| format!("{} on module {}: {}", result.id, result.module_version, result.detail))
+        .collect();
+    let latest = results.iter().map(|result| result.module_version).max().unwrap_or(0);
+    let on_latest = results.iter().filter(|result| result.module_version == latest).count();
+    let report = json!({
+        "script": "conformance-ae",
+        "note": "Nine golden cases on the one released module version: 9 runs.",
+        "cases": cases().len(),
+        "runs": results.len(),
+        "failed": failed,
+        "latest_module_version": latest,
+        "latest_runs_every_case": on_latest == cases().len(),
+        "every_case_cites_a_source": cases().iter().all(|case| source_is_cited(case.source)),
+    });
+    actual.extend(report.as_object().cloned().unwrap_or_default());
+    Ok(())
+}
+
 #[cfg(all(test, feature = "test-fixtures"))]
 mod tests {
+    #[test]
+    fn the_s20_scripts_match_their_golden_files() {
+        for name in ["s20-de-ustva", "s20-de-finalised-refused", "s20-other-vaults-unmoved", "conformance-de", "conformance-ae"] {
+            assert_eq!(super::run(name), Some(Vec::new()), "{name}");
+        }
+    }
+
     #[test]
     fn the_s28_scripts_match_their_golden_files() {
         assert_eq!(super::run("s28-us-treatments"), Some(Vec::new()));

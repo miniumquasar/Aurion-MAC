@@ -1,0 +1,37 @@
+{
+  "layouts": [
+    {
+      "valid_from": "2026-01-01",
+      "notes": [
+        "Draft, not for submission: form USt 1 A 2026 (the 2027 form has the same lines). AURION sends nothing to the tax office.",
+        "Bases are in whole euros, rounded half up after summing. The direction is a product rule: no official text read states one.",
+        "The tax of Zeilen 13, 14 and 25 is the rate times the whole-euro base shown (a product rule). It can differ by cents from the tax on the invoices.",
+        "A receipt that is allocated to no invoice carries no tax here. Add advance payments received (Zeilen 13 to 16) by hand.",
+        "No AURION treatment fills the lines listed as not shown. Add them by hand if they apply."
+      ],
+      "boxes": [
+        { "id": "lines", "label": "", "checked": true, "code": true },
+        { "id": "Z10 Kz 10", "checked": false, "terms": [] },
+        { "id": "Z11 Kz 22", "checked": false, "terms": [] },
+        { "id": "Z12 Kz 70", "checked": false, "terms": [] },
+        { "id": "Z15 Kz 87", "checked": false, "terms": [] },
+        { "id": "Z17 Kz 77", "checked": false, "terms": [] },
+        { "id": "Z18 Kz 76, 80", "checked": false, "terms": [] },
+        { "id": "Z20 Kz 44", "checked": false, "terms": [] },
+        { "id": "Z21 Kz 49", "checked": false, "terms": [] },
+        { "id": "Z24 Kz 91", "checked": false, "terms": [] },
+        { "id": "Z26 Kz 93", "checked": false, "terms": [] },
+        { "id": "Z27 Kz 90", "checked": false, "terms": [] },
+        { "id": "Z28 Kz 95, 98", "checked": false, "terms": [] },
+        { "id": "Z29 Kz 94, 96", "checked": false, "terms": [] },
+        { "id": "Z33 Kz 42", "checked": false, "terms": [] },
+        { "id": "Z35 Kz 21", "checked": false, "terms": [] },
+        { "id": "Z36 Kz 45", "checked": false, "terms": [] },
+        { "id": "Z42 to Z44 Kz 63, 59, 64", "checked": false, "terms": [] },
+        { "id": "Z46, Z47 Kz 65, 69", "checked": false, "terms": [] },
+        { "id": "Z51 Kz 50", "checked": false, "terms": [] },
+        { "id": "Z52 Kz 37", "checked": false, "terms": [] }
+      ]
+    }
+  ]
+}

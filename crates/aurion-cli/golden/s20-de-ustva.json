@@ -1,0 +1,27 @@
+{
+  "script": "s20-de-ustva",
+  "steps": [
+    {"step": "DE-G13 and G14: the draft of March 2026", "result": ["81 10000", "Z13 1900.00", "86 2000", "Z14 140.00", "35 0", "36 0.00", "41 0", "43 1000", "48 0", "89 0", "Z25 0.00", "46 0", "47 0.00", "73 1000", "74 190.00", "84 0", "85 0.00", "60 3000", "Z37 2230.00", "66 760.00", "61 0.00", "62 0.00", "67 190.00", "Z45 1280.00", "Z48 1280.00", "83 1280.00"]},
+    {"step": "the lines drill to", "result": ["81 1 bases 10000.00", "Z37 3 taxes 2230.00", "67 1 taxes 190.00"]},
+    {"step": "layout in force and notes", "result": ["2026-01-01", 5]},
+    {"step": "lines not shown", "result": ["Z49 Kz 39", "Z10 Kz 10", "Z11 Kz 22", "Z12 Kz 70", "Z15 Kz 87", "Z17 Kz 77", "Z18 Kz 76, 80", "Z20 Kz 44", "Z21 Kz 49", "Z24 Kz 91", "Z26 Kz 93", "Z27 Kz 90", "Z28 Kz 95, 98", "Z29 Kz 94, 96", "Z33 Kz 42", "Z35 Kz 21", "Z36 Kz 45", "Z42 to Z44 Kz 63, 59, 64", "Z46, Z47 Kz 65, 69", "Z51 Kz 50", "Z52 Kz 37"]},
+    {"step": "March 2026 is prepared", "result": "ok"},
+    {"step": "March 2026 is now", "result": "Prepared"},
+    {"step": "preparing posted nothing", "result": true},
+    {"step": "April 2026: bases half up to the euro", "result": ["81 201", "Z13 38.19", "86 10", "Z14 0.70", "35 0", "36 0.00", "41 0", "43 0", "48 0", "89 0", "Z25 0.00", "46 0", "47 0.00", "73 0", "74 0.00", "84 0", "85 0.00", "60 0", "Z37 38.89", "66 190.00", "61 0.00", "62 950.00", "67 0.00", "Z45 -1101.11", "Z48 -1101.11", "83 -1101.11"]},
+    {"step": "April components on no line", "result": ["On no line: in.irr, 1 component(s), base 100.00, tax 19.00."]},
+    {"step": "DE-G18 May 2026: a credit note of 40.50", "result": ["81 -41", "Z13 -7.79", "86 0", "Z14 0.00", "35 0", "36 0.00", "41 0", "43 0", "48 0", "89 0", "Z25 0.00", "46 0", "47 0.00", "73 0", "74 0.00", "84 0", "85 0.00", "60 0", "Z37 -7.79", "66 0.00", "61 0.00", "62 0.00", "67 0.00", "Z45 -7.79", "Z48 -7.79", "83 -7.79"]},
+    {"step": "a period before 2026 has no layout", "result": "NoLayoutInForce"},
+    {"step": "May 2026: a correction of a supply taxed at 16%", "result": ["81 0", "Z13 0.00", "86 0", "Z14 0.00", "35 -100", "36 -16.00", "41 0", "43 0", "48 0", "89 0", "Z25 0.00", "46 0", "47 0.00", "73 0", "74 0.00", "84 0", "85 0.00", "60 0", "Z37 -16.00", "66 0.00", "61 0.00", "62 0.00", "67 0.00", "Z45 -16.00", "Z48 -16.00", "83 -16.00"]},
+    {"step": "the release belongs to", "result": ["2026-03"]},
+    {"step": "receipts basis, March 2026", "result": ["81 400", "Z13 76.00", "86 0", "Z14 0.00", "35 0", "36 0.00", "41 0", "43 0", "48 0", "89 0", "Z25 0.00", "46 0", "47 0.00", "73 0", "74 0.00", "84 0", "85 0.00", "60 0", "Z37 76.00", "66 0.00", "61 0.00", "62 0.00", "67 0.00", "Z45 76.00", "Z48 76.00", "83 76.00"]},
+    {"step": "receipts basis: what waits for payment", "result": ["On no line: out.19 waiting for payment, 1 component(s), base 1000.00, tax 190.00."]},
+    {"step": "small business, March 2026", "result": ["81 0", "Z13 0.00", "86 0", "Z14 0.00", "35 0", "36 0.00", "41 0", "43 0", "48 500", "89 0", "Z25 0.00", "46 0", "47 0.00", "73 0", "74 0.00", "84 1000", "85 190.00", "60 0", "Z37 190.00", "66 0.00", "61 0.00", "62 0.00", "67 0.00", "Z45 190.00", "Z48 190.00", "83 190.00"]},
+    {"step": "small business: components on no line", "result": ["On no line: in.19, 1 component(s), base 100.00, tax 19.00.", "On no line: rc.irr, 1 component(s), base 1000.00, tax 190.00."]},
+    {"step": "a prepayment with no year", "result": "ConfigurationInvalid"},
+    {"step": "December 2026 with the 2026 prepayment", "result": {"lines": ["Z48 1900.00", "39 1100.00", "83 800.00"], "Kz 39 listed as not shown": false, "own notes": 0}},
+    {"step": "November 2026 takes none", "result": {"lines": ["Z48 19.00", "83 19.00"], "Kz 39 listed as not shown": true, "own notes": 0}},
+    {"step": "the Owner enters a 2025 amount", "result": "ok"},
+    {"step": "December 2026 with an amount of another year", "result": {"lines": ["Z48 1900.00", "83 1900.00"], "Kz 39 listed as not shown": true, "own notes": 1}}
+  ]
+}

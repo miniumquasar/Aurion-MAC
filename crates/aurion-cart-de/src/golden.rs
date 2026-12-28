@@ -581,7 +581,7 @@ mod tests {
         let unknown = facts(CartDocumentKind::SalesInvoice, &[(10_000, "uk.s.std")]);
         assert_eq!(DeCartridge.rule_needs(1, &unknown), Err(TaxError::UnsupportedTreatment));
         let sale = facts(CartDocumentKind::SalesInvoice, &[(10_000, "de.s.19")]);
-        assert_eq!(DeCartridge.rule_needs(2, &sale), Err(TaxError::UnsupportedTreatment));
+        assert_eq!(DeCartridge.rule_needs(3, &sale), Err(TaxError::UnsupportedTreatment));
         assert_eq!(
             DeCartridge.determine_tax(1, &sale, &[LineRules::default()]),
             Err(TaxError::RuleMissing("de.vat.rate.standard".to_owned()))

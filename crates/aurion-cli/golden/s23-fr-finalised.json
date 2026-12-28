@@ -1,0 +1,16 @@
+{
+  "script": "s23-fr-finalised",
+  "steps": [
+    {"step": "March 2026 is prepared", "result": "ok"},
+    {"step": "March 2026 is finalised", "result": "ok"},
+    {"step": "FR-G18 a bill dated 2026-03-20", "result": "StatutoryPeriodFinalised"},
+    {"step": "a sale dated 2026-03-20", "result": "StatutoryPeriodFinalised"},
+    {"step": "tax the buyer owes on a March invoice entered in April", "result": "NoStatutoryPeriod"},
+    {"step": "the refusals changed nothing", "result": true},
+    {"step": "ordinary input tax of a March supply held in April", "result": "posted"},
+    {"step": "a credit note of 2026-04-02 against the March sale belongs to", "result": ["2026-04"]},
+    {"step": "April 2026 shows the credit note on", "result": ["B5 100", "21 20", "25 40"]},
+    {"step": "the Owner reopens March 2026 with a reason", "result": "ok"},
+    {"step": "a sale dated 2026-03-20 after the reopening", "result": "posted"}
+  ]
+}

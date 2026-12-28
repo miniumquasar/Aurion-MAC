@@ -474,8 +474,9 @@ impl PinnedTaxDeterminer {
         earlier: &BTreeMap<String, i64>,
         components: &[aurion_cartridge_api::ReturnComponent],
         (start, end): (&str, &str),
+        credit_notes: &[usize],
     ) -> Result<aurion_cartridge_api::CodeBoxes, CartTaxError> {
-        let draft = aurion_cartridge_api::DraftFacts { start, end, configuration: &self.configuration };
+        let draft = aurion_cartridge_api::DraftFacts { start, end, configuration: &self.configuration, credit_notes };
         self.pinned.cartridge.code_boxes(self.pinned.module_version, box_id, unit_minor, earlier, components, &draft)
     }
 

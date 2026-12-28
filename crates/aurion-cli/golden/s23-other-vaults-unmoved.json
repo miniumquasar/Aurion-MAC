@@ -1,0 +1,8 @@
+{
+  "script": "s23-other-vaults-unmoved",
+  "steps": [
+    {"step": "uk: fr is installed; after a French month the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "ae: fr is installed; after a French month the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "de: fr is installed; after a French month the ledger and the draft are as before", "result": ["ok", true]}
+  ]
+}

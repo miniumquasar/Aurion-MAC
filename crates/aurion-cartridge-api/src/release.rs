@@ -182,6 +182,8 @@ pub struct DraftFacts<'a> {
     /// Its last day.
     pub end: &'a str,
     pub configuration: &'a crate::ConfigurationValues,
+    /// The positions, in the components given, of those of a credit note or of its reversal.
+    pub credit_notes: &'a [usize],
 }
 
 /// What a box marked `code` adds to a return draft: arithmetic a selector cannot say.

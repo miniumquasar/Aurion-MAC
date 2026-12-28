@@ -1,0 +1,18 @@
+{
+  "script": "s23-fr-ca3",
+  "steps": [
+    {"step": "FR-G17 the draft of March 2026", "result": ["A1 11801", "A3 1000", "A4 5101", "B2 0", "B4 300", "B5 100", "F2 0", "08/base 12401", "08/tax 2480", "09/base 100", "09/tax 6", "9B/base 500", "9B/tax 50", "T6/base 100", "T6/tax 2", "I1/base 5000", "I1/tax 1000", "I2/base 101", "I2/tax 10", "I4/base 0", "I4/tax 0", "I5/base 0", "I5/tax 0", "15 40", "16 3588", "19 400", "20 1550", "21 40", "22 0", "23 1990", "24 1010", "TD 1598", "25 0", "28 1598"]},
+    {"step": "the lines drill to", "result": ["A1 7 bases 11800.50", "08/tax 5 taxes 2480.10", "B4 1 bases 300.00", "15 2 taxes -40.00", "20 7 taxes 1550.20", "24 2 taxes 1010.10"]},
+    {"step": "layout in force and count of standing notes", "result": ["2026-01-01", true]},
+    {"step": "components on no line", "result": ["Line 22 is zero. A credit carried from the previous return is entered in fr.ca3_credit_brought_forward, written as the first month of this period, a space and whole euros.", "On no line: in.20 not deductible, 1 component(s), base 1000.00, tax 40.00.", "On no line: in.20 waiting for payment, 1 component(s), base 250.00, tax 50.00.", "On no line: nd.20 not deductible, 1 component(s), base 15000.00, tax 3000.00.", "On no line: vat.20 waiting for payment, 1 component(s), base 1000.00, tax 200.00."]},
+    {"step": "lines not drafted", "result": 48},
+    {"step": "March 2026 is prepared", "result": "ok"},
+    {"step": "March 2026 is now", "result": "Prepared"},
+    {"step": "preparing posted nothing", "result": true},
+    {"step": "a carried credit with cents", "result": "ConfigurationInvalid"},
+    {"step": "the Owner enters the credit carried into March", "result": "ok"},
+    {"step": "March 2026 with the credit", "result": ["16 3588", "22 150", "23 2140", "TD 1448", "25 0", "28 1448"]},
+    {"step": "April 2026 does not take it", "result": ["16 0", "22 0", "23 0", "TD 0", "25 0", "28 0"]},
+    {"step": "April 2026 is an empty return", "result": 0}
+  ]
+}

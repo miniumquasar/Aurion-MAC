@@ -343,6 +343,8 @@ struct Fact {
     base: i64,
     tax: i64,
     rate: String,
+    /// The component is a credit note's, or reverses one.
+    credit_note: bool,
     /// The date that placed the component: a release's reference date, else the later of its
     /// document's date and supply date. Before the period's start, the component came late (AC25).
     origin: aurion_l1_ledger::Date,
@@ -466,8 +468,17 @@ fn facts_of(
                 Some((_, _, reference)) => reference.parse().map_err(|_| ReturnError::Ledger(LedgerError::ShapeInvalid))?,
                 None => dates.supply_date.map_or(dates.date, |supply| supply.max(dates.date)),
             };
+            let corrected = document.intent.header.reverses_document_id.unwrap_or(document.document_id);
+            let credit_note = documents.iter().any(|candidate| {
+                candidate.document_id == corrected
+                    && matches!(
+                        candidate.intent.header.document_type,
+                        DocumentType::SalesCreditNote | DocumentType::PurchaseCreditNote
+                    )
+            });
             facts.push(Fact {
                 origin,
+                credit_note,
                 document_id: document.document_id,
                 line_index: entry.line_index,
                 component_id: entry.component.component_id,
@@ -683,8 +694,10 @@ pub fn build_return_draft(
                         rate: fact.rate.clone(),
                     })
                     .collect();
+                let notes: Vec<usize> =
+                    facts.iter().enumerate().filter(|(_, fact)| fact.credit_note).map(|(at, _)| at).collect();
                 let made = determiner
-                    .code_boxes(&spec.id, unit, &values, &components, (&view.start.to_string(), &end))
+                    .code_boxes(&spec.id, unit, &values, &components, (&view.start.to_string(), &end), &notes)
                     .map_err(|_| invalid("the cartridge computes no such box"))?;
                 for entry in made.boxes {
                     values.insert(entry.box_id.clone(), entry.value_minor);

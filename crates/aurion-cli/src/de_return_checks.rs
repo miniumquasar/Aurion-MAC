@@ -38,7 +38,7 @@ fn pack_two() -> aurion_l0_platform::updates::testing::PackBuilder {
 }
 
 /// A German vault at module version 2, created at `now`, with the given settings.
-fn vault(now: &str, settings: &[(&str, &str)]) -> Result<UkLab, String> {
+pub(crate) fn vault(now: &str, settings: &[(&str, &str)]) -> Result<UkLab, String> {
     let folder = tempfile::tempdir().map_err(|error| format!("no pack folder: {error}"))?;
     let pack = pack_two().write(folder.path(), "de.aurpack").0;
     let start = now.parse().map_err(|error| format!("a start time: {error:?}"))?;
@@ -77,7 +77,7 @@ fn args(period: &StatutoryPeriodView) -> ReturnArgs {
     ReturnArgs { statutory_period_id: period.statutory_period_id.to_string() }
 }
 
-fn draft(de: &mut UkLab, day: &str) -> Result<ReturnDraftView, String> {
+pub(crate) fn draft(de: &mut UkLab, day: &str) -> Result<ReturnDraftView, String> {
     let period = month(de, day)?;
     de.lab.send(CommandName::GetReturnDraft, &args(&period))
 }
@@ -108,7 +108,7 @@ fn drills(draft: &ReturnDraftView, boxes: &[(&str, bool)]) -> Result<Value, Stri
 }
 
 /// DE-G13 (domestic lines) and DE-G14, March 2026.
-fn domestic(de: &mut UkLab) -> Result<(), String> {
+pub(crate) fn domestic(de: &mut UkLab) -> Result<(), String> {
     sales(de, "2026-03-02", &[("4000", "10000.00", "de.s.19")])?;
     sales(de, "2026-03-03", &[("4000", "2000.00", "de.s.7")])?;
     sales(de, "2026-03-04", &[("4000", "3000.00", "de.s.rc")])?;

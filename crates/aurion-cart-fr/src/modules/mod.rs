@@ -2,3 +2,4 @@
 //! (INV-C05): module version 1 is `v1`, with its return calendar in `v1/calendar.rs`.
 
 pub mod v1;
+pub mod v2;

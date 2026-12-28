@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 41] = [
+pub(super) const NAMES: [&str; 45] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -48,6 +48,10 @@ pub(super) const NAMES: [&str; 41] = [
     "s20-other-vaults-unmoved",
     "conformance-de",
     "conformance-ae",
+    "s23-fr-ca3",
+    "s23-fr-finalised",
+    "s23-other-vaults-unmoved",
+    "conformance-fr",
 ];
 
 /// Runs the cartridge script `name` against its golden file.
@@ -94,6 +98,10 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s20-other-vaults-unmoved" => Some(super::compare(GOLDEN_S20_UNMOVED, |actual| s20_de(actual, "s20-other-vaults-unmoved"))),
         "conformance-de" => Some(super::compare(GOLDEN_CONFORMANCE_DE, conformance_de)),
         "conformance-ae" => Some(super::compare(GOLDEN_CONFORMANCE_AE, conformance_ae)),
+        "s23-fr-ca3" => Some(super::compare(GOLDEN_S23, |actual| s23_fr(actual, "s23-fr-ca3"))),
+        "s23-fr-finalised" => Some(super::compare(GOLDEN_S23_FINALISED, |actual| s23_fr(actual, "s23-fr-finalised"))),
+        "s23-other-vaults-unmoved" => Some(super::compare(GOLDEN_S23_UNMOVED, |actual| s23_fr(actual, "s23-other-vaults-unmoved"))),
+        "conformance-fr" => Some(super::compare(GOLDEN_CONFORMANCE_FR, conformance_fr)),
         _ => None,
     }
 }
@@ -667,8 +675,65 @@ fn conformance_ae(actual: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// The golden files of the S23 France scripts, worked by hand from FR-G09, G12, G17, G18 and
+/// the form recorded in docs/research/FR.md.
+pub(super) const GOLDEN_S23: &str = include_str!("../../golden/s23-fr-ca3.json");
+pub(super) const GOLDEN_S23_FINALISED: &str = include_str!("../../golden/s23-fr-finalised.json");
+pub(super) const GOLDEN_S23_UNMOVED: &str = include_str!("../../golden/s23-other-vaults-unmoved.json");
+pub(super) const GOLDEN_CONFORMANCE_FR: &str = include_str!("../../golden/conformance-fr.json");
+
+/// The scripts of the CA3 draft (S23).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s23_fr(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s23-fr-ca3" => crate::fr_return_checks::ca3()?,
+        "s23-fr-finalised" => crate::fr_return_checks::finalised()?,
+        _ => crate::fr_return_checks::other_vaults()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s23_fr(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+/// `conformance-fr`: every golden case of the cartridge on every released module version.
+fn conformance_fr(actual: &mut Map<String, Value>) -> Result<(), String> {
+    use aurion_cart_fr::golden::{cases, run_all, source_is_cited};
+    let results = run_all();
+    let failed: Vec<String> = results
+        .iter()
+        .filter(|result| !result.passed)
+        .map(|result| format!("{} on module {}: {}", result.id, result.module_version, result.detail))
+        .collect();
+    let latest = results.iter().map(|result| result.module_version).max().unwrap_or(0);
+    let on_latest = results.iter().filter(|result| result.module_version == latest).count();
+    let report = json!({
+        "script": "conformance-fr",
+        "note": "Ten golden cases on both released module versions: 20 runs.",
+        "cases": cases().len(),
+        "runs": results.len(),
+        "failed": failed,
+        "latest_module_version": latest,
+        "latest_runs_every_case": on_latest == cases().len(),
+        "every_case_cites_a_source": cases().iter().all(|case| source_is_cited(case.source)),
+    });
+    actual.extend(report.as_object().cloned().unwrap_or_default());
+    Ok(())
+}
+
 #[cfg(all(test, feature = "test-fixtures"))]
 mod tests {
+    #[test]
+    fn the_s23_scripts_match_their_golden_files() {
+        for name in ["s23-fr-ca3", "s23-fr-finalised", "s23-other-vaults-unmoved", "conformance-fr"] {
+            assert_eq!(super::run(name), Some(Vec::new()), "{name}");
+        }
+    }
+
     #[test]
     fn the_s20_scripts_match_their_golden_files() {
         for name in ["s20-de-ustva", "s20-de-finalised-refused", "s20-other-vaults-unmoved", "conformance-de", "conformance-ae"] {

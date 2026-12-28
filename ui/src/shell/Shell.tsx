@@ -251,7 +251,7 @@ export function Shell(props: ShellProps) {
             </span>
             <span className="context-chip">
               <span className="context-label">Book</span>
-              <span className="context-value">One book {"·"} United Kingdom</span>
+              <span className="context-value">One book</span>
             </span>
             <span className={context.lockDate === undefined ? "context-chip" : "context-chip context-chip-caution"}>
               <Icon name="lock" size="14" />

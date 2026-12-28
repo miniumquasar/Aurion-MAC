@@ -1,0 +1,40 @@
+{
+  "layouts": [
+    {
+      "cartridge": "de",
+      "valid_from": "2026-01-01",
+      "notes": [
+        "Draft, not for submission: Zusammenfassende Meldung (form USt ZM 1/2021). AURION sends nothing to the BZSt.",
+        "Amounts are in whole euros: each customer's total of one kind is rounded half up after summing. The direction is a provisional product rule: no official text read states one.",
+        "Triangular transactions and call-off stock are not drafted. Add them by hand if they apply."
+      ],
+      "correction": "This period was finalised before. A corrected statement (Kennzahl 03) repeats no correct line: mark the lines that changed, give the full corrected amount and cancel a wrong line with 0.",
+      "boxes": [
+        { "id": "R2", "label": "Summe der Bemessungsgrundlagen (Warenlieferungen), USt-IdNr. des Erwerbers", "checked": true, "group_by": "contact", "present": "whole_units", "round": "half_up_whole",
+          "terms": [ { "field": "base", "roles": ["Output"], "components": ["out.ics"] } ] },
+        { "id": "R3", "label": "Summe der Bemessungsgrundlagen (Sonstige Leistungen, Kennzeichen 1), USt-IdNr. des Unternehmers", "checked": true, "group_by": "contact", "present": "whole_units", "round": "half_up_whole",
+          "terms": [ { "field": "base", "roles": ["Output"], "components": ["out.eusrv"] } ] }
+      ]
+    },
+    { "cartridge": "de", "valid_from": "2030-07-01", "boxes": [] },
+    {
+      "cartridge": "fr",
+      "valid_from": "2022-01-01",
+      "notes": [
+        "Draft, not for submission: état récapitulatif TVA (biens) and déclaration européenne de services (services). AURION sends nothing to customs.",
+        "Amounts are in whole euros: each customer's total is rounded to the nearest euro, half up, after summing. For goods no text read states the tie at 0,50 (provisional).",
+        "A credit note on goods is its own line under régime 25. Price increases (régime 26), call-off stock and triangular transactions are not drafted."
+      ],
+      "correction": "This period was finalised before. File it as a corrective statement (état récapitulatif rectificatif).",
+      "boxes": [
+        { "id": "21", "label": "État récapitulatif TVA, régime 21, valeur, numéro d'identification de l'acquéreur", "checked": true, "group_by": "contact", "present": "whole_units", "round": "half_up_whole", "documents": "own", "keep": "positive",
+          "terms": [ { "field": "base", "roles": ["Output"], "components": ["ics"] } ] },
+        { "id": "25", "label": "État récapitulatif TVA, régime 25, valeur, numéro d'identification de l'acquéreur", "checked": true, "group_by": "contact", "present": "whole_units", "round": "half_up_whole", "documents": "credit_notes", "negate": true, "keep": "positive",
+          "terms": [ { "field": "base", "roles": ["Output"], "components": ["ics"] } ] },
+        { "id": "DES", "label": "Déclaration européenne de services, valeur (en euros), numéro d'identification du preneur", "checked": true, "group_by": "contact", "present": "whole_units", "round": "half_up_whole", "keep": "non_zero",
+          "terms": [ { "field": "base", "roles": ["Output"], "components": ["eusrv"] } ] }
+      ]
+    },
+    { "cartridge": "fr", "valid_from": "2030-07-01", "boxes": [] }
+  ]
+}

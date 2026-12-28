@@ -86,3 +86,4 @@ a7725ec9fee751f796a8d4de83938448b0f0507f0c3cd10a8dc740b325f7a17f  crates/aurion-
 46e9ccd09bc2dc0201c37e23b67a0ad52e422e7719f4a046dd12ba2bd4ea90cb  crates/aurion-cart-eu/src/modules/v1.rs
 cd74945c14ecf38122bbcd5c4695b46cdf701036133a13e82a5104f6cc48c3a4  crates/aurion-cart-de/src/modules/v3.rs
 848869fc828ac7392d34701caaca4ed75e8ddee060e5a24e0d98d38af65376ce  crates/aurion-cart-fr/src/modules/v3.rs
+c4fd4c45a47b4f880d074d29b6e14f2c7466f379478089b8751c1623857345bf  crates/aurion-cart-eu/src/modules/v2.rs

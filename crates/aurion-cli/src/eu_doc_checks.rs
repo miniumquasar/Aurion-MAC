@@ -31,6 +31,11 @@ const NOW: &str = "2026-10-01T09:00:00Z";
 /// A vault of `national` (`de` or `fr`) at module version 3 with `eu` pack 1 pinned beside it
 /// and the given settings, as `(cartridge, key, value)`.
 fn vault(national: &str, settings: &[(&str, &str, &str)]) -> Result<UkLab, String> {
+    vault_with(national, 1, settings)
+}
+
+/// The same with the `eu` pack at module version `eu_module` (S26).
+pub(crate) fn vault_with(national: &str, eu_module: u64, settings: &[(&str, &str, &str)]) -> Result<UkLab, String> {
     let builder = match national {
         "de" => de_pack_with(1, aurion_cart_de::RULES).field("obligations", json!(["de.ustva", "recap"])),
         _ => fr_pack_with(1, aurion_cart_fr::RULES).field("obligations", json!(["fr.ca3", "recap"])),
@@ -41,7 +46,8 @@ fn vault(national: &str, settings: &[(&str, &str, &str)]) -> Result<UkLab, Strin
     let fresh = FreshLedger::new_with_cartridge(start, &[pack.as_path()], national)?;
     let mut uk = UkLab::from_fresh(fresh, Box::new(folder), NOW)?;
     uk.lab.engage()?;
-    let outcome = install_and_pin(&mut uk.lab, national, &eu_pack(1), 1)?;
+    let overlay = eu_pack(1).field("module_version", json!(eu_module));
+    let outcome = install_and_pin(&mut uk.lab, national, &overlay, 1)?;
     if outcome != ("ok".to_owned(), "ok".to_owned()) {
         return Err(format!("the eu pack beside {national}: {outcome:?}"));
     }
@@ -85,7 +91,7 @@ fn consumer(uk: &mut UkLab, country: &str) -> Result<(), String> {
 }
 
 /// The periods of a document as `obligation code`.
-fn periods(uk: &mut UkLab, document: DocumentId) -> Result<Value, String> {
+pub(crate) fn periods(uk: &mut UkLab, document: DocumentId) -> Result<Value, String> {
     let held: String = uk
         .lab
         .fresh

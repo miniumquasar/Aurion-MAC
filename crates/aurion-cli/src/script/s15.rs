@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 47] = [
+pub(super) const NAMES: [&str; 50] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -23,6 +23,9 @@ pub(super) const NAMES: [&str; 47] = [
     "s24-eu-vat-prefix",
     "s25-eu-facts",
     "s25-eu-recompute",
+    "s26-eu-recap",
+    "s26-other-vaults-unmoved",
+    "conformance-eu",
     "s27-us-dated-rules",
     "s30-in-dated-rules",
     "s30-in-hsn-rule",
@@ -75,6 +78,9 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s24-eu-vat-prefix" => Some(super::compare(GOLDEN_S24_PREFIX, |actual| s24_eu(actual, "s24-eu-vat-prefix"))),
         "s25-eu-facts" => Some(super::compare(GOLDEN_S25, |actual| s25_eu(actual, "s25-eu-facts"))),
         "s25-eu-recompute" => Some(super::compare(GOLDEN_S25_RECOMPUTE, |actual| s25_eu(actual, "s25-eu-recompute"))),
+        "s26-eu-recap" => Some(super::compare(GOLDEN_S26, |actual| s26_eu(actual, "s26-eu-recap"))),
+        "s26-other-vaults-unmoved" => Some(super::compare(GOLDEN_S26_UNMOVED, |actual| s26_eu(actual, "s26-other-vaults-unmoved"))),
+        "conformance-eu" => Some(super::compare(GOLDEN_CONFORMANCE_EU, conformance_eu)),
         "s27-us-dated-rules" => Some(super::compare(GOLDEN_S27, s27_us)),
         "s30-in-dated-rules" => Some(super::compare(GOLDEN_S30, |actual| s30_in(actual, "s30-in-dated-rules"))),
         "s30-in-hsn-rule" => Some(super::compare(GOLDEN_S30_HSN, |actual| s30_in(actual, "s30-in-hsn-rule"))),
@@ -351,6 +357,52 @@ pub(super) fn s24_eu(actual: &mut Map<String, Value>, name: &str) -> Result<(), 
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s24_eu(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
     Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+pub(super) const GOLDEN_S26: &str = include_str!("../../golden/s26-eu-recap.json");
+pub(super) const GOLDEN_S26_UNMOVED: &str = include_str!("../../golden/s26-other-vaults-unmoved.json");
+pub(super) const GOLDEN_CONFORMANCE_EU: &str = include_str!("../../golden/conformance-eu.json");
+
+/// The scripts of the recapitulative-statement draft (S26).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s26_eu(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s26-eu-recap" => crate::eu_recap_checks::recap()?,
+        _ => crate::eu_recap_checks::other_vaults()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s26_eu(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+/// `conformance-eu`: every overlay golden case on every released module version.
+fn conformance_eu(actual: &mut Map<String, Value>) -> Result<(), String> {
+    use aurion_cart_eu::golden::{cases, run_all, source_is_cited};
+    let results = run_all();
+    let failed: Vec<String> = results
+        .iter()
+        .filter(|result| !result.passed)
+        .map(|result| format!("{} on module {}: {}", result.id, result.module_version, result.detail))
+        .collect();
+    let latest = results.iter().map(|result| result.module_version).max().unwrap_or(0);
+    let on_latest = results.iter().filter(|result| result.module_version == latest).count();
+    let report = json!({
+        "script": "conformance-eu",
+        "note": "Twelve overlay fact cases (EU-G05 to G08 and G10) on both released module versions: 24 runs.",
+        "cases": cases().len(),
+        "runs": results.len(),
+        "failed": failed,
+        "latest_module_version": latest,
+        "latest_runs_every_case": on_latest == cases().len(),
+        "every_case_cites_a_source": cases().iter().all(|case| source_is_cited(case.source)),
+    });
+    actual.extend(report.as_object().cloned().unwrap_or_default());
+    Ok(())
 }
 
 /// The golden files of the S25 scripts, worked by hand from EU-G05 to G11, DE-G11 to G17 and

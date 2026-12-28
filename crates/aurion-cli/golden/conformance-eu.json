@@ -1,0 +1,10 @@
+{
+  "script": "conformance-eu",
+  "note": "Twelve overlay fact cases (EU-G05 to G08 and G10) on both released module versions: 24 runs.",
+  "cases": 12,
+  "runs": 24,
+  "failed": [],
+  "latest_module_version": 2,
+  "latest_runs_every_case": true,
+  "every_case_cites_a_source": true
+}

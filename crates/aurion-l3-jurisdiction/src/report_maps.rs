@@ -11,6 +11,8 @@
 //! The component name a box selector uses is not stored with a component: it is worked out
 //! from the tax code of the line the component belongs to, through the cartridge.
 
+mod recap;
+
 use std::collections::BTreeMap;
 
 use aurion_cartridge_api::{ReturnComponent, round_to_unit};
@@ -118,6 +120,20 @@ struct BoxSpec {
     /// A tracking category: the box is one line per value the components' lines carry
     /// (06 section 7.4, "Group by").
     group_by: Option<String>,
+    /// Takes only components of credit notes (`true`) or of other documents (`false`);
+    /// read by a statement grouped by contact (S26), as are the two fields below.
+    credit_notes: Option<bool>,
+    /// The sum is shown with its sign changed.
+    negate: bool,
+    /// Which group values make a line.
+    keep: Keep,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Keep {
+    All,
+    Positive,
+    NonZero,
 }
 
 /// A compiled layout.
@@ -127,6 +143,10 @@ pub struct Layout {
     boxes: Vec<BoxSpec>,
     /// The layout's own notes on a draft; with none, the notes on whole units apply.
     notes: Vec<String>,
+    /// The national cartridge the layout is for, in a map that serves several (S26).
+    cartridge: Option<String>,
+    /// The note on a draft of a period that was Finalised before (S26).
+    correction: Option<String>,
 }
 
 fn role_of(name: &str) -> Option<TaxRole> {
@@ -177,6 +197,18 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
                 None => false,
                 Some("half_up_whole") => true,
                 Some(_) => return Err(invalid("an unknown rounding")),
+            };
+            let credit_notes = match entry["documents"].as_str() {
+                None => None,
+                Some("own") => Some(false),
+                Some("credit_notes") => Some(true),
+                Some(_) => return Err(invalid("an unknown document filter")),
+            };
+            let keep = match entry["keep"].as_str() {
+                None => Keep::All,
+                Some("positive") => Keep::Positive,
+                Some("non_zero") => Keep::NonZero,
+                Some(_) => return Err(invalid("an unknown line filter")),
             };
             let definition = if entry["code"].as_bool() == Some(true) {
                 Definition::Code
@@ -233,6 +265,9 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
                 whole_units,
                 round,
                 group_by: entry["group_by"].as_str().map(str::to_owned),
+                credit_notes,
+                negate: entry["negate"].as_bool() == Some(true),
+                keep,
             });
         }
         // Every referenced box exists and comes earlier: no cycle is possible.
@@ -252,7 +287,8 @@ pub fn compile_map(period: PeriodSelector, text: &str) -> Result<Vec<Layout>, Re
             .as_array()
             .map(|notes| notes.iter().filter_map(|note| note.as_str().map(str::to_owned)).collect())
             .unwrap_or_default();
-        out.push(Layout { valid_from, boxes, notes });
+        let text_of = |key: &str| layout[key].as_str().map(str::to_owned);
+        out.push(Layout { valid_from, boxes, notes, cartridge: text_of("cartridge"), correction: text_of("correction") });
     }
     out.sort_by(|a, b| a.valid_from.cmp(&b.valid_from));
     Ok(out)
@@ -334,6 +370,8 @@ pub struct Review {
 
 struct Fact {
     document_id: DocumentId,
+    /// The document whose contact and lines it has: the reversed one for a reversal.
+    source: DocumentId,
     line_index: i64,
     component_id: i64,
     role: TaxRole,
@@ -480,6 +518,7 @@ fn facts_of(
                 origin,
                 credit_note,
                 document_id: document.document_id,
+                source: corrected,
                 line_index: entry.line_index,
                 component_id: entry.component.component_id,
                 role: entry.component.role,
@@ -624,6 +663,14 @@ pub fn build_return_draft(
     let PeriodSelector::Statutory(period_id) = period else {
         return Err(ReturnError::ManagementSliceRejected);
     };
+    // A period of the recapitulative statement has the overlay's map, not the return's.
+    if determiner.obligations().iter().any(|held| held == aurion_cartridge_api::RECAP) {
+        match period_view(ledger, period_id, aurion_cartridge_api::RECAP) {
+            Ok(view) => return recap::build(ledger, determiner, &view),
+            Err(ReturnError::NotFound) => {}
+            Err(error) => return Err(error),
+        }
+    }
     let text = determiner.report_map().ok_or(ReturnError::NotFound)?;
     let layouts = compile_map(period, text)?;
     let obligation = determiner

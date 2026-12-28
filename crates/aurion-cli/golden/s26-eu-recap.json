@@ -1,0 +1,25 @@
+{
+  "script": "s26-eu-recap",
+  "steps": [
+    {"step": "EU-G12 supplied 2026-03-10 and invoiced 2026-04-20", "result": ["de.ustva 2026-04", "recap 2026-04"]},
+    {"step": "EU-G13 the statement of April 2026", "result": ["R2/ATU12345678 4000", "R2/FR12345678901 12500", "R3/FR12345678901 1000"]},
+    {"step": "each of its lines drills to", "result": ["4000.00", "10000.00 + 2500.00", "1000.00"]},
+    {"step": "its month-end before the draft is prepared", "result": ["eu.recap_missing_draft 1750000"]},
+    {"step": "it is prepared", "result": "ok"},
+    {"step": "its period is then", "result": "prepared"},
+    {"step": "its month-end after", "result": []},
+    {"step": "May: a credit note larger than the supplies, two small services, a total of nothing", "result": ["R2/ATU12345678 0", "R2/FR12345678901 -100", "R3/FR12345678901 1"]},
+    {"step": "April is finalised", "result": "ok"},
+    {"step": "a supply dated 2026-04-25 is then", "result": "StatutoryPeriodFinalised"},
+    {"step": "a domestic sale of that day, judged by the return period, is", "result": "posted"},
+    {"step": "April is marked as a correction while finalised", "result": false},
+    {"step": "the Owner reopens April with a reason", "result": "ok"},
+    {"step": "the reopened draft is marked as a correction", "result": true},
+    {"step": "the draft with the eu module at version 1", "result": "NotFound"},
+    {"step": "the French statements of March 2026", "result": ["21/DE123456789 10001", "DES/DE123456789 501"]},
+    {"step": "a total that rounds to zero is", "result": ["21/ATU12345678: no line; the amount rounds to zero or is negative."]},
+    {"step": "the French statements of April 2026", "result": ["21/DE123456789 200", "25/DE123456789 100", "DES/DE123456789 -100"]},
+    {"step": "a negative services balance is", "result": ["DES/DE123456789: the balance is negative. No source read says how to declare it."]},
+    {"step": "April is prepared", "result": "ok"}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "script": "s26-other-vaults-unmoved",
+  "steps": [
+    {"step": "uk: eu is installed; after a statement elsewhere the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "ae: eu is installed; after a statement elsewhere the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "de: eu is installed; after a statement elsewhere the ledger and the draft are as before", "result": ["ok", true]},
+    {"step": "fr: eu is installed; after a statement elsewhere the ledger and the draft are as before", "result": ["ok", true]}
+  ]
+}

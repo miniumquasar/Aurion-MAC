@@ -574,6 +574,19 @@ impl PinnedTaxDeterminer {
         self.pinned.cartridge.report_map(self.pinned.module_version)
     }
 
+    /// The dated statement layouts of the overlay pinned beside (S26).
+    #[must_use]
+    pub fn overlay_report_map(&self) -> Option<&'static str> {
+        let overlay = self.pinned.overlay.as_ref()?;
+        overlay.cartridge.report_map(overlay.module_version)
+    }
+
+    /// The id of the pinned national cartridge.
+    #[must_use]
+    pub fn national_id(&self) -> &str {
+        &self.pinned.national.0
+    }
+
     /// The obligation codes of the pinned cartridge (S11).
     #[must_use]
     pub fn obligations(&self) -> Vec<String> {

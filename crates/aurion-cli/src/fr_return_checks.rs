@@ -175,7 +175,7 @@ fn rows_above_zero(shown: &ReturnDraftView) -> Value {
     json!(shown.boxes.iter().filter(|entry| entry.value != "0").count())
 }
 
-fn transition(period: &StatutoryPeriodView, to: StatutoryPeriodState, reason: Option<&str>) -> TransitionStatutoryPeriodArgs {
+pub(crate) fn transition(period: &StatutoryPeriodView, to: StatutoryPeriodState, reason: Option<&str>) -> TransitionStatutoryPeriodArgs {
     TransitionStatutoryPeriodArgs {
         statutory_period_id: period.statutory_period_id,
         to,

@@ -3,12 +3,13 @@
 //! and the data of its pack.
 //!
 //! The overlay holds no books, chart or calendar and declares no obligation (06, "EU VAT
-//! overlay"). It finds no fact on a document yet: `determine_overlay_fact` arrives in S25.
-//! The crate does no input or output (INV-C09).
+//! overlay"). Module version 1 (S25) finds the fact of each line; version 2 (S26) adds the
+//! maps of the recapitulative-statement draft. The crate does no input or output (INV-C09).
 #![forbid(unsafe_code)]
 
+pub mod golden;
 pub mod modules;
-use modules::v1;
+use modules::{v1, v2};
 
 use aurion_cartridge_api::tax::{date_from_days, days_from_date};
 use aurion_cartridge_api::{
@@ -21,8 +22,13 @@ use aurion_money::Decimal;
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "eu";
 
-/// The one module version.
-pub const MODULE_VERSION: u64 = 1;
+/// The first module version: the facts on documents (S25).
+pub const MODULE_VERSION: u64 = v1::MODULE_VERSION;
+
+/// Version 2 finds facts as version 1 does.
+fn facts_version(module_version: u64) -> u64 {
+    if module_version == v2::MODULE_VERSION { v1::MODULE_VERSION } else { module_version }
+}
 
 /// `covers_from` of the pack (06, "EU VAT overlay", Backdating).
 pub const COVERS_FROM: &str = "2020-01-01";
@@ -111,7 +117,7 @@ impl Cartridge for EuCartridge {
     }
 
     fn module_versions(&self) -> &[u64] {
-        &[MODULE_VERSION]
+        &[MODULE_VERSION, v2::MODULE_VERSION]
     }
 
     /// The generic schema check, plus the two days and the rule between the two keys of the
@@ -159,7 +165,7 @@ impl Cartridge for EuCartridge {
     }
 
     fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
-        v1::rule_needs(module_version, facts)
+        v1::rule_needs(facts_version(module_version), facts)
     }
 
     fn determine_overlay_fact(
@@ -168,15 +174,19 @@ impl Cartridge for EuCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<Vec<OverlayFact>, TaxError> {
-        v1::determine_overlay_fact(module_version, facts, rules)
+        v1::determine_overlay_fact(facts_version(module_version), facts, rules)
     }
 
     fn stored_fact(&self, module_version: u64, rule_version_ids: &[String], kind: CartDocumentKind) -> OverlayFact {
-        if module_version == v1::MODULE_VERSION {
+        if facts_version(module_version) == v1::MODULE_VERSION {
             v1::stored_fact(rule_version_ids, kind)
         } else {
             OverlayFact::None
         }
+    }
+
+    fn report_map(&self, module_version: u64) -> Option<&'static str> {
+        (module_version == v2::MODULE_VERSION).then_some(v2::RETURNS)
     }
 
     fn identifier_needs(&self, _module_version: u64) -> Vec<String> {
@@ -309,7 +319,7 @@ mod tests {
     fn the_identity_is_that_of_an_overlay_with_no_obligation() {
         assert_eq!(EU.id(), "eu");
         assert_eq!(EU.kind(), CartridgeKind::Overlay);
-        assert_eq!(EU.module_versions(), [1]);
+        assert_eq!(EU.module_versions(), [1, 2]);
         assert!(EU.obligations().is_empty());
         assert!(EU.tax_codes().is_empty());
     }

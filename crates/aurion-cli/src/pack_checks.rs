@@ -953,6 +953,8 @@ pub fn inv_c04(_slice: Slice) -> Result<(), String> {
     crate::de_doc_checks::c04_de()?;
     // From S22: the documents of a French fixture month reproduce.
     crate::fr_doc_checks::c04_fr()?;
+    // From S25: and the documents across a border.
+    crate::eu_doc_checks::c04_eu()?;
     // From S31: and those of an Indian one.
     crate::in_doc_checks::c04_in()?;
     // From S34: and those of a Bangladesh one.

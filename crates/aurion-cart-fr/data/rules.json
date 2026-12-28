@@ -36,5 +36,8 @@
   ]},
   {"rule_id": "fr.ca3.due", "versions": [
     {"version": 1, "valid_from": "2025-01-01", "payload": {"earliest_day": 15, "latest_day": 24, "import_day": 24, "shown": "earliest_day", "moves_off": ["saturday", "sunday"], "public_holidays": "not_in_pack"}, "source": "[research FR-U05] CIBS art. A161-28 to A161-30, A161-7, in force from 2025-01-01; the exact day depends on the place of filing, the legal form and the surname or SIREN, which the vault does not hold"}
+  ]},
+  {"rule_id": "fr.recap.due", "versions": [
+    {"version": 1, "valid_from": "2022-01-01", "payload": {"working_day_of_next_month": 10, "counts": "monday_to_saturday", "skips": "french_public_holidays"}, "source": "[research EU-U04] CGI ann. III arts. 96 K, 96 N II; BOI-TVA-DECLA-20-20-40; the customs calendar of 2023 to 2027, read 2026-12-27"}
   ]}
 ]}

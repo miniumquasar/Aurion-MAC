@@ -319,9 +319,9 @@ pub(crate) fn c07_de() -> Result<(), String> {
             lab.send(CommandName::ListAccounts, &ListAccountsArgs::default())?;
         let mut codes: Vec<String> = accounts.into_iter().map(|account| account.code).collect();
         codes.sort();
-        // The six accounts of data/chart.json.
+        // The seven accounts of data/chart.json.
         ensure!(
-            codes == ["1210", "1211", "2210", "2211", "2220", "7990"],
+            codes == ["1210", "1211", "2210", "2211", "2215", "2220", "7990"],
             "the German chart (unified answers {unified}) is {codes:?}"
         );
     }

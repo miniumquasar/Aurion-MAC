@@ -280,9 +280,9 @@ pub(crate) fn c07_fr() -> Result<(), String> {
             lab.send(CommandName::ListAccounts, &ListAccountsArgs::default())?;
         let mut codes: Vec<String> = accounts.into_iter().map(|account| account.code).collect();
         codes.sort();
-        // The thirteen accounts of data/chart.json: nine of the plan, four the product opens.
+        // The fourteen accounts of data/chart.json: nine of the plan, five the product opens.
         let chart = [
-            "4452", "44551", "44562", "44566", "445669", "44567", "44571", "445719", "44583", "44586", "44587",
+            "4452", "44551", "44562", "44566", "445669", "44567", "44571", "445718", "445719", "44583", "44586", "44587",
             "445891", "445892",
         ];
         ensure!(

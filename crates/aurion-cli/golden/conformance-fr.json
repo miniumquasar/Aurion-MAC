@@ -1,10 +1,10 @@
 {
   "script": "conformance-fr",
-  "note": "Ten golden cases on both released module versions: 20 runs.",
+  "note": "Ten golden cases on three released module versions: 30 runs.",
   "cases": 10,
-  "runs": 20,
+  "runs": 30,
   "failed": [],
-  "latest_module_version": 2,
+  "latest_module_version": 3,
   "latest_runs_every_case": true,
   "every_case_cites_a_source": true
 }

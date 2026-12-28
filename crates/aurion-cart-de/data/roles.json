@@ -4,5 +4,6 @@
   {"role": "reverse_charge_output_tax", "account": "2211"},
   {"role": "reverse_charge_input_tax", "account": "1211"},
   {"role": "deferred_output_tax", "account": "2220"},
+  {"role": "output_tax", "component": "out.oss", "account": "2215"},
   {"role": "rounding_difference", "account": "7990"}
 ]}

@@ -7,6 +7,7 @@
   {"code": "445669", "name": "TVA déductible autoliquidée (subdivision ouverte par le produit)", "type": "asset", "origin": "product"},
   {"code": "44567", "name": "Crédit de TVA à reporter", "type": "asset"},
   {"code": "44571", "name": "TVA collectée", "type": "liability"},
+  {"code": "445718", "name": "TVA due dans un autre État membre, guichet unique (subdivision ouverte par le produit)", "type": "liability", "origin": "product"},
   {"code": "445719", "name": "TVA due autoliquidée (subdivision ouverte par le produit)", "type": "liability", "origin": "product"},
   {"code": "44583", "name": "Remboursement de taxes sur le chiffre d'affaires demandé", "type": "asset"},
   {"code": "44586", "name": "Taxes sur le chiffre d’affaires sur factures non parvenues", "type": "asset"},

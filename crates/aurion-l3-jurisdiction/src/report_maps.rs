@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use aurion_cartridge_api::{ReturnComponent, round_to_unit};
 use aurion_l1_ledger::audit::{AuditAction, AuditEventDraft, HumanActor};
 use aurion_l1_ledger::period::{
-    ManagementSliceId, StatutoryPeriodFilter, StatutoryPeriodId, StatutoryPeriodView,
+    ManagementSliceId, StatutoryPeriodFilter, StatutoryPeriodState, StatutoryPeriodId, StatutoryPeriodView,
     list_statutory_periods,
 };
 use aurion_l1_ledger::posting::{
@@ -852,7 +852,8 @@ pub fn period_reviews(
     }
     let book = chart::book(ledger)?;
     let mut reviews = Vec::new();
-    for obligation in determiner.obligations() {
+    // The draft is that of the first obligation, the return.
+    for obligation in determiner.obligations().into_iter().take(1) {
         let filter = StatutoryPeriodFilter {
             book_id: book.book_id,
             obligation: Some(obligation),
@@ -868,6 +869,69 @@ pub fn period_reviews(
                 Err(ReturnError::NoLayoutInForce) => {}
                 Err(error) => return Err(error),
             }
+        }
+    }
+    Ok(reviews)
+}
+
+/// What the month end has to say about the recapitulative statement (S25): an Open `recap`
+/// period that ends in the month and holds a component has no draft, and a quarter's goods
+/// above the module's limit cannot be filed by the quarter (decision D2).
+///
+/// # Errors
+/// An L1 error when the vault cannot be read.
+pub fn recap_reviews(
+    ledger: &(impl LedgerRead + ?Sized),
+    determiner: &PinnedTaxDeterminer,
+    first: aurion_l1_ledger::Date,
+    last: aurion_l1_ledger::Date,
+) -> Result<Vec<Review>, ReturnError> {
+    let book = chart::book(ledger)?;
+    let filter = StatutoryPeriodFilter {
+        book_id: book.book_id,
+        obligation: Some(aurion_cartridge_api::RECAP.to_owned()),
+        containing: None,
+        state: None,
+    };
+    let periods = list_statutory_periods(ledger, &filter)?;
+    if periods.is_empty() {
+        return Ok(Vec::new());
+    }
+    let documents = list_documents(
+        ledger,
+        &DocumentFilter { book_id: book.book_id, document_type: None, journal_code: None, range: None },
+    )?;
+    let mut reviews = Vec::new();
+    for view in periods.iter().filter(|view| view.start <= last && view.end >= first) {
+        let id = view.statutory_period_id.to_string();
+        let held: Vec<_> = documents
+            .iter()
+            .flat_map(|document| &document.intent.tax_components)
+            .map(|entry| &entry.component)
+            .filter(|component| component.obligation_periods.iter().any(|period| period.period_id == id))
+            .collect();
+        let total = |goods_only: bool| {
+            held.iter()
+                .filter(|component| !goods_only || component.rule_version_ids.iter().any(|id| id.contains("/eu.fact.ics/")))
+                .try_fold(0_i64, |sum, component| sum.checked_add(component.base_minor))
+                .ok_or_else(|| invalid("overflow"))
+        };
+        if !held.is_empty() && view.state == StatutoryPeriodState::Open && view.end <= last {
+            reviews.push(Review {
+                item_id: "eu.recap_missing_draft".to_owned(),
+                note: format!("the recapitulative statement of {} has entries and no draft", view.code),
+                value_minor: total(false)?,
+                pass: false,
+            });
+        }
+        let goods = total(true)?;
+        if determiner.recap_goods_limit().is_some_and(|limit| goods > limit) {
+            reviews.push(Review {
+                item_id: "eu.recap_goods_limit".to_owned(),
+                note: format!("the goods of {} are over the limit of quarterly filing", view.code),
+                value_minor: goods,
+                pass: false,
+            });
         }
     }
     Ok(reviews)

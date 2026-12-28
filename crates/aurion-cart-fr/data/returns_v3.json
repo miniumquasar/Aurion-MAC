@@ -1,0 +1,18 @@
+{
+  "layouts": [
+    {
+      "valid_from": "2026-01-01",
+      "notes": [
+        "Draft, not for submission. Lines and wording of form 3310-CA3-SD N°10963*31 (2026) and its notice 3310-NOT-CA3-SD N°50449#29.",
+        "Whole euros, half up, each base and each tax line on its own; totals add the rounded lines.",
+        "Sales of fixed assets are not told apart: they are on line A1, where the form asks for line A2.",
+        "A bill coded fr.p.rc.ne counts as a service (line A3); goods and art. 259 A services take fr.p.rc.neg (line B4). Its deduction is on line 20, also for a fixed asset.",
+        "Intra-Community operations: acquisitions on B2 (their VAT also on 17), services bought on A3, supplies on F2, services sold on E2, distance sales taxed abroad on E3, their credit notes on F8.",
+        "Line 28 takes off no energy excise credit (line X5). Lines 26, 27, 29 and 32 are not drafted."
+      ],
+      "boxes": [
+        {"id": "ca3", "code": true, "checked": true}
+      ]
+    }
+  ]
+}

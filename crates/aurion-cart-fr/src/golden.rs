@@ -434,7 +434,8 @@ fn fr_g16(version: u64) {
         components.iter().map(|c| (c.line, c.role, c.base.minor, c.tax.minor)).collect()
     };
     // Version 2 added the codes of goods bought from a supplier abroad.
-    let codes = FrCartridge.tax_codes().into_iter().filter(|code| version > 1 || !code.code.starts_with("fr.p.rc.neg."));
+    // The codes across a border need the overlay's fact: the host golden checks them (S25).
+    let codes = crate::modules::v2::tax_codes().into_iter().filter(|code| version > 1 || !code.code.starts_with("fr.p.rc.neg."));
     for code in codes {
         let kind = if code.sales { CartDocumentKind::SalesInvoice } else { CartDocumentKind::PurchaseBill };
         for net in 1..=150_i64 {
@@ -562,10 +563,10 @@ mod tests {
         assert_eq!(refused(sale, "fr.s.btp"), Err(TaxError::UnsupportedTreatment));
         assert_eq!(refused(bill, "fr.p.rc.btp.20"), Err(TaxError::UnsupportedTreatment));
         let codes = FrCartridge.tax_codes();
-        assert_eq!(codes.len(), 38);
+        assert_eq!(codes.len(), 52);
         assert!(codes.iter().all(|code| !code.code.contains("btp")));
         let goods = facts(sale, &[(10_000, "fr.s.goods.20")]);
-        assert_eq!(FrCartridge.rule_needs(3, &goods), Err(TaxError::UnsupportedTreatment));
+        assert_eq!(FrCartridge.rule_needs(4, &goods), Err(TaxError::UnsupportedTreatment));
         assert_eq!(
             FrCartridge.determine_tax(1, &goods, &[LineRules::default()]),
             Err(TaxError::RuleMissing("fr.vat.rate.normal".to_owned()))
@@ -640,6 +641,6 @@ mod tests {
         assert_eq!(code(&facts), Err(TaxError::NoStatutoryPeriod));
         let other = ObligationId("fr.recap".to_owned());
         assert_eq!(FrCartridge.statutory_period_of(1, &other, &facts), Err(TaxError::UnsupportedTreatment));
-        assert_eq!(FrCartridge.statutory_period_of(3, &ca3(), &facts), Err(TaxError::UnsupportedTreatment));
+        assert_eq!(FrCartridge.statutory_period_of(4, &ca3(), &facts), Err(TaxError::UnsupportedTreatment));
     }
 }

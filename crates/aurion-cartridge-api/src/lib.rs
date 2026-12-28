@@ -11,7 +11,10 @@ pub mod overlay;
 pub mod release;
 pub mod tax;
 
-pub use crate::overlay::{OverlayFact, PartyIdentifierCheck, PartyIdentifierFacts, ServiceSide};
+pub use crate::overlay::{
+    ENTITY_STATE, ENTITY_VAT_IDENTIFIED, OVERLAY_FACT, OVERLAY_MOVEMENT, OVERLAY_SERVICE_RULE,
+    OverlayFact, PartyIdentifierCheck, PartyIdentifierFacts, RECAP, ServiceSide,
+};
 pub use crate::release::{
     CartDueDate, CartPeriod, CartPeriodState, PeriodAssignment, PeriodEvent, PeriodFacts, ReturnFacts,
     CodeBox, CodeBoxes, DraftFacts, ReturnComponent, ReturnLine, ReviewFigure, RoutedAmount, TurnoverWatch,
@@ -166,6 +169,31 @@ pub trait Cartridge {
         _rules: &[LineRules],
     ) -> Result<Vec<OverlayFact>, TaxError> {
         Err(TaxError::UnsupportedTreatment)
+    }
+
+    /// What a national module tells the overlay about a document: the line and entity
+    /// values named in `overlay`. `None`, the default, is a module version that maps no
+    /// fact: the overlay is then not asked.
+    fn overlay_inputs(&self, _module_version: u64, _facts: &TaxFacts) -> Option<ConfigurationValues> {
+        None
+    }
+
+    /// The fact an overlay found on a posted line, read back from the rule version ids the
+    /// line's components stored (INV-C04): no setting and no contact is consulted.
+    fn stored_fact(&self, _module_version: u64, _rule_version_ids: &[String], _kind: CartDocumentKind) -> OverlayFact {
+        OverlayFact::None
+    }
+
+    /// The date that picks the `recap` period of line `line`, given its tax reference date;
+    /// `None` for a line that is not on the recapitulative statement.
+    fn recap_date(&self, _module_version: u64, _facts: &TaxFacts, _line: usize, _reference: &str) -> Option<String> {
+        None
+    }
+
+    /// The goods total of a quarter above which a quarterly filer of the recapitulative
+    /// statement must file monthly, in minor units; `None` when the question does not arise.
+    fn recap_goods_limit(&self, _module_version: u64, _configuration: &ConfigurationValues) -> Option<i64> {
+        None
     }
 
     /// The rule ids `check_party_identifier` reads; none for a cartridge that checks no

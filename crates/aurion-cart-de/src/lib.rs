@@ -8,7 +8,7 @@
 
 use aurion_cartridge_api::tax::{date_from_days, days_from_date};
 use aurion_cartridge_api::{
-    CartDates, CartDocumentKind, CartDueDate, CartPeriod, CartTaxCode, Cartridge, CartridgeKind,
+    CartDates, CartDocumentKind, CartDueDate, RECAP, CartPeriod, CartTaxCode, Cartridge, CartridgeKind,
     CartRole, CodeBoxes, ComputedComponent, ConfigIssue, ConfigKey, ConfigKind,
     ConfigurationSchema, ConfigurationValues, DraftFacts, LineRules, ObligationId, PeriodAssignment, PeriodFacts, ResolvedRule,
     ReturnComponent, RuleNeeds, TaxError, TaxFacts, TaxTreatment, TurnoverWatch,
@@ -20,6 +20,7 @@ pub mod modules;
 use modules::v1 as tax;
 use modules::v1::calendar;
 use modules::v2;
+use modules::v3;
 
 /// The cartridge id, equal to the manifest `cartridge_id` of its pack.
 pub const ID: &str = "de";
@@ -27,9 +28,12 @@ pub const ID: &str = "de";
 /// The first module version: the return calendar (S18) and tax on documents (S19).
 pub const MODULE_VERSION: u64 = tax::MODULE_VERSION;
 
-/// Version 2 computes documents and periods as version 1 does.
+/// Versions 2 and 3 share version 1's calendar and computation.
 fn shared(module_version: u64) -> u64 {
-    if module_version == v2::MODULE_VERSION { MODULE_VERSION } else { module_version }
+    match module_version {
+        v2::MODULE_VERSION | v3::MODULE_VERSION => MODULE_VERSION,
+        other => other,
+    }
 }
 
 /// `covers_from` of the pack: the 19% standard rate from 1 January 2007 [01 §7.7 #42 s.12(1)].
@@ -71,11 +75,12 @@ pub struct DeCartridge;
 /// The one instance the app compiles in.
 pub static DE: DeCartridge = DeCartridge;
 
-/// The obligations the cartridge declares: the advance return. The recapitulative statement
-/// joins it in S25.
+/// The obligations the cartridge declares: the advance return, then the recapitulative
+/// statement (module version 3; an earlier one gives it no period). The return comes first:
+/// the draft is built for the first.
 #[must_use]
 pub fn obligations() -> Vec<ObligationId> {
-    vec![ObligationId(USTVA.to_owned())]
+    vec![ObligationId(USTVA.to_owned()), ObligationId(RECAP.to_owned())]
 }
 
 fn key(name: &str, kind: ConfigKind, default: &str) -> ConfigKey {
@@ -104,6 +109,8 @@ pub fn configuration_schema() -> ConfigurationSchema {
             key("de.standing_extension", ConfigKind::Bool, "false"),
             key("de.zm_goods_period", choice(&["monthly", "quarterly"]), "monthly"),
             key(v2::PREPAYMENT, ConfigKind::Text, ""),
+            key(v3::VAT_ID, ConfigKind::Text, ""),
+            key(v3::SERVICES_MONTHLY, ConfigKind::Bool, "false"),
         ],
     }
 }
@@ -123,7 +130,7 @@ impl Cartridge for DeCartridge {
     }
 
     fn module_versions(&self) -> &[u64] {
-        &[MODULE_VERSION, v2::MODULE_VERSION]
+        &[MODULE_VERSION, v2::MODULE_VERSION, v3::MODULE_VERSION]
     }
 
     /// The generic schema check, plus the two text keys: the return frequency is one of its
@@ -156,6 +163,12 @@ impl Cartridge for DeCartridge {
                 reason: "written as the year, a space and the amount, such as 2026 1100.00".to_owned(),
             });
         }
+        if set(v3::VAT_ID).is_some_and(|value| !value.starts_with("DE") || value.len() < 3) {
+            issues.push(ConfigIssue {
+                key: v3::VAT_ID.to_owned(),
+                reason: "a German VAT identification number starts with DE".to_owned(),
+            });
+        }
         issues
     }
 
@@ -164,11 +177,12 @@ impl Cartridge for DeCartridge {
     }
 
     fn tax_codes(&self) -> Vec<CartTaxCode> {
-        tax::tax_codes()
+        v3::tax_codes()
     }
 
     fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
         match module_version {
+            v3::MODULE_VERSION => v3::rule_needs(module_version, facts),
             v2::MODULE_VERSION => v2::rule_needs(module_version, facts),
             _ => tax::rule_needs(module_version, facts),
         }
@@ -180,7 +194,10 @@ impl Cartridge for DeCartridge {
         facts: &TaxFacts,
         rules: &[LineRules],
     ) -> Result<TaxTreatment, TaxError> {
-        tax::determine_tax(shared(module_version), facts, rules)
+        match module_version {
+            v3::MODULE_VERSION => v3::determine_tax(module_version, facts, rules),
+            _ => tax::determine_tax(shared(module_version), facts, rules),
+        }
     }
 
     fn compute_tax(
@@ -194,6 +211,9 @@ impl Cartridge for DeCartridge {
     }
 
     fn component_name(&self, module_version: u64, tax_code: &str) -> Option<String> {
+        if module_version == v3::MODULE_VERSION {
+            return v3::component_name(tax_code, CartRole::Output, &[]);
+        }
         tax::component_name(shared(module_version), tax_code)
     }
 
@@ -205,13 +225,18 @@ impl Cartridge for DeCartridge {
         rule_version_ids: &[String],
     ) -> Option<String> {
         match module_version {
+            v3::MODULE_VERSION => v3::component_name(tax_code, role, rule_version_ids),
             v2::MODULE_VERSION => v2::component_name(tax_code, role, rule_version_ids),
             _ => tax::component_name(module_version, tax_code),
         }
     }
 
     fn report_map(&self, module_version: u64) -> Option<&'static str> {
-        (module_version == v2::MODULE_VERSION).then_some(v2::RETURNS)
+        match module_version {
+            v2::MODULE_VERSION => Some(v2::RETURNS),
+            v3::MODULE_VERSION => Some(v3::RETURNS),
+            _ => None,
+        }
     }
 
     fn code_boxes(
@@ -223,7 +248,10 @@ impl Cartridge for DeCartridge {
         components: &[ReturnComponent],
         draft: &DraftFacts<'_>,
     ) -> Result<CodeBoxes, TaxError> {
-        v2::code_boxes(module_version, unit_minor, components, draft)
+        match module_version {
+            v3::MODULE_VERSION => v3::code_boxes(module_version, unit_minor, components, draft),
+            _ => v2::code_boxes(module_version, unit_minor, components, draft),
+        }
     }
 
     /// A business released from the advance return (`exempt`) has no period of it.
@@ -266,6 +294,7 @@ impl Cartridge for DeCartridge {
         facts: &PeriodFacts,
     ) -> Result<PeriodAssignment, TaxError> {
         match module_version {
+            v3::MODULE_VERSION => v3::statutory_period_of(module_version, obligation, facts),
             v2::MODULE_VERSION => v2::statutory_period_of(module_version, obligation, facts),
             _ => tax::statutory_period_of(module_version, obligation, facts),
         }
@@ -278,10 +307,16 @@ impl Cartridge for DeCartridge {
         configuration: &ConfigurationValues,
         date: &str,
     ) -> Result<Vec<CartPeriod>, TaxError> {
+        if module_version == v3::MODULE_VERSION && obligation.0 == RECAP {
+            return v3::recap_periods(configuration, date);
+        }
         calendar::periods(shared(module_version), obligation, configuration, date)
     }
 
     fn deadline_needs(&self, module_version: u64, obligation: &ObligationId) -> Vec<String> {
+        if module_version == v3::MODULE_VERSION && obligation.0 == RECAP {
+            return vec!["de.zm.due".to_owned()];
+        }
         if shared(module_version) == MODULE_VERSION && obligation.0 == USTVA {
             vec![USTVA_DUE.to_owned()]
         } else {
@@ -297,7 +332,26 @@ impl Cartridge for DeCartridge {
         period: &CartPeriod,
         rules: &[ResolvedRule],
     ) -> Option<CartDueDate> {
+        if module_version == v3::MODULE_VERSION && obligation.0 == RECAP {
+            return v3::recap_due_date(period, rules);
+        }
         calendar::due_date(shared(module_version), obligation, configuration, period, rules)
+    }
+
+    fn overlay_inputs(&self, module_version: u64, facts: &TaxFacts) -> Option<ConfigurationValues> {
+        (module_version == v3::MODULE_VERSION).then(|| v3::overlay_inputs(facts))
+    }
+
+    fn recap_date(&self, module_version: u64, facts: &TaxFacts, line: usize, reference: &str) -> Option<String> {
+        (module_version == v3::MODULE_VERSION)
+            .then(|| v3::recap_date(facts, line, reference))
+            .flatten()
+    }
+
+    fn recap_goods_limit(&self, module_version: u64, configuration: &ConfigurationValues) -> Option<i64> {
+        (module_version == v3::MODULE_VERSION)
+            .then(|| v3::recap_goods_limit(configuration))
+            .flatten()
     }
 }
 
@@ -315,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn the_seven_keys_are_declared_and_their_defaults_pass() {
+    fn the_nine_keys_are_declared_and_their_defaults_pass() {
         let schema = configuration_schema();
         let names: Vec<&str> = schema.keys.iter().map(|key| key.key.as_str()).collect();
         assert_eq!(
@@ -327,7 +381,9 @@ mod tests {
                 "de.ustva_frequency",
                 "de.standing_extension",
                 "de.zm_goods_period",
-                "de.special_prepayment"
+                "de.special_prepayment",
+                "de.vat_id",
+                "de.zm_services_monthly"
             ]
         );
         assert!(DE.check_configuration(&schema, &values(&[])).is_empty());
@@ -370,13 +426,13 @@ mod tests {
 
     #[test]
     fn the_cartridge_declares_the_advance_return_and_its_tax_codes() {
-        assert_eq!(obligations(), [ObligationId("de.ustva".to_owned())]);
-        assert_eq!(DE.module_versions(), &[1, 2]);
+        assert_eq!(obligations(), [ObligationId("de.ustva".to_owned()), ObligationId("recap".to_owned())]);
+        assert_eq!(DE.module_versions(), &[1, 2, 3]);
         let codes = DE.tax_codes();
-        assert_eq!(codes.len(), 17);
-        assert_eq!(codes.iter().filter(|code| code.sales).count(), 7);
+        assert_eq!(codes.len(), 23);
+        assert_eq!(codes.iter().filter(|code| code.sales).count(), 11);
         for code in &codes {
-            assert!(DE.component_name(1, &code.code).is_some(), "{}", code.code);
+            assert!(DE.component_name(3, &code.code).is_some(), "{}", code.code);
         }
         // A vault released from the return has no period of it; any other setting has.
         let ustva = ObligationId(USTVA.to_owned());
@@ -385,6 +441,7 @@ mod tests {
         assert!(DE.period_applies(1, &ustva, &values(&[])));
         assert_eq!(DE.deadline_needs(1, &ObligationId(USTVA.to_owned())), ["de.ustva.due"]);
         assert!(DE.deadline_needs(1, &ObligationId("recap".to_owned())).is_empty());
+        assert_eq!(DE.deadline_needs(3, &ObligationId("recap".to_owned())), ["de.zm.due"]);
     }
 
     #[test]
@@ -400,8 +457,8 @@ mod tests {
 
     #[test]
     fn the_chart_is_this_products_own_and_every_account_names_its_layout_position() {
-        assert_eq!(CHART.matches("\"code\"").count(), 6);
-        assert_eq!(CHART.matches("\"position\": \"HGB ").count(), 6);
+        assert_eq!(CHART.matches("\"code\"").count(), 7);
+        assert_eq!(CHART.matches("\"position\": \"HGB ").count(), 7);
         for role in ROLES.split("\"account\": \"").skip(1) {
             assert!(CHART.contains(&format!("\"code\": \"{}\"", &role[..4])), "{}", &role[..4]);
         }

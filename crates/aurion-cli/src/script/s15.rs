@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The cartridge scripts this module runs.
-pub(super) const NAMES: [&str; 45] = [
+pub(super) const NAMES: [&str; 47] = [
     "s15-ae-dated-rules",
     "s16-ae-treatments",
     "s16-ae-recompute",
@@ -21,6 +21,8 @@ pub(super) const NAMES: [&str; 45] = [
     "s24-eu-dated-rules",
     "s24-eu-pack-refusals",
     "s24-eu-vat-prefix",
+    "s25-eu-facts",
+    "s25-eu-recompute",
     "s27-us-dated-rules",
     "s30-in-dated-rules",
     "s30-in-hsn-rule",
@@ -71,6 +73,8 @@ pub(super) fn run(name: &str) -> Option<Vec<String>> {
         "s24-eu-dated-rules" => Some(super::compare(GOLDEN_S24, |actual| s24_eu(actual, "s24-eu-dated-rules"))),
         "s24-eu-pack-refusals" => Some(super::compare(GOLDEN_S24_REFUSALS, |actual| s24_eu(actual, "s24-eu-pack-refusals"))),
         "s24-eu-vat-prefix" => Some(super::compare(GOLDEN_S24_PREFIX, |actual| s24_eu(actual, "s24-eu-vat-prefix"))),
+        "s25-eu-facts" => Some(super::compare(GOLDEN_S25, |actual| s25_eu(actual, "s25-eu-facts"))),
+        "s25-eu-recompute" => Some(super::compare(GOLDEN_S25_RECOMPUTE, |actual| s25_eu(actual, "s25-eu-recompute"))),
         "s27-us-dated-rules" => Some(super::compare(GOLDEN_S27, s27_us)),
         "s30-in-dated-rules" => Some(super::compare(GOLDEN_S30, |actual| s30_in(actual, "s30-in-dated-rules"))),
         "s30-in-hsn-rule" => Some(super::compare(GOLDEN_S30_HSN, |actual| s30_in(actual, "s30-in-hsn-rule"))),
@@ -346,6 +350,28 @@ pub(super) fn s24_eu(actual: &mut Map<String, Value>, name: &str) -> Result<(), 
 /// Without the test fixtures there is no test pack to sign.
 #[cfg(not(feature = "test-fixtures"))]
 pub(super) fn s24_eu(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    Err(format!("{name} needs a build with the test-fixtures feature"))
+}
+
+/// The golden files of the S25 scripts, worked by hand from EU-G05 to G11, DE-G11 to G17 and
+/// FR-G13, G14.
+pub(super) const GOLDEN_S25: &str = include_str!("../../golden/s25-eu-facts.json");
+pub(super) const GOLDEN_S25_RECOMPUTE: &str = include_str!("../../golden/s25-eu-recompute.json");
+
+/// The two scripts of the EU facts on documents (S25).
+#[cfg(feature = "test-fixtures")]
+pub(super) fn s25_eu(actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
+    let steps = match name {
+        "s25-eu-facts" => crate::eu_doc_checks::facts()?,
+        _ => crate::eu_doc_checks::recompute()?,
+    };
+    insert_steps(actual, name, steps);
+    Ok(())
+}
+
+/// Without the test fixtures there is no test pack to sign.
+#[cfg(not(feature = "test-fixtures"))]
+pub(super) fn s25_eu(_actual: &mut Map<String, Value>, name: &str) -> Result<(), String> {
     Err(format!("{name} needs a build with the test-fixtures feature"))
 }
 
@@ -638,7 +664,7 @@ fn conformance_de(actual: &mut Map<String, Value>) -> Result<(), String> {
     let on_latest = results.iter().filter(|result| result.module_version == latest).count();
     let report = json!({
         "script": "conformance-de",
-        "note": "Twelve golden cases on both released module versions: 24 runs.",
+        "note": "Twelve golden cases on three released module versions: 36 runs.",
         "cases": cases().len(),
         "runs": results.len(),
         "failed": failed,
@@ -713,7 +739,7 @@ fn conformance_fr(actual: &mut Map<String, Value>) -> Result<(), String> {
     let on_latest = results.iter().filter(|result| result.module_version == latest).count();
     let report = json!({
         "script": "conformance-fr",
-        "note": "Ten golden cases on both released module versions: 20 runs.",
+        "note": "Ten golden cases on three released module versions: 30 runs.",
         "cases": cases().len(),
         "runs": results.len(),
         "failed": failed,

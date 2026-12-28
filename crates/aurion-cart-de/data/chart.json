@@ -3,6 +3,7 @@
   {"code": "1211", "name": "Reverse charge input tax (Vorsteuer, s.13b)", "type": "asset", "position": "HGB 266(2) B.II.4"},
   {"code": "2210", "name": "Output tax (Umsatzsteuer)", "type": "liability", "position": "HGB 266(3) C.8"},
   {"code": "2211", "name": "Reverse charge output tax (Umsatzsteuer, s.13b)", "type": "liability", "position": "HGB 266(3) C.8"},
+  {"code": "2215", "name": "Output tax of distance sales, one-stop shop (Umsatzsteuer, OSS)", "type": "liability", "position": "HGB 266(3) C.8"},
   {"code": "2220", "name": "Output tax not yet due (receipts basis)", "type": "liability", "position": "HGB 266(3) C.8"},
   {"code": "7990", "name": "Rounding difference", "type": "expense", "position": "HGB 275(2) Nr.8"}
 ]}

@@ -145,7 +145,7 @@ fn the_de_pack_carries_its_accounts_roles_policy_and_watch_list() {
     let (_, loaded) = de_database();
     let data = crate::book_data::pack_book_data(&loaded.pack).expect("book data");
     let codes: Vec<&str> = data.chart.iter().map(|account| account.code.as_str()).collect();
-    assert_eq!(codes, ["1210", "1211", "2210", "2211", "2220", "7990"]);
+    assert_eq!(codes, ["1210", "1211", "2210", "2211", "2215", "2220", "7990"]);
     for (role, account) in [
         ("output_tax", "2210"),
         ("input_tax", "1210"),
@@ -248,5 +248,5 @@ fn a_de_pack_signed_by_another_key_or_naming_an_unknown_module_is_refused() {
     let mut other_key = de_pack();
     other_key.secret = [9; 32];
     assert_eq!(refused(&other_key), "SignatureInvalid");
-    assert_eq!(refused(&de_pack().field("module_version", json!(3))), "UnknownModuleVersion");
+    assert_eq!(refused(&de_pack().field("module_version", json!(4))), "UnknownModuleVersion");
 }

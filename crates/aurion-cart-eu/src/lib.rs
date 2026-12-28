@@ -7,11 +7,14 @@
 //! The crate does no input or output (INV-C09).
 #![forbid(unsafe_code)]
 
+pub mod modules;
+use modules::v1;
+
 use aurion_cartridge_api::tax::{date_from_days, days_from_date};
 use aurion_cartridge_api::{
-    Cartridge, CartridgeKind, ConfigIssue, ConfigKey, ConfigKind, ConfigurationSchema,
-    ConfigurationValues, PartyIdentifierCheck, PartyIdentifierFacts, ResolvedRule,
-    check_against_schema,
+    CartDocumentKind, Cartridge, CartridgeKind, ConfigIssue, ConfigKey, ConfigKind,
+    ConfigurationSchema, ConfigurationValues, LineRules, OverlayFact, PartyIdentifierCheck,
+    PartyIdentifierFacts, ResolvedRule, RuleNeeds, TaxError, TaxFacts, check_against_schema,
 };
 use aurion_money::Decimal;
 
@@ -155,6 +158,27 @@ impl Cartridge for EuCartridge {
         Ok(())
     }
 
+    fn rule_needs(&self, module_version: u64, facts: &TaxFacts) -> Result<RuleNeeds, TaxError> {
+        v1::rule_needs(module_version, facts)
+    }
+
+    fn determine_overlay_fact(
+        &self,
+        module_version: u64,
+        facts: &TaxFacts,
+        rules: &[LineRules],
+    ) -> Result<Vec<OverlayFact>, TaxError> {
+        v1::determine_overlay_fact(module_version, facts, rules)
+    }
+
+    fn stored_fact(&self, module_version: u64, rule_version_ids: &[String], kind: CartDocumentKind) -> OverlayFact {
+        if module_version == v1::MODULE_VERSION {
+            v1::stored_fact(rule_version_ids, kind)
+        } else {
+            OverlayFact::None
+        }
+    }
+
     fn identifier_needs(&self, _module_version: u64) -> Vec<String> {
         vec![PREFIX_LIST.to_owned()]
     }
@@ -223,6 +247,62 @@ mod tests {
             PartyIdentifierCheck::Refused(reason) => reason,
             PartyIdentifierCheck::SyntaxValid => "SyntaxValid".to_owned(),
         }
+    }
+
+    /// The refusals of EU-G07 and G10 at the overlay: what it does not decide it refuses.
+    #[test]
+    fn chains_call_off_stock_northern_ireland_and_unnamed_services_are_refused() {
+        use aurion_cartridge_api::{
+            CartDates, CartDocumentKind, CartIdentifierState, CartLine, CartPartyFacts, CartPartyKind,
+            CartPriceMode, ENTITY_STATE, ENTITY_VAT_IDENTIFIED, LineRules, OVERLAY_MOVEMENT,
+            OVERLAY_SERVICE_RULE, TaxError, TaxFacts, line_fact_key,
+        };
+        let found = |key: &str, value: &str, country: &str, identified: &str| {
+            let mut configuration = ConfigurationValues::default();
+            configuration.0.insert(line_fact_key(0, key), value.to_owned());
+            configuration.0.insert(ENTITY_STATE.to_owned(), "DE".to_owned());
+            configuration.0.insert(ENTITY_VAT_IDENTIFIED.to_owned(), identified.to_owned());
+            let facts = TaxFacts {
+                kind: CartDocumentKind::SalesInvoice,
+                dates: CartDates {
+                    date: "2026-03-05".to_owned(),
+                    document_date: None,
+                    supply_date: None,
+                    received_date: None,
+                    due_date: None,
+                },
+                party: CartPartyFacts {
+                    country: Some(country.to_owned()),
+                    tax_identifier: Some(format!("{country}123456789")),
+                    identifier_state: CartIdentifierState::SyntaxValid,
+                    kind: CartPartyKind::Business,
+                },
+                lines: vec![CartLine {
+                    amount: aurion_money::Money {
+                        minor: 100,
+                        currency: aurion_money::currency("EUR").expect("EUR"),
+                    },
+                    tax_code: "x".to_owned(),
+                    original_reference_date: None,
+                }],
+                price_mode: CartPriceMode::Exclusive,
+                configuration,
+            };
+            let mut rules = prefixes();
+            rules.push(rule("eu.fact.ics", "{}"));
+            rules.push(rule("eu.fact.srv", "{}"));
+            EU.determine_overlay_fact(MODULE_VERSION, &facts, &[LineRules { rules }]).map(|facts| facts[0])
+        };
+        let refused = Err(TaxError::UnsupportedTreatment);
+        assert_eq!(found(OVERLAY_MOVEMENT, "dispatch", "FR", "true"), Ok(OverlayFact::IcSupplyGoods));
+        assert_eq!(found(OVERLAY_MOVEMENT, "dispatch", "FR", "false"), refused);
+        assert_eq!(found(OVERLAY_MOVEMENT, "dispatch", "DE", "true"), Ok(OverlayFact::None));
+        for movement in ["chain", "call_off"] {
+            assert_eq!(found(OVERLAY_MOVEMENT, movement, "FR", "true"), refused, "{movement}");
+        }
+        assert_eq!(found(OVERLAY_MOVEMENT, "dispatch", "XI", "true"), refused);
+        assert_eq!(found(OVERLAY_SERVICE_RULE, "land", "FR", "true"), refused);
+        assert_eq!(found(OVERLAY_SERVICE_RULE, "land", "DE", "true"), Ok(OverlayFact::None));
     }
 
     #[test]

@@ -1,0 +1,19 @@
+{
+  "script": "s25-eu-recompute",
+  "steps": [
+    {"step": "the intra-Community supply reproduces from its stored versions", "result": true},
+    {"step": "the credit note of the supply reproduces from its stored versions", "result": true},
+    {"step": "the EU service sold reproduces from its stored versions", "result": true},
+    {"step": "the acquisition reproduces from its stored versions", "result": true},
+    {"step": "the late acquisition reproduces from its stored versions", "result": true},
+    {"step": "the EU service bought reproduces from its stored versions", "result": true},
+    {"step": "the distance sale reproduces from its stored versions", "result": true},
+    {"step": "the sale at home reproduces from its stored versions", "result": true},
+    {"step": "the French supply reproduces from its stored versions", "result": true},
+    {"step": "the French credit note reproduces from its stored versions", "result": true},
+    {"step": "the French service sold reproduces from its stored versions", "result": true},
+    {"step": "the French acquisition reproduces from its stored versions", "result": true},
+    {"step": "the late French acquisition reproduces from its stored versions", "result": true},
+    {"step": "the French service bought reproduces from its stored versions", "result": true}
+  ]
+}

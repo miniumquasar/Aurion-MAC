@@ -936,7 +936,7 @@ pub fn credit_note_gate_from_s10(slice: crate::harness::Slice) -> Result<(), Str
 }
 
 /// From S10, INV-S01 also runs the UK sweep; from S16, the UAE sweep; from S19, the German;
-/// from S22, the French.
+/// from S22, the French; from S25, the codes across a border.
 pub fn uk_sweep_from_s10(slice: crate::harness::Slice) -> Result<(), String> {
     if from_s10(slice) {
         inv_s01_uk(1_500)?;
@@ -949,6 +949,9 @@ pub fn uk_sweep_from_s10(slice: crate::harness::Slice) -> Result<(), String> {
     }
     if crate::harness::Slice::parse("S22").is_some_and(|first| slice >= first) {
         crate::fr_doc_checks::inv_s01_fr(150)?;
+    }
+    if crate::harness::Slice::parse("S25").is_some_and(|first| slice >= first) {
+        crate::eu_doc_checks::inv_s01_eu(100)?;
     }
     if crate::harness::Slice::parse("S31").is_some_and(|first| slice >= first) {
         crate::in_doc_checks::inv_s01_in(30)?;

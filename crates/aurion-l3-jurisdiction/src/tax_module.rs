@@ -13,9 +13,14 @@
 //! the determiner is built, so a determiner holds no borrow of the ledger it will
 //! post into.
 
+mod overlay;
+
 use std::collections::BTreeMap;
 
+use overlay::Overlay;
+
 use aurion_cartridge_api::{
+    OVERLAY_FACT, RECAP,
     CartDates, CartDocumentKind, CartIdentifierState, CartLine, CartPartyFacts, CartPartyKind,
     CartPeriod, CartPeriodState, CartPriceMode, CartRole, Cartridge, ComputedComponent,
     ConfigurationValues, LineRules, PeriodEvent, PeriodFacts, ResolvedRule,
@@ -83,30 +88,48 @@ struct Pinned {
     versions: Vec<StoredVersion>,
     roles: AccountRoleMap,
     accounts: BTreeMap<String, AccountId>,
+    /// The overlay pinned beside the national pack (S25).
+    overlay: Option<Overlay>,
+}
+
+/// The version in force for `rule_id` on `date`: the greatest `valid_from` not
+/// after it, a tie going to the higher version; none, or a tombstone, is `None`.
+/// The same rule as `resolve_rule_versions`, read from memory.
+fn resolve_in(
+    versions: &[StoredVersion],
+    cartridge_id: &str,
+    pack_version: u64,
+    rule_id: &str,
+    date: &str,
+) -> Option<ResolvedRule> {
+    let found = versions
+        .iter()
+        .filter(|stored| stored.rule_id == rule_id && stored.valid_from.as_str() <= date)
+        .max_by(|a, b| (&a.valid_from, a.version).cmp(&(&b.valid_from, b.version)))?;
+    if found.tombstone {
+        return None;
+    }
+    Some(ResolvedRule {
+        rule_id: found.rule_id.clone(),
+        version_id: version_id(cartridge_id, pack_version, &found.rule_id, found.version),
+        payload: found.payload.clone(),
+    })
 }
 
 impl Pinned {
-    /// The version in force for `rule_id` on `date`: the greatest `valid_from` not
-    /// after it, a tie going to the higher version; none, or a tombstone, is `None`.
-    /// The same rule as `resolve_rule_versions`, read from memory.
     fn resolve(&self, rule_id: &str, date: &str) -> Option<ResolvedRule> {
-        let found = self
-            .versions
-            .iter()
-            .filter(|stored| stored.rule_id == rule_id && stored.valid_from.as_str() <= date)
-            .max_by(|a, b| (&a.valid_from, a.version).cmp(&(&b.valid_from, b.version)))?;
-        if found.tombstone {
-            return None;
-        }
-        Some(ResolvedRule {
-            rule_id: found.rule_id.clone(),
-            version_id: version_id(
-                &self.cartridge_id,
-                self.pack_version,
-                &found.rule_id,
-                found.version,
-            ),
-            payload: found.payload.clone(),
+        resolve_in(&self.versions, &self.cartridge_id, self.pack_version, rule_id, date)
+    }
+
+    /// The stored version with the id a component carries, of the deciding pack or the
+    /// overlay's.
+    fn stored(&self, id: &str) -> Option<&StoredVersion> {
+        let own = std::iter::once((&self.cartridge_id, self.pack_version, &self.versions));
+        let beside = self.overlay.iter().map(|overlay| (&overlay.id, overlay.pack_version, &overlay.versions));
+        own.chain(beside).find_map(|(cartridge, pack, versions)| {
+            versions
+                .iter()
+                .find(|stored| version_id(cartridge, pack, &stored.rule_id, stored.version) == id)
         })
     }
 }
@@ -123,6 +146,32 @@ fn current_pin_set(ledger: &(impl LedgerRead + ?Sized)) -> Result<Option<i64>, L
             row.get::<_, Option<i64>>(0)
         })
         .map_err(store)
+}
+
+/// The rule versions of one pack, as the vault holds them.
+fn rule_versions(
+    connection: &rusqlite::Connection,
+    cartridge_id: &str,
+    pack_version: i64,
+) -> Result<Vec<StoredVersion>, LedgerError> {
+    let mut statement = connection
+        .prepare(
+            "SELECT rule_id, version, valid_from, tombstone, payload FROM l3_rule_version \
+             WHERE cartridge_id = ?1 AND pack_version = ?2",
+        )
+        .map_err(store)?;
+    let rows = statement
+        .query_map(rusqlite::params![cartridge_id, pack_version], |row| {
+            Ok(StoredVersion {
+                rule_id: row.get(0)?,
+                version: u64::try_from(row.get::<_, i64>(1)?).unwrap_or(0),
+                valid_from: row.get(2)?,
+                tombstone: row.get::<_, i64>(3)? == 1,
+                payload: row.get::<_, Option<String>>(4)?.unwrap_or_default(),
+            })
+        })
+        .map_err(store)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(store)
 }
 
 /// Reads the pack of `pin_set_id` that decides tax, its rule versions, and the role map and
@@ -164,24 +213,25 @@ fn load_pinned(
     let Some((cartridge, cartridge_id, pack_version, module_version)) = deciding else {
         return Ok(None);
     };
-    let mut statement = connection
-        .prepare(
-            "SELECT rule_id, version, valid_from, tombstone, payload FROM l3_rule_version \
-             WHERE cartridge_id = ?1 AND pack_version = ?2",
-        )
-        .map_err(store)?;
-    let rows = statement
-        .query_map(rusqlite::params![cartridge_id, pack_version], |row| {
-            Ok(StoredVersion {
-                rule_id: row.get(0)?,
-                version: u64::try_from(row.get::<_, i64>(1)?).unwrap_or(0),
-                valid_from: row.get(2)?,
-                tombstone: row.get::<_, i64>(3)? == 1,
-                payload: row.get::<_, Option<String>>(4)?.unwrap_or_default(),
+    let versions = rule_versions(connection, &cartridge_id, pack_version)?;
+    let overlay = packs
+        .iter()
+        .filter(|pack| pack.3 == CartridgeKind::Overlay.as_str())
+        .find_map(|(id, pack_version, module_version, _)| {
+            let cartridge = *compiled.iter().find(|candidate| candidate.id() == id)?;
+            Some((cartridge, id.clone(), *pack_version, *module_version))
+        })
+        .map(|(cartridge, id, pack_version, module_version)| {
+            Ok::<_, LedgerError>(Overlay {
+                cartridge,
+                versions: rule_versions(connection, &id, pack_version)?,
+                id,
+                pack_version: u64::try_from(pack_version).unwrap_or(0),
+                module_version: u64::try_from(module_version).unwrap_or(0),
+                configuration: ConfigurationValues::default(),
             })
         })
-        .map_err(store)?;
-    let versions = rows.collect::<Result<Vec<_>, _>>().map_err(store)?;
+        .transpose()?;
     let roles_text: Option<String> = connection
         .query_row(
             "SELECT roles_json FROM l3_pack_roles WHERE cartridge_id = ?1 AND pack_version = ?2",
@@ -224,6 +274,7 @@ fn load_pinned(
         versions,
         roles,
         accounts,
+        overlay,
     }))
 }
 
@@ -314,10 +365,11 @@ pub struct PinnedTaxDeterminer {
     /// The statutory periods of every obligation of the cartridge, as stored when the
     /// determiner was built (S11).
     periods: Vec<StatutoryPeriodView>,
-    /// Per line of the last document computed that holds a component: its reference date
-    /// and whether every component is a reverse-charge one. The recipient's tax follows
-    /// its own date, so `statutory_period_for` asks the module with that role.
-    line_sides: std::cell::RefCell<Vec<(Date, bool)>>,
+    /// Per line of the last document computed that holds a component: its reference date,
+    /// whether every component is a reverse-charge one, and the date of its place on the
+    /// recapitulative statement. The recipient's tax follows its own date, so
+    /// `statutory_period_for` asks the module with that role.
+    line_sides: std::cell::RefCell<Vec<(Date, bool, Option<String>)>>,
     /// The category and name of each tracking value of the book: the line facts a
     /// cartridge is handed (S31).
     tracking: std::collections::HashMap<TrackingValueId, (String, String)>,
@@ -333,24 +385,28 @@ impl PinnedTaxDeterminer {
         ledger: &(impl LedgerRead + ?Sized),
         configuration: ConfigurationValues,
     ) -> Result<Option<PinnedTaxDeterminer>, LedgerError> {
-        Self::load_with(ledger, |_| Ok(configuration))
+        Self::load_with(ledger, |_| Ok(configuration.clone()))
     }
 
     /// Like [`PinnedTaxDeterminer::load`], taking the configuration values from
-    /// `configuration`, which is given the id of the pinned national cartridge.
+    /// `configuration`, which is given the id of the pinned national cartridge, and again
+    /// that of the overlay when one is pinned.
     ///
     /// # Errors
     /// An L1 error when the vault cannot be read, or the one `configuration` returns.
     pub fn load_with(
         ledger: &(impl LedgerRead + ?Sized),
-        configuration: impl FnOnce(&str) -> Result<ConfigurationValues, LedgerError>,
+        configuration: impl Fn(&str) -> Result<ConfigurationValues, LedgerError>,
     ) -> Result<Option<PinnedTaxDeterminer>, LedgerError> {
         let Some(pin_set_id) = current_pin_set(ledger)? else {
             return Ok(None);
         };
-        let Some(pinned) = load_pinned(ledger, pin_set_id)? else {
+        let Some(mut pinned) = load_pinned(ledger, pin_set_id)? else {
             return Ok(None);
         };
+        if let Some(overlay) = &mut pinned.overlay {
+            overlay.configuration = configuration(&overlay.id)?;
+        }
         let configuration = configuration(&pinned.national.0)?;
         let mut periods = Vec::new();
         if let Some(book) = chart::book(ledger).ok().map(|book| book.book_id) {
@@ -478,6 +534,13 @@ impl PinnedTaxDeterminer {
     ) -> Result<aurion_cartridge_api::CodeBoxes, CartTaxError> {
         let draft = aurion_cartridge_api::DraftFacts { start, end, configuration: &self.configuration, credit_notes };
         self.pinned.cartridge.code_boxes(self.pinned.module_version, box_id, unit_minor, earlier, components, &draft)
+    }
+
+    /// The goods total of a quarter above which the recapitulative statement of this vault
+    /// is monthly, when it files by the quarter (S25).
+    #[must_use]
+    pub fn recap_goods_limit(&self) -> Option<i64> {
+        self.pinned.cartridge.recap_goods_limit(self.pinned.module_version, &self.configuration)
     }
 
     /// The name of one stored component of a line with that code (S32).
@@ -617,7 +680,7 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                 configuration.0.insert(line_fact_key(index, category), value.clone());
             }
         }
-        let facts = TaxFacts {
+        let mut facts = TaxFacts {
             kind,
             dates: dates_of(&request.dates),
             party: party_of(request.party.as_ref()),
@@ -628,6 +691,18 @@ impl TaxDeterminer for PinnedTaxDeterminer {
             },
             configuration,
         };
+        // A module that maps the overlay's facts gets them first (S25).
+        let asked = pinned
+            .overlay
+            .as_ref()
+            .zip(pinned.cartridge.overlay_inputs(pinned.module_version, &facts));
+        let found = match &asked {
+            Some((overlay, inputs)) => overlay.ask(&facts, inputs.clone())?,
+            None => Vec::new(),
+        };
+        for (index, (fact, _)) in found.iter().enumerate() {
+            facts.configuration.0.insert(line_fact_key(index, OVERLAY_FACT), fact.as_str().to_owned());
+        }
         let needs = pinned
             .cartridge
             .rule_needs(pinned.module_version, &facts)
@@ -635,7 +710,7 @@ impl TaxDeterminer for PinnedTaxDeterminer {
         let mut computed_dates: Vec<Date> = Vec::new();
         let mut applied_dates: Vec<Date> = Vec::new();
         let mut rules = Vec::with_capacity(needs.lines.len());
-        for (need, line) in needs.lines.iter().zip(&request.lines) {
+        for (index, (need, line)) in needs.lines.iter().zip(&request.lines).enumerate() {
             let computed: Date = need.reference_date.parse().map_err(|_| {
                 DeterminerError::Tax(L2TaxError::Money(aurion_money::MoneyError::InvalidAmount))
             })?;
@@ -661,6 +736,9 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                     return Err(DeterminerError::UnsupportedTreatment);
                 }
             }
+            if let Some((_, own)) = found.get(index) {
+                resolved.extend(own.iter().cloned());
+            }
             computed_dates.push(computed);
             applied_dates.push(applied);
             rules.push(LineRules { rules: resolved });
@@ -685,7 +763,10 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                 let reverse = own.iter().all(|component| {
                     matches!(component.role, CartRole::ReverseChargeOutput | CartRole::ReverseChargeInput)
                 });
-                sides.push((*date, reverse));
+                let recap = pinned
+                    .cartridge
+                    .recap_date(pinned.module_version, &facts, index, &date.to_string());
+                sides.push((*date, reverse, recap));
             }
             // A line the cartridge gives no component (outside the scope of the tax) keeps its
             // amount as its net, with the sign a credit note's components carry.
@@ -748,6 +829,7 @@ impl TaxDeterminer for PinnedTaxDeterminer {
             // The deciding module first: it is the one a recomputation runs.
             module_versions: std::iter::once((&pinned.cartridge_id, pinned.module_version))
                 .chain((pinned.national.0 != pinned.cartridge_id).then_some((&pinned.national.0, pinned.national.1)))
+                .chain(asked.as_ref().map(|(overlay, _)| (&overlay.id, overlay.module_version)))
                 .map(|(id, version)| format!("{id}:{version}"))
                 .collect(),
             reference_dates: applied_dates,
@@ -782,7 +864,7 @@ impl TaxDeterminer for PinnedTaxDeterminer {
         // input tax, and tax the recipient owes. Two answers that differ refuse the commit.
         let mut roles = Vec::new();
         if input_side && event == PeriodEvent::Document {
-            for (date, reverse) in self.line_sides.borrow().iter() {
+            for (date, reverse, _) in self.line_sides.borrow().iter() {
                 let role = if *reverse { CartRole::ReverseChargeInput } else { CartRole::InputRecoverable };
                 if *date == reference && !roles.contains(&role) {
                     roles.push(role);
@@ -810,6 +892,25 @@ impl TaxDeterminer for PinnedTaxDeterminer {
             {
                 continue;
             }
+            // The statement holds only the lines the module flags; a document with other
+            // lines on the same date belongs on two documents. Reversals and releases keep
+            // the periods their components were posted with.
+            let mut asked: Vec<(CartRole, String)> = roles
+                .iter()
+                .map(|role| (*role, own_date.clone().unwrap_or_else(|| reference.to_string())))
+                .collect();
+            if obligation.0 == RECAP {
+                let sides = self.line_sides.borrow();
+                let here = sides.iter().filter(|side| side.0 == reference);
+                let flagged: Vec<&String> = here.clone().filter_map(|side| side.2.as_ref()).collect();
+                if event != PeriodEvent::Document || flagged.is_empty() {
+                    continue;
+                }
+                if flagged.len() != here.count() {
+                    return Err(DeterminerError::UnsupportedTreatment);
+                }
+                asked = flagged.into_iter().map(|date| (roles[0], date.clone())).collect();
+            }
             let candidates: Vec<&StatutoryPeriodView> = self
                 .periods
                 .iter()
@@ -820,7 +921,7 @@ impl TaxDeterminer for PinnedTaxDeterminer {
             let mut facts = PeriodFacts {
                 event,
                 date: request.dates.date.to_string(),
-                reference_date: own_date.clone().unwrap_or_else(|| reference.to_string()),
+                reference_date: asked[0].1.clone(),
                 received_date: request.dates.received_date.map(|date| date.to_string()),
                 role: roles[0],
                 periods: ordered
@@ -838,8 +939,9 @@ impl TaxDeterminer for PinnedTaxDeterminer {
                     .collect(),
             };
             let mut assignment = None;
-            for role in &roles {
+            for (role, date) in &asked {
                 facts.role = *role;
+                facts.reference_date.clone_from(date);
                 let next = match pinned.cartridge.statutory_period_of(
                     pinned.module_version,
                     &obligation,
@@ -991,7 +1093,7 @@ pub fn reproduce(
             original_reference_date: None,
         });
     }
-    let facts = TaxFacts {
+    let mut facts = TaxFacts {
         kind,
         dates: dates_of(&header.dates),
         party: party_of(party.as_ref()),
@@ -1005,6 +1107,27 @@ pub fn reproduce(
         // recoverable from the stored amounts.
         configuration: ConfigurationValues::default(),
     };
+    // The overlay's facts, from the module that found them.
+    let beside = pinned.overlay.as_ref().and_then(|overlay| {
+        let stored = header.module_versions.iter().filter_map(|text| text.split_once(':'));
+        let number = stored.into_iter().find(|(id, _)| *id == overlay.id)?.1;
+        Some((overlay, number.parse::<u64>().ok()))
+    });
+    if let Some((overlay, number)) = beside {
+        let number = number
+            .filter(|number| overlay.cartridge.module_versions().contains(number))
+            .ok_or_else(|| ReproduceError::ModuleVersionUnknown(format!("{}:?", overlay.id)))?;
+        let ids = (0..facts.lines.len()).map(|index| {
+            view.intent
+                .tax_components
+                .iter()
+                .filter(|entry| usize_u64(index) == u64::try_from(entry.line_index).ok())
+                .flat_map(|entry| &entry.component.rule_version_ids)
+                .collect()
+        });
+        let found = overlay.stored_facts(number, kind, ids);
+        facts.configuration.0.extend(found.0);
+    }
     // The stored version ids of each line come from its stored components.
     let mut rules = Vec::new();
     for (index, _) in facts.lines.iter().enumerate() {
@@ -1023,17 +1146,8 @@ pub fn reproduce(
                 let rule_id = rule_of_version_id(id)
                     .ok_or_else(|| ReproduceError::VersionMissing(id.clone()))?;
                 let stored = pinned
-                    .versions
-                    .iter()
-                    .find(|stored| {
-                        stored.rule_id == rule_id
-                            && version_id(
-                                &pinned.cartridge_id,
-                                pinned.pack_version,
-                                &stored.rule_id,
-                                stored.version,
-                            ) == *id
-                    })
+                    .stored(id)
+                    .filter(|stored| stored.rule_id == rule_id)
                     .ok_or_else(|| ReproduceError::VersionMissing(id.clone()))?;
                 resolved.push(ResolvedRule {
                     rule_id: rule_id.to_owned(),
@@ -1190,7 +1304,12 @@ pub fn drift_report(
             for id in &entry.component.rule_version_ids {
                 stored.push(id.clone());
                 let again = match (&date, rule_of_version_id(id)) {
-                    (Some(date), Some(rule)) => now.resolve(rule, date).map(|rule| rule.version_id),
+                    // shortcut: an overlay rule is resolved on the line's date, not the
+                    // overlay's own; give it its own date when a dated overlay rule drifts.
+                    (Some(date), Some(rule)) => now
+                        .resolve(rule, date)
+                        .or_else(|| now.overlay.as_ref()?.resolve(rule, date))
+                        .map(|rule| rule.version_id),
                     _ => None,
                 };
                 resolved.push(again.unwrap_or_else(|| "none".to_owned()));

@@ -231,22 +231,25 @@ fn turnover_watch(
 }
 
 /// What the cartridge asks to have reviewed on the return drafts of the periods that end in
-/// the month (S29: tax booked on documents against the tax of the return).
+/// the month (S29: tax booked on documents against the tax of the return), and about the
+/// recapitulative statement (S25).
 fn return_reviews(
     ledger: &LedgerConnection,
     last: Date,
     inputs: &CloseInputs,
 ) -> Result<Vec<ChecklistItem>, CloseError> {
-    use aurion_l3_jurisdiction::report_maps::{ReturnError, period_reviews};
+    use aurion_l3_jurisdiction::report_maps::{ReturnError, period_reviews, recap_reviews};
     use aurion_l3_jurisdiction::tax_module::PinnedTaxDeterminer;
     let Some(determiner) = PinnedTaxDeterminer::load(ledger, inputs.configuration.clone())? else {
         return Ok(Vec::new());
     };
     let first = Date::from_ymd(last.year(), last.month(), 1).ok_or(LedgerError::ShapeInvalid)?;
-    let reviews = period_reviews(ledger, &determiner, first, last).map_err(|error| match error {
+    let ledger_error = |error| match error {
         ReturnError::Ledger(error) => error,
         _ => LedgerError::ShapeInvalid,
-    })?;
+    };
+    let mut reviews = period_reviews(ledger, &determiner, first, last).map_err(ledger_error)?;
+    reviews.extend(recap_reviews(ledger, &determiner, first, last).map_err(ledger_error)?);
     Ok(reviews
         .into_iter()
         .map(|figure| ChecklistItem {

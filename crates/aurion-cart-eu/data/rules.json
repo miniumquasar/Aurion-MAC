@@ -102,7 +102,8 @@
   ]},
   {"rule_id": "eu.fact.ds", "versions": [
     {"version": 1, "valid_from": "2021-07-01", "payload": {"fact": "DistanceSaleOss"}, "source": "[01 §6.7 #1 Arts 33(a), 59c][research EU-U10] Directive 2006/112/EC arts. 14(4), 33(a), 59c, consolidated 2021-07-01; the regime before that day was not read"},
-    {"version": 2, "valid_from": "2027-01-01", "tombstone": true, "source": "[01 §6.7 #8 Arts 2, 6(2)] refusal version of the outline (EU-U11). The research read the text of 2027-01-01 and found no break on this day (docs/research/EU.md, decision D7): the refusal stays until the Owner decides"}
+    {"version": 2, "valid_from": "2027-01-01", "payload": {"fact": "DistanceSaleOss", "registration_is_option": "yes"}, "source": "[research EU-U11, decision D7, provisional] Directive 2006/112/EC art. 59c(3), consolidated 2027-01-01: the EUR 10 000 threshold stays, and a seller registered in the Union scheme taxes at destination from the first sale"},
+    {"version": 3, "valid_from": "2028-07-01", "tombstone": true, "source": "[research EU-U11, EU-U14] Council Implementing Regulation (EU) 2025/518 applies from 1 July 2028; the rules from that day were not researched: refused"}
   ]},
   {"rule_id": "eu.ds.threshold", "versions": [
     {"version": 1, "valid_from": "2021-07-01", "payload": {"amount": "10000.00", "currency": "EUR"}, "source": "[01 §6.7 #1 Art 59c(1)][research EU-U11] Directive 2006/112/EC art. 59c(1)(c), consolidated 2021-07-01: EUR 10 000, in the current and the preceding calendar year"}

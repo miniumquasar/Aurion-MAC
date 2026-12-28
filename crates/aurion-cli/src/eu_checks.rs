@@ -135,7 +135,7 @@ pub fn dated_rules() -> Result<Steps, String> {
         ("EU-U10", "eu.fact.ics", &["2019-12-31", "2020-01-01"][..]),
         ("EU-U10", "eu.fact.ica", &["2019-12-31", "2020-01-01"]),
         ("EU-U10", "eu.fact.srv", &["2019-12-31", "2020-01-01"]),
-        ("EU-U11", "eu.fact.ds", &["2021-06-30", "2021-07-01", "2026-12-31", "2027-01-01"]),
+        ("EU-U11", "eu.fact.ds", &["2021-06-30", "2021-07-01", "2026-12-31", "2027-01-01", "2028-06-30", "2028-07-01"]),
         ("EU-U11", "eu.ds.threshold", &["2021-06-30", "2021-07-01", "2027-01-01"]),
         ("EU-U03", "eu.vat.prefix_list", &["2019-12-31", "2020-01-01"]),
         ("S26", "eu.recap.map", &["2026-07-13"]),
@@ -351,6 +351,7 @@ pub(crate) fn c01_c08_eu() -> Result<(), String> {
         ("eu.vat.rate.standard.RO", "2025-07-31", 1),
         ("eu.vat.rate.standard.RO", "2025-08-01", 2),
         ("eu.fact.ds", "2026-12-31", 1),
+        ("eu.fact.ds", "2027-01-01", 2),
         // The national rules of the same pin set still resolve beside the overlay's.
         ("de.vat.rate.standard", "2021-01-01", 3),
     ] {
@@ -360,7 +361,7 @@ pub(crate) fn c01_c08_eu() -> Result<(), String> {
     for (rule, date) in [
         ("eu.vat.rate.standard.DE", "2019-12-31"),
         ("eu.fact.ds", "2021-06-30"),
-        ("eu.fact.ds", "2027-01-01"),
+        ("eu.fact.ds", "2028-07-01"),
         ("eu.ds.threshold", "2021-06-30"),
         ("eu.recap.map", "2026-07-13"),
     ] {

@@ -22,8 +22,11 @@ jobs:
     # The same main branch is pushed to Aurion-MAC too; only Aurion-Win tests on Windows.
     if: github.repository == 'miniumquasar/Aurion-Win'
     runs-on: windows-latest
-    timeout-minutes: 180
+    # GitHub's maximum: unoptimised, the tests ran about ten times slower here than on the Mac.
+    timeout-minutes: 360
     env:
+      # Optimises the crates and the C code (SQLCipher, OpenSSL) the tests spend their time in.
+      CARGO_PROFILE_DEV_OPT_LEVEL: "2"
       # Git Bash puts its own Perl first, which cannot configure the vendored OpenSSL.
       OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
     defaults:
